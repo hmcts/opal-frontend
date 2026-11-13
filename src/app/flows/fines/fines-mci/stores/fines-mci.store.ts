@@ -7,8 +7,8 @@ import {
   IFinesMciCriminalPayment,
   IFinesMciCourtFeeDraft,
   IFinesMciSuspensePayment,
-  IFinesMciTill,
   IFinesMciSuspensePayerDetails,
+  IFinesMciTill,
 } from './interfaces/fines-mci.interface';
 import { IFinesMciCriminalSearch } from './interfaces/fines-mci-criminal-search.interface';
 import { IFinesMciCourtFeePaymentDetails } from './interfaces/fines-mci-court-fee-payment-details.interface';
