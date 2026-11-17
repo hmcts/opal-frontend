@@ -21,8 +21,6 @@ export class FinesMciCreateTillPayerDetailsComponent extends AbstractFormParentB
   private isNavigatingFromPageAction = false;
   private hasUnsavedPayerDetails = false;
   protected readonly finesMciStore = inject(FinesMciStore);
-  private isNavigatingFromPageAction = false;
-  private hasUnsavedPayerDetails = false;
 
   private navigateTo(path: string, cancel: boolean): void {
     const suspensePayment = this.finesMciStore.suspensePayment();
