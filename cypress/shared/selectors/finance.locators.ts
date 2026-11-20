@@ -75,7 +75,7 @@ export const ManualCashInputLocators = {
   payerAddressLine1: '#addressLine1',
   payerPostcode: '#postcode',
   tillPaymentChangeLink: '#fines-mci-payments a.govuk-link',
-  fieldError: (field: string): string => `#${field}-error`,
+  fieldError: (field: string): string => `#${field}-error-message`,
   radioFieldError: (field: string): string => `#${field}-error-message`,
   paymentCategoryPage: '#fines-mci-create-till-payment-category',
   paymentCategoryBusinessUnit: '#fines-mci-create-till-payment-category .govuk-caption-l',
