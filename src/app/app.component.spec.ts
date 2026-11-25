@@ -36,6 +36,7 @@ import { SEARCH_PERMISSIONS } from './flows/fines/constants/search-permissions.c
 import {
   RELEASE_1A_FEATURE_FLAG,
   RELEASE_1A_1_2_FEATURE_FLAG,
+  RELEASE_1A_1_3_FEATURE_FLAG,
   RELEASE_1C_ADMINISTRATION_FEATURE_FLAG,
   RELEASE_1B_FEATURE_FLAG,
   RELEASE_1C_WRITE_OFF_FEATURE_FLAG,
@@ -179,6 +180,7 @@ describe('AppComponent - browser', () => {
   });
 
   it('renders registered Back inside the banner before main and removes it on disposal', () => {
+    globalStore.setFeatureFlags({ ...DEFAULT_RELEASE_FEATURE_FLAGS, [RELEASE_1A_1_3_FEATURE_FLAG]: true });
     const fixture = TestBed.createComponent(AppComponent);
     const registration = TestBed.inject(HeaderBackLinkService).register(
       signal<HeaderBackLink>({ kind: 'action', onClick: () => undefined }),

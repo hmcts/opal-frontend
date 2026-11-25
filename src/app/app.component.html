@@ -12,9 +12,21 @@
         <ng-container linkText>Sign out</ng-container>
       }
     </opal-lib-moj-header-navigation-item>
+    <ng-container primaryNavigation>
+      @if (headerBackLinkEnabled()) {
+        <ng-container *ngTemplateOutlet="primaryNavigationContent" />
+      }
+    </ng-container>
+    @if (headerBackLinkEnabled()) {
+      <opal-lib-header-back-link />
+    }
+  </opal-lib-moj-header>
+  @if (!headerBackLinkEnabled()) {
+    <ng-container *ngTemplateOutlet="primaryNavigationContent" />
+  }
+  <ng-template #primaryNavigationContent>
     @if (showPrimaryNavigation()) {
       <opal-lib-moj-primary-navigation
-        primaryNavigation
         primaryNavigationId="primaryNavigation"
         [useFragmentNavigation]="false"
         (navigationItemSelected)="onPrimaryNavSelected($event)"
@@ -30,8 +42,7 @@
         }
       </opal-lib-moj-primary-navigation>
     }
-    <opal-lib-header-back-link />
-  </opal-lib-moj-header>
+  </ng-template>
 
   <div class="content-wrapper">
     <div class="govuk-width-container">

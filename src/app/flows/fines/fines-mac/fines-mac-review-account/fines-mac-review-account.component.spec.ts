@@ -33,6 +33,7 @@ import { FINES_ACCOUNT_TYPES } from '../../constants/fines-account-types.constan
 import {
   RELEASE_1A_1_1_FEATURE_FLAG,
   RELEASE_1A_1_2_FEATURE_FLAG,
+  RELEASE_1A_1_3_FEATURE_FLAG,
 } from '../../constants/release-feature-flags.constant';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -155,7 +156,11 @@ function createTestModule(snapshotData?: any) {
 
 describe('FinesMacReviewAccountComponent', () => {
   it('registers header Back with the existing navigation callback and clears it on destroy', () => {
-    const { fixture, component } = createTestModule();
+    const { fixture, component, globalStore } = createTestModule();
+    expect(TestBed.inject(HeaderBackLinkService).current()).toBeNull();
+    expect(fixture.nativeElement.querySelector('.govuk-back-link')).not.toBeNull();
+    globalStore.setFeatureFlags({ [RELEASE_1A_1_3_FEATURE_FLAG]: true });
+    fixture.detectChanges();
     const backLinks = TestBed.inject(HeaderBackLinkService);
     const navigateBack = vi.spyOn(component, 'navigateBack').mockImplementation(() => undefined);
     const link = backLinks.current();
@@ -166,6 +171,13 @@ describe('FinesMacReviewAccountComponent', () => {
     }
     link.onClick(new MouseEvent('click'));
     expect(navigateBack).toHaveBeenCalledOnce();
+    globalStore.setFeatureFlags({ [RELEASE_1A_1_3_FEATURE_FLAG]: false });
+    fixture.detectChanges();
+    expect(backLinks.current()).toBeNull();
+    const pageBack = fixture.nativeElement.querySelector('.govuk-back-link') as HTMLAnchorElement;
+    expect(pageBack).not.toBeNull();
+    pageBack.click();
+    expect(navigateBack).toHaveBeenCalledTimes(2);
     fixture.destroy();
     expect(backLinks.current()).toBeNull();
   });

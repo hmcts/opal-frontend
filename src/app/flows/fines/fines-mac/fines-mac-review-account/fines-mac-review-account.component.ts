@@ -1,13 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  DestroyRef,
-  inject,
-  signal,
-  OnDestroy,
-  OnInit,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnDestroy, OnInit } from '@angular/core';
 import { FINES_MAC_ROUTING_PATHS } from '../routing/constants/fines-mac-routing-paths.constant';
 import { FinesMacReviewAccountAccountDetailsComponent } from './fines-mac-review-account-account-details/fines-mac-review-account-account-details.component';
 import { FinesMacReviewAccountCourtDetailsComponent } from './fines-mac-review-account-court-details/fines-mac-review-account-court-details.component';
@@ -38,6 +29,7 @@ import { IFinesMacReplaceAccountRequestPayload } from '../services/fines-mac-pay
 import { FINES_DRAFT_ROUTING_PATHS } from '../../fines-draft/routing/constants/fines-draft-routing-paths.constant';
 import { FINES_DRAFT_CREATE_AND_MANAGE_ROUTING_PATHS } from '../../fines-draft/fines-draft-create-and-manage/routing/constants/fines-draft-create-and-manage-routing-paths.constant';
 import { GovukButtonComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-button';
+import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
 import { HeaderBackLinkService, HeaderBackLink } from '@hmcts/opal-frontend-common/services/header-back-link-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
@@ -56,6 +48,7 @@ import { FINES_ACCOUNT_TYPES } from '../../constants/fines-account-types.constan
 import {
   RELEASE_1A_1_1_FEATURE_FLAG,
   RELEASE_1A_1_2_FEATURE_FLAG,
+  RELEASE_1A_1_3_FEATURE_FLAG,
 } from '../../constants/release-feature-flags.constant';
 import { getFeatureFlagReleaseState } from '../../utils/fines-section-permissions.utils';
 
@@ -63,6 +56,7 @@ import { getFeatureFlagReleaseState } from '../../utils/fines-section-permission
   selector: 'app-fines-mac-review-account',
   imports: [
     CommonModule,
+    GovukBackLinkComponent,
     GovukButtonComponent,
     FinesMacReviewAccountAccountDetailsComponent,
     FinesMacReviewAccountCourtDetailsComponent,
@@ -118,6 +112,9 @@ export class FinesMacReviewAccountComponent extends AbstractFormParentBaseCompon
   public accountTypesKeys = FINES_ACCOUNT_TYPES;
   public defendantTypesKeys = FINES_MAC_DEFENDANT_TYPES_KEYS;
   public showTimeline = false;
+  public readonly headerBackLinkEnabled = computed(
+    () => getFeatureFlagReleaseState(this.globalStore.featureFlags())[RELEASE_1A_1_3_FEATURE_FLAG] === true,
+  );
   public readonly release1a1_1Enabled = computed(
     () => getFeatureFlagReleaseState(this.globalStore.featureFlags())[RELEASE_1A_1_1_FEATURE_FLAG] === true,
   );
@@ -485,7 +482,9 @@ export class FinesMacReviewAccountComponent extends AbstractFormParentBaseCompon
 
     this.reviewAccountFetchedMappedPayload();
     this.headerBackLinks.register(
-      signal<HeaderBackLink>({ kind: 'action', onClick: () => this.navigateBack() }),
+      computed<HeaderBackLink | null>(() =>
+        this.headerBackLinkEnabled() ? { kind: 'action', onClick: () => this.navigateBack() } : null,
+      ),
       this.destroyRef,
     );
   }
