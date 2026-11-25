@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnDestroy, OnInit } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+  OnDestroy,
+  OnInit,
+} from '@angular/core';
 import { FINES_MAC_ROUTING_PATHS } from '../routing/constants/fines-mac-routing-paths.constant';
 import { FinesMacReviewAccountAccountDetailsComponent } from './fines-mac-review-account-account-details/fines-mac-review-account-account-details.component';
 import { FinesMacReviewAccountCourtDetailsComponent } from './fines-mac-review-account-court-details/fines-mac-review-account-court-details.component';
@@ -29,7 +38,7 @@ import { IFinesMacReplaceAccountRequestPayload } from '../services/fines-mac-pay
 import { FINES_DRAFT_ROUTING_PATHS } from '../../fines-draft/routing/constants/fines-draft-routing-paths.constant';
 import { FINES_DRAFT_CREATE_AND_MANAGE_ROUTING_PATHS } from '../../fines-draft/fines-draft-create-and-manage/routing/constants/fines-draft-create-and-manage-routing-paths.constant';
 import { GovukButtonComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-button';
-import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
+import { HeaderBackLinkService, HeaderBackLink } from '@hmcts/opal-frontend-common/services/header-back-link-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
 import { DateService } from '@hmcts/opal-frontend-common/services/date-service';
@@ -54,7 +63,6 @@ import { getFeatureFlagReleaseState } from '../../utils/fines-section-permission
   selector: 'app-fines-mac-review-account',
   imports: [
     CommonModule,
-    GovukBackLinkComponent,
     GovukButtonComponent,
     FinesMacReviewAccountAccountDetailsComponent,
     FinesMacReviewAccountCourtDetailsComponent,
@@ -75,6 +83,8 @@ import { getFeatureFlagReleaseState } from '../../utils/fines-section-permission
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FinesMacReviewAccountComponent extends AbstractFormParentBaseComponent implements OnInit, OnDestroy {
+  private readonly headerBackLinks = inject(HeaderBackLinkService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly ngUnsubscribe = new Subject<void>();
   private readonly globalStore = inject(GlobalStore);
   private readonly opalFinesService = inject(OpalFines);
@@ -474,5 +484,9 @@ export class FinesMacReviewAccountComponent extends AbstractFormParentBaseCompon
     this.prosecutors = this['activatedRoute'].snapshot.data['prosecutors'];
 
     this.reviewAccountFetchedMappedPayload();
+    this.headerBackLinks.register(
+      signal<HeaderBackLink>({ kind: 'action', onClick: () => this.navigateBack() }),
+      this.destroyRef,
+    );
   }
 }

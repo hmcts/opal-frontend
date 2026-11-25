@@ -1,3 +1,4 @@
+import { HeaderBackLinkService } from '@hmcts/opal-frontend-common/services/header-back-link-service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FinesMacReviewAccountComponent } from './fines-mac-review-account.component';
 import { provideRouter, ActivatedRoute } from '@angular/router';
@@ -153,6 +154,22 @@ function createTestModule(snapshotData?: any) {
 }
 
 describe('FinesMacReviewAccountComponent', () => {
+  it('registers header Back with the existing navigation callback and clears it on destroy', () => {
+    const { fixture, component } = createTestModule();
+    const backLinks = TestBed.inject(HeaderBackLinkService);
+    const navigateBack = vi.spyOn(component, 'navigateBack').mockImplementation(() => undefined);
+    const link = backLinks.current();
+    expect(link?.kind).toBe('action');
+    expect(fixture.nativeElement.querySelector('.govuk-back-link')).toBeNull();
+    if (link?.kind !== 'action') {
+      throw new Error('Expected review account header Back action');
+    }
+    link.onClick(new MouseEvent('click'));
+    expect(navigateBack).toHaveBeenCalledOnce();
+    fixture.destroy();
+    expect(backLinks.current()).toBeNull();
+  });
+
   describe('when snapshot has localJusticeAreas, courts, results, and major creditors only', () => {
     let component: FinesMacReviewAccountComponent;
     let fixture: ComponentFixture<FinesMacReviewAccountComponent>;

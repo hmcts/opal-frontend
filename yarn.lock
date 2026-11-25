@@ -3807,9 +3807,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@hmcts/opal-frontend-common@npm:^0.0.123":
+"@hmcts/opal-frontend-common@file:../opal-frontend-common-ui-lib/hmcts-opal-frontend-common-0.0.123.tgz::locator=opal-frontend%40workspace%3A.":
   version: 0.0.123
-  resolution: "@hmcts/opal-frontend-common@npm:0.0.123"
+  resolution: "@hmcts/opal-frontend-common@file:../opal-frontend-common-ui-lib/hmcts-opal-frontend-common-0.0.123.tgz#../opal-frontend-common-ui-lib/hmcts-opal-frontend-common-0.0.123.tgz::hash=26f1a2&locator=opal-frontend%40workspace%3A."
   dependencies:
     "@microsoft/applicationinsights-web": "npm:^3.3.6"
     "@ministryofjustice/frontend": "npm:^12.0.0"
@@ -3831,7 +3831,7 @@ __metadata:
   peerDependenciesMeta:
     "@ngrx/signals":
       optional: true
-  checksum: 10/9c66c4e326eaea87ad2eae9b62a256292b77150cc8ac3c7b9ce9bb92ea40d01ce495fd02a0129c378251aa01ffeb70090da806d8acefcd63f736d9dcc066b3d9
+  checksum: 10/8403bad981e91a954708242fe611edef02b021d540442f1c28aeb72db68c02762703d51ecf098584dc58b1e016ea0070e5aeb36a547f81f2c86bdf056f2a0210
   languageName: node
   linkType: hard
 
@@ -15573,7 +15573,7 @@ __metadata:
     "@hmcts/info-provider": "npm:^1.1.0"
     "@hmcts/nodejs-healthcheck": "npm:^1.8.5"
     "@hmcts/nodejs-logging": "npm:^4.0.4"
-    "@hmcts/opal-frontend-common": "npm:^0.0.123"
+    "@hmcts/opal-frontend-common": "file:../opal-frontend-common-ui-lib/hmcts-opal-frontend-common-0.0.123.tgz"
     "@hmcts/opal-frontend-common-cypress": "npm:0.0.5"
     "@hmcts/opal-frontend-common-node": "npm:^0.0.47"
     "@hmcts/properties-volume": "npm:^1.1.0"

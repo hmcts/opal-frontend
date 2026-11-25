@@ -1,3 +1,4 @@
+import { HeaderBackLinkService, HeaderBackLink } from '@hmcts/opal-frontend-common/services/header-back-link-service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AppComponent } from './app.component';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -12,7 +13,7 @@ import {
 } from '@hmcts/opal-frontend-common/components/moj/moj-header';
 import { MojPrimaryNavigationComponent } from '@hmcts/opal-frontend-common/components/moj/moj-primary-navigation';
 import { Observable, Subject, of } from 'rxjs';
-import { Component, PLATFORM_ID } from '@angular/core';
+import { Component, DestroyRef, PLATFORM_ID, signal } from '@angular/core';
 import { DateService } from '@hmcts/opal-frontend-common/services/date-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { GlobalStoreType } from '@hmcts/opal-frontend-common/stores/global/types';
@@ -175,6 +176,25 @@ describe('AppComponent - browser', () => {
     globalStore.setTokenExpiry(mockTokenExpiry);
     globalStore.setUserState(OPAL_USER_STATE_MOCK);
     globalStore.setFeatureFlags(DEFAULT_RELEASE_FEATURE_FLAGS);
+  });
+
+  it('renders registered Back inside the banner before main and removes it on disposal', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const registration = TestBed.inject(HeaderBackLinkService).register(
+      signal<HeaderBackLink>({ kind: 'action', onClick: () => undefined }),
+      fixture.componentRef.injector.get(DestroyRef),
+    );
+    fixture.detectChanges();
+    const banner = fixture.nativeElement.querySelector('header[role="banner"]') as HTMLElement;
+    const back = banner.querySelector('.govuk-back-link') as HTMLAnchorElement;
+    const main = fixture.nativeElement.querySelector('#main-content') as HTMLElement;
+    expect(back).not.toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.govuk-back-link')).toHaveLength(1);
+    expect(main.querySelector('.govuk-back-link')).toBeNull();
+    expect(back.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    registration.dispose();
+    fixture.detectChanges();
+    expect(banner.querySelector('.govuk-back-link')).toBeNull();
   });
 
   it('should create the app', () => {
