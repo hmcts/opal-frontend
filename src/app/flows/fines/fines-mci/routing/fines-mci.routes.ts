@@ -250,23 +250,23 @@ export const routing: Routes = [
             },
             resolve: { title: TitleResolver },
           },
-          ...[
-            [FINES_MCI_ROUTING_PATHS.children.checkSuspensePayment, 'Check suspense payment'],
-          ].map(([path, heading]) => ({
-            path,
-            loadComponent: () =>
-              import('../fines-mci-placeholder/fines-mci-placeholder.component').then(
-                (c) => c.FinesMciPlaceholderComponent,
-              ),
-            canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
-            data: {
-              heading,
-              permission: 'PROCESS_AND_ALLOCATE_PAYMENTS',
-              routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
-              title: heading,
-            },
-            resolve: { title: TitleResolver },
-          })),
+          ...[[FINES_MCI_ROUTING_PATHS.children.checkSuspensePayment, 'Check suspense payment']].map(
+            ([path, heading]) => ({
+              path,
+              loadComponent: () =>
+                import('../fines-mci-placeholder/fines-mci-placeholder.component').then(
+                  (c) => c.FinesMciPlaceholderComponent,
+                ),
+              canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+              data: {
+                heading,
+                permission: 'PROCESS_AND_ALLOCATE_PAYMENTS',
+                routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
+                title: heading,
+              },
+              resolve: { title: TitleResolver },
+            }),
+          ),
           {
             path: FINES_MCI_ROUTING_PATHS.children.courtFeeDetails,
             loadComponent: () =>

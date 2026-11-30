@@ -32,7 +32,7 @@ describe('FinesMciPaymentCategoryCriminalCheckPaymentComponent', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
   afterEach(() => vi.restoreAllMocks());
 
-  function render(payment: IFinesMciCriminalPayment = PAYMENT, balance = 100, company = false) {
+  function render(payment: IFinesMciCriminalPayment = PAYMENT, balance = -100, company = false) {
     const store = TestBed.inject(FinesMciStore);
     store.setBusinessUnit(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
     store.setSelectedCriminalAccount(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0]);
@@ -89,7 +89,7 @@ describe('FinesMciPaymentCategoryCriminalCheckPaymentComponent', () => {
   });
 
   it('displays an organisation without uppercasing its name and shows a third party payer', () => {
-    const { rows } = render({ ...PAYMENT, payerType: 'thirdParty', thirdPartyName: 'Test Payer' }, 100, true);
+    const { rows } = render({ ...PAYMENT, payerType: 'thirdParty', thirdPartyName: 'Test Payer' }, -100, true);
     expect(rows()['Defendant']).toBe('Test Company (TEST001)');
     expect(rows()['Payment received from']).toBe('Third party');
     expect(rows()['Name']).toBe('Test Payer');
@@ -156,19 +156,28 @@ describe('FinesMciPaymentCategoryCriminalCheckPaymentComponent', () => {
   });
 
   it.each(['74.99', '75.00'])('omits the overpayment banner for amount %s at or below the balance', (amount) => {
-    const { element } = render({ ...PAYMENT, amount }, 75);
+    const { element } = render({ ...PAYMENT, amount }, -75);
     expect(element.querySelector('.moj-alert')).toBeNull();
   });
 
   it.each([
-    ['75.01', 75, '£0.01'],
-    ['80.00', 75, '£5.00'],
-    ['999999999999999999.99', 75, '£999,999,999,999,999,924.99'],
+    ['75.01', -75, '£0.01'],
+    ['80.00', -75, '£5.00'],
+    ['110.00', -100, '£10.00'],
+    ['100.02', -100.01, '£0.01'],
+    ['50.00', 0, '£50.00'],
+    ['50.00', 10, '£60.00'],
+    ['999999999999999999.99', -75, '£999,999,999,999,999,924.99'],
   ])('displays the exact overpayment for %s', (amount, balance, expected) => {
     const { element } = render({ ...PAYMENT, amount }, balance);
     expect(element.querySelector('.moj-alert--information')?.textContent).toContain(
       `This amount contains a ${expected} overpayment.`,
     );
+  });
+
+  it.each(['100.00', '100.01'])('omits the banner for payment %s against signed balance -100.01', (amount) => {
+    const { element } = render({ ...PAYMENT, amount }, -100.01);
+    expect(element.querySelector('.moj-alert')).toBeNull();
   });
 
   it('formats a negative amount and omits an overpayment', () => {
@@ -362,7 +371,7 @@ describe('FinesMciPaymentCategoryCriminalCheckPaymentComponent', () => {
     });
     store.setSelectedCriminalAccountHeader({
       ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK,
-      payment_state_summary: { ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK.payment_state_summary, account_balance: 75 },
+      payment_state_summary: { ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK.payment_state_summary, account_balance: -75 },
     });
     fixture.detectChanges();
     expect(element.querySelector('.moj-alert')?.textContent).toContain('£5.00 overpayment');

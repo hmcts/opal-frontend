@@ -146,6 +146,32 @@ describe('Criminal payment details navigation', () => {
     },
   );
 
+  it.each([
+    ['50.00', null],
+    ['100.00', null],
+    ['110.00', 'This amount contains a £10.00 overpayment.'],
+  ])(
+    'keeps the overpayment warning consistent between Payment Details and Check Payment for %s',
+    async (amount, message) => {
+      const { harness, store } = await openPaymentDetails({ ...PAYMENT, amount });
+      store.setSelectedCriminalAccountAtAGlance({
+        ...store.selectedCriminalAccountAtAGlance()!,
+        account_balance: -100,
+      });
+      harness.detectChanges();
+      const detailsBanner = harness.routeNativeElement!.querySelector('.moj-alert--information');
+      if (message) expect(detailsBanner?.textContent).toContain(message);
+      else expect(detailsBanner).toBeNull();
+      harness.routeNativeElement!.querySelector<HTMLButtonElement>('#submitForm')!.click();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      expect(TestBed.inject(Router).url).toBe(`${TILL_ROOT}/check-payment`);
+      const checkBanner = harness.routeNativeElement!.querySelector('.moj-alert--information');
+      if (message) expect(checkBanner?.textContent).toContain(message);
+      else expect(checkBanner).toBeNull();
+    },
+  );
+
   for (const action of ['Back', 'Cancel'] as const) {
     for (const entered of ['saved draft', 'amount only', 'radio only'] as const) {
       it.each([true, false])(`${action} with ${entered} and leave confirmation %s`, async (accepted) => {

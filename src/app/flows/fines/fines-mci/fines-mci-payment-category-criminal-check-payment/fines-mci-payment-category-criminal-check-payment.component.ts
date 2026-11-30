@@ -59,7 +59,8 @@ export class FinesMciPaymentCategoryCriminalCheckPaymentComponent implements OnD
       this.store.selectedCriminalAccountAtAGlance()?.account_balance ??
       this.store.selectedCriminalAccountHeader()?.payment_state_summary.account_balance;
     if (paid === null || typeof balance !== 'number' || !Number.isFinite(balance)) return null;
-    const difference = paid - BigInt(Math.round(balance * 100));
+    // Outstanding balances are negative; a positive resulting balance is an overpayment.
+    const difference = paid + BigInt(Math.round(balance * 100));
     return difference > 0n ? formatPounds(difference, 2) : null;
   });
 
