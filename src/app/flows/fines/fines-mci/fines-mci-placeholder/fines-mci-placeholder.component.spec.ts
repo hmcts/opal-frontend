@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 import { FinesMciPlaceholderComponent } from './fines-mci-placeholder.component';
