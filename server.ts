@@ -132,6 +132,8 @@ function app(): Express {
         documentFilePath: indexHtml,
         url: `${protocol}://${headers.host}${originalUrl}`,
         publicPath: distFolder,
+        // Critical CSS inlining generates an onload handler blocked by script-src-attr 'none'.
+        inlineCriticalCss: false,
         providers: [
           { provide: APP_BASE_HREF, useValue: baseUrl },
           {
