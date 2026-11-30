@@ -16,8 +16,8 @@ Feature: Manual Cash Input - Payment Category
     And I add a payment to the till
     Then I see the following text on the page "Payment category"
 
-  @JIRA-STORY:PO-3486
-  Scenario: AC4 - Criminal continues to Search for an Account
+  @JIRA-STORY:PO-3486 @JIRA-STORY:PO-3489 @AC1
+  Scenario: AC4, AC1, AC1a, AC1b, AC1c - Criminal continues to Search for an Account
     When I select the Fines primary navigation item "Finance"
     And I am taken to the "Finance" Fines landing page
     And I open Manual Cash Input
@@ -27,11 +27,11 @@ Feature: Manual Cash Input - Payment Category
     And I add a payment to the till
     And I continue with payment category "criminal"
     Then I see Search for an Account
+    And the selected business unit is displayed on Search for an Account
+    And the Search for an Account screen displays the quick and advanced search fields
 
-  # Current AC4a behaviour: Continue leaves the user here.
-  # Update this expectation when PO-3669 and PO-3679 deliver the Court Fee journey.
-  @JIRA-STORY:PO-3486
-  Scenario: AC4a - Court Fee Continue leaves the user on Payment Category
+  @JIRA-STORY:PO-3486 @JIRA-STORY:PO-3679 @JIRA-STORY:PO-3669
+  Scenario: AC1, AC4a - Court Fee continues to Court Fee Details
     When I select the Fines primary navigation item "Finance"
     And I am taken to the "Finance" Fines landing page
     And I open Manual Cash Input
@@ -40,12 +40,12 @@ Feature: Manual Cash Input - Payment Category
     And I continue
     And I add a payment to the till
     And I continue with payment category "courtFee"
-    Then I remain on Payment Category
+    Then I see Court Fee Details
 
-  # Current AC4b behaviour: Continue leaves the user here.
-  # Update this expectation when PO-3673 and PO-3679 deliver the Suspense journey.
+  # Update this test to assert the completed screen when PO-3673 is in QA.
   @JIRA-STORY:PO-3486
-  Scenario: AC4b - Suspense Continue leaves the user on Payment Category
+  @JIRA-STORY:PO-3679
+  Scenario: AC2, AC4b - Suspense continues to Suspense Details
     When I select the Fines primary navigation item "Finance"
     And I am taken to the "Finance" Fines landing page
     And I open Manual Cash Input
@@ -54,7 +54,7 @@ Feature: Manual Cash Input - Payment Category
     And I continue
     And I add a payment to the till
     And I continue with payment category "suspense"
-    Then I remain on Payment Category
+    Then I see Suspense Details
 
   @JIRA-STORY:PO-3486
   Scenario: AC5, EMAC1, EMAC1a - missing category shows a summary and focuses the field from its error link
