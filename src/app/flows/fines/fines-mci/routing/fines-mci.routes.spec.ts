@@ -514,7 +514,7 @@ describe('finesMci routes', () => {
       router.setUpLocationChangeListener();
       if (editSuspense) {
         const suspenseComponent = harness.routeDebugElement!.componentInstance;
-        const amount = harness.routeNativeElement!.querySelector<HTMLInputElement>('input[formControlName="amount"]')!;
+        const amount = harness.routeNativeElement!.querySelector<HTMLInputElement>('#amount')!;
         amount.value = '25.00';
         amount.dispatchEvent(new Event('input', { bubbles: true }));
         harness.detectChanges();
