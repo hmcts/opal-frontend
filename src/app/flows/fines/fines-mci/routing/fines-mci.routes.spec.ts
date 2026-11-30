@@ -61,6 +61,7 @@ const routesForRecognition = (routes: Routes): Routes =>
     component: route.loadComponent ? RouteDestinationComponent : undefined,
     children: route.children ? routesForRecognition(route.children) : undefined,
   }));
+import { FinesMciCreateTillPayerDetailsComponent } from '../fines-mci-create-till/fines-mci-create-till-payer-details/fines-mci-create-till-payer-details.component';
 
 describe('finesMci routes', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -77,6 +78,14 @@ describe('finesMci routes', () => {
     ?.find((route) => route.path === FINES_MCI_ROUTING_PATHS.children.payment)
     ?.children?.find((route) => route.path === FINES_MCI_ROUTING_PATHS.children.category)
     ?.children?.find((route) => route.path === FINES_MCI_ROUTING_PATHS.children.criminal);
+
+  it.each([
+    FINES_MCI_ROUTING_PATHS.children.searchAccount,
+    FINES_MCI_ROUTING_PATHS.children.payerDetails,
+    FINES_MCI_ROUTING_PATHS.children.checkPayment,
+  ])('registers the till child route %s only once', (path) => {
+    expect(createTillRoute?.children?.filter((route) => route.path === path)).toHaveLength(1);
+  });
 
   it('should redirect the manual cash input root to create allocate', () => {
     expect(routing[0]).toEqual({
@@ -136,6 +145,36 @@ describe('finesMci routes', () => {
     expect(createTillRoute?.data).toEqual(PRIMARY_NAV_HIDDEN_ROUTE_DATA);
   });
 
+  it('should guard navigation away from payment category when a radio option has been selected', () => {
+    const paymentCategoryRoute = createTillRoute?.children?.find(
+      (route) => route.path === FINES_MCI_ROUTING_PATHS.children.paymentCategory,
+    );
+
+    expect(paymentCategoryRoute?.canDeactivate).toEqual([canDeactivateGuard]);
+  });
+
+  it('should guard navigation away from suspense details when form data has been entered', () => {
+    const suspenseDetailsRoute = createTillRoute?.children?.find(
+      (route) => route.path === FINES_MCI_ROUTING_PATHS.children.suspenseDetails,
+    );
+
+    expect(suspenseDetailsRoute?.canDeactivate).toEqual([canDeactivateGuard]);
+  });
+
+  it('should guard navigation away from payer details when form data has been entered', () => {
+    const payerDetailsRoute = createTillRoute?.children?.find(
+      (route) => route.path === FINES_MCI_ROUTING_PATHS.children.payerDetails,
+    );
+    expect(payerDetailsRoute?.canDeactivate).toEqual([canDeactivateGuard]);
+  });
+
+  it('loads the payer details screen after suspense details', async () => {
+    const payerDetailsRoute = createTillRoute?.children?.find(
+      (route) => route.path === FINES_MCI_ROUTING_PATHS.children.payerDetails,
+    );
+    expect(await payerDetailsRoute?.loadComponent?.()).toBe(FinesMciCreateTillPayerDetailsComponent);
+  });
+
   it.each([
     ['search', FINES_MCI_ROUTING_TITLES.children.paymentCategoryCriminalSearch],
     ['matches', FINES_MCI_ROUTING_TITLES.children.paymentCategoryCriminalMatches],
@@ -168,14 +207,6 @@ describe('finesMci routes', () => {
       page.startsWith('payment-details') ? 'payment-details/:accountId' : page,
     ]);
     expect(snapshot.data).toEqual(expect.objectContaining({ ...PRIMARY_NAV_HIDDEN_ROUTE_DATA, title }));
-  });
-
-  it('should guard navigation away from payment category when a radio option has been selected', () => {
-    const paymentCategoryRoute = createTillRoute?.children?.find(
-      (route) => route.path === FINES_MCI_ROUTING_PATHS.children.paymentCategory,
-    );
-
-    expect(paymentCategoryRoute?.canDeactivate).toEqual([canDeactivateGuard]);
   });
 
   it('loads the Court Fee Details screen from the category journey', async () => {
@@ -230,18 +261,11 @@ describe('finesMci routes', () => {
     expect(route?.data?.['heading']).toBe(FINES_MCI_ROUTING_TITLES.children.createTillOverUnderpaymentConfirmation);
   });
 
-  it('should guard navigation away from suspense details when form data has been entered', () => {
-    const suspenseDetailsRoute = createTillRoute?.children?.find(
-      (route) => route.path === FINES_MCI_ROUTING_PATHS.children.suspenseDetails,
-    );
-
-    expect(suspenseDetailsRoute?.canDeactivate).toEqual([canDeactivateGuard]);
-  });
-
   it.each([
     [FINES_MCI_ROUTING_PATHS.children.details, FINES_MCI_ROUTING_TITLES.children.createTillDetails],
     [FINES_MCI_ROUTING_PATHS.children.paymentCategory, FINES_MCI_ROUTING_TITLES.children.createTillPaymentCategory],
     [FINES_MCI_ROUTING_PATHS.children.suspenseDetails, FINES_MCI_ROUTING_TITLES.children.createTillSuspenseDetails],
+    [FINES_MCI_ROUTING_PATHS.children.payerDetails, FINES_MCI_ROUTING_TITLES.children.createTillPayerDetails],
     [FINES_MCI_ROUTING_PATHS.children.courtFeeDetails, FINES_MCI_ROUTING_TITLES.children.createTillCourtFeeDetails],
     [
       FINES_MCI_ROUTING_PATHS.children.courtFeePaymentDetails,
@@ -505,7 +529,7 @@ describe('finesMci routes', () => {
       router.setUpLocationChangeListener();
       if (editSuspense) {
         const suspenseComponent = harness.routeDebugElement!.componentInstance;
-        const amount = harness.routeNativeElement!.querySelector<HTMLInputElement>('input[formControlName="amount"]')!;
+        const amount = harness.routeNativeElement!.querySelector<HTMLInputElement>('#amount')!;
         amount.value = '25.00';
         amount.dispatchEvent(new Event('input', { bubbles: true }));
         harness.detectChanges();

@@ -101,6 +101,24 @@ export const routing: Routes = [
             },
           },
           {
+            path: FINES_MCI_ROUTING_PATHS.children.searchAccount,
+            loadComponent: () =>
+              import('../fines-mci-placeholder/fines-mci-placeholder.component').then(
+                (c) => c.FinesMciPlaceholderComponent,
+              ),
+            canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+            canDeactivate: [canDeactivateGuard],
+            data: {
+              heading: FINES_MCI_ROUTING_TITLES.children.createTillSearchAccount,
+              permission: 'PROCESS_AND_ALLOCATE_PAYMENTS',
+              routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
+              title: FINES_MCI_ROUTING_TITLES.children.createTillSearchAccount,
+            },
+            resolve: {
+              title: TitleResolver,
+            },
+          },
+          {
             path: FINES_MCI_ROUTING_PATHS.children.payment,
             children: [
               {
@@ -181,21 +199,19 @@ export const routing: Routes = [
             ],
           },
           {
-            path: FINES_MCI_ROUTING_PATHS.children.searchAccount,
+            path: FINES_MCI_ROUTING_PATHS.children.payerDetails,
             loadComponent: () =>
-              import('../fines-mci-placeholder/fines-mci-placeholder.component').then(
-                (c) => c.FinesMciPlaceholderComponent,
+              import('../fines-mci-create-till/fines-mci-create-till-payer-details/fines-mci-create-till-payer-details.component').then(
+                (c) => c.FinesMciCreateTillPayerDetailsComponent,
               ),
             canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+            canDeactivate: [canDeactivateGuard],
             data: {
-              heading: FINES_MCI_ROUTING_TITLES.children.createTillSearchAccount,
               permission: 'PROCESS_AND_ALLOCATE_PAYMENTS',
               routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
-              title: FINES_MCI_ROUTING_TITLES.children.createTillSearchAccount,
+              title: FINES_MCI_ROUTING_TITLES.children.createTillPayerDetails,
             },
-            resolve: {
-              title: TitleResolver,
-            },
+            resolve: { title: TitleResolver },
           },
           {
             path: FINES_MCI_ROUTING_PATHS.children.suspenseDetails,
@@ -218,7 +234,6 @@ export const routing: Routes = [
           ...[
             [FINES_MCI_ROUTING_PATHS.children.checkPayment, FINES_MCI_ROUTING_TITLES.children.createTillCheckPayment],
             [FINES_MCI_ROUTING_PATHS.children.checkSuspensePayment, 'Check suspense payment'],
-            [FINES_MCI_ROUTING_PATHS.children.payerDetails, 'Payer details'],
           ].map(([path, heading]) => ({
             path,
             loadComponent: () =>
