@@ -103,14 +103,20 @@ export class FinesMciCreateTillCheckSuspensePaymentComponent implements OnInit {
   /** Reads the reference for the selected payment method, or shows a dash. */
   protected get reference(): string {
     const payment = this.payment;
-    const reference =
-      payment?.methodOfPayment === 'postalOrder'
-        ? payment.paymentReferencePostalOrder
-        : payment?.methodOfPayment === 'cheque'
-          ? payment.paymentReferenceCheque
-          : payment?.methodOfPayment === 'creditTransfer'
-            ? payment.paymentReferenceCreditTransfer
-            : '';
+    if (!payment) return '—';
+
+    let reference = '';
+    switch (payment.methodOfPayment) {
+      case 'postalOrder':
+        reference = payment.paymentReferencePostalOrder;
+        break;
+      case 'cheque':
+        reference = payment.paymentReferenceCheque;
+        break;
+      case 'creditTransfer':
+        reference = payment.paymentReferenceCreditTransfer;
+        break;
+    }
     return reference || '—';
   }
 

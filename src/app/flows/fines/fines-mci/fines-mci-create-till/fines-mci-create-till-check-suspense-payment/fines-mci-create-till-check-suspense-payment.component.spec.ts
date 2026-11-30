@@ -239,6 +239,15 @@ describe('FinesMciCreateTillCheckSuspensePaymentComponent', () => {
     expect(values.filter((value) => value === '—').length).toBeGreaterThanOrEqual(5);
   });
 
+  it('shows a dash when the selected payment reference is empty', () => {
+    store.setSuspensePayment({ ...payment, paymentReferenceCreditTransfer: '' });
+    fixture.detectChanges();
+    const row = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.govuk-summary-list__row')).find(
+      (element) => element.querySelector('dt')?.textContent === 'Payment reference',
+    );
+    expect(row?.querySelector('.govuk-summary-list__value')?.textContent).toBe('—');
+  });
+
   it('shows a company payer with a missing name and address as dashes', () => {
     store.setSuspensePayment({ ...payment, reason: 'advance' });
     store.setSuspensePayerDetails({

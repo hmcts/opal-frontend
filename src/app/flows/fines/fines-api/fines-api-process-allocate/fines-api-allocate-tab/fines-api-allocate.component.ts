@@ -29,7 +29,8 @@ import { FinesApiAllocateTillsTableWrapperComponent } from './fines-api-allocate
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FinesApiAllocateComponent {
-  @ViewChild(FinesApiAllocateTillsTableWrapperComponent) private table?: FinesApiAllocateTillsTableWrapperComponent;
+  @ViewChild(FinesApiAllocateTillsTableWrapperComponent)
+  private readonly table?: FinesApiAllocateTillsTableWrapperComponent;
   protected readonly data = signal<IFinesApiAllocateData>({
     processingTotal: 0,
     processingByBusinessUnit: [],
