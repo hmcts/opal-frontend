@@ -64,7 +64,7 @@ describe('FinesSuspenseItemSearchFormComponent', () => {
     expect(fixture.nativeElement.querySelector('opal-lib-govuk-summary-list')).toBeNull();
   });
 
-  it('emits the selected BU and the reference after removing leading zeroes', () => {
+  it('normalises the visible reference before emitting it with the selected BU', () => {
     const submitted = vi.fn();
     component['formSubmit'].subscribe(submitted);
     fixture.detectChanges();
@@ -86,6 +86,7 @@ describe('FinesSuspenseItemSearchFormComponent', () => {
       },
       nestedFlow: false,
     });
+    expect(reference.value).toBe('1234');
   });
 
   it('ignores a pending submission before normalising input or clearing its leave warning', () => {
@@ -231,6 +232,7 @@ describe('FinesSuspenseItemSearchFormComponent', () => {
 
     expect(submitted).not.toHaveBeenCalled();
     expect(component.form.get('fsis_suspense_reference_number')?.value).toBe('');
+    expect(fixture.nativeElement.querySelector('#fsis_suspense_reference_number').value).toBe('');
     expect(component.form.get('fsis_suspense_reference_number')?.hasError('required')).toBe(true);
     expect(fixture.nativeElement.querySelector('.govuk-error-summary').textContent).toContain(
       'Enter suspense reference number',
