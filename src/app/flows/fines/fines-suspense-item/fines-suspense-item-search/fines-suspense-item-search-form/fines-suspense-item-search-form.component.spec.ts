@@ -64,7 +64,7 @@ describe('FinesSuspenseItemSearchFormComponent', () => {
     expect(fixture.nativeElement.querySelector('opal-lib-govuk-summary-list')).toBeNull();
   });
 
-  it('emits the selected BU and the entered reference without removing leading zeroes', () => {
+  it('normalises the visible reference before emitting it with the selected BU', () => {
     const submitted = vi.fn();
     component['formSubmit'].subscribe(submitted);
     fixture.detectChanges();
@@ -82,10 +82,41 @@ describe('FinesSuspenseItemSearchFormComponent', () => {
     expect(submitted).toHaveBeenCalledExactlyOnceWith({
       formData: {
         fsis_business_unit_id: FINES_SUSPENSE_ITEM_SEARCH_BUSINESS_UNITS_MOCK[1].value,
-        fsis_suspense_reference_number: '001234',
+        fsis_suspense_reference_number: '1234',
       },
       nestedFlow: false,
     });
+    expect(reference.value).toBe('1234');
+  });
+
+  it('ignores a pending submission before normalising input or clearing its leave warning', () => {
+    const businessUnit = FINES_SUSPENSE_ITEM_SEARCH_BUSINESS_UNITS_MOCK[0];
+    fixture.componentRef.setInput('initialBusinessUnitId', businessUnit.value);
+    fixture.componentRef.setInput('pending', true);
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const reference = page.querySelector<HTMLInputElement>('#fsis_suspense_reference_number')!;
+    reference.value = '0005678';
+    reference.dispatchEvent(new Event('input', { bubbles: true }));
+    const submitted = vi.fn();
+    const unsaved = vi.fn();
+    component['formSubmit'].subscribe(submitted);
+    component['unsavedChanges'].subscribe(unsaved);
+
+    page.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+    expect(submitted).not.toHaveBeenCalled();
+    expect(unsaved).not.toHaveBeenCalled();
+    expect(reference.value).toBe('0005678');
+    expect(reference.matches(':disabled')).toBe(false);
+    fixture.componentRef.setInput('pending', false);
+    fixture.detectChanges();
+    page.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(submitted).toHaveBeenCalledExactlyOnceWith({
+      formData: { fsis_business_unit_id: businessUnit.value, fsis_suspense_reference_number: '5678' },
+      nestedFlow: false,
+    });
+    expect(unsaved).toHaveBeenLastCalledWith(false);
   });
 
   it('submits the supplied single BU without requiring an autocomplete selection', () => {
@@ -147,6 +178,25 @@ describe('FinesSuspenseItemSearchFormComponent', () => {
     expect(component.form.get('fsis_suspense_reference_number')?.hasError('required')).toBe(true);
   });
 
+  it.each(['0', '0000', '0'.repeat(100)])('treats all-zero reference %s as blank on submission', (reference) => {
+    fixture.detectChanges();
+    component.form.setValue({ fsis_business_unit_id: 11, fsis_suspense_reference_number: reference });
+    const submitted = vi.fn();
+    component['formSubmit'].subscribe(submitted);
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+
+    expect(submitted).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('#fsis_suspense_reference_number').value).toBe('');
+    expect(component.form.get('fsis_suspense_reference_number')?.hasError('required')).toBe(true);
+    expect(fixture.nativeElement.querySelector('.govuk-error-message').textContent).toContain(
+      'Enter suspense reference number',
+    );
+    expect(fixture.nativeElement.querySelector('.govuk-error-summary').textContent).toContain(
+      'Enter suspense reference number',
+    );
+  });
+
   it.each(['abc', '12a3', '12.3', '-1', '+1', '1e3', '12 34', ' 123', '123 ', ' ', 'a'.repeat(19)])(
     'rejects non-digit reference %s with the specified inline and summary message',
     (reference) => {
@@ -169,12 +219,19 @@ describe('FinesSuspenseItemSearchFormComponent', () => {
     },
   );
 
-  it.each(['0', '7', '0000', '001234', '9'.repeat(18), '0'.repeat(100) + '1234'])(
+  it.each(['7', '001234', '9'.repeat(18), '0'.repeat(100) + '9'.repeat(18)])(
     'accepts a reference with at most 18 digits after leading zeroes: %s',
     (reference) => {
       fixture.detectChanges();
       component.form.setValue({ fsis_business_unit_id: 11, fsis_suspense_reference_number: reference });
+      const submitted = vi.fn();
+      component['formSubmit'].subscribe(submitted);
+      component.handleFormSubmit(new SubmitEvent('submit'));
       expect(component.form.valid).toBe(true);
+      expect(submitted).toHaveBeenCalledExactlyOnceWith({
+        formData: { fsis_business_unit_id: 11, fsis_suspense_reference_number: reference.replace(/^0+/, '') },
+        nestedFlow: false,
+      });
     },
   );
 

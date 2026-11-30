@@ -21,7 +21,7 @@ describe('FinesSuspenseItemComponent', () => {
     fixture.detectChanges();
   });
 
-  it('requests an unload warning only while the active form has unsaved changes', () => {
+  it('requests an unload warning while the active form has unsaved changes', () => {
     const cleanEvent = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(cleanEvent);
     expect(cleanEvent.defaultPrevented).toBe(false);
@@ -32,6 +32,18 @@ describe('FinesSuspenseItemComponent', () => {
     expect(dirtyEvent.defaultPrevented).toBe(true);
 
     store.setUnsavedChanges(false);
+    const clearedEvent = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(clearedEvent);
+    expect(clearedEvent.defaultPrevented).toBe(false);
+  });
+
+  it('requests an unload warning for a retained BU even when the form has no unsaved edits', () => {
+    store.setSelectedBusinessUnitId(22);
+    const retainedEvent = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(retainedEvent);
+    expect(retainedEvent.defaultPrevented).toBe(true);
+
+    store.setSelectedBusinessUnitId(null);
     const clearedEvent = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(clearedEvent);
     expect(clearedEvent.defaultPrevented).toBe(false);

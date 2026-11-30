@@ -1,3 +1,4 @@
+import { OPAL_FINES_SUSPENSE_ITEM_SUMMARY_EMPTY_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-suspense-item-summary-empty.mock';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-suspense-item-summary.mock';
 import { of, Subject, throwError } from 'rxjs';
@@ -133,18 +134,25 @@ describe('FinesSuspenseItemSearchComponent', () => {
     expect(getSuspenseItemSummary).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['001234', '1234'],
-    ['0', '0'],
-    ['0000', '0'],
-    ['000123456789012345678901234567890', '123456789012345678901234567890'],
-  ])('normalises %s to %s without numeric conversion', (entered, expected) => {
+  it.each(['001234', '000999999999999999999'])('passes the normalised child reference %s to the API', (entered) => {
     fixture.detectChanges();
-    component.handleFormSubmit({
-      formData: { fsis_business_unit_id: 22, fsis_suspense_reference_number: entered },
-      nestedFlow: false,
-    });
-    expect(getSuspenseItemSummary).toHaveBeenCalledExactlyOnceWith(22, expected);
+    const child: FinesSuspenseItemSearchFormComponent = fixture.debugElement.query(
+      By.directive(FinesSuspenseItemSearchFormComponent),
+    ).componentInstance;
+    child.form.setValue({ fsis_business_unit_id: 22, fsis_suspense_reference_number: entered });
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(getSuspenseItemSummary).toHaveBeenCalledExactlyOnceWith(22, entered.replace(/^0+/, ''));
+  });
+
+  it('does not request a summary for an all-zero reference', () => {
+    fixture.detectChanges();
+    const child: FinesSuspenseItemSearchFormComponent = fixture.debugElement.query(
+      By.directive(FinesSuspenseItemSearchFormComponent),
+    ).componentInstance;
+    child.form.setValue({ fsis_business_unit_id: 22, fsis_suspense_reference_number: '0000' });
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(getSuspenseItemSummary).not.toHaveBeenCalled();
+    expect(clearCache).not.toHaveBeenCalled();
   });
 
   it('requires confirmation after editing but allows navigation after a valid submission', () => {
@@ -183,7 +191,7 @@ describe('FinesSuspenseItemSearchComponent', () => {
 
   it('restores the leave warning when a lookup fails without further edits', () => {
     const response = new Subject<IOpalFinesSuspenseItemSummary>();
-    getSuspenseItemSummary.mockReturnValue(response);
+    getSuspenseItemSummary.mockReturnValueOnce(response);
     fixture.detectChanges();
     const child: FinesSuspenseItemSearchFormComponent = fixture.debugElement.query(
       By.directive(FinesSuspenseItemSearchFormComponent),
@@ -197,6 +205,13 @@ describe('FinesSuspenseItemSearchComponent', () => {
 
     expect(component['canDeactivate']()).toBe(false);
     expect(TestBed.inject(FinesSuspenseItemStore).unsavedChanges()).toBe(true);
+    expect(component.isSearching()).toBe(false);
+
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(getSuspenseItemSummary).toHaveBeenCalledTimes(2);
+    expect(component.isSearching()).toBe(false);
+    expect(component['canDeactivate']()).toBe(true);
   });
 
   it('keeps the warning while the dirty page remains and clears it on destruction', () => {
@@ -224,19 +239,87 @@ describe('FinesSuspenseItemSearchComponent', () => {
     expect(clearCache).toHaveBeenCalledTimes(2);
   });
 
-  it('allows another submission while a request is pending', () => {
+  it('ignores repeated parent submissions until the current lookup completes, then allows another', () => {
     const response = new Subject<IOpalFinesSuspenseItemSummary>();
-    getSuspenseItemSummary.mockReturnValue(response);
+    getSuspenseItemSummary.mockReturnValueOnce(response);
     fixture.detectChanges();
     const form = {
-      formData: { fsis_business_unit_id: 22, fsis_suspense_reference_number: '001234' },
+      formData: { fsis_business_unit_id: 22, fsis_suspense_reference_number: '1234' },
       nestedFlow: false,
     };
     component.handleFormSubmit(form);
     component.handleFormSubmit(form);
-    expect(getSuspenseItemSummary).toHaveBeenCalledTimes(2);
-    expect(fixture.nativeElement.querySelector('button[type="submit"]').disabled).toBe(false);
+    expect(getSuspenseItemSummary).toHaveBeenCalledExactlyOnceWith(22, '1234');
+    expect(clearCache).toHaveBeenCalledOnce();
+    expect(component.isSearching()).toBe(true);
+
+    response.next(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK);
     response.complete();
+    expect(component.isSearching()).toBe(false);
+    component.handleFormSubmit(form);
+    expect(getSuspenseItemSummary).toHaveBeenCalledTimes(2);
+    expect(clearCache).toHaveBeenCalledTimes(2);
+    expect(component.isSearching()).toBe(false);
+  });
+
+  it('keeps edits and their warning when a repeat submit is ignored, then searches the amended criteria', () => {
+    const response = new Subject<IOpalFinesSuspenseItemSummary>();
+    getSuspenseItemSummary.mockReturnValueOnce(response);
+    fixture.detectChanges();
+    const child: FinesSuspenseItemSearchFormComponent = fixture.debugElement.query(
+      By.directive(FinesSuspenseItemSearchFormComponent),
+    ).componentInstance;
+    const page: HTMLElement = fixture.nativeElement;
+    const input = page.querySelector<HTMLInputElement>('#fsis_suspense_reference_number')!;
+    const submit = () =>
+      page.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    child.form.controls['fsis_business_unit_id'].setValue(22);
+    input.value = '001234';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    submit();
+    fixture.detectChanges();
+    expect(child.pending()).toBe(true);
+    expect(getSuspenseItemSummary).toHaveBeenCalledExactlyOnceWith(22, '1234');
+
+    child.form.controls['fsis_business_unit_id'].setValue(11);
+    input.value = '0005678';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    submit();
+    expect(getSuspenseItemSummary).toHaveBeenCalledOnce();
+    expect(input.value).toBe('0005678');
+    expect(input.matches(':disabled')).toBe(false);
+    expect(page.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(false);
+    expect(TestBed.inject(FinesSuspenseItemStore).unsavedChanges()).toBe(true);
+
+    response.next(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK);
+    response.complete();
+    fixture.detectChanges();
+    expect(child.pending()).toBe(false);
+    expect(input.value).toBe('0005678');
+    expect(TestBed.inject(FinesSuspenseItemStore).selectedBusinessUnitId()).toBe(11);
+    expect(component['canDeactivate']()).toBe(false);
+
+    submit();
+    expect(getSuspenseItemSummary).toHaveBeenCalledTimes(2);
+    expect(getSuspenseItemSummary).toHaveBeenLastCalledWith(11, '5678');
+    expect(input.value).toBe('5678');
+    expect(component['canDeactivate']()).toBe(true);
+  });
+
+  it('accepts an empty HTTP 200 summary as success and allows another lookup', () => {
+    getSuspenseItemSummary.mockReturnValueOnce(of(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_EMPTY_MOCK));
+    fixture.detectChanges();
+    const child: FinesSuspenseItemSearchFormComponent = fixture.debugElement.query(
+      By.directive(FinesSuspenseItemSearchFormComponent),
+    ).componentInstance;
+    child.form.markAsDirty();
+    child.form.setValue({ fsis_business_unit_id: 22, fsis_suspense_reference_number: '976399' });
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(console.log).toHaveBeenCalledWith('Suspense item summary:', OPAL_FINES_SUSPENSE_ITEM_SUMMARY_EMPTY_MOCK);
+    expect(component.isSearching()).toBe(false);
+    expect(component['canDeactivate']()).toBe(true);
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(getSuspenseItemSummary).toHaveBeenCalledTimes(2);
   });
 
   it('handles request failures without logging an error or a successful result', () => {
@@ -259,7 +342,9 @@ describe('FinesSuspenseItemSearchComponent', () => {
       formData: { fsis_business_unit_id: 22, fsis_suspense_reference_number: '001234' },
       nestedFlow: false,
     });
+    expect(component.isSearching()).toBe(true);
     fixture.destroy();
+    expect(component.isSearching()).toBe(false);
     response.next(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK);
     expect(console.log).not.toHaveBeenCalled();
   });

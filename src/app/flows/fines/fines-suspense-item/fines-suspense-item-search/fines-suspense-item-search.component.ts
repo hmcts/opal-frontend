@@ -1,8 +1,17 @@
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, EMPTY } from 'rxjs';
+import { catchError, EMPTY, finalize } from 'rxjs';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { IOpalFinesBusinessUnitRefData } from '@services/fines/opal-fines-service/interfaces/opal-fines-business-unit-ref-data.interface';
-import { ChangeDetectionStrategy, Component, OnInit, OnDestroy, inject, DestroyRef, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  OnDestroy,
+  inject,
+  DestroyRef,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { IAbstractFormBaseForm } from '@hmcts/opal-frontend-common/components/abstract/abstract-form-base/interfaces';
 import { AbstractFormParentBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-form-parent-base';
 import { FinesSuspenseItemStore } from '../stores/fines-suspense-item.store';
@@ -34,6 +43,7 @@ export class FinesSuspenseItemSearchComponent extends AbstractFormParentBaseComp
     FINES_DASHBOARD_ROUTING_PATHS.children.finance,
   ];
 
+  public readonly isSearching = signal(false);
   public businessUnitAutoCompleteItems: IAlphagovAccessibleAutocompleteItem[] = [];
   public initialBusinessUnitId: number | null = null;
   public override stateUnsavedChanges = false;
@@ -81,13 +91,17 @@ export class FinesSuspenseItemSearchComponent extends AbstractFormParentBaseComp
    * @returns Nothing; the response is logged to the browser console.
    */
   public handleFormSubmit(form: IAbstractFormBaseForm<IFinesSuspenseItemSearchFormState>): void {
+    if (this.isSearching()) {
+      return;
+    }
+
     const criteria = { ...form.formData };
     if (criteria.fsis_business_unit_id === null) {
       return;
     }
 
-    // Strip leading zeroes as text to avoid losing precision through numeric conversion.
-    const reference = criteria.fsis_suspense_reference_number.replace(/^0+(?=\d)/, '');
+    const reference = criteria.fsis_suspense_reference_number;
+    this.isSearching.set(true);
     this.opalFines.clearCache('suspenseItemSummaryCache$');
     this.opalFines
       .getSuspenseItemSummary(criteria.fsis_business_unit_id, reference)
@@ -98,6 +112,7 @@ export class FinesSuspenseItemSearchComponent extends AbstractFormParentBaseComp
           return EMPTY;
         }),
         takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isSearching.set(false)),
       )
       .subscribe({
         // TODO(PO-9764, PO-9765): Replace console logging with results navigation and resolver-provided route data.
