@@ -1,5 +1,11 @@
 export type FinesMciJourney = 'criminal' | 'courtFee' | 'suspense';
 
+export interface IFinesMciCourtFeeDraft {
+  courtFeeId: number | null;
+  amountPaid: string | null;
+  numberOfItems: string | null;
+}
+
 export interface IFinesMciSuspensePayment {
   amount: string;
   payerType: 'defendant' | 'thirdParty' | null;
@@ -10,6 +16,18 @@ export interface IFinesMciSuspensePayment {
   source: string | null;
   reason: 'overpayment' | 'advance' | 'miscellaneous' | 'unidentified' | null;
   relevantDetails: string;
+}
+
+export interface IFinesMciSuspensePayerDetails {
+  payerType: 'individual' | 'company' | null;
+  title: 'Mr' | 'Mrs' | 'Miss' | 'Ms' | null;
+  firstNames: string;
+  lastName: string;
+  companyName: string;
+  addressLine1: string;
+  addressLine2: string;
+  addressLine3: string;
+  postcode: string;
 }
 
 export interface IFinesMciPayment {
