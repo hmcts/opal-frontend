@@ -13,6 +13,31 @@ export class AutomaticCashInputFlow {
     this.actions.openSelectBusinessUnits();
   }
 
+  /** Selects one permitted business unit and allocates its available till. */
+  public allocateOneTill(): void {
+    this.actions.allocateTills();
+  }
+
+  /** Selects all five available tills and submits them together. */
+  public allocateFiveTills(): void {
+    this.actions.allocateTills(5);
+  }
+
+  /** Confirms the Allocate success feedback and resulting empty state. */
+  public assertTillAllocated(): void {
+    this.actions.assertTillAllocated();
+  }
+
+  /** Confirms the acknowledgement and empty state after submitting five tills. */
+  public assertFiveTillsAllocated(): void {
+    this.actions.assertTillAllocated(5);
+  }
+
+  /** Opens the Cash List report summary list. */
+  public openCashListReport(): void {
+    this.actions.openCashListReport();
+  }
+
   /**
    * Verifies the displayed BUs are restricted to the signed-in user's permission scope.
    */
