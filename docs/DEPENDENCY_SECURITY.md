@@ -42,6 +42,8 @@ Prefer maintained parent/direct releases, then targeted refreshes allowed by exi
 
 Inspect bot proposal diffs, exact bases/heads and available CI diagnostics. A red aggregate check does not identify its failing stage. Re-resolve combined fixes against this application's graph rather than blindly copying another lockfile or transferring approval.
 
+When merging an upstream dependency update, compare lockfiles by descriptor and let the declared Yarn release validate and prune the combined graph. Check incoming baseline rows against the combined graph and current advisory ranges. Preserve still-applicable inherited records within their existing scope. Record withdrawn advisories and obsolete version records separately from verified fixes.
+
 A major-version resolution needs compatibility evidence for every affected consumer, verified ownership, tracking and a removal condition. Prefer a supported parent update; do not add a global override merely to lower counts. Existing overrides also require review.
 
 Keep active browser and server telemetry intact. Test shared-runner configuration, tag selection and report generation before upgrading test-tool majors. Peer compatibility alone does not verify these contracts. Inspect `postinstall` and `patches/`; preserve patch-package and verify patched content after installation. Do not disable lifecycle scripts or regenerate suppressions to obtain a pass.
