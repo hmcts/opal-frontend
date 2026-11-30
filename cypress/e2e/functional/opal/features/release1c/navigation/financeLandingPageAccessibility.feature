@@ -25,7 +25,7 @@ Feature: Finance Landing Page Accessibility
     And I see the External banking interfaces section and its available links
     Then I check the page for accessibility
 
-  @JIRA-STORY:PO-9762 @R1CSuspense
+  @JIRA-STORY:PO-9762 @JIRA-EPIC:PO-9026 @R1CSuspense
   Scenario: Finance landing page with Manage Suspense Items accessibility
     # AC7c: the signed-in user requires View or Manage Suspense Items and the Suspense flag enabled.
     When I select the Fines primary navigation item "Finance"

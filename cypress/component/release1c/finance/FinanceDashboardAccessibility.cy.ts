@@ -7,7 +7,7 @@ import { setupFinancePageComponent } from './setup/SetupComponent';
 
 describe(
   'Finance dashboard accessibility - Manage Suspense Items',
-  { tags: ['@JIRA-STORY:PO-9762', '@JIRA-LABEL:navigation', '@R1CSuspense'] },
+  { tags: ['@JIRA-STORY:PO-9762', '@JIRA-EPIC:PO-9026', '@JIRA-LABEL:navigation', '@R1CSuspense'] },
   () => {
     it('(AC7a, AC7b) has no non-exempt Axe violations with Manage Suspense Items displayed', () => {
       setupFinancePageComponent({

@@ -1,4 +1,4 @@
-@JIRA-LABEL:navigation @JIRA-STORY:PO-9762 @R1CSuspense
+@JIRA-LABEL:navigation @JIRA-STORY:PO-9762 @JIRA-EPIC:PO-9026 @R1CSuspense
 Feature: Finance Suspense permissions
   # Uses real seeded users and user-state responses; no permission stubs or DB changes.
   # The signed-in user's permissions are verified before asserting the UI behaviour.

@@ -176,7 +176,7 @@ describe('Finance dashboard', () => {
 
 describe(
   'Finance dashboard - Manage Suspense Items',
-  { tags: ['@JIRA-STORY:PO-9762', '@JIRA-LABEL:navigation', '@R1CSuspense'] },
+  { tags: ['@JIRA-STORY:PO-9762', '@JIRA-EPIC:PO-9026', '@JIRA-LABEL:navigation', '@R1CSuspense'] },
   () => {
     const permissionScenarios = [
       { name: 'View only', permissionIds: [FINES_PERMISSIONS['view-suspense-items']] },
