@@ -118,7 +118,7 @@ Feature: Check And Validate
       | Personal details           | Postcode                                 | te1 1st                             |
       | Personal details           | Date of birth                            | 01/01/1990                          |
       | Personal details           | Make and model                           | FORD FOCUS                          |
-      | Personal details           | Registration number                      | ab12 cde                            |
+      | Personal details           | Registration number                      | ab12cde                            |
       | Personal details           | National insurance number                | qq123456c                           |
       | Contact details            | Primary email address                    | P@EMAIL.COM                         |
       | Contact details            | Secondary email address                  | S@EMAIL.COM                         |
@@ -128,7 +128,7 @@ Feature: Check And Validate
       | Employer details           | Employer name                            | Test Corp                           |
       | Employer details           | Employee reference                       | ab123456c                           |
       | Employer details           | Employer email address                   | employer@example.com                |
-      | Employer details           | Employer telephone                       | 01234567890                         |
+      | Employer details           | Employer telephone                       | 012 3456 7890                       |
       | Employer details           | Address line 1                           | Addr1                               |
       | Employer details           | Address line 2                           | Addr2                               |
       | Employer details           | Address line 3                           | Addr3                               |
@@ -163,7 +163,7 @@ Feature: Check And Validate
       | Date of birth             | 01 January 1990 (Adult) |
       | Vehicle make and model    | FORD FOCUS              |
       | National Insurance number | QQ 12 34 56 C           |
-      | Registration number       | AB12 CDE                |
+      | Registration number       | AB12CDE                |
     And I see the manual review "Contact details" summary:
       | Primary email address   | P@EMAIL.COM   |
       | Secondary email address | S@EMAIL.COM   |
@@ -188,16 +188,23 @@ Feature: Check And Validate
       | Employer name          | Test Corp                     |
       | Employee reference     | AB123456C                     |
       | Employer email address | employer@example.com          |
-      | Employer telephone     | 01234567890                   |
+      | Employer telephone     | 012 3456 7890                 |
       | Employer address       | Addr1  Addr2  Addr3  TE12 3ST |
     And I see the manual review "Account comments and notes" summary:
       | Comment | This is a test comment |
 
     When I submit the manual account for review
-    Then I should see the header containing text "Create accounts"
+    Then the submitted manual account has telephone numbers without spaces
+    And I should see the header containing text "Create accounts"
     And I am logged in with email "opal-test-10@dev.platform.hmcts.net"
     When I open Check and Validate Draft Accounts
     Then I open the draft account for "LNAME{uniq}, FNAME" and see header "Mr FNAME LNAME{uniq}"
+    And I see the manual review "Contact details" summary:
+      | Mobile telephone number | 07123456789 |
+      | Home telephone number   | 07123456789 |
+      | Work telephone number   | 07123456789 |
+    And I see the manual review "Employer details" summary:
+      | Employer telephone | 01234567890 |
     And the draft review history contains the status "Submitted"
 
   @JIRA-EPIC:PO-2220 @R1A @JIRA-STORY:PO-11446
@@ -269,7 +276,7 @@ Feature: Check And Validate
       | Parent or guardian         | Address line 3                           | Addr3                           |
       | Parent or guardian         | Postcode                                 | AB12 3CD                        |
       | Parent or guardian         | Vehicle make                             | Ford Focus                      |
-      | Parent or guardian         | Registration number                      | AB12 CDE                        |
+      | Parent or guardian         | Registration number                      | AB12CDE                        |
       | Parent or guardian         | addAliases                               | true                            |
       | Parent or guardian         | alias1.firstNames                        | alias fname                     |
       | Parent or guardian         | alias1.lastName                          | alias lname{uniq}               |
@@ -327,7 +334,7 @@ Feature: Check And Validate
       | National Insurance number | QW 12 34 56 C                 |
       | Address                   | Addr1  Addr2  Addr3  AB12 3CD |
       | Vehicle make and model    | Ford Focus                    |
-      | Registration number       | AB12 CDE                      |
+      | Registration number       | AB12CDE                      |
     And I see the manual review "Contact details" summary:
       | Primary email address   | P@EMAIL.COM   |
       | Secondary email address | S@EMAIL.COM   |
