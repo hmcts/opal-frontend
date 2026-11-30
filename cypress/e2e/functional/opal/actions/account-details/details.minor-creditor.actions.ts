@@ -1,5 +1,7 @@
 import { MINOR_CREDITOR_CREDITOR_DETAILS as L } from '../../../../../shared/selectors/account-enquiry/account.enquiry.minor-creditor-creditor.locators';
 import { ACCOUNT_ENQUIRY_HEADER_ELEMENTS as H } from '../../../../../shared/selectors/account-enquiry/account.enquiry.header.locators';
+import { DOM_ELEMENTS as V } from '../../../../../shared/selectors/account-enquiry/account.enquiry.version-control.locators';
+import { AccountNavDetailsLocators as N } from '../../../../../shared/selectors/account-details/account.nav.details.locators';
 import { createScopedLogger } from '../../../../../support/utils/log.helper';
 
 const log = createScopedLogger('AccountDetailsMinorCreditorActions');
@@ -8,6 +10,81 @@ const log = createScopedLogger('AccountDetailsMinorCreditorActions');
 export class AccountDetailsMinorCreditorActions {
   private static readonly HEADER_SUMMARY_OVERRIDE_ALIAS = 'minorCreditorHeaderSummaryOverride';
   private static readonly REPAYMENT_HEADER_SUMMARY_OVERRIDE_ALIAS = 'minorCreditorRepaymentHeaderSummaryOverride';
+
+  /**
+   * Checks the Fines Service's active mode before seeding account data.
+   *
+   * @param expectedLegacy - Whether this journey must use Legacy mode.
+   */
+  public assertFinesServiceMode(expectedLegacy: boolean): void {
+    const expectedMode = expectedLegacy ? 'Legacy' : 'Opal';
+    cy.request<boolean>('/opal-fines-service/testing-support/is-legacy-mode').then(({ status, body }) => {
+      expect(status, 'Fines Service mode endpoint status').to.equal(200);
+      expect(body, `Fines Service should be in ${expectedMode} mode`).to.equal(expectedLegacy);
+      log('assert', 'Verified Fines Service mode', { mode: expectedMode });
+    });
+  }
+
+  /** Opens the minor creditor At a glance tab. */
+  public goToAtAGlance(): void {
+    cy.get(N.subNav.atAGlanceTab).should('be.visible').click();
+  }
+
+  /**
+   * Confirms a payment hold change and waits for the updated account to display.
+   *
+   * @param holdPayment - Whether to add the hold.
+   */
+  public changePaymentHold(holdPayment: boolean): void {
+    const link = holdPayment ? H.labelAddPaymentHold : H.labelRemovePaymentHold;
+    const heading = holdPayment ? H.labelAddPaymentHoldConfirmation : H.labelRemovePaymentHoldConfirmation;
+    const button = holdPayment ? H.addPaymentHoldButton : H.removePaymentHoldButton;
+
+    cy.get(H.minorCreditorAtAGlanceTabComponent).contains(H.linkText, link).should('be.visible').click();
+    cy.get(H.headingWithCaption).should('contain.text', heading);
+    cy.get(button).should('be.visible').click();
+    this.assertPaymentHoldStatus(holdPayment);
+  }
+
+  /** Reloads the account so subsequent assertions read the saved details. */
+  public refresh(): void {
+    cy.reload();
+  }
+
+  /**
+   * Verifies the available hold action and the status banner on At a glance.
+   *
+   * @param holdPayment - Expected persisted hold status.
+   */
+  public assertPaymentHoldStatus(holdPayment: boolean): void {
+    const link = holdPayment ? H.labelRemovePaymentHold : H.labelAddPaymentHold;
+    cy.get(H.minorCreditorAtAGlanceTabComponent).contains(H.linkText, link).should('be.visible');
+    cy.contains(V.warningBannerText, V.labelPaymentsOnHold).should(holdPayment ? 'be.visible' : 'not.exist');
+  }
+
+  /**
+   * Verifies the payment method and each bank detail on the Creditor tab.
+   *
+   * @param details - Expected bank details from the scenario table.
+   */
+  public assertBacsDetails(details: Record<string, string>): void {
+    const expectedValues = [
+      [L.paymentMethodRow, 'BACS'],
+      [L.nameOnAccountRow, details['bank account name']],
+      [L.sortCodeRow, details['sort code']],
+      [L.accountNumberRow, details['bank account number']],
+      [L.paymentReferenceRow, details['payment reference']],
+    ];
+
+    for (const [row, expected] of expectedValues) {
+      cy.get(row)
+        .find('dd')
+        .should(($value) => {
+          const actual = $value.text().trim();
+          expect(row === L.sortCodeRow ? actual.replace(/[ -]/g, '') : actual).to.equal(expected);
+        });
+    }
+  }
 
   /** Opens the associated defendant account in the current test tab. */
   public openAssociatedDefendant(): void {

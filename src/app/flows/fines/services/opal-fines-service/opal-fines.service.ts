@@ -70,6 +70,7 @@ import { IOpalFinesUpdateMinorCreditorAccountPayload } from './interfaces/opal-f
 import { IOpalFinesAddEnforcementActionPayload } from './interfaces/opal-fines-add-enforcement-action-payload.interface';
 import { IOpalFinesRemoveEnforcementHoldPayload } from './interfaces/opal-fines-remove-enforcement-hold-payload.interface';
 import { IOpalFinesAccountMinorCreditorCreditor } from './interfaces/opal-fines-account-minor-creditor-creditor.interface';
+import { IOpalFinesMinorCreditorAccountResponse } from './interfaces/opal-fines-minor-creditor-account-response.interface';
 import { IOpalFinesDraftAccountPatchRequestPayload } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-account-patch-request-payload.interface';
 import { IOpalFinesDeleteDefendantAccountPartyPayload } from './interfaces/opal-fines-delete-defendant-account-party-payload.interface';
 import { IOpalFinesCentralFund } from './interfaces/opal-fines-account-central-fund.interface';
@@ -1680,7 +1681,7 @@ export class OpalFines {
     payload: IOpalFinesUpdateMinorCreditorAccountPayload,
     version: string,
     businessUnitId?: string,
-  ): Observable<IOpalFinesUpdateMinorCreditorAccountPayload> {
+  ): Observable<IOpalFinesMinorCreditorAccountResponse> {
     const url = `${OPAL_FINES_PATHS.minorCreditorAccounts}/${accountId}`;
     const headers: Record<string, string> = {};
     if (version) {
@@ -1690,7 +1691,7 @@ export class OpalFines {
       headers['Business-Unit-Id'] = businessUnitId;
     }
 
-    return this.http.patch<IOpalFinesUpdateMinorCreditorAccountPayload>(url, payload, { headers });
+    return this.http.patch<IOpalFinesMinorCreditorAccountResponse>(url, payload, { headers });
   }
 
   /**
@@ -1704,14 +1705,14 @@ export class OpalFines {
     if (!this.cache.minorCreditorAccountCreditorCache$) {
       const url = `${OPAL_FINES_PATHS.minorCreditorAccounts}/${account_id}`;
       this.cache.minorCreditorAccountCreditorCache$ = this.http
-        .get<IOpalFinesAccountMinorCreditorCreditor>(
+        .get<IOpalFinesMinorCreditorAccountResponse>(
           url,
           this.withRetrySafeReadOptions({ observe: 'response' as const }),
         )
         .pipe(
-          map((response: HttpResponse<IOpalFinesAccountMinorCreditorCreditor>) => {
+          map((response: HttpResponse<IOpalFinesMinorCreditorAccountResponse>) => {
             const version = this.extractEtagVersion(response.headers);
-            const payload = response.body as IOpalFinesAccountMinorCreditorCreditor;
+            const payload = response.body as IOpalFinesMinorCreditorAccountResponse;
             return {
               ...payload,
               version,

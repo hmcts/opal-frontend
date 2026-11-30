@@ -20,7 +20,6 @@ import { FINES_MAC_MAP_TRANSFORM_ITEMS_CONFIG } from '../../fines-mac/services/f
 import { MOCK_EMPTY_FINES_ACC_PARTY_ADD_AMEND_CONVERT_FORM_DATA } from '../fines-acc-party-add-amend-convert/mocks/fines-acc-party-add-amend-convert-form-empty.mock';
 import { FINES_ACC_MINOR_CREDITOR_DETAILS_HEADER_MOCK } from '../fines-acc-minor-creditor-details/mocks/fines-acc-minor-creditor-details-header.mock';
 import { IOpalFinesAccountMinorCreditorDetailsHeader } from '../fines-acc-minor-creditor-details/interfaces/fines-acc-minor-creditor-details-header.interface';
-import { OPAL_FINES_ACCOUNT_MINOR_CREDITOR_AT_A_GLANCE_WITH_DEFENDANT_MOCK } from '../../services/opal-fines-service/mocks/opal-fines-account-minor-creditor-at-a-glance-with-defendant.mock';
 import { FINES_ACC_PAYLOAD_ENFORCEMENT_ACTION_ADD_FIELDS_MOCK } from './utils/mocks/fines-acc-payload-enforcement-action-add-fields.mock';
 import { FINES_ACC_PAYLOAD_ENFORCEMENT_ACTION_ADD_LUMP_SUM_PLUS_INSTALMENTS_FORM_STATE_MOCK } from './utils/mocks/fines-acc-payload-enforcement-action-add-lump-sum-plus-instalments-form-state.mock';
 import { FINES_ACC_PAYLOAD_ENFORCEMENT_ACTION_ADD_RESULT_MOCK } from './utils/mocks/fines-acc-payload-enforcement-action-add-result.mock';
@@ -1163,7 +1162,6 @@ describe('FinesAccPayloadService', () => {
       const result = service.buildMinorCreditorAccountAmendPayload(currentData, formState);
 
       expect(result).toEqual({
-        creditor_account_id: currentData.creditor_account_id,
         party_details: {
           party_id: currentData.party_details.party_id,
           organisation_flag: true,
@@ -1184,7 +1182,6 @@ describe('FinesAccPayloadService', () => {
         },
         payment: {
           pay_by_bacs: true,
-          hold_payment: currentData.payment.hold_payment,
           account_name: 'Updated Account',
           sort_code: '309430',
           account_number: '00733445',
@@ -1204,7 +1201,44 @@ describe('FinesAccPayloadService', () => {
 
       const result = service.buildMinorCreditorAccountAmendPayload(currentData, formState);
 
-      expect(result.payment.sort_code).toBe('30-94 30');
+      expect(result.payment?.sort_code).toBe('30-94 30');
+    });
+
+    it('should omit payment when only the name and sort-code formatting change', () => {
+      const currentData = structuredClone(OPAL_FINES_ACCOUNT_MINOR_CREDITOR_CREDITOR_MOCK);
+      const formState = {
+        ...service.mapMinorCreditorAccountPayload(currentData),
+        facc_minor_creditor_company_name: 'Updated Organisation',
+        facc_minor_creditor_bank_sort_code: '12-34 56',
+      };
+
+      const result = service.buildMinorCreditorAccountAmendPayload(currentData, formState);
+
+      expect(result.party_details.organisation_details?.organisation_name).toBe('Updated Organisation');
+      expect(result).not.toHaveProperty('payment');
+      expect(result).not.toHaveProperty('payment_hold');
+    });
+
+    it.each([
+      ['facc_minor_creditor_bank_account_name', 'Changed account name', 'account_name'],
+      ['facc_minor_creditor_bank_sort_code', '309430', 'sort_code'],
+      ['facc_minor_creditor_bank_account_number', '98765432', 'account_number'],
+      ['facc_minor_creditor_bank_account_reference', 'Changed reference', 'account_reference'],
+    ] as const)('should send the complete payment group when only %s changes', (control, value, field) => {
+      const currentData = structuredClone(OPAL_FINES_ACCOUNT_MINOR_CREDITOR_CREDITOR_MOCK);
+      const formState = { ...service.mapMinorCreditorAccountPayload(currentData), [control]: value };
+
+      const result = service.buildMinorCreditorAccountAmendPayload(currentData, formState);
+
+      expect(result.payment).toEqual({
+        pay_by_bacs: true,
+        account_name: 'Test Account',
+        sort_code: '123456',
+        account_number: '12345678',
+        account_reference: 'REF-001',
+        [field]: value,
+      });
+      expect(result).not.toHaveProperty('payment_hold');
     });
 
     it('should use an empty organisation name when company minor creditor amend form name is missing', () => {
@@ -1221,6 +1255,7 @@ describe('FinesAccPayloadService', () => {
 
     it('should build an individual minor creditor amend payload and clear BACS details when not selected', () => {
       const currentData = structuredClone(OPAL_FINES_ACCOUNT_MINOR_CREDITOR_CREDITOR_INDIVIDUAL_MOCK);
+      currentData.payment.pay_by_bacs = true;
       currentData.party_details.individual_details = {
         date_of_birth: '1980-01-01',
         age: '45',
@@ -1266,7 +1301,6 @@ describe('FinesAccPayloadService', () => {
       });
       expect(result.payment).toEqual({
         pay_by_bacs: false,
-        hold_payment: currentData.payment.hold_payment,
         account_name: null,
         sort_code: null,
         account_number: null,
@@ -1369,35 +1403,6 @@ describe('FinesAccPayloadService', () => {
           payment_terms: expect.any(Object),
         }),
       );
-    });
-  });
-
-  describe('buildMinorCreditorAccountUpdatePayload', () => {
-    it('should build update payload from at-a-glance data with payment flags mapped correctly', () => {
-      const atAGlanceData = structuredClone(OPAL_FINES_ACCOUNT_MINOR_CREDITOR_AT_A_GLANCE_WITH_DEFENDANT_MOCK);
-
-      const result = service.buildMinorCreditorAccountUpdatePayload(atAGlanceData);
-
-      expect(result).toEqual({
-        creditor_account_id: atAGlanceData.creditor_account_id,
-        party_details: atAGlanceData.party,
-        address: atAGlanceData.address,
-        payment: {
-          pay_by_bacs: atAGlanceData.payment.is_bacs,
-          hold_payment: atAGlanceData.payment.hold_payment,
-        },
-      });
-    });
-
-    it('should map payment booleans when is_bacs and hold_payment are false', () => {
-      const atAGlanceData = structuredClone(OPAL_FINES_ACCOUNT_MINOR_CREDITOR_AT_A_GLANCE_WITH_DEFENDANT_MOCK);
-      atAGlanceData.payment.is_bacs = false;
-      atAGlanceData.payment.hold_payment = false;
-
-      const result = service.buildMinorCreditorAccountUpdatePayload(atAGlanceData);
-
-      expect(result.payment.pay_by_bacs).toBe(false);
-      expect(result.payment.hold_payment).toBe(false);
     });
   });
 });

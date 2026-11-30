@@ -307,7 +307,7 @@ describe('Minor Creditor Account Enquiry - Amend Minor Creditor Details', () => 
   );
 
   it(
-    'AC2b: saves amended company minor creditor details with BACS and returns to the creditor tab',
+    'AC2b: saves a company name change without sending its existing BACS details',
     { tags: [...buildTags(AMEND_MINOR_CREDITOR_STORY_TAG, AMEND_MINOR_CREDITOR_EPIC_TAG), '@JIRA-TEST-KEY:PO-7487'] },
     () => {
       setupMinorCreditorAmendCompanyScreen();
@@ -328,16 +328,64 @@ describe('Minor Creditor Account Enquiry - Amend Minor Creditor Details', () => 
         .should((body) => {
           expect(body.party_details.organisation_flag).to.eq(true);
           expect(body.party_details.organisation_details.organisation_name).to.eq('Updated Minor Co Ltd');
-          expect(body.payment.pay_by_bacs).to.eq(true);
-          expect(body.payment.account_name).to.eq('Amend Minor Co Ltd');
-          expect(body.payment.sort_code).to.eq('112233');
-          expect(body.payment.account_number).to.eq('12345678');
-          expect(body.payment.account_reference).to.eq('MCREF123');
+          expect(body).to.have.all.keys('party_details', 'address');
         });
 
       cy.get('@routerNavigate').should('have.been.calledWithMatch', ['details'], {
         fragment: 'creditor',
       });
+    },
+  );
+
+  it(
+    'sends the complete payment group when the bank reference changes',
+    {
+      tags: buildTags(AMEND_MINOR_CREDITOR_STORY_TAG, AMEND_MINOR_CREDITOR_EPIC_TAG),
+    },
+    () => {
+      setupMinorCreditorAmendCompanyScreen();
+
+      cy.get(AMEND.bankAccountReferenceInput).clear().type('NEWREF');
+      cy.get(AMEND.submitButton).click();
+
+      cy.wait('@patchMinorCreditorAccount')
+        .its('request.body')
+        .should((body) => {
+          expect(body).to.have.all.keys('party_details', 'address', 'payment');
+          expect(body.payment).to.deep.equal({
+            pay_by_bacs: true,
+            account_name: 'Amend Minor Co Ltd',
+            sort_code: '112233',
+            account_number: '12345678',
+            account_reference: 'NEWREF',
+          });
+        });
+    },
+  );
+
+  it(
+    'sends explicit nulls for all bank fields when BACS is turned off',
+    {
+      tags: buildTags(AMEND_MINOR_CREDITOR_STORY_TAG, AMEND_MINOR_CREDITOR_EPIC_TAG),
+    },
+    () => {
+      setupMinorCreditorAmendCompanyScreen();
+
+      cy.get(AMEND.payByBacsLabel).click();
+      cy.get(AMEND.submitButton).click();
+
+      cy.wait('@patchMinorCreditorAccount')
+        .its('request.body')
+        .should((body) => {
+          expect(body).to.have.all.keys('party_details', 'address', 'payment');
+          expect(body.payment).to.deep.equal({
+            pay_by_bacs: false,
+            account_name: null,
+            sort_code: null,
+            account_number: null,
+            account_reference: null,
+          });
+        });
     },
   );
 });
