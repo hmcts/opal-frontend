@@ -13,6 +13,11 @@ export const FinesSuspenseItemStore = signalStore(
     setSelectedBusinessUnit(selectedBusinessUnitId: number | null, selectedBusinessUnitName: string | null): void {
       patchState(store, { selectedBusinessUnitId, selectedBusinessUnitName });
     },
+    /**
+     * Replaces the latest submitted search independently of the live business-unit selection.
+     * @param searchCriteria - The submitted business-unit ID, name and reference.
+     * @returns Nothing.
+     */
     setSearchCriteria(searchCriteria: IFinesSuspenseItemSearchCriteria): void {
       patchState(store, { searchCriteria });
     },
