@@ -23,6 +23,7 @@ export const FinesMciStore = signalStore(
   withState(() => ({
     businessUnit: null as IOpalFinesBusinessUnit | null,
     tills: [] as IFinesMciTill[],
+    createdTillId: null as string | null,
     criminalSearch: null as IFinesMciCriminalSearch | null,
     criminalSearchResults: null as IFinesMciCriminalAccountsResponse | null,
     selectedCriminalAccount: null as IFinesMciCriminalAccount | null,
@@ -63,7 +64,6 @@ export const FinesMciStore = signalStore(
           criminalSearch,
           criminalSearchResults: null,
           criminalPayment: null,
-          editingPaymentId: null,
           previousEditedPayment: null,
           selectedCriminalAccount: null,
           selectedCriminalAccountAtAGlance: null,
@@ -115,6 +115,7 @@ export const FinesMciStore = signalStore(
           patchState(store, {
             businessUnit,
             tills: [],
+            createdTillId: null,
             criminalSearch: null,
             criminalSearchResults: null,
             criminalPayment: null,
@@ -137,11 +138,16 @@ export const FinesMciStore = signalStore(
       },
       /** Ensures a till exists and returns its ID. */
       ensureTill,
-      /** Stores the selected payment journey until its details are completed. */
+      /** Marks the submitted draft as created so it cannot be posted again if navigation fails. */
+      markTillCreated(tillId: string): void {
+        patchState(store, { createdTillId: tillId });
+      },
+      /** Stores the selected payment journey and discards a criminal edit when that journey ends. */
       setDraftJourney(draftJourney: FinesMciJourney | null): void {
         patchState(store, {
           draftJourney,
           ...(draftJourney !== 'criminal' && { criminalPayment: null }),
+          ...(draftJourney !== 'criminal' && { editingPaymentId: null, previousEditedPayment: null }),
           ...(draftJourney !== 'courtFee' && {
             courtFeeDraft: null,
             courtFeePaymentDetails: null,
@@ -186,8 +192,8 @@ export const FinesMciStore = signalStore(
           editingPaymentId: paymentId,
           criminalPayment: saved.criminalPayment,
           selectedCriminalAccount: saved.criminalAccount,
-          selectedCriminalAccountAtAGlance: null,
-          selectedCriminalAccountHeader: null,
+          selectedCriminalAccountAtAGlance: saved.criminalAccountAtAGlance ?? null,
+          selectedCriminalAccountHeader: saved.criminalAccountHeader ?? null,
           draftJourney: 'criminal',
         });
         return true;
@@ -221,6 +227,12 @@ export const FinesMciStore = signalStore(
           store.selectedCriminalAccountHeader()?.payment_state_summary.account_balance ??
           existing?.accountBalance ??
           criminalAccount.account_balance;
+        const accountAtAGlance = store.selectedCriminalAccountAtAGlance();
+        const accountHeader = store.selectedCriminalAccountHeader();
+        const accountDetails = {
+          ...(accountAtAGlance && { criminalAccountAtAGlance: accountAtAGlance }),
+          ...(accountHeader && { criminalAccountHeader: accountHeader }),
+        };
         patchState(store, {
           tills: store.tills().map((till) =>
             till.tillId === tillId
@@ -234,13 +246,21 @@ export const FinesMciStore = signalStore(
                               journey: 'criminal' as const,
                               criminalPayment,
                               criminalAccount,
+                              ...accountDetails,
                               accountBalance,
                             }
                           : payment,
                       )
                     : [
                         ...till.payments,
-                        { paymentId, journey: 'criminal' as const, criminalPayment, criminalAccount, accountBalance },
+                        {
+                          paymentId,
+                          journey: 'criminal' as const,
+                          criminalPayment,
+                          criminalAccount,
+                          ...accountDetails,
+                          accountBalance,
+                        },
                       ],
                 }
               : till,
@@ -304,6 +324,7 @@ export const FinesMciStore = signalStore(
         patchState(store, {
           businessUnit: null,
           tills: [],
+          createdTillId: null,
           criminalSearch: null,
           courtFeeDraft: null,
           courtFeePaymentDetails: null,

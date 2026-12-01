@@ -154,7 +154,7 @@ describe('OpalFines', () => {
         {
           defendant_account_id: 1,
           payment_details: {
-            amount: 10,
+            amount: '10.00',
             method: 'Cheque',
             destination_type: 'Fines',
             allocation_type: 'FULL',
@@ -167,9 +167,64 @@ describe('OpalFines', () => {
     service.createTill(payload).subscribe({ complete });
     const request = httpMock.expectOne(OPAL_FINES_PATHS.tills);
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual(payload);
+    expect(request.request.headers.get('Content-Type')).toBe('application/json');
+    expect(request.request.body).toContain('"amount":10.00');
+    expect(JSON.parse(request.request.body)).toEqual({
+      ...payload,
+      payments_in: [
+        { ...payload.payments_in[0], payment_details: { ...payload.payments_in[0].payment_details, amount: 10 } },
+      ],
+    });
     request.flush(null, { status: 201, statusText: 'Created' });
     expect(complete).toHaveBeenCalledOnce();
+    httpMock.expectNone(OPAL_FINES_PATHS.tills);
+  });
+
+  it('serialises large and short decimal amounts as exact JSON numbers', () => {
+    const paymentDetails = {
+      amount: '90071992547409.91',
+      method: 'Cheque' as const,
+      destination_type: 'Fines' as const,
+      allocation_type: 'FULL' as const,
+      additional_information: 'Defendant' as const,
+    };
+    service
+      .createTill({
+        business_unit_id: 61,
+        payments_in: [
+          { defendant_account_id: 1, payment_details: paymentDetails },
+          { defendant_account_id: 2, payment_details: { ...paymentDetails, amount: '.09' } },
+          { defendant_account_id: 3, payment_details: { ...paymentDetails, amount: '10' } },
+        ],
+      })
+      .subscribe();
+
+    const request = httpMock.expectOne(OPAL_FINES_PATHS.tills);
+    expect(request.request.body).toContain('"amount":90071992547409.91');
+    expect(request.request.body).toContain('"amount":0.09');
+    expect(request.request.body).toContain('"amount":10');
+    expect(request.request.body).not.toContain('"amount":"');
+    request.flush(null, { status: 201, statusText: 'Created' });
+  });
+
+  it('rejects a till payment amount with more than two decimal places', () => {
+    expect(() =>
+      service.createTill({
+        business_unit_id: 61,
+        payments_in: [
+          {
+            defendant_account_id: 1,
+            payment_details: {
+              amount: '10.001',
+              method: 'Cheque',
+              destination_type: 'Fines',
+              allocation_type: 'FULL',
+              additional_information: 'Defendant',
+            },
+          },
+        ],
+      }),
+    ).toThrow('Invalid till payment amount');
     httpMock.expectNone(OPAL_FINES_PATHS.tills);
   });
 

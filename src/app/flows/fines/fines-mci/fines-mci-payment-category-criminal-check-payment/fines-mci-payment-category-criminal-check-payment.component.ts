@@ -12,7 +12,7 @@ import {
 import { FINES_ROUTING_PATHS } from '@app/flows/fines/routing/constants/fines-routing-paths.constant';
 import { FinesMciStore } from '../stores/fines-mci.store';
 import { FINES_MCI_ROUTING_PATHS } from '../routing/constants/fines-mci-routing-paths.constant';
-import { formatPounds } from '../fines-mci-create-till/utils/fines-mci-court-fee-payment.utils';
+import { formatPounds, parsePoundsToPence } from '../fines-mci-create-till/utils/fines-mci-court-fee-payment.utils';
 
 @Component({
   selector: 'app-fines-mci-payment-category-criminal-check-payment',
@@ -44,9 +44,7 @@ export class FinesMciPaymentCategoryCriminalCheckPaymentComponent implements OnD
   ];
   private readonly paidPence = computed(() => {
     const amount = this.store.criminalPayment()?.amount ?? '';
-    if (!/^-?(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(amount)) return null;
-    const [pounds, pence = ''] = amount.replace('-', '').split('.');
-    return (BigInt(pounds) * 100n + BigInt(pence.padEnd(2, '0'))) * (amount.startsWith('-') ? -1n : 1n);
+    return parsePoundsToPence(amount);
   });
 
   protected readonly store = inject(FinesMciStore);
@@ -125,7 +123,9 @@ export class FinesMciPaymentCategoryCriminalCheckPaymentComponent implements OnD
       const navigated = await this.router
         .navigate([...this.criminalPath, FINES_MCI_ROUTING_PATHS.children.search])
         .catch(() => false);
-      if (navigated) this.store.resetCriminalSearch();
+      if (navigated) {
+        this.store.resetCriminalSearch();
+      }
       return;
     }
     this.allowNavigation = true;
@@ -190,7 +190,7 @@ export class FinesMciPaymentCategoryCriminalCheckPaymentComponent implements OnD
     return !this.isSaving() && this.store.criminalPayment() === null;
   }
 
-  /** Discards an abandoned draft only once navigation succeeds, preserving payment amendments. */
+  /** Discards an abandoned draft after navigation, preserving payment and defendant amendments. */
   public ngOnDestroy(): void {
     const navigation = this.router.currentNavigation();
     if (!navigation) return;
@@ -204,6 +204,9 @@ export class FinesMciPaymentCategoryCriminalCheckPaymentComponent implements OnD
           ])
           .toString()
       : null;
+    const searchUrl = this.router
+      .createUrlTree([...this.criminalPath, FINES_MCI_ROUTING_PATHS.children.search])
+      .toString();
     this.router.events
       .pipe(
         filter(
@@ -214,7 +217,10 @@ export class FinesMciPaymentCategoryCriminalCheckPaymentComponent implements OnD
         take(1),
       )
       .subscribe((event) => {
-        if (event instanceof NavigationEnd && event.urlAfterRedirects.split(/[?#]/)[0] !== paymentDetailsUrl) {
+        if (
+          event instanceof NavigationEnd &&
+          ![paymentDetailsUrl, searchUrl].includes(event.urlAfterRedirects.split(/[?#]/)[0])
+        ) {
           if (this.store.draftJourney() === 'criminal') this.store.setDraftJourney(null);
           this.store.setCriminalPayment(null);
         }

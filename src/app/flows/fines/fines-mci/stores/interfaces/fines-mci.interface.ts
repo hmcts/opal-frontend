@@ -1,4 +1,6 @@
 import { IFinesMciCriminalAccount } from '../../interfaces/fines-mci-criminal-account.interface';
+import { IOpalFinesAccountDefendantAtAGlance } from '@services/fines/opal-fines-service/interfaces/opal-fines-account-defendant-at-a-glance.interface';
+import { IOpalFinesAccountDefendantDetailsHeader } from '../../../fines-acc/fines-acc-defendant-details/interfaces/fines-acc-defendant-details-header.interface';
 
 export type FinesMciJourney = 'criminal' | 'courtFee' | 'suspense';
 
@@ -48,6 +50,8 @@ export interface IFinesMciPayment {
   journey: FinesMciJourney;
   criminalPayment?: IFinesMciCriminalPayment;
   criminalAccount?: IFinesMciCriminalAccount;
+  criminalAccountAtAGlance?: IOpalFinesAccountDefendantAtAGlance;
+  criminalAccountHeader?: IOpalFinesAccountDefendantDetailsHeader;
   accountBalance?: number | null;
 }
 

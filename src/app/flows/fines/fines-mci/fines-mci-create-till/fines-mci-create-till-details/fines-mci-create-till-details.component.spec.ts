@@ -9,6 +9,7 @@ import { FinesMciStore } from '../../stores/fines-mci.store';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { of, throwError } from 'rxjs';
 import { OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-defendant-account-response-individual.mock';
+import { OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-at-a-glance.mock';
 import { FinesMciCreateTillDetailsComponent } from './fines-mci-create-till-details.component';
 
 describe('FinesMciCreateTillDetailsComponent', () => {
@@ -151,7 +152,7 @@ describe('FinesMciCreateTillDetailsComponent', () => {
             OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0].defendant_account_id,
           ),
           payment_details: {
-            amount: 800,
+            amount: '800.00',
             method: 'Cheque',
             destination_type: 'Fines',
             allocation_type: 'FULL',
@@ -165,6 +166,43 @@ describe('FinesMciCreateTillDetailsComponent', () => {
       state: { tillCreatedIn: 'Historical Debt' },
     });
     expect(store.tills()).toEqual([]);
+  });
+
+  it('shows an exact large total and submits the saved decimal amounts unchanged', async () => {
+    const store = TestBed.inject(FinesMciStore);
+    const account = OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0];
+    store.setSelectedCriminalAccount(account);
+    const payment = {
+      amount: '90071992547409.91',
+      payerType: 'defendant' as const,
+      thirdPartyName: '',
+      methodOfPayment: 'notesCoins' as const,
+      paymentReferencePostalOrder: '',
+      paymentReferenceCheque: '',
+      paymentReferenceCreditTransfer: '',
+      source: null,
+    };
+    store.setCriminalPayment(payment);
+    store.saveCriminalPayment();
+    store.setSelectedCriminalAccount(account);
+    store.setCriminalPayment({ ...payment, amount: '0.09' });
+    store.saveCriminalPayment();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.textContent).toContain('£90,071,992,547,409.91');
+    expect(page.textContent).toContain('£90,071,992,547,410.00');
+    vi.spyOn(router, 'navigate').mockResolvedValue(false);
+    await fixture.componentInstance.createTill();
+
+    expect(createTill).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payments_in: [
+          expect.objectContaining({ payment_details: expect.objectContaining({ amount: '90071992547409.91' }) }),
+          expect.objectContaining({ payment_details: expect.objectContaining({ amount: '0.09' }) }),
+        ],
+      }),
+    );
   });
 
   it('keeps the draft when till creation fails', async () => {
@@ -280,9 +318,35 @@ describe('FinesMciCreateTillDetailsComponent', () => {
     expect(page.querySelector('.fines-mci-overpayment')).toBeNull();
   });
 
+  it('shows an unavailable amount and refuses to submit an invalid saved payment', async () => {
+    const store = TestBed.inject(FinesMciStore);
+    store.setSelectedCriminalAccount(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0]);
+    store.setCriminalPayment({
+      amount: '10.001',
+      payerType: 'defendant',
+      thirdPartyName: '',
+      methodOfPayment: 'notesCoins',
+      paymentReferencePostalOrder: '',
+      paymentReferenceCheque: '',
+      paymentReferenceCreditTransfer: '',
+      source: null,
+    });
+    store.saveCriminalPayment();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('tbody .govuk-table__cell:nth-child(3)')?.textContent?.trim()).toBe('—');
+    expect([...page.querySelectorAll('.govuk-summary-list__value')].at(-1)?.textContent?.trim()).toBe('—');
+    expect(page.querySelector('.fines-mci-overpayment')).toBeNull();
+    await fixture.componentInstance.createTill();
+    expect(createTill).not.toHaveBeenCalled();
+  });
+
   it('opens a saved payment for amendment and ignores an unknown payment', () => {
     const store = TestBed.inject(FinesMciStore);
     store.setSelectedCriminalAccount(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0]);
+    const accountAtAGlance = { ...OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK, account_balance: -80 };
+    store.setSelectedCriminalAccountAtAGlance(accountAtAGlance);
     store.setCriminalPayment({
       amount: '10.00',
       payerType: 'defendant',
@@ -294,12 +358,14 @@ describe('FinesMciCreateTillDetailsComponent', () => {
       source: null,
     });
     const paymentId = store.saveCriminalPayment()!;
+    store.resetCriminalSearch();
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
     fixture.componentInstance.changePayment('missing');
     expect(navigate).not.toHaveBeenCalled();
     fixture.componentInstance.changePayment(paymentId);
     expect(store.editingPaymentId()).toBe(paymentId);
+    expect(store.selectedCriminalAccountAtAGlance()).toEqual(accountAtAGlance);
     expect(navigate).toHaveBeenCalledWith(
       ['/', 'fines', 'manual-cash-input', 'create', 'till', 'check-payment'],
       undefined,
@@ -311,7 +377,7 @@ describe('FinesMciCreateTillDetailsComponent', () => {
     });
   });
 
-  it('keeps a created draft when navigation to the till list fails', async () => {
+  it('records creation before navigation and retries from a new component without another POST', async () => {
     const store = TestBed.inject(FinesMciStore);
     store.setSelectedCriminalAccount(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0]);
     store.setCriminalPayment({
@@ -325,7 +391,8 @@ describe('FinesMciCreateTillDetailsComponent', () => {
       source: null,
     });
     store.saveCriminalPayment();
-    vi.spyOn(router, 'navigate').mockResolvedValue(false);
+    const tillId = store.tills()[0].tillId;
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValueOnce(false).mockResolvedValueOnce(true);
 
     await fixture.componentInstance.createTill();
 
@@ -338,8 +405,73 @@ describe('FinesMciCreateTillDetailsComponent', () => {
       }),
     );
     expect(store.tills()[0].payments).toHaveLength(1);
+    expect(store.createdTillId()).toBe(tillId);
+    expect(fixture.componentInstance.canDeactivate()).toBe(true);
+    expect(fixture.componentInstance.handleBeforeUnload()).toBe(true);
+    fixture.componentInstance.addPayment();
+    fixture.componentInstance.changePayment(store.tills()[0].payments[0].paymentId);
+    fixture.componentInstance.removePayment(store.tills()[0].payments[0].paymentId);
+    const cancelEvent = new Event('click', { cancelable: true });
+    fixture.componentInstance.cancel(cancelEvent);
+    expect(cancelEvent.defaultPrevented).toBe(true);
+    expect(navigate).toHaveBeenCalledOnce();
+    expect(store.editingPaymentId()).toBeNull();
+    fixture.destroy();
+    fixture = TestBed.createComponent(FinesMciCreateTillDetailsComponent);
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.textContent).toContain('Till created');
+    expect(page.querySelector('#fines-mci-add-payment')).toBeNull();
+    expect(page.querySelector('#fines-mci-delete-till')).toBeNull();
+    expect(page.querySelector('tbody a')).toBeNull();
+    expect(page.textContent).not.toContain('The till could not be created');
     await fixture.componentInstance.createTill();
     expect(createTill).toHaveBeenCalledOnce();
+    page.querySelector<HTMLButtonElement>('button.govuk-button')!.click();
+    await fixture.whenStable();
+    expect(navigate).toHaveBeenCalledTimes(2);
+    expect(createTill).toHaveBeenCalledOnce();
+    expect(store.tills()).toEqual([]);
+    expect(store.createdTillId()).toBeNull();
+  });
+
+  it('does not navigate to the till list before a till has been created', async () => {
+    const navigate = vi.spyOn(router, 'navigate');
+
+    await fixture.componentInstance.returnToTillList();
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('keeps the created status when navigation rejects so it can be retried', async () => {
+    const store = TestBed.inject(FinesMciStore);
+    store.setSelectedCriminalAccount(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0]);
+    store.setCriminalPayment({
+      amount: '10.00',
+      payerType: 'defendant',
+      thirdPartyName: '',
+      methodOfPayment: 'notesCoins',
+      paymentReferencePostalOrder: '',
+      paymentReferenceCheque: '',
+      paymentReferenceCreditTransfer: '',
+      source: null,
+    });
+    store.saveCriminalPayment();
+    const navigate = vi
+      .spyOn(router, 'navigate')
+      .mockRejectedValueOnce(new Error('Navigation failed'))
+      .mockResolvedValueOnce(true);
+
+    await fixture.componentInstance.createTill();
+    fixture.detectChanges();
+
+    expect(store.createdTillId()).toBe(store.tills()[0].tillId);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Continue to Manual cash input');
+    expect(createTill).toHaveBeenCalledOnce();
+    await fixture.componentInstance.returnToTillList();
+    expect(navigate).toHaveBeenCalledTimes(2);
+    expect(createTill).toHaveBeenCalledOnce();
+    expect(store.createdTillId()).toBeNull();
   });
 
   it('does not submit an empty or incomplete till', async () => {

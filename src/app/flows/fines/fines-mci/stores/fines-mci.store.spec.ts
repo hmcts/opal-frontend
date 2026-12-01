@@ -10,6 +10,7 @@ import { IFinesMciSuspensePayment, IFinesMciCriminalPayment } from './interfaces
 import { IFinesMciCriminalSearch } from './interfaces/fines-mci-criminal-search.interface';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-at-a-glance.mock';
 import { FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK } from '../../fines-acc/fines-acc-defendant-details/mocks/fines-acc-defendant-details-header.mock';
+import { FINES_MCI_CRIMINAL_SEARCH_MOCK } from '../mocks/fines-mci-criminal-search.mock';
 const SUSPENSE_PAYMENT: IFinesMciSuspensePayment = {
   amount: '10.00',
   payerType: 'thirdParty',
@@ -266,6 +267,60 @@ describe('FinesMciStore', () => {
       expect(store.tills()[0].payments).toEqual([]);
     });
 
+    it('replaces the original payment after searching for another defendant', () => {
+      prepare();
+      const paymentId = store.saveCriminalPayment()!;
+      const replacementAccount = {
+        ...account,
+        defendant_account_id: 987654,
+        account_number: 'REPLACEMENT',
+      };
+
+      expect(store.editCriminalPayment(paymentId)).toBe(true);
+      store.resetCriminalSearch();
+      store.setCriminalSearch(FINES_MCI_CRIMINAL_SEARCH_MOCK);
+      store.setCriminalSearchResults(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK);
+      expect(store.editingPaymentId()).toBe(paymentId);
+
+      store.setSelectedCriminalAccount(replacementAccount);
+      store.setCriminalPayment({ ...payment, amount: '12.00' });
+      expect(store.saveCriminalPayment()).toBe(paymentId);
+      expect(store.tills()[0].payments).toHaveLength(1);
+      expect(store.tills()[0].payments[0]).toMatchObject({
+        paymentId,
+        criminalAccount: replacementAccount,
+        criminalPayment: { amount: '12.00' },
+      });
+      expect(store.editingPaymentId()).toBeNull();
+    });
+
+    it('discards the edit ID when the criminal journey is abandoned', () => {
+      prepare();
+      const paymentId = store.saveCriminalPayment()!;
+      store.editCriminalPayment(paymentId);
+
+      store.setDraftJourney(null);
+
+      expect(store.editingPaymentId()).toBeNull();
+      expect(store.tills()[0].payments[0].paymentId).toBe(paymentId);
+    });
+
+    it('restores the saved account details needed to amend a criminal payment', () => {
+      prepare();
+      const atAGlance = { ...OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK, account_balance: -80 };
+      const header = FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK;
+      store.setSelectedCriminalAccountAtAGlance(atAGlance);
+      store.setSelectedCriminalAccountHeader(header);
+      const paymentId = store.saveCriminalPayment()!;
+      store.resetCriminalSearch();
+
+      expect(store.editCriminalPayment(paymentId)).toBe(true);
+      expect(store.selectedCriminalAccount()).toEqual(account);
+      expect(store.selectedCriminalAccountAtAGlance()).toEqual(atAGlance);
+      expect(store.selectedCriminalAccountHeader()).toEqual(header);
+      expect(store.criminalPayment()).toEqual(payment);
+    });
+
     it('does not edit a payment that is missing or has no criminal account', () => {
       prepare();
       const tillId = store.ensureTill();
@@ -425,6 +480,21 @@ describe('FinesMciStore', () => {
 
     expect(store.ensureTill()).toBe('00000000-0000-4000-8000-000000000001');
     expect(store.tills()).toEqual([{ tillId: '00000000-0000-4000-8000-000000000001', payments: [] }]);
+  });
+
+  it('tracks creation for the current draft and clears it when the draft is reset or the business unit changes', () => {
+    const [firstUnit, nextUnit] = OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData;
+    store.setBusinessUnit(firstUnit);
+    const tillId = store.ensureTill();
+    store.markTillCreated(tillId);
+    expect(store.createdTillId()).toBe(tillId);
+
+    store.setBusinessUnit(nextUnit);
+    expect(store.createdTillId()).toBeNull();
+    const nextTillId = store.ensureTill();
+    store.markTillCreated(nextTillId);
+    store.reset();
+    expect(store.createdTillId()).toBeNull();
   });
 
   it('should reuse the in-progress till when ensuring a till exists', () => {

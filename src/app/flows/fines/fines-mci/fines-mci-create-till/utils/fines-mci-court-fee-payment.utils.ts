@@ -3,6 +3,13 @@ import { IFinesMciCourtFeeDraft } from '../../stores/interfaces/fines-mci.interf
 import { IFinesMciCourtFeeAmountComparison } from '../interfaces/fines-mci-court-fee-amount-comparison.interface';
 import { ICourtFeePaymentComparison } from '../interfaces/fines-mci-court-fee-payment-comparison.interface';
 
+/** Parses a pound amount with up to two decimal places without converting it through a floating point number. */
+export function parsePoundsToPence(amount: string): bigint | null {
+  if (!/^-?(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(amount)) return null;
+  const [pounds, pence = ''] = amount.replace('-', '').split('.');
+  return (BigInt(pounds) * 100n + BigInt(pence.padEnd(2, '0'))) * (amount.startsWith('-') ? -1n : 1n);
+}
+
 /**
  * Formats money without rounding sub-penny values or converting large integers to numbers.
  *

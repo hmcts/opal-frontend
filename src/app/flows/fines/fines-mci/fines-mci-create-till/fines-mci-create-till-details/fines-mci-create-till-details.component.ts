@@ -10,7 +10,7 @@ import {
 import { CanDeactivateTypes } from '@hmcts/opal-frontend-common/guards/can-deactivate/types';
 import { FINES_MCI_ROUTING_PATHS } from '../../routing/constants/fines-mci-routing-paths.constant';
 import { FinesMciStore } from '../../stores/fines-mci.store';
-import { formatPounds } from '../utils/fines-mci-court-fee-payment.utils';
+import { formatPounds, parsePoundsToPence } from '../utils/fines-mci-court-fee-payment.utils';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { IOpalFinesCreateTillRequest } from '@services/fines/opal-fines-service/interfaces/opal-fines-create-till.interface';
 import { firstValueFrom } from 'rxjs';
@@ -45,16 +45,19 @@ export class FinesMciCreateTillDetailsComponent {
       .map((payment) => {
         const details = payment.criminalPayment!;
         const account = payment.criminalAccount!;
-        const amount = BigInt(Math.round(Number(details.amount) * 100));
+        const amount = parsePoundsToPence(details.amount);
         const balance = payment.accountBalance ?? account.account_balance;
-        const excess = balance === null || balance === undefined ? 0n : amount + BigInt(Math.round(balance * 100));
+        const excess =
+          amount === null || balance === null || balance === undefined
+            ? 0n
+            : amount + BigInt(Math.round(balance * 100));
         const name = account.organisation_flag
           ? account.organisation_name
           : [account.defendant_firstnames, account.defendant_surname?.toUpperCase()].filter(Boolean).join(' ');
         return {
           id: payment.paymentId,
           name: `${name || '—'}${account.account_number ? ` (${account.account_number})` : ''}`,
-          amount: formatPounds(amount, 2),
+          amount: amount === null ? '—' : formatPounds(amount, 2),
           amountPence: amount,
           receivedFrom: details.payerType === 'defendant' ? 'Defendant' : 'Third party',
           method: (
@@ -69,14 +72,18 @@ export class FinesMciCreateTillDetailsComponent {
         };
       }),
   );
-  protected readonly total = computed(() =>
-    formatPounds(
-      this.payments().reduce((sum, payment) => sum + payment.amountPence, 0n),
+  protected readonly total = computed(() => {
+    const payments = this.payments();
+    if (payments.some((payment) => payment.amountPence === null)) return '—';
+    return formatPounds(
+      payments.reduce((sum, payment) => sum + payment.amountPence!, 0n),
       2,
-    ),
+    );
+  });
+  protected readonly isCreated = computed(() =>
+    this.finesMciStore.tills().some((till) => till.tillId === this.finesMciStore.createdTillId()),
   );
   protected readonly isCreating = signal(false);
-  protected readonly wasCreated = signal(false);
   protected readonly createFailed = signal(false);
 
   /** Allows navigation within the till flow while passing through any route state or query parameters. */
@@ -97,13 +104,13 @@ export class FinesMciCreateTillDetailsComponent {
 
   /** Prevents leaving Till details except through one of its intended actions. */
   public canDeactivate(): CanDeactivateTypes {
-    return this.allowIntendedNavigation;
+    return this.allowIntendedNavigation || this.isCreated();
   }
 
   /** Warns before closing or refreshing while a till is in progress. */
   @HostListener('window:beforeunload')
   public handleBeforeUnload(): boolean {
-    return false;
+    return this.isCreated();
   }
 
   /** Returns to business unit selection without discarding the current selection. */
@@ -113,17 +120,20 @@ export class FinesMciCreateTillDetailsComponent {
 
   /** Opens payment category selection for another payment in the till. */
   public addPayment(): void {
+    if (this.isCreated()) return;
     this.navigateTo(FINES_MCI_ROUTING_PATHS.children.paymentCategory);
   }
 
   /** Loads a saved criminal payment for amendment when it still exists in the till. */
   public changePayment(paymentId: string): void {
+    if (this.isCreated()) return;
     if (!this.finesMciStore.editCriminalPayment(paymentId)) return;
     this.navigateTo(FINES_MCI_ROUTING_PATHS.children.checkPayment);
   }
 
   /** Opens confirmation for removing the selected payment. */
   public removePayment(paymentId: string): void {
+    if (this.isCreated()) return;
     this.navigateTo(FINES_MCI_ROUTING_PATHS.children.removePayment, { queryParams: { paymentId } });
   }
 
@@ -132,15 +142,21 @@ export class FinesMciCreateTillDetailsComponent {
     window.print();
   }
 
-  /** Submits a complete till once and clears its draft only after successful navigation to the till list. */
+  /** Submits a complete draft once, recording success before attempting navigation. */
   public async createTill(): Promise<void> {
-    if (this.isCreating() || this.wasCreated()) return;
+    if (this.isCreating() || this.isCreated()) return;
     const businessUnit = this.finesMciStore.businessUnit();
-    const payments = this.finesMciStore.tills().flatMap((till) => till.payments);
+    const tills = this.finesMciStore.tills();
+    const payments = tills.flatMap((till) => till.payments);
     if (
       !businessUnit ||
       !payments.length ||
-      payments.some((payment) => !payment.criminalPayment || !payment.criminalAccount?.defendant_account_id)
+      payments.some(
+        (payment) =>
+          !payment.criminalPayment ||
+          parsePoundsToPence(payment.criminalPayment.amount) === null ||
+          !payment.criminalAccount?.defendant_account_id,
+      )
     )
       return;
     const methodNames = {
@@ -156,7 +172,7 @@ export class FinesMciCreateTillDetailsComponent {
         return {
           defendant_account_id: Number(payment.criminalAccount!.defendant_account_id),
           payment_details: {
-            amount: Number(details.amount),
+            amount: details.amount,
             method: methodNames[details.methodOfPayment!],
             destination_type: 'Fines',
             allocation_type: 'FULL',
@@ -170,23 +186,34 @@ export class FinesMciCreateTillDetailsComponent {
     this.createFailed.set(false);
     try {
       await firstValueFrom(this.api.createTill(payload));
-      this.wasCreated.set(true);
-      this.allowIntendedNavigation = true;
-      const navigated = await this.router.navigate(
-        ['/', FINES_ROUTING_PATHS.root, FINES_MCI_ROUTING_PATHS.root, FINES_MCI_ROUTING_PATHS.children.createAllocate],
-        { state: { tillCreatedIn: businessUnit.business_unit_name } },
-      );
-      if (navigated) this.finesMciStore.reset();
+      this.finesMciStore.markTillCreated(tills[0].tillId);
     } catch {
       this.createFailed.set(true);
     } finally {
       this.isCreating.set(false);
+    }
+    if (this.isCreated()) await this.returnToTillList();
+  }
+
+  /** Retries navigation after creation without posting the draft again. */
+  public async returnToTillList(): Promise<void> {
+    if (!this.isCreated()) return;
+    const businessUnitName = this.finesMciStore.businessUnit()?.business_unit_name;
+    try {
+      const navigated = await this.router.navigate(
+        ['/', FINES_ROUTING_PATHS.root, FINES_MCI_ROUTING_PATHS.root, FINES_MCI_ROUTING_PATHS.children.createAllocate],
+        { state: { tillCreatedIn: businessUnitName } },
+      );
+      if (navigated) this.finesMciStore.reset();
+    } catch {
+      // The created draft remains in the store so navigation can be retried.
     }
   }
 
   /** Opens delete confirmation without following the link's default URL. */
   public cancel(event: Event): void {
     event.preventDefault();
+    if (this.isCreated()) return;
     this.navigateTo(FINES_MCI_ROUTING_PATHS.children.cancel);
   }
 }

@@ -4,6 +4,8 @@ import { Component } from '@angular/core';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { canDeactivateGuard } from '@hmcts/opal-frontend-common/guards/can-deactivate';
 import { routing } from '../routing/fines-mci.routes';
+import { finesMciCriminalPaymentAccountGuard } from '../routing/guards/fines-mci-criminal-payment-account.guard';
+import { FinesMciPaymentCategoryCriminalPaymentDetailsComponent } from '../fines-mci-payment-category-criminal-payment-details/fines-mci-payment-category-criminal-payment-details.component';
 import { TestBed } from '@angular/core/testing';
 import { Navigation, NavigationCancel, NavigationEnd, NavigationError, provideRouter, Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -237,6 +239,7 @@ describe('FinesMciPaymentCategoryCriminalCheckPaymentComponent', () => {
     const { store, fixture } = render();
     store.setDraftJourney('criminal');
     const account = store.selectedCriminalAccount();
+    const accountAtAGlance = store.selectedCriminalAccountAtAGlance();
     const businessUnit = store.businessUnit();
     const tillId = store.ensureTill();
     store.addPayment(tillId, 'suspense');
@@ -257,7 +260,8 @@ describe('FinesMciPaymentCategoryCriminalCheckPaymentComponent', () => {
         journey: 'criminal',
         criminalPayment: PAYMENT,
         criminalAccount: account,
-        accountBalance: 100,
+        criminalAccountAtAGlance: accountAtAGlance,
+        accountBalance: -100,
       },
     ]);
     expect(store.businessUnit()).toEqual(businessUnit);
@@ -326,7 +330,7 @@ describe('FinesMciPaymentCategoryCriminalCheckPaymentComponent', () => {
       await harness.fixture.whenStable();
       expect(confirm).toHaveBeenCalledOnce();
       expect(store.criminalPayment()).toEqual(accepted ? null : PAYMENT);
-      expect(store.draftJourney()).toBe(accepted ? null : 'criminal');
+      expect(store.draftJourney()).toBe(accepted && action !== 'defendant' ? null : 'criminal');
       expect(store.tills()).toEqual(originalTills);
       const destination =
         action === 'leave'
@@ -347,6 +351,81 @@ describe('FinesMciPaymentCategoryCriminalCheckPaymentComponent', () => {
     await fixture.whenStable();
     expect(fixture.componentInstance.canDeactivate()).toBe(false);
     expect(store.criminalPayment()).toEqual(PAYMENT);
+  });
+
+  it.each(['Amount', 'Method of payment'])(
+    'opens saved %s in the payment form through the account guard',
+    async (label) => {
+      const tillRoot = 'fines/manual-cash-input/create/till';
+      const criminalRoot = `${tillRoot}/payment/category/criminal`;
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([
+            {
+              path: `${tillRoot}/check-payment`,
+              component: FinesMciPaymentCategoryCriminalCheckPaymentComponent,
+              canDeactivate: [canDeactivateGuard],
+            },
+            {
+              path: `${criminalRoot}/payment-details/:accountId`,
+              component: FinesMciPaymentCategoryCriminalPaymentDetailsComponent,
+              canActivate: [finesMciCriminalPaymentAccountGuard],
+            },
+            { path: `${criminalRoot}/search`, component: DestinationComponent },
+          ]),
+        ],
+      });
+      const { store, fixture } = render();
+      const accountId = store.selectedCriminalAccount()!.defendant_account_id;
+      const paymentId = store.saveCriminalPayment()!;
+      store.resetCriminalSearch();
+      expect(store.editCriminalPayment(paymentId)).toBe(true);
+      fixture.destroy();
+      const harness = await RouterTestingHarness.create(`/${tillRoot}/check-payment`);
+      const row = [...harness.routeNativeElement!.querySelectorAll('.govuk-summary-list__row')].find(
+        (element) => element.querySelector('dt')?.textContent === label,
+      );
+
+      row!.querySelector<HTMLAnchorElement>('a')!.click();
+      await harness.fixture.whenStable();
+
+      expect(TestBed.inject(Router).url).toBe(`/${criminalRoot}/payment-details/${accountId}`);
+      expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()).toBe('Payment details');
+      expect(store.criminalPayment()).toEqual(PAYMENT);
+    },
+  );
+
+  it('returns to search with the edit ID when changing a saved defendant', async () => {
+    const tillRoot = 'fines/manual-cash-input/create/till';
+    const criminalRoot = `${tillRoot}/payment/category/criminal`;
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: `${tillRoot}/check-payment`,
+            component: FinesMciPaymentCategoryCriminalCheckPaymentComponent,
+            canDeactivate: [canDeactivateGuard],
+          },
+          { path: `${criminalRoot}/search`, component: DestinationComponent },
+        ]),
+      ],
+    });
+    const { store, fixture } = render();
+    const paymentId = store.saveCriminalPayment()!;
+    store.resetCriminalSearch();
+    store.editCriminalPayment(paymentId);
+    fixture.destroy();
+    const harness = await RouterTestingHarness.create(`/${tillRoot}/check-payment`);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.govuk-summary-list__actions a')!.click();
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe(`/${criminalRoot}/search`);
+    expect(store.editingPaymentId()).toBe(paymentId);
+    expect(store.draftJourney()).toBe('criminal');
+    expect(store.tills()[0].payments[0].paymentId).toBe(paymentId);
+    expect(store.criminalPayment()).toBeNull();
   });
 
   it('preserves the draft when cancellation navigation fails', async () => {

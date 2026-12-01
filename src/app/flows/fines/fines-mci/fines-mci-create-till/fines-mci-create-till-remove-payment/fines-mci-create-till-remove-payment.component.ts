@@ -3,7 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { FINES_ROUTING_PATHS } from '@app/flows/fines/routing/constants/fines-routing-paths.constant';
 import { FINES_MCI_ROUTING_PATHS } from '../../routing/constants/fines-mci-routing-paths.constant';
 import { FinesMciStore } from '../../stores/fines-mci.store';
-import { formatPounds } from '../utils/fines-mci-court-fee-payment.utils';
+import { formatPounds, parsePoundsToPence } from '../utils/fines-mci-court-fee-payment.utils';
 
 @Component({
   selector: 'app-fines-mci-create-till-remove-payment',
@@ -44,10 +44,11 @@ export class FinesMciCreateTillRemovePaymentComponent {
           : details.methodOfPayment === 'creditTransfer'
             ? details.paymentReferenceCreditTransfer
             : '';
+    const amount = parsePoundsToPence(details.amount);
 
     return {
       defendant: `${name || '—'}${account.account_number ? ` (${account.account_number})` : ''}`,
-      amount: formatPounds(BigInt(Math.round(Number(details.amount) * 100)), 2),
+      amount: amount === null ? '—' : formatPounds(amount, 2),
       receivedFrom: details.payerType === 'defendant' ? 'Defendant' : 'Third party',
       method: details.methodOfPayment ? methods[details.methodOfPayment] : '—',
       reference: reference || '—',

@@ -37,7 +37,9 @@
               <th scope="col" class="govuk-table__header">Amount</th>
               <th scope="col" class="govuk-table__header">Received from</th>
               <th scope="col" class="govuk-table__header">Method</th>
-              <th scope="col" class="govuk-table__header govuk-!-text-align-right">Actions</th>
+              @if (!isCreated()) {
+                <th scope="col" class="govuk-table__header govuk-!-text-align-right">Actions</th>
+              }
             </tr>
           </thead>
           <tbody class="govuk-table__body">
@@ -48,19 +50,21 @@
                 <td class="govuk-table__cell">{{ payment.amount }}</td>
                 <td class="govuk-table__cell">{{ payment.receivedFrom }}</td>
                 <td class="govuk-table__cell">{{ payment.method }}</td>
-                <td class="govuk-table__cell govuk-!-text-align-right">
-                  <a href="#" class="govuk-link" (click)="$event.preventDefault(); changePayment(payment.id)"
-                    >Change<span class="govuk-visually-hidden"> {{ payment.name }}</span></a
-                  >
-                  <span class="govuk-!-margin-left-1 govuk-!-margin-right-1" aria-hidden="true">|</span>
-                  <a href="#" class="govuk-link" (click)="$event.preventDefault(); removePayment(payment.id)"
-                    >Remove<span class="govuk-visually-hidden"> {{ payment.name }}</span></a
-                  >
-                </td>
+                @if (!isCreated()) {
+                  <td class="govuk-table__cell govuk-!-text-align-right">
+                    <a href="#" class="govuk-link" (click)="$event.preventDefault(); changePayment(payment.id)"
+                      >Change<span class="govuk-visually-hidden"> {{ payment.name }}</span></a
+                    >
+                    <span class="govuk-!-margin-left-1 govuk-!-margin-right-1" aria-hidden="true">|</span>
+                    <a href="#" class="govuk-link" (click)="$event.preventDefault(); removePayment(payment.id)"
+                      >Remove<span class="govuk-visually-hidden"> {{ payment.name }}</span></a
+                    >
+                  </td>
+                }
               </tr>
               @if (payment.overpayment) {
                 <tr class="govuk-table__row fines-mci-overpayment-row">
-                  <td colspan="6" class="govuk-table__cell">
+                  <td [attr.colspan]="isCreated() ? 5 : 6" class="govuk-table__cell">
                     <div class="govuk-body govuk-!-margin-bottom-0 fines-mci-overpayment">
                       <opal-lib-moj-alert-icon icon type="information" [applyColour]="true"></opal-lib-moj-alert-icon>
                       <span
@@ -83,13 +87,15 @@
   }
   <div class="govuk-grid-row">
     <div class="govuk-grid-column-two-thirds">
-      <opal-lib-govuk-button
-        buttonId="fines-mci-add-payment"
-        buttonClasses="govuk-button--secondary"
-        (buttonClickEvent)="addPayment()"
-      >
-        Add payment
-      </opal-lib-govuk-button>
+      @if (!isCreated()) {
+        <opal-lib-govuk-button
+          buttonId="fines-mci-add-payment"
+          buttonClasses="govuk-button--secondary"
+          (buttonClickEvent)="addPayment()"
+        >
+          Add payment
+        </opal-lib-govuk-button>
+      }
 
       @if (payments().length) {
         <h2 class="govuk-heading-m govuk-!-margin-top-4">Summary</h2>
@@ -105,35 +111,41 @@
         </dl>
       }
 
-      <h2 class="govuk-heading-m govuk-!-margin-top-6">Create till</h2>
-      @if (createFailed()) {
-        <p class="govuk-error-message" role="alert">The till could not be created. Try again.</p>
+      @if (isCreated()) {
+        <h2 class="govuk-heading-m govuk-!-margin-top-6">Till created</h2>
+        <p class="govuk-body" role="status">Return to Manual cash input to view the created till.</p>
+        <button type="button" class="govuk-button" (click)="returnToTillList()">Continue to Manual cash input</button>
+      } @else {
+        <h2 class="govuk-heading-m govuk-!-margin-top-6">Create till</h2>
+        @if (createFailed()) {
+          <p class="govuk-error-message" role="alert">The till could not be created. Try again.</p>
+        }
       }
-      @if (payments().length) {
+      @if (payments().length && !isCreated()) {
         <p class="govuk-body">
           You cannot change these details after you have created the till. You can download the till details to share
           for review before you create the till.
         </p>
-        <button type="button" class="govuk-button" [disabled]="isCreating() || wasCreated()" (click)="createTill()">
-          Create till
-        </button>
+        <button type="button" class="govuk-button" [disabled]="isCreating()" (click)="createTill()">Create till</button>
         <button type="button" class="govuk-button govuk-button--secondary govuk-!-margin-left-3" (click)="printTill()">
           Save or print
         </button>
-      } @else {
+      } @else if (!isCreated()) {
         <p class="govuk-body">You must add at least 1 payment to the till.</p>
       }
 
-      <div class="govuk-!-margin-top-4 govuk-!-margin-bottom-7">
-        <a
-          id="fines-mci-delete-till"
-          class="govuk-link govuk-link--no-visited-state govuk-error-colour"
-          href=""
-          (click)="cancel($event)"
-        >
-          Delete till
-        </a>
-      </div>
+      @if (!isCreated()) {
+        <div class="govuk-!-margin-top-4 govuk-!-margin-bottom-7">
+          <a
+            id="fines-mci-delete-till"
+            class="govuk-link govuk-link--no-visited-state govuk-error-colour"
+            href=""
+            (click)="cancel($event)"
+          >
+            Delete till
+          </a>
+        </div>
+      }
     </div>
   </div>
 </div>

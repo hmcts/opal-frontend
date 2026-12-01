@@ -78,6 +78,24 @@ describe('FinesMciCreateTillRemovePaymentComponent', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/', 'fines', 'manual-cash-input', 'create', 'till', 'details']);
   });
 
+  it('shows the exact amount for a large saved payment', () => {
+    paymentId = addCriminalPayment('90071992547409.91');
+    const fixture = TestBed.createComponent(FinesMciCreateTillRemovePaymentComponent);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('£90,071,992,547,409.91');
+  });
+
+  it('shows an unavailable amount for an invalid saved payment', () => {
+    paymentId = addCriminalPayment('10.001');
+    const fixture = TestBed.createComponent(FinesMciCreateTillRemovePaymentComponent);
+    fixture.detectChanges();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.govuk-summary-list__value')[2].textContent?.trim(),
+    ).toBe('—');
+  });
+
   it('does not offer removal for a payment missing from the till', () => {
     paymentId = 'missing-payment';
     const fixture = TestBed.createComponent(FinesMciCreateTillRemovePaymentComponent);

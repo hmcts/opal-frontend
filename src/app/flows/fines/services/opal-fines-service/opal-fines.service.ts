@@ -1930,8 +1930,16 @@ export class OpalFines {
     );
   }
 
-  /** Persists a manual till and its payments in one request. */
+  /** Persists a manual till with exact decimal JSON numbers for payment amounts. */
   public createTill(payload: IOpalFinesCreateTillRequest): Observable<void> {
-    return this.http.post<void>(OPAL_FINES_PATHS.tills, payload);
+    const amounts = payload.payments_in.map(({ payment_details }) => {
+      const match = /^(-?)(\d*)(?:\.(\d{0,2}))?$/.exec(payment_details.amount);
+      if (!match || (!match[2] && !match[3])) throw new Error('Invalid till payment amount');
+      const whole = BigInt(match[2] || '0').toString();
+      return `${match[1]}${whole}${match[3] ? `.${match[3]}` : ''}`;
+    });
+    let amountIndex = 0;
+    const body = JSON.stringify(payload).replace(/"amount":"[^"]*"/g, () => `"amount":${amounts[amountIndex++]}`);
+    return this.http.post<void>(OPAL_FINES_PATHS.tills, body, { headers: { 'Content-Type': 'application/json' } });
   }
 }

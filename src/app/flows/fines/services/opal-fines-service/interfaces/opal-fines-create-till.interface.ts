@@ -3,7 +3,7 @@ export interface IOpalFinesCreateTillRequest {
   payments_in: {
     defendant_account_id: number;
     payment_details: {
-      amount: number;
+      amount: string;
       method: 'Notes & Coins' | 'Cheque' | 'Creditor Transfer' | 'Postal Order';
       destination_type: 'Fines';
       allocation_type: 'FULL';
