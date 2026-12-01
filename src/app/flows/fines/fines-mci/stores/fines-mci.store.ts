@@ -6,6 +6,7 @@ import {
   FinesMciJourney,
   IFinesMciCriminalPayment,
   IFinesMciCourtFeeDraft,
+  IFinesMciPayment,
   IFinesMciSuspensePayment,
   IFinesMciTill,
   IFinesMciSuspensePayerDetails,
@@ -30,6 +31,8 @@ export const FinesMciStore = signalStore(
     draftJourney: null as FinesMciJourney | null,
     courtFeeDraft: null as IFinesMciCourtFeeDraft | null,
     criminalPayment: null as IFinesMciCriminalPayment | null,
+    editingPaymentId: null as string | null,
+    previousEditedPayment: null as IFinesMciPayment | null,
     courtFeePaymentDetails: null as IFinesMciCourtFeePaymentDetails | null,
     courtFeePaymentOrigin: null as FinesMciCourtFeePaymentOrigin | null,
     suspensePayment: null as IFinesMciSuspensePayment | null,
@@ -60,6 +63,8 @@ export const FinesMciStore = signalStore(
           criminalSearch,
           criminalSearchResults: null,
           criminalPayment: null,
+          editingPaymentId: null,
+          previousEditedPayment: null,
           selectedCriminalAccount: null,
           selectedCriminalAccountAtAGlance: null,
           selectedCriminalAccountHeader: null,
@@ -113,6 +118,8 @@ export const FinesMciStore = signalStore(
             criminalSearch: null,
             criminalSearchResults: null,
             criminalPayment: null,
+            editingPaymentId: null,
+            previousEditedPayment: null,
             selectedCriminalAccount: null,
             selectedCriminalAccountAtAGlance: null,
             selectedCriminalAccountHeader: null,
@@ -168,44 +175,105 @@ export const FinesMciStore = signalStore(
       setCriminalPayment(criminalPayment: IFinesMciCriminalPayment | null): void {
         patchState(store, { criminalPayment });
       },
+      /** Restores a saved criminal payment for amendment. */
+      editCriminalPayment(paymentId: string): boolean {
+        const saved = store
+          .tills()
+          .flatMap((till) => till.payments)
+          .find((payment) => payment.paymentId === paymentId);
+        if (!saved?.criminalPayment || !saved.criminalAccount) return false;
+        patchState(store, {
+          editingPaymentId: paymentId,
+          criminalPayment: saved.criminalPayment,
+          selectedCriminalAccount: saved.criminalAccount,
+          selectedCriminalAccountAtAGlance: null,
+          selectedCriminalAccountHeader: null,
+          draftJourney: 'criminal',
+        });
+        return true;
+      },
+      /** Removes a payment from the current till. */
+      removePayment(paymentId: string): void {
+        patchState(store, {
+          tills: store.tills().map((till) => ({
+            ...till,
+            payments: till.payments.filter((payment) => payment.paymentId !== paymentId),
+          })),
+        });
+      },
+      clearEditingPayment(): void {
+        patchState(store, { editingPaymentId: null, previousEditedPayment: null });
+      },
       /** Saves the criminal payment and defendant together, clearing the submitted draft. */
       saveCriminalPayment(): string | null {
         const criminalPayment = store.criminalPayment();
         const criminalAccount = store.selectedCriminalAccount();
         if (!store.businessUnit() || !criminalPayment || !criminalAccount) return null;
         const tillId = ensureTill();
-        const paymentId = crypto.randomUUID();
+        const paymentId = store.editingPaymentId() ?? crypto.randomUUID();
+        const existing = store
+          .tills()
+          .flatMap((till) => till.payments)
+          .find((payment) => payment.paymentId === paymentId);
+        const accountBalance =
+          store.selectedCriminalAccountAtAGlance()?.account_balance ??
+          store.selectedCriminalAccountHeader()?.payment_state_summary.account_balance ??
+          existing?.accountBalance ??
+          criminalAccount.account_balance;
         patchState(store, {
           tills: store.tills().map((till) =>
             till.tillId === tillId
               ? {
                   ...till,
-                  payments: [
-                    ...till.payments,
-                    { paymentId, journey: 'criminal' as const, criminalPayment, criminalAccount },
-                  ],
+                  payments: existing
+                    ? till.payments.map((payment) =>
+                        payment.paymentId === paymentId
+                          ? {
+                              paymentId,
+                              journey: 'criminal' as const,
+                              criminalPayment,
+                              criminalAccount,
+                              accountBalance,
+                            }
+                          : payment,
+                      )
+                    : [
+                        ...till.payments,
+                        { paymentId, journey: 'criminal' as const, criminalPayment, criminalAccount, accountBalance },
+                      ],
                 }
               : till,
           ),
           criminalPayment: null,
+          editingPaymentId: null,
+          previousEditedPayment: existing ?? null,
           draftJourney: null,
         });
         return paymentId;
       },
       /** Restores the draft and removes only its saved entry when the onward navigation fails. */
       undoCriminalPaymentSave(paymentId: string): void {
+        const previous = store.previousEditedPayment();
         const saved = store
           .tills()
           .flatMap((till) => till.payments)
           .find((payment) => payment.paymentId === paymentId);
         if (!saved?.criminalPayment) return;
         patchState(store, {
-          tills: store
-            .tills()
-            .map((till) => ({ ...till, payments: till.payments.filter((payment) => payment.paymentId !== paymentId) })),
+          tills: store.tills().map((till) => ({
+            ...till,
+            payments: previous
+              ? till.payments.map((payment) => (payment.paymentId === paymentId ? previous : payment))
+              : till.payments.filter((payment) => payment.paymentId !== paymentId),
+          })),
           criminalPayment: saved.criminalPayment,
+          editingPaymentId: previous ? paymentId : null,
+          previousEditedPayment: null,
           draftJourney: 'criminal',
         });
+      },
+      finishCriminalPaymentSave(): void {
+        patchState(store, { previousEditedPayment: null });
       },
       /** Stores validated suspense details in application memory. */
       setSuspensePayment(suspensePayment: IFinesMciSuspensePayment | null): void {
@@ -240,6 +308,8 @@ export const FinesMciStore = signalStore(
           courtFeePaymentOrigin: null,
           criminalSearchResults: null,
           criminalPayment: null,
+          editingPaymentId: null,
+          previousEditedPayment: null,
           selectedCriminalAccount: null,
           selectedCriminalAccountAtAGlance: null,
           selectedCriminalAccountHeader: null,

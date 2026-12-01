@@ -88,6 +88,19 @@ export const routing: Routes = [
             },
           },
           {
+            path: FINES_MCI_ROUTING_PATHS.children.removePayment,
+            loadComponent: () =>
+              import('../fines-mci-create-till/fines-mci-create-till-remove-payment/fines-mci-create-till-remove-payment.component').then(
+                (c) => c.FinesMciCreateTillRemovePaymentComponent,
+              ),
+            canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+            data: {
+              routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
+              title: FINES_MCI_ROUTING_TITLES.children.createTillRemovePayment,
+            },
+            resolve: { title: TitleResolver },
+          },
+          {
             path: FINES_MCI_ROUTING_PATHS.children.paymentCategory,
             loadComponent: () =>
               import('../fines-mci-create-till/fines-mci-create-till-payment-category/fines-mci-create-till-payment-category.component').then(
@@ -343,8 +356,8 @@ export const routing: Routes = [
           {
             path: FINES_MCI_ROUTING_PATHS.children.cancel,
             loadComponent: () =>
-              import('../fines-mci-placeholder/fines-mci-placeholder.component').then(
-                (c) => c.FinesMciPlaceholderComponent,
+              import('../fines-mci-create-till/fines-mci-create-till-cancel/fines-mci-create-till-cancel.component').then(
+                (c) => c.FinesMciCreateTillCancelComponent,
               ),
             canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
             data: {

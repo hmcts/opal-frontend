@@ -82,6 +82,7 @@ import { IOpalFinesReportInstancesParams } from './interfaces/opal-fines-report-
 import { IOpalFinesReportInstancesResponse } from './interfaces/opal-fines-report-instances-response.interface';
 import { IOpalFinesTillsParams } from './interfaces/opal-fines-tills-params.interface';
 import { IOpalFinesTillsResponse } from './interfaces/opal-fines-tills-response.interface';
+import { IOpalFinesCreateTillRequest } from './interfaces/opal-fines-create-till.interface';
 import { IOpalFinesInterfaceJobsSummaryParams } from './interfaces/opal-fines-interface-jobs-summary-params.interface';
 import { IOpalFinesInterfaceJobsSummaryResponse } from './interfaces/opal-fines-interface-jobs-summary-response.interface';
 import { IOpalFinesProcessInterfaceJobsPayload } from './interfaces/opal-fines-process-interface-jobs-payload.interface';
@@ -1927,5 +1928,10 @@ export class OpalFines {
       OPAL_FINES_PATHS.tills,
       this.withRetrySafeReadOptions({ params: httpParams }),
     );
+  }
+
+  /** Persists a manual till and its payments in one request. */
+  public createTill(payload: IOpalFinesCreateTillRequest): Observable<void> {
+    return this.http.post<void>(OPAL_FINES_PATHS.tills, payload);
   }
 }

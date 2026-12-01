@@ -17,6 +17,7 @@ export interface IFinesMciRoutingPaths extends IChildRoutingPaths {
     paymentDetails: string;
     suspenseDetails: string;
     checkPayment: string;
+    removePayment: string;
     checkSuspensePayment: string;
     payerDetails: string;
     courtFeeDetails: string;

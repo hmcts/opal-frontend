@@ -57,7 +57,11 @@ export class FinesMciPaymentCategoryCriminalCheckPaymentComponent implements OnD
     const paid = this.paidPence();
     const balance =
       this.store.selectedCriminalAccountAtAGlance()?.account_balance ??
-      this.store.selectedCriminalAccountHeader()?.payment_state_summary.account_balance;
+      this.store.selectedCriminalAccountHeader()?.payment_state_summary.account_balance ??
+      this.store
+        .tills()
+        .flatMap((till) => till.payments)
+        .find((payment) => payment.paymentId === this.store.editingPaymentId())?.accountBalance;
     if (paid === null || typeof balance !== 'number' || !Number.isFinite(balance)) return null;
     // Outstanding balances are negative; a positive resulting balance is an overpayment.
     const difference = paid + BigInt(Math.round(balance * 100));
@@ -142,6 +146,7 @@ export class FinesMciPaymentCategoryCriminalCheckPaymentComponent implements OnD
       .navigate([...this.tillPath, FINES_MCI_ROUTING_PATHS.children.details])
       .catch(() => false);
     if (navigated) {
+      this.store.clearEditingPayment();
       this.store.setDraftJourney(null);
       this.store.resetCriminalSearch();
     }
@@ -164,6 +169,7 @@ export class FinesMciPaymentCategoryCriminalCheckPaymentComponent implements OnD
         : FINES_MCI_ROUTING_PATHS.children.paymentCategory;
     const navigated = await this.router.navigate([...this.tillPath, path]).catch(() => false);
     if (navigated) {
+      this.store.finishCriminalPaymentSave();
       this.store.resetCriminalSearch();
     } else {
       this.store.undoCriminalPaymentSave(paymentId);

@@ -48,6 +48,7 @@ export interface IFinesMciPayment {
   journey: FinesMciJourney;
   criminalPayment?: IFinesMciCriminalPayment;
   criminalAccount?: IFinesMciCriminalAccount;
+  accountBalance?: number | null;
 }
 
 export interface IFinesMciTill {

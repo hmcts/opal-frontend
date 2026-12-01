@@ -2,43 +2,138 @@
   <opal-lib-govuk-back-link (clickEvent)="navigateBack()"></opal-lib-govuk-back-link>
 </div>
 
-<div class="govuk-grid-column-two-thirds" id="fines-mci-create-till-details">
-  <h1 class="govuk-heading-l">Till details</h1>
+<div id="fines-mci-create-till-details">
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <h1 class="govuk-heading-l">Till details</h1>
 
-  <opal-lib-govuk-summary-list summaryListId="fines-mci-till-details-summary">
-    <div
-      opal-lib-govuk-summary-list-row
-      class="govuk-summary-list__row govuk-summary-list__row--no-actions"
-      summaryListId="fines-mci-till-details-summary"
-      summaryListRowId="business-unit"
-    >
-      <ng-container name>Business unit</ng-container>
-      <ng-container value>{{ finesMciStore.businessUnit()?.business_unit_name }}</ng-container>
+      <opal-lib-govuk-summary-list summaryListId="fines-mci-till-details-summary">
+        <div
+          opal-lib-govuk-summary-list-row
+          class="govuk-summary-list__row govuk-summary-list__row--no-actions"
+          summaryListId="fines-mci-till-details-summary"
+          summaryListRowId="business-unit"
+        >
+          <ng-container name>Business unit</ng-container>
+          <ng-container value>{{ finesMciStore.businessUnit()?.business_unit_name }}</ng-container>
+        </div>
+      </opal-lib-govuk-summary-list>
+
+      <h2 class="govuk-heading-m govuk-!-margin-top-7">Payments</h2>
     </div>
-  </opal-lib-govuk-summary-list>
+  </div>
 
-  <h2 class="govuk-heading-m govuk-!-margin-top-7">Payments</h2>
-  <p class="govuk-body">There are no payments</p>
-  <opal-lib-govuk-button
-    buttonId="fines-mci-add-payment"
-    buttonClasses="govuk-button--secondary"
-    (buttonClickEvent)="addPayment()"
-  >
-    Add payment
-  </opal-lib-govuk-button>
+  @if (payments().length) {
+    <div class="govuk-grid-row">
+      <div class="govuk-grid-column-full govuk-table__container">
+        <table class="govuk-table govuk-!-margin-bottom-2">
+          <caption class="govuk-visually-hidden">
+            Payments added to the till
+          </caption>
+          <thead class="govuk-table__head">
+            <tr class="govuk-table__row">
+              <th scope="col" class="govuk-table__header">Category</th>
+              <th scope="col" class="govuk-table__header">Name</th>
+              <th scope="col" class="govuk-table__header">Amount</th>
+              <th scope="col" class="govuk-table__header">Received from</th>
+              <th scope="col" class="govuk-table__header">Method</th>
+              <th scope="col" class="govuk-table__header govuk-!-text-align-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="govuk-table__body">
+            @for (payment of payments(); track payment.id) {
+              <tr class="govuk-table__row" [class.fines-mci-payment-row--overpaid]="!!payment.overpayment">
+                <td class="govuk-table__cell">Criminal</td>
+                <td class="govuk-table__cell">{{ payment.name }}</td>
+                <td class="govuk-table__cell">{{ payment.amount }}</td>
+                <td class="govuk-table__cell">{{ payment.receivedFrom }}</td>
+                <td class="govuk-table__cell">{{ payment.method }}</td>
+                <td class="govuk-table__cell govuk-!-text-align-right">
+                  <a href="#" class="govuk-link" (click)="$event.preventDefault(); changePayment(payment.id)"
+                    >Change<span class="govuk-visually-hidden"> {{ payment.name }}</span></a
+                  >
+                  <span class="govuk-!-margin-left-1 govuk-!-margin-right-1" aria-hidden="true">|</span>
+                  <a href="#" class="govuk-link" (click)="$event.preventDefault(); removePayment(payment.id)"
+                    >Remove<span class="govuk-visually-hidden"> {{ payment.name }}</span></a
+                  >
+                </td>
+              </tr>
+              @if (payment.overpayment) {
+                <tr class="govuk-table__row fines-mci-overpayment-row">
+                  <td colspan="6" class="govuk-table__cell">
+                    <div class="govuk-body govuk-!-margin-bottom-0 fines-mci-overpayment">
+                      <opal-lib-moj-alert-icon icon type="information" [applyColour]="true"></opal-lib-moj-alert-icon>
+                      <span
+                        ><span class="govuk-visually-hidden">{{ payment.name }}: </span>This amount contains a
+                        {{ payment.overpayment }} overpayment.</span
+                      >
+                    </div>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  } @else {
+    <div class="govuk-grid-row">
+      <div class="govuk-grid-column-two-thirds"><p class="govuk-body">There are no payments</p></div>
+    </div>
+  }
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <opal-lib-govuk-button
+        buttonId="fines-mci-add-payment"
+        buttonClasses="govuk-button--secondary"
+        (buttonClickEvent)="addPayment()"
+      >
+        Add payment
+      </opal-lib-govuk-button>
 
-  <h2 class="govuk-heading-m govuk-!-margin-top-7">Create till</h2>
-  <p class="govuk-body">You must add at least 1 payment to the till.</p>
+      @if (payments().length) {
+        <h2 class="govuk-heading-m govuk-!-margin-top-4">Summary</h2>
+        <dl class="govuk-summary-list">
+          <div class="govuk-summary-list__row">
+            <dt class="govuk-summary-list__key">Payments</dt>
+            <dd class="govuk-summary-list__value">{{ payments().length }}</dd>
+          </div>
+          <div class="govuk-summary-list__row">
+            <dt class="govuk-summary-list__key">Total amount</dt>
+            <dd class="govuk-summary-list__value">{{ total() }}</dd>
+          </div>
+        </dl>
+      }
 
-  <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible" />
-  <div class="govuk-!-margin-bottom-7">
-    <a
-      id="fines-mci-delete-till"
-      class="govuk-link govuk-link--no-visited-state govuk-error-colour"
-      href=""
-      (click)="cancel($event)"
-    >
-      Delete till
-    </a>
+      <h2 class="govuk-heading-m govuk-!-margin-top-6">Create till</h2>
+      @if (createFailed()) {
+        <p class="govuk-error-message" role="alert">The till could not be created. Try again.</p>
+      }
+      @if (payments().length) {
+        <p class="govuk-body">
+          You cannot change these details after you have created the till. You can download the till details to share
+          for review before you create the till.
+        </p>
+        <button type="button" class="govuk-button" [disabled]="isCreating() || wasCreated()" (click)="createTill()">
+          Create till
+        </button>
+        <button type="button" class="govuk-button govuk-button--secondary govuk-!-margin-left-3" (click)="printTill()">
+          Save or print
+        </button>
+      } @else {
+        <p class="govuk-body">You must add at least 1 payment to the till.</p>
+      }
+
+      <div class="govuk-!-margin-top-4 govuk-!-margin-bottom-7">
+        <a
+          id="fines-mci-delete-till"
+          class="govuk-link govuk-link--no-visited-state govuk-error-colour"
+          href=""
+          (click)="cancel($event)"
+        >
+          Delete till
+        </a>
+      </div>
+    </div>
   </div>
 </div>

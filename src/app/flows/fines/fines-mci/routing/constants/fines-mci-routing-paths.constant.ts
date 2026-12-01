@@ -18,6 +18,7 @@ export const FINES_MCI_ROUTING_PATHS: IFinesMciRoutingPaths = {
     paymentDetails: 'payment-details',
     suspenseDetails: 'suspense-details',
     checkPayment: 'check-payment',
+    removePayment: 'remove-payment',
     checkSuspensePayment: 'check-suspense-payment',
     payerDetails: 'payer-details',
     courtFeeDetails: 'court-fee-details',

@@ -237,13 +237,46 @@ describe('FinesMciStore', () => {
       expect(store.tills()).toEqual([
         {
           tillId: expect.any(String),
-          payments: [{ paymentId, journey: 'criminal', criminalPayment: payment, criminalAccount: account }],
+          payments: [
+            {
+              paymentId,
+              journey: 'criminal',
+              criminalPayment: payment,
+              criminalAccount: account,
+              accountBalance: account.account_balance,
+            },
+          ],
         },
       ]);
       expect(store.criminalPayment()).toBeNull();
       expect(store.draftJourney()).toBeNull();
       store.setCriminalPayment({ ...payment, amount: '20.00' });
       expect(store.tills()[0].payments[0].criminalPayment).toEqual(payment);
+    });
+
+    it('amends a saved criminal payment without adding another row and can remove it', () => {
+      prepare();
+      const paymentId = store.saveCriminalPayment()!;
+      expect(store.editCriminalPayment(paymentId)).toBe(true);
+      store.setCriminalPayment({ ...payment, amount: '12.00' });
+      expect(store.saveCriminalPayment()).toBe(paymentId);
+      expect(store.tills()[0].payments).toHaveLength(1);
+      expect(store.tills()[0].payments[0].criminalPayment?.amount).toBe('12.00');
+      store.removePayment(paymentId);
+      expect(store.tills()[0].payments).toEqual([]);
+    });
+
+    it('restores the previous payment when navigation after an amendment fails', () => {
+      prepare();
+      const paymentId = store.saveCriminalPayment()!;
+      store.finishCriminalPaymentSave();
+      store.editCriminalPayment(paymentId);
+      store.setCriminalPayment({ ...payment, amount: '12.00' });
+      store.saveCriminalPayment();
+      store.undoCriminalPaymentSave(paymentId);
+      expect(store.tills()[0].payments[0].criminalPayment?.amount).toBe('10.01');
+      expect(store.criminalPayment()?.amount).toBe('12.00');
+      expect(store.editingPaymentId()).toBe(paymentId);
     });
 
     it('adds the criminal payment to the current till while preserving another till', () => {

@@ -1,5 +1,5 @@
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, HostListener, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FINES_ROUTING_PATHS } from '@app/flows/fines/routing/constants/fines-routing-paths.constant';
 import { FINES_DASHBOARD_ROUTING_PATHS } from '@app/flows/fines/constants/fines-dashboard-routing-paths.constant';
@@ -12,6 +12,12 @@ import { FINES_MCI_CREATE_ALLOCATE_TABLE_SORT_DEFAULT } from './fines-mci-create
 import { OpalFines } from '../../services/opal-fines-service/opal-fines.service';
 import { IFinesMciCreateAllocateTableData } from './fines-mci-create-allocate-table/interfaces/fines-mci-create-allocate-table-data.interface';
 import { catchError, map, of, startWith } from 'rxjs';
+import {
+  MojAlertComponent,
+  MojAlertContentComponent,
+  MojAlertIconComponent,
+  MojAlertTextComponent,
+} from '@hmcts/opal-frontend-common/components/moj/moj-alert';
 
 type FinesMciTillsViewState =
   | { status: 'loading' }
@@ -20,13 +26,27 @@ type FinesMciTillsViewState =
 
 @Component({
   selector: 'app-fines-mci-create-allocate',
-  imports: [AsyncPipe, RouterLink, GovukButtonDirective, FinesMciCreateAllocateTableComponent],
+  imports: [
+    AsyncPipe,
+    RouterLink,
+    GovukButtonDirective,
+    FinesMciCreateAllocateTableComponent,
+    MojAlertComponent,
+    MojAlertContentComponent,
+    MojAlertIconComponent,
+    MojAlertTextComponent,
+  ],
   templateUrl: './fines-mci-create-allocate.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FinesMciCreateAllocateComponent {
   private readonly opalFinesService = inject(OpalFines);
   private readonly dateService = inject(DateService);
+  protected readonly createdIn = signal<string | null>(
+    typeof history !== 'undefined' && typeof history.state?.tillCreatedIn === 'string'
+      ? history.state.tillCreatedIn
+      : null,
+  );
   protected selectedTillsCount = 0;
   protected readonly financeDashboardRoute = [
     '/',
@@ -75,6 +95,14 @@ export class FinesMciCreateAllocateComponent {
   /** Tracks selected rows so navigation can warn before losing the selection. */
   public handleSelectedTillsCountChange(selectedTillsCount: number): void {
     this.selectedTillsCount = selectedTillsCount;
+  }
+
+  /** Hides the confirmation and clears its history state so it stays dismissed after refresh. */
+  public dismissCreatedBanner(): void {
+    this.createdIn.set(null);
+    if (typeof history !== 'undefined') {
+      history.replaceState({ ...history.state, tillCreatedIn: null }, '');
+    }
   }
 
   /** Prompts before leaving only when the user has selected tills. */

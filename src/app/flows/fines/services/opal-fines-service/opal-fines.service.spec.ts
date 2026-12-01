@@ -68,6 +68,7 @@ import { httpErrorInterceptor } from '@hmcts/opal-frontend-common/interceptors/h
 import { AppInsightsService } from '@hmcts/opal-frontend-common/services/app-insights-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { IOpalFinesApr } from './interfaces/opal-fines-apr.interface';
+import { IOpalFinesCreateTillRequest } from './interfaces/opal-fines-create-till.interface';
 import { OPAL_FINES_ENFORCER_MOCK } from './mocks/opal-fines-enforcer.mock';
 import { OPAL_FINES_MINOR_CREDITOR_UPDATE_PAYLOAD_MOCK } from './mocks/opal-fines-minor-creditor-update-payload.mock';
 import { OPAL_FINES_ACCOUNT_MINOR_CREDITOR_CREDITOR_MOCK } from './mocks/opal-fines-account-minor-creditor-creditor.mock';
@@ -144,6 +145,32 @@ describe('OpalFines', () => {
 
   it('should be created', () => {
     expect(service).toBeTruthy();
+  });
+
+  it('posts a manual till to the Add Till endpoint once', () => {
+    const payload: IOpalFinesCreateTillRequest = {
+      business_unit_id: 61,
+      payments_in: [
+        {
+          defendant_account_id: 1,
+          payment_details: {
+            amount: 10,
+            method: 'Cheque',
+            destination_type: 'Fines',
+            allocation_type: 'FULL',
+            additional_information: 'Defendant',
+          },
+        },
+      ],
+    };
+    const complete = vi.fn();
+    service.createTill(payload).subscribe({ complete });
+    const request = httpMock.expectOne(OPAL_FINES_PATHS.tills);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual(payload);
+    request.flush(null, { status: 201, statusText: 'Created' });
+    expect(complete).toHaveBeenCalledOnce();
+    httpMock.expectNone(OPAL_FINES_PATHS.tills);
   });
 
   it('should retry selected safe retrieval-only GET calls after transient timeout failures', () => {

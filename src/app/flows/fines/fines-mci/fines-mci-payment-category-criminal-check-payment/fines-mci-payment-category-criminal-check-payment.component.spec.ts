@@ -252,7 +252,13 @@ describe('FinesMciPaymentCategoryCriminalCheckPaymentComponent', () => {
     expect(confirm).not.toHaveBeenCalled();
     expect(store.tills()[0].payments).toEqual([
       existingPayment,
-      { paymentId: expect.any(String), journey: 'criminal', criminalPayment: PAYMENT, criminalAccount: account },
+      {
+        paymentId: expect.any(String),
+        journey: 'criminal',
+        criminalPayment: PAYMENT,
+        criminalAccount: account,
+        accountBalance: 100,
+      },
     ]);
     expect(store.businessUnit()).toEqual(businessUnit);
     expect(store.criminalPayment()).toBeNull();
