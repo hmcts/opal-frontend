@@ -39,6 +39,7 @@ import { FinesMciPaymentCategoryCriminalSearchComponent } from 'src/app/flows/fi
 import { FinesMciPaymentCategoryCriminalAccountComponent } from 'src/app/flows/fines/fines-mci/fines-mci-payment-category-criminal-account/fines-mci-payment-category-criminal-account.component';
 import { FinesMciPaymentCategoryCriminalMatchesComponent } from 'src/app/flows/fines/fines-mci/fines-mci-payment-category-criminal-matches/fines-mci-payment-category-criminal-matches.component';
 import { FinesMciPaymentCategoryCriminalPaymentDetailsComponent } from 'src/app/flows/fines/fines-mci/fines-mci-payment-category-criminal-payment-details/fines-mci-payment-category-criminal-payment-details.component';
+import { FinesMciPaymentCategoryCriminalCheckPaymentComponent } from 'src/app/flows/fines/fines-mci/fines-mci-payment-category-criminal-check-payment/fines-mci-payment-category-criminal-check-payment.component';
 import { finesMciCriminalAccountsResolver } from 'src/app/flows/fines/fines-mci/routing/resolvers/fines-mci-criminal-accounts/fines-mci-criminal-accounts.resolver';
 import { FinesMciCreateTillPayerDetailsComponent } from 'src/app/flows/fines/fines-mci/fines-mci-create-till/fines-mci-create-till-payer-details/fines-mci-create-till-payer-details.component';
 import { FinesMciPlaceholderComponent } from 'src/app/flows/fines/fines-mci/fines-mci-placeholder/fines-mci-placeholder.component';
@@ -59,6 +60,7 @@ export type FinanceComponentSetupOptions = {
   permissionIds?: readonly number[];
   paymentPermissionBusinessUnitIds?: readonly number[];
   businessUnits?: IOpalFinesBusinessUnitRefData;
+  realCriminalCheckPayment?: boolean;
 };
 
 const DEFAULT_FEATURE_FLAGS = {
@@ -333,6 +335,15 @@ export const setupFinancePageComponent = ({
 
     if (options.businessUnits && selectBusinessUnitRoute) {
       selectBusinessUnitRoute.data = { businessUnits: options.businessUnits };
+    }
+
+    if (options.realCriminalCheckPayment) {
+      const checkRoute = routes
+        .find((route) => route.path === [FINES_ROUTING_PATHS.root, FINES_ROUTING_PATHS.children.mci.root].join('/'))
+        ?.children?.find((route) => route.path === 'create/till/check-payment');
+      if (!checkRoute) throw new Error('Check Payment route is missing from the finance test setup');
+      checkRoute.component = FinesMciPaymentCategoryCriminalCheckPaymentComponent;
+      checkRoute.canDeactivate = [canDeactivateGuard];
     }
 
     mount(AppComponent, {
