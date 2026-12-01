@@ -47,7 +47,7 @@ export class FinesMciCreateTillDetailsComponent {
         const account = payment.criminalAccount!;
         const amount = BigInt(Math.round(Number(details.amount) * 100));
         const balance = payment.accountBalance ?? account.account_balance;
-        const excess = balance === null || balance === undefined ? 0n : amount - BigInt(Math.round(balance * 100));
+        const excess = balance === null || balance === undefined ? 0n : amount + BigInt(Math.round(balance * 100));
         const name = account.organisation_flag
           ? account.organisation_name
           : [account.defendant_firstnames, account.defendant_surname?.toUpperCase()].filter(Boolean).join(' ');

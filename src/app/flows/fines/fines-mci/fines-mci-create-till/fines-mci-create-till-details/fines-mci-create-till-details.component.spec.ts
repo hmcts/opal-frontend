@@ -99,7 +99,10 @@ describe('FinesMciCreateTillDetailsComponent', () => {
   it('shows a saved criminal payment, overpayment and summary, and submits the till once', async () => {
     const store = TestBed.inject(FinesMciStore);
     const businessUnitId = store.businessUnit()!.business_unit_id;
-    store.setSelectedCriminalAccount(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0]);
+    store.setSelectedCriminalAccount({
+      ...OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0],
+      account_balance: -714,
+    });
     store.setCriminalPayment({
       amount: '800.00',
       payerType: 'thirdParty',
@@ -188,7 +191,10 @@ describe('FinesMciCreateTillDetailsComponent', () => {
 
   it('shows an overpayment notice only for the payment that exceeds its account balance', () => {
     const store = TestBed.inject(FinesMciStore);
-    store.setSelectedCriminalAccount(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0]);
+    store.setSelectedCriminalAccount({
+      ...OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0],
+      account_balance: -714,
+    });
     const details = {
       amount: '800.00',
       payerType: 'defendant' as const,
@@ -217,7 +223,10 @@ describe('FinesMciCreateTillDetailsComponent', () => {
 
   it('shows each criminal payment overpayment without combining the amounts', () => {
     const store = TestBed.inject(FinesMciStore);
-    store.setSelectedCriminalAccount(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0]);
+    store.setSelectedCriminalAccount({
+      ...OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0],
+      account_balance: -714,
+    });
     const details = {
       amount: '800.00',
       payerType: 'defendant' as const,
@@ -245,6 +254,30 @@ describe('FinesMciCreateTillDetailsComponent', () => {
     expect(page.textContent).toContain('This amount contains a £36.00 overpayment.');
     expect(page.textContent).not.toContain('£122.00 overpayment');
     expect([...page.querySelectorAll('dl.govuk-summary-list')].at(-1)?.textContent).toContain('£1,550.00');
+  });
+
+  it('does not show an overpayment when the payment is less than the signed outstanding balance', () => {
+    const store = TestBed.inject(FinesMciStore);
+    store.setSelectedCriminalAccount({
+      ...OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0],
+      account_balance: -80,
+    });
+    store.setCriminalPayment({
+      amount: '40.00',
+      payerType: 'defendant',
+      thirdPartyName: '',
+      methodOfPayment: 'notesCoins',
+      paymentReferencePostalOrder: '',
+      paymentReferenceCheque: '',
+      paymentReferenceCreditTransfer: '',
+      source: null,
+    });
+    store.saveCriminalPayment();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.textContent).toContain('£40.00');
+    expect(page.querySelector('.fines-mci-overpayment')).toBeNull();
   });
 
   it('opens a saved payment for amendment and ignores an unknown payment', () => {
