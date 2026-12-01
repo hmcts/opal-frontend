@@ -1,1 +1,0 @@
-export const FINES_ACC_ENF_ACTION_ADD_WELSH_CONTROL_SUFFIX = '_cy';

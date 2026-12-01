@@ -1,98 +1,222 @@
-import type { Mock } from 'vitest';
+import { Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, RedirectCommand, Router, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { OPAL_FINES_RESULT_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-result-ref-data.mock';
-import { firstValueFrom, of, throwError } from 'rxjs';
+import { OPAL_FINES_ACCOUNT_DEFENDANT_ACCOUNT_PARTY_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-account-party.mock';
+import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { FINES_ACC_DEFENDANT_ROUTING_PATHS } from '../../constants/fines-acc-defendant-routing-paths.constant';
-import { enforcementActionResultResolver } from './enforcement-action-result.resolver';
+import { FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK } from '../../../fines-acc-defendant-details/mocks/fines-acc-defendant-details-header.mock';
+import {
+  enforcementActionDeniedResultResolver,
+  enforcementActionResultResolver,
+} from './enforcement-action-result.resolver';
+
+@Component({ template: '' })
+class EnforcementTestPage {
+  readonly data = inject(ActivatedRoute).snapshot.data;
+}
 
 describe('enforcementActionResultResolver', () => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let mockOpalFinesService: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let mockRouter: any;
+  const accountPath = '/fines/account/defendant/77';
+  const addPath = `${accountPath}/enforcement/action/add`;
+  const resultPath = `${addPath}?resultId=REM`;
+  const heading = FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK;
+  const result = { ...OPAL_FINES_RESULT_REF_DATA_MOCK, active: true };
+  const party = OPAL_FINES_ACCOUNT_DEFENDANT_ACCOUNT_PARTY_MOCK;
+  const preferences = party.defendant_account_party.language_preferences!;
+  const welsh = preferences.document_language_preference;
+  const english = { language_code: 'EN', language_display_name: 'English only' };
+
+  const api = {
+    getDefendantAccountHeadingData: vi.fn(),
+    getDefendantAccountParty: vi.fn(),
+    getResult: vi.fn(),
+  };
 
   beforeEach(() => {
-    mockOpalFinesService = {
-      getResult: vi.fn().mockName('OpalFines.getResult'),
-    };
-    mockRouter = {
-      createUrlTree: vi.fn().mockName('Router.createUrlTree'),
-    };
+    vi.resetAllMocks();
+    api.getDefendantAccountHeadingData.mockReturnValue(of(heading));
+    api.getDefendantAccountParty.mockReturnValue(of(party));
+    api.getResult.mockReturnValue(of(result));
 
     TestBed.configureTestingModule({
       providers: [
-        { provide: OpalFines, useValue: mockOpalFinesService },
-        { provide: Router, useValue: mockRouter },
+        { provide: OpalFines, useValue: api },
+        provideRouter([
+          {
+            path: '',
+            component: EnforcementTestPage,
+          },
+          {
+            path: 'fines/account/defendant/:accountId',
+            children: [
+              {
+                path: '',
+                children: [
+                  {
+                    path: 'enforcement/action/add',
+                    component: EnforcementTestPage,
+                    resolve: { enforcementActionAdd: enforcementActionResultResolver },
+                  },
+                  {
+                    path: 'enforcement/action/denied/employment-data',
+                    component: EnforcementTestPage,
+                    resolve: { enforcementActionResult: enforcementActionDeniedResultResolver },
+                  },
+                ],
+              },
+              { path: 'details', component: EnforcementTestPage },
+            ],
+          },
+        ]),
       ],
     });
   });
 
-  it('should fetch the selected result using the resultId query parameter', async () => {
-    const route = {
-      queryParamMap: convertToParamMap({ resultId: 'REM' }),
-    } as ActivatedRouteSnapshot;
-    mockOpalFinesService.getResult.mockReturnValue(of(OPAL_FINES_RESULT_REF_DATA_MOCK));
+  it.each([
+    { document: welsh, hearing: english, expected: true },
+    { document: welsh, hearing: null, expected: true },
+    { document: english, hearing: welsh, expected: false },
+    { document: null, hearing: welsh, expected: false },
+    { document: undefined, hearing: welsh, expected: false },
+    { document: {}, hearing: welsh, expected: false },
+  ])(
+    'requests Welsh=$expected for document preference $document and hearing preference $hearing',
+    async ({ document, hearing, expected }) => {
+      api.getDefendantAccountParty.mockReturnValue(
+        of({
+          defendant_account_party: {
+            ...party.defendant_account_party,
+            language_preferences: { document_language_preference: document, hearing_language_preference: hearing },
+          },
+        }),
+      );
 
-    const result = await TestBed.runInInjectionContext(() =>
-      firstValueFrom(enforcementActionResultResolver(route, {} as never) as never),
-    );
+      const harness = await RouterTestingHarness.create();
+      const page = await harness.navigateByUrl(resultPath, EnforcementTestPage);
 
-    expect(mockOpalFinesService.getResult).toHaveBeenCalledWith('REM', true);
-    expect(result).toEqual(OPAL_FINES_RESULT_REF_DATA_MOCK);
+      expect(api.getDefendantAccountHeadingData).toHaveBeenCalledWith(77, { handleErrorsLocally: true });
+      expect(api.getDefendantAccountParty).toHaveBeenCalledWith(77, heading.defendant_account_party_id, {
+        handleErrorsLocally: true,
+      });
+      expect(api.getResult).toHaveBeenCalledWith('REM', true, { includeWelsh: expected, handleErrorsLocally: true });
+      expect(page.data['enforcementActionAdd']).toEqual({ heading, result });
+    },
+  );
+
+  it('waits for the party response before requesting the result', async () => {
+    const partyResponse = new Subject<typeof party>();
+    api.getDefendantAccountParty.mockReturnValue(partyResponse);
+    const harness = await RouterTestingHarness.create();
+    const navigation = harness.navigateByUrl(resultPath, EnforcementTestPage);
+
+    await vi.waitFor(() => expect(api.getDefendantAccountParty).toHaveBeenCalled());
+    expect(api.getResult).not.toHaveBeenCalled();
+    partyResponse.next(party);
+    await navigation;
+
+    expect(api.getResult).toHaveBeenCalledWith('REM', true, { includeWelsh: true, handleErrorsLocally: true });
   });
 
-  it('should redirect to the enforcement tab when resultId is missing', () => {
-    const route = {
-      queryParamMap: convertToParamMap({}),
-    } as ActivatedRouteSnapshot;
-    const mockUrlTree = {} as never;
-    mockRouter.createUrlTree.mockReturnValue(mockUrlTree);
+  it.each([null, undefined])(
+    'uses default definitions when language preferences are %s',
+    async (languagePreferences) => {
+      api.getDefendantAccountParty.mockReturnValue(
+        of({
+          defendant_account_party: { ...party.defendant_account_party, language_preferences: languagePreferences },
+        }),
+      );
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl(resultPath, EnforcementTestPage);
 
-    const result = TestBed.runInInjectionContext(() => enforcementActionResultResolver(route, {} as never));
+      expect(api.getResult).toHaveBeenCalledWith('REM', true, { includeWelsh: false, handleErrorsLocally: true });
+    },
+  );
 
-    expect(result).toBeInstanceOf(RedirectCommand);
-    expect(mockOpalFinesService.getResult).not.toHaveBeenCalled();
-    expect(mockRouter.createUrlTree).toHaveBeenCalledWith([FINES_ACC_DEFENDANT_ROUTING_PATHS.children.details], {
-      fragment: 'enforcement',
-    });
+  it.each(['getDefendantAccountHeadingData', 'getDefendantAccountParty', 'getResult'] as const)(
+    'redirects to the current Enforcement tab if %s fails',
+    async (request) => {
+      api[request].mockReturnValue(throwError(() => new Error('API failure')));
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl(resultPath);
+
+      expect(TestBed.inject(Router).url).toBe(`${accountPath}/details#enforcement`);
+      if (request !== 'getResult') expect(api.getResult).not.toHaveBeenCalled();
+    },
+  );
+
+  it('redirects without a result lookup when the party identifier is missing', async () => {
+    api.getDefendantAccountHeadingData.mockReturnValue(of({ ...heading, defendant_account_party_id: null }));
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(resultPath);
+
+    expect(TestBed.inject(Router).url).toBe(`${accountPath}/details#enforcement`);
+    expect(api.getDefendantAccountParty).not.toHaveBeenCalled();
+    expect(api.getResult).not.toHaveBeenCalled();
   });
 
-  it('should redirect to the enforcement tab when the result lookup fails', async () => {
-    const route = {
-      queryParamMap: convertToParamMap({ resultId: 'REM' }),
-    } as ActivatedRouteSnapshot;
-    const mockUrlTree = {} as never;
-    mockRouter.createUrlTree.mockReturnValue(mockUrlTree);
-    (mockOpalFinesService.getResult as Mock).mockReturnValue(throwError(() => new Error('API error')));
+  it('redirects without a result lookup when the party is missing from the response', async () => {
+    api.getDefendantAccountParty.mockReturnValue(of({ defendant_account_party: null }));
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(resultPath);
 
-    const result = await TestBed.runInInjectionContext(() =>
-      firstValueFrom(enforcementActionResultResolver(route, {} as never) as never),
-    );
-
-    expect(result).toBeInstanceOf(RedirectCommand);
-    expect(mockRouter.createUrlTree).toHaveBeenCalledWith([FINES_ACC_DEFENDANT_ROUTING_PATHS.children.details], {
-      fragment: 'enforcement',
-    });
+    expect(TestBed.inject(Router).url).toBe(`${accountPath}/details#enforcement`);
+    expect(api.getResult).not.toHaveBeenCalled();
   });
 
-  it('should redirect to the enforcement tab when the selected result is inactive', async () => {
-    const route = {
-      queryParamMap: convertToParamMap({ resultId: 'NAWT' }),
-    } as ActivatedRouteSnapshot;
-    const mockUrlTree = {} as never;
-    mockRouter.createUrlTree.mockReturnValue(mockUrlTree);
-    mockOpalFinesService.getResult.mockReturnValue(of({ ...OPAL_FINES_RESULT_REF_DATA_MOCK, active: false }));
+  it('redirects if a result ID is missing', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(addPath);
 
-    const result = await TestBed.runInInjectionContext(() =>
-      firstValueFrom(enforcementActionResultResolver(route, {} as never) as never),
+    expect(TestBed.inject(Router).url).toBe(`${accountPath}/details#enforcement`);
+    expect(api.getDefendantAccountHeadingData).not.toHaveBeenCalled();
+    expect(api.getResult).not.toHaveBeenCalled();
+  });
+
+  it('redirects when the result is inactive', async () => {
+    api.getResult.mockReturnValue(of({ ...result, active: false }));
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(resultPath);
+
+    expect(TestBed.inject(Router).url).toBe(`${accountPath}/details#enforcement`);
+  });
+
+  it('redirects a malformed account URL before any lookup', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/fines/account/defendant/invalid/enforcement/action/add?resultId=REM');
+
+    expect(TestBed.inject(Router).url).toBe('/');
+    expect(api.getDefendantAccountHeadingData).not.toHaveBeenCalled();
+    expect(api.getResult).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { query: '', resultResponse: of(result) },
+    { query: '?resultId=REM', resultResponse: of({ ...result, active: false }) },
+    { query: '?resultId=REM', resultResponse: throwError(() => new Error('API failure')) },
+  ])(
+    'returns to Enforcement when the denied-route result is unavailable ($query)',
+    async ({ query, resultResponse }) => {
+      api.getResult.mockReturnValue(resultResponse);
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl(`${accountPath}/enforcement/action/denied/employment-data${query}`);
+
+      expect(TestBed.inject(Router).url).toBe(`${accountPath}/details#enforcement`);
+      expect(api.getDefendantAccountParty).not.toHaveBeenCalled();
+    },
+  );
+
+  it('uses a result-only lookup for the employment-data denied route', async () => {
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl(
+      `${accountPath}/enforcement/action/denied/employment-data?resultId=REM`,
+      EnforcementTestPage,
     );
 
-    expect(result).toBeInstanceOf(RedirectCommand);
-    expect(mockRouter.createUrlTree).toHaveBeenCalledWith([FINES_ACC_DEFENDANT_ROUTING_PATHS.children.details], {
-      fragment: 'enforcement',
-    });
+    expect(api.getDefendantAccountParty).not.toHaveBeenCalled();
+    expect(api.getResult).toHaveBeenCalledWith('REM', true);
+    expect(page.data['enforcementActionResult']).toEqual(result);
   });
 });

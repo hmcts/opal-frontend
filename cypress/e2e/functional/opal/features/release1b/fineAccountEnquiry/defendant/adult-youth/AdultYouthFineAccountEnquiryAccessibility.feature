@@ -102,6 +102,28 @@ Feature: Adult Youth Fine Account Enquiry Accessibility
     And I continue to the confirm enforcement action page
     Then I check the page for accessibility
 
+  @R1BDrop2 @JIRA-STORY:PO-11609 @JIRA-EPIC:PO-11478
+  Scenario: A Collection order form with Welsh fields is accessible
+    Given I create a "adultOrYouthOnly" draft account with the following details and set status "Publishing Pending" using user "opal-test-10@dev.platform.hmcts.net":
+      | Account_status                                    | Submitted                             |
+      | account.defendant.forenames                       | Evan                                  |
+      | account.defendant.surname                         | WelshEnforcementAccess{uniq}          |
+      | account.defendant.email_address_1                 | WelshEnforcementAccess{uniq}@test.com |
+      | account.account_type                              | Fine                                  |
+      | account.prosecutor_case_reference                 | PCR-COLLO-{uniqUpper}                 |
+      | account.collection_order_made                     | false                                 |
+      | account.collection_order_made_today               | false                                 |
+      | account.payment_card_request                      | false                                 |
+      | account.defendant.dob                             | 2002-05-15                            |
+      | account.defendant.debtor_detail.document_language | CY                                    |
+      | account.defendant.debtor_detail.hearing_language  | EN                                    |
+      | account.payment_terms.enforcements[0].result_id   | PRIS                                  |
+    When the add enforcement action form is displayed for defendant account with last name "WelshEnforcementAccess{uniq}"
+    And the enforcement action is "Collection order (COLLO)"
+    And I continue to the confirm enforcement action page
+    Then the Welsh reserve terms field should be displayed
+    And I check the page for accessibility
+
   @R1BDrop1 @JIRA-STORY:PO-1785 @JIRA-EPIC:PO-1675 @JIRA-TEST-KEY:PO-10029
   Scenario: Remove enforcement hold page accessibility
     Given I create a "adultOrYouthOnly" draft account with the following details and set status "Publishing Pending" using user "opal-test-10@dev.platform.hmcts.net":

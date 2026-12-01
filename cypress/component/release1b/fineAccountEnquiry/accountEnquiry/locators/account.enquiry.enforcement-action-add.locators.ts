@@ -6,12 +6,12 @@ export const DOM_ELEMENTS = {
   reasonInput: '#fines-acc-enf-action-add_reason',
 
   reasonLabel: 'label[for="fines-acc-enf-action-add_reason"]',
-  reasonWelshInput: '#fines-acc-enf-action-add_reason_cy',
-  reasonWelshLabel: 'label[for="fines-acc-enf-action-add_reason_cy"]',
-  reasonWelshHint: '#fines-acc-enf-action-add_reason_cy-hint',
+  reasonWelshInput: '#fines-acc-enf-action-add_cy_reason',
+  reasonWelshLabel: 'label[for="fines-acc-enf-action-add_cy_reason"]',
+  reasonWelshHint: '#fines-acc-enf-action-add_cy_reason-hint',
 
   reasonError: '#fines-acc-enf-action-add_reason-error-message',
-  reasonWelshError: '#fines-acc-enf-action-add_reason_cy-error-message',
+  reasonWelshError: '#fines-acc-enf-action-add_cy_reason-error-message',
 
   hearingDateLabel: 'label[for="fines-acc-enf-action-add_hearing_date"]',
   hearingDateInput: '[name="fines-acc-enf-action-add_hearingdate"]',
@@ -30,11 +30,12 @@ export const DOM_ELEMENTS = {
   collectionTypeError: '#fines-acc-enf-action-add_collection_type-error-message',
 
   basisOfCommittalInput: '#fines-acc-enf-action-add_basisofcommittal',
-  basisOfCommittalWelshLabel: 'label[for="fines-acc-enf-action-add_basisofcommittal_cy"]',
-  basisOfCommittalWelshHint: '#fines-acc-enf-action-add_basisofcommittal_cy-hint',
+  basisOfCommittalWelshInput: '#fines-acc-enf-action-add_cy_basisofcommittal',
+  basisOfCommittalWelshLabel: 'label[for="fines-acc-enf-action-add_cy_basisofcommittal"]',
+  basisOfCommittalWelshHint: '#fines-acc-enf-action-add_cy_basisofcommittal-hint',
 
   basisOCError: '#fines-acc-enf-action-add_basisofcommittal-error-message',
-  basisOCWelshError: '#fines-acc-enf-action-add_basisofcommittal_cy-error-message',
+  basisOCWelshError: '#fines-acc-enf-action-add_cy_basisofcommittal-error-message',
 
   changeExistingPaymentTermsLegend: 'legend',
   changeExistingPaymentTermsYesRadio: '#fines-acc-enf-action-add_add_payment_terms-yes',
@@ -48,6 +49,15 @@ export const DOM_ELEMENTS = {
   addPaymentTermsFieldset: '#fines-acc-enf-action-add_add_payment_terms',
   addPaymentTermsError: '#fines-acc-enf-action-add_add_payment_terms-error-message',
 
+  welshDateInput: '[name="fines-acc-enf-action-add_cy_hearingdate"]',
+  welshIntegerInput: '#fines-acc-enf-action-add_cy_days',
+  welshDecimalInput: '#fines-acc-enf-action-add_cy_normaldeductionrate',
+  welshRadioGroup: '#fines-acc-enf-action-add_cy_collection_type',
+  welshCheckboxGroup: '#fines-acc-enf-action-add_cy_selecthowitwillbeserved',
+  welshEnforcerAutocomplete: '#fines-acc-enf-action-add_cy_enforcer-autocomplete',
+  reserveTermsInput: '#fines-acc-enf-action-add_reserveterms',
+  welshReserveTermsInput: '#fines-acc-enf-action-add_cy_reserveterms',
+  welshReserveTermsLabel: 'label[for="fines-acc-enf-action-add_cy_reserveterms"]',
   errorSummary: '.govuk-error-summary',
   cancelLink: '.govuk-link',
   courtCodeAutocomplete: '#fines-acc-enf-action-add_courtcode-autocomplete',

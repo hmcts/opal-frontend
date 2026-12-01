@@ -69,6 +69,29 @@ describe('FinesAccDefendantDetailsEnforcementTab', () => {
     },
   );
 
+  it.each([true, false, undefined])('displays meaningful Welsh labels when the flag is %s', (enabled) => {
+    TestBed.inject(GlobalStore).setFeatureFlags(enabled === undefined ? {} : { 'release-1b-1-1': enabled });
+    component.tabData.last_enforcement_action!.result_responses = [
+      { parameter_name: 'cy_reserveterms', response: 'Talu' },
+      { parameter_name: 'reason_cy', response: 'Rheswm' },
+      { parameter_name: 'cy_custom_param', response: 'Manylyn' },
+    ];
+    component.parameterLabels = new Map([
+      ['cy_reserveterms', 'Reserve terms - Welsh version'],
+      ['reason', 'Reason for action'],
+    ]);
+
+    fixture.detectChanges();
+
+    const details = fixture.nativeElement.querySelector('opal-lib-govuk-details');
+    expect(details.textContent).toContain('Reserve terms - Welsh version');
+    expect(details.textContent).toContain('Talu');
+    expect(details.textContent).toContain('Reason for action - Welsh version');
+    expect(details.textContent).toContain('Rheswm');
+    expect(details.textContent).toContain('Custom Param - Welsh version');
+    expect(details.textContent).toContain('Manylyn');
+  });
+
   describe.each([true, false, undefined])('response formatting with release-1b-1-1=%s', (enabled) => {
     it.each([
       { hearingName: 'hearingdate', daysName: 'daysindefault' },

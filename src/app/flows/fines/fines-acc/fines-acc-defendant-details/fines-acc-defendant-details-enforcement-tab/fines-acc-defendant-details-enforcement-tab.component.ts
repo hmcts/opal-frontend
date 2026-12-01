@@ -1,3 +1,8 @@
+import {
+  getWelshResponseBaseName,
+  isWelshEnforcementParameter,
+  labelWelshEnforcementParameter,
+} from '../../fines-acc-enf-action-add/utils/fines-acc-enf-action-welsh-parameter.utils';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { ChangeDetectionStrategy, Component, computed, inject, Input } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -37,7 +42,6 @@ const FINES_ACC_HMRC_CHECK_RESTRICTED_ACCOUNT_STATUS_CODES = new Set(
     MojBadgeComponent,
     FinesNotProvidedComponent,
     DatePipe,
-    TitleCasePipe,
     GovukTagComponent,
     GovukDetailsComponent,
   ],
@@ -47,6 +51,7 @@ const FINES_ACC_HMRC_CHECK_RESTRICTED_ACCOUNT_STATUS_CODES = new Set(
 export class FinesAccDefendantDetailsEnforcementTab {
   private readonly globalStore = inject(GlobalStore);
   private readonly router = inject(Router);
+  private readonly titleCase = new TitleCasePipe();
   private readonly activatedRoute = inject(ActivatedRoute);
 
   protected readonly showParameterPrompts = computed(
@@ -171,6 +176,23 @@ export class FinesAccDefendantDetailsEnforcementTab {
     return deniedType === null
       ? `../${actionRoot}/${FINES_ACC_ENF_ACTION_ROUTING_PATHS.children.select}`
       : `../${actionRoot}/${FINES_ACC_ENF_ACTION_ROUTING_PATHS.children.denied}/${deniedType}`;
+  }
+
+  /** Displays backend prompts for Welsh responses and recognises historic Welsh suffixes. */
+  public getParameterLabel(name: string): string {
+    const baseName = getWelshResponseBaseName(name);
+    if (baseName) {
+      const welshPrompt = this.parameterLabels.get(name);
+      if (welshPrompt && isWelshEnforcementParameter(name)) return welshPrompt;
+
+      const prompt =
+        this.parameterLabels.get(baseName) ??
+        this.titleCase.transform(baseName.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' '));
+      return labelWelshEnforcementParameter(prompt);
+    }
+
+    const englishPrompt = this.showParameterPrompts() ? this.parameterLabels.get(name) : undefined;
+    return englishPrompt ?? this.titleCase.transform(name);
   }
 
   /**

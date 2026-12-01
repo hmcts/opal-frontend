@@ -39,3 +39,33 @@ Feature: Adult Youth Enforcement Action
       And the prison detention option is "Prison"
       When I submit the enforcement action and capture the request
       Then the submitted enforcement action should contain the selected Court code
+
+  Rule: An adult or youth defendant with Welsh document preferences
+    @R1BDrop2 @JIRA-STORY:PO-11609 @JIRA-EPIC:PO-11478
+    Scenario: Saved Welsh reserve terms remain labelled after reloading the account
+      Given I create a "adultOrYouthOnly" draft account with the following details and set status "Publishing Pending" using user "opal-test-10@dev.platform.hmcts.net":
+        | Account_status                                    | Submitted                       |
+        | account.defendant.forenames                       | Evan                            |
+        | account.defendant.surname                         | WelshEnforcement{uniq}          |
+        | account.defendant.email_address_1                 | WelshEnforcement{uniq}@test.com |
+        | account.account_type                              | Fine                            |
+        | account.prosecutor_case_reference                 | PCR-COLLO-{uniqUpper}           |
+        | account.collection_order_made                     | false                           |
+        | account.collection_order_made_today               | false                           |
+        | account.payment_card_request                      | false                           |
+        | account.defendant.dob                             | 2002-05-15                      |
+        | account.defendant.debtor_detail.document_language | CY                              |
+        | account.defendant.debtor_detail.hearing_language  | EN                              |
+        | account.payment_terms.enforcements[0].result_id   | PRIS                            |
+      When the add enforcement action form is displayed for defendant account with last name "WelshEnforcement{uniq}"
+      And the enforcement action is "Collection order (COLLO)"
+      And I continue to the confirm enforcement action page
+      Then the Welsh reserve terms field should be displayed
+      When I enter "Granted by court" for the enforcement action reason
+      And the collection type is "Wages"
+      And I enter "Pay within 14 days" and "Talu cyn pen 14 diwrnod" as the English and Welsh reserve terms
+      And changing existing payment terms is "No"
+      And I add the enforcement action
+      Then the saved Welsh reserve terms display "Talu cyn pen 14 diwrnod"
+      When I refresh the application
+      Then the saved Welsh reserve terms display "Talu cyn pen 14 diwrnod"

@@ -1,3 +1,7 @@
+import {
+  getWelshResponseBaseName,
+  isWelshEnforcementParameter,
+} from '../fines-acc-enf-action-add/utils/fines-acc-enf-action-welsh-parameter.utils';
 import { FinesAccEnfActionAddService } from '../fines-acc-enf-action-add/services/fines-acc-enf-action-add.service';
 import { ChangeDetectionStrategy, Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { catchError, EMPTY, map, merge, Observable, of, switchMap, takeUntil, tap } from 'rxjs';
@@ -131,6 +135,31 @@ export class FinesAccDefendantDetailsComponent
     return this.fetchTabData(serviceCall, (version) => this.accountStore.compareVersion(version)) as Observable<T>;
   }
 
+  /** Uses saved response names to request the definitions needed for the Enforcement tab. */
+  private loadEnforcementParameterLabels(
+    status: IOpalFinesAccountDefendantDetailsEnforcementTabRefData,
+  ): Observable<IOpalFinesAccountDefendantDetailsEnforcementTabRefData> {
+    this.enforcementParameterLabels = new Map();
+    const action = status.last_enforcement_action;
+    if (!action?.result_responses?.length) return of(status);
+
+    const showParameterPrompts =
+      (this.globalStore.featureFlags() as Record<string, unknown>)['release-1b-1-1'] === true;
+    const responseNames = action.result_responses.map(({ parameter_name }) => parameter_name);
+    const hasWelshResponse = responseNames.some((name) => getWelshResponseBaseName(name) !== undefined);
+    if (!showParameterPrompts && !hasWelshResponse) return of(status);
+
+    const resultId = action.enforcement_action.result_id;
+    const includeWelsh = responseNames.some(isWelshEnforcementParameter);
+    return this.opalFinesService.getResult(resultId, false, { includeWelsh, handleErrorsLocally: true }).pipe(
+      tap(({ result_parameters }) => {
+        this.enforcementParameterLabels = this.enforcementActionService.getResultParameterLabels(result_parameters);
+      }),
+      map(() => status),
+      catchError(() => of(status)),
+    );
+  }
+
   /**
    * Initializes and sets up the observable data stream for the fines draft tab component.
    *
@@ -193,26 +222,9 @@ export class FinesAccDefendantDetailsComponent
           break;
         case 'enforcement':
           this.tabEnforcement$ = this.fetchTabDataTyped(
-            this.opalFinesService.getDefendantAccountEnforcementStatus(account_id).pipe(
-              switchMap((data) => {
-                const action = data.last_enforcement_action;
-                this.enforcementParameterLabels = new Map();
-                const showParameterPrompts =
-                  (this.globalStore.featureFlags() as Record<string, unknown>)['release-1b-1-1'] === true;
-                if (!showParameterPrompts || !action?.result_responses?.length) return of(data);
-
-                return this.opalFinesService.getResult(action.enforcement_action.result_id).pipe(
-                  tap((result) => {
-                    this.enforcementParameterLabels = this.enforcementActionService.getResultParameterLabels(
-                      result.result_parameters,
-                    );
-                  }),
-                  map(() => data),
-                  // Keep the status visible if its optional label configuration cannot be loaded.
-                  catchError(() => of(data)),
-                );
-              }),
-            ),
+            this.opalFinesService
+              .getDefendantAccountEnforcementStatus(account_id)
+              .pipe(switchMap((data) => this.loadEnforcementParameterLabels(data))),
           );
           break;
         case 'impositions':

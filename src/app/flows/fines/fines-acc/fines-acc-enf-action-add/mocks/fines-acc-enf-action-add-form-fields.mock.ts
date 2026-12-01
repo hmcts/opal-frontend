@@ -10,8 +10,15 @@ export const FINES_ACC_ENF_ACTION_ADD_FORM_FIELDS_MOCK: IFinesAccEnfActionAddFor
     required: true,
     max: 24,
     options: [],
-    welshControlName: 'fines-acc-enf-action-add_reason_cy',
-    welshLabel: 'Reason - Welsh version',
+  },
+  {
+    controlName: 'fines-acc-enf-action-add_cy_reason',
+    parameterName: 'cy_reason',
+    label: 'Reason - Welsh version',
+    type: FINES_ACC_ENF_ACTION_ADD_FIELD_TYPES.text,
+    required: true,
+    max: 24,
+    options: [],
   },
   {
     controlName: 'fines-acc-enf-action-add_hearing_date',
