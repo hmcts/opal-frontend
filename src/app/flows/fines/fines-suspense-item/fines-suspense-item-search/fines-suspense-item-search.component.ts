@@ -90,12 +90,13 @@ export class FinesSuspenseItemSearchComponent extends AbstractFormParentBaseComp
     }
 
     this.handleBusinessUnitChange(searchCriteria.fsis_business_unit_id);
-    // Keep the submitted BU separate from edits made while guards and the lookup are pending.
-    this.suspenseItemStore.setSubmittedBusinessUnit(
-      searchCriteria.fsis_business_unit_id,
-      this.suspenseItemStore.selectedBusinessUnitName(),
-    );
     const reference = searchCriteria.fsis_suspense_reference_number;
+    // Keep only the latest submitted search, independently of later form edits.
+    this.suspenseItemStore.setSearchCriteria({
+      businessUnitId: searchCriteria.fsis_business_unit_id,
+      businessUnitName: this.suspenseItemStore.selectedBusinessUnitName(),
+      reference,
+    });
     this.isSearching.set(true);
     void navigateToSuspenseItemResults(this.navigationRouter, reference, () => {
       if (!this.destroyRef.destroyed) {
@@ -103,7 +104,6 @@ export class FinesSuspenseItemSearchComponent extends AbstractFormParentBaseComp
       }
     }).finally(() => {
       this.isSearching.set(false);
-      this.suspenseItemStore.setSubmittedBusinessUnit(null, null);
     });
   }
 

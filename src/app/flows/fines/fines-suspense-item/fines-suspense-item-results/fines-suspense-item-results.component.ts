@@ -47,6 +47,7 @@ export class FinesSuspenseItemResultsComponent extends AbstractFormParentBaseCom
     }
 
     const reference = form.formData.fsir_suspense_reference_number;
+    this.suspenseItemStore.setSearchCriteria({ ...this.suspenseItemStore.searchCriteria()!, reference });
     this.isSearching.set(true);
     void navigateToSuspenseItemResults(this.navigationRouter, reference, () => {
       if (!this.destroyRef.destroyed) {

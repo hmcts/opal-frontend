@@ -159,7 +159,7 @@ describe('FinesSuspenseItemSearchComponent', () => {
     expect(getSuspenseItemSummary).not.toHaveBeenCalled();
   });
 
-  it('keeps the accepted BU during pending navigation and releases it after cancellation', async () => {
+  it('keeps the accepted search during pending navigation and replaces it on the next submission', async () => {
     let finishNavigation!: (navigated: boolean) => void;
     const navigate = vi.mocked(TestBed.inject(Router).navigate);
     navigate.mockReturnValueOnce(new Promise<boolean>((resolve) => (finishNavigation = resolve)));
@@ -176,13 +176,15 @@ describe('FinesSuspenseItemSearchComponent', () => {
     });
 
     expect(navigate).toHaveBeenCalledOnce();
-    expect(store.submittedBusinessUnitId()).toBe(22);
-    expect(store.submittedBusinessUnitName()).toBe('Test business unit');
+    expect(store.searchCriteria()).toEqual({
+      businessUnitId: 22,
+      businessUnitName: 'Test business unit',
+      reference: '1234',
+    });
     finishNavigation(false);
     await fixture.whenStable();
 
-    expect(store.submittedBusinessUnitId()).toBeNull();
-    expect(store.submittedBusinessUnitName()).toBeNull();
+    expect(store.searchCriteria()?.reference).toBe('1234');
     expect(store.selectedBusinessUnitId()).toBe(11);
     expect(store.unsavedChanges()).toBe(true);
     component.handleFormSubmit({
@@ -191,7 +193,8 @@ describe('FinesSuspenseItemSearchComponent', () => {
     });
     await fixture.whenStable();
     expect(navigate).toHaveBeenCalledTimes(2);
-    await vi.waitFor(() => expect(store.submittedBusinessUnitId()).toBeNull());
+    expect(store.searchCriteria()?.businessUnitId).toBe(11);
+    expect(store.searchCriteria()?.reference).toBe('5678');
   });
 
   it('does not navigate for an invalid form', () => {

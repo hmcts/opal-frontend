@@ -6,17 +6,11 @@ import { IOpalFinesSuspenseItemSummary } from '@services/fines/opal-fines-servic
 import { FinesSuspenseItemStore } from '../../stores/fines-suspense-item.store';
 
 /** Resolves a fresh summary; an empty HTTP 200 summary represents no match. */
-export const finesSuspenseItemSummaryResolver: ResolveFn<IOpalFinesSuspenseItemSummary | null> = (route) => {
+export const finesSuspenseItemSummaryResolver: ResolveFn<IOpalFinesSuspenseItemSummary | null> = () => {
   const opalFines = inject(OpalFines);
   const store = inject(FinesSuspenseItemStore);
-  // The results flow-state guard ensures a BU has been selected before resolving.
-  // Initial search captures its BU before guards run; later form edits must not change that lookup.
-  // Direct results navigation and results-page retries use the retained selection.
-  const submittedBusinessUnitId = store.submittedBusinessUnitId();
-  const businessUnitId = submittedBusinessUnitId ?? store.selectedBusinessUnitId()!;
-  const businessUnitName =
-    submittedBusinessUnitId === null ? store.selectedBusinessUnitName() : store.submittedBusinessUnitName();
-  const reference = route.paramMap.get('suspenseItemId')!;
+  // The guard ensures the URL matches this complete search; never mix URL and draft form values.
+  const { businessUnitId, businessUnitName, reference } = store.searchCriteria()!;
   opalFines.clearCache('suspenseItemSummaryCache$');
 
   return opalFines.getSuspenseItemSummary(businessUnitId, reference).pipe(

@@ -30,6 +30,11 @@ describe('FinesSuspenseItemResultsComponent', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(FinesSuspenseItemResultsComponent);
     TestBed.inject(FinesSuspenseItemStore).setSelectedBusinessUnit(11, 'Avon and Somerset');
+    TestBed.inject(FinesSuspenseItemStore).setSearchCriteria({
+      businessUnitId: 11,
+      businessUnitName: 'Avon and Somerset',
+      reference: '001234',
+    });
     fixture.detectChanges();
   });
 
@@ -165,6 +170,11 @@ describe('FinesSuspenseItemResultsComponent', () => {
     });
     expect(TestBed.inject(FinesSuspenseItemStore).selectedBusinessUnitId()).toBe(11);
     expect(TestBed.inject(FinesSuspenseItemStore).unsavedChanges()).toBe(false);
+    expect(TestBed.inject(FinesSuspenseItemStore).searchCriteria()).toEqual({
+      businessUnitId: 11,
+      businessUnitName: 'Avon and Somerset',
+      reference: '5678',
+    });
   });
 
   it.each(['cancelled', 'rejected'])(

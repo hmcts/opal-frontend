@@ -20,6 +20,11 @@ describe('finesSuspenseItemSummaryResolver', () => {
       providers: [{ provide: OpalFines, useValue: { getSuspenseItemSummary, clearCache } }],
     });
     TestBed.inject(FinesSuspenseItemStore).setSelectedBusinessUnit(22, 'Test BU');
+    TestBed.inject(FinesSuspenseItemStore).setSearchCriteria({
+      businessUnitId: 22,
+      businessUnitName: 'Test BU',
+      reference: '001234',
+    });
   });
 
   async function resolve() {
@@ -30,10 +35,21 @@ describe('finesSuspenseItemSummaryResolver', () => {
     return isObservable(result) ? firstValueFrom(result) : result;
   }
 
-  it('fetches a fresh summary with the selected BU and unchanged reference', async () => {
+  it('fetches a fresh summary with the submitted BU and reference', async () => {
     await expect(resolve()).resolves.toEqual(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK);
     expect(clearCache).toHaveBeenCalledExactlyOnceWith('suspenseItemSummaryCache$');
     expect(getSuspenseItemSummary).toHaveBeenCalledExactlyOnceWith(22, '001234');
+  });
+
+  it('uses the complete submitted search when the draft BU has since changed', async () => {
+    const store = TestBed.inject(FinesSuspenseItemStore);
+    store.setSelectedBusinessUnit(23, 'Amended BU');
+
+    await resolve();
+
+    expect(getSuspenseItemSummary).toHaveBeenCalledExactlyOnceWith(22, '001234');
+    expect(store.selectedBusinessUnitId()).toBe(22);
+    expect(store.selectedBusinessUnitName()).toBe('Test BU');
   });
 
   it('represents an empty successful summary as no match', async () => {

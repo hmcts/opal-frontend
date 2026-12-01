@@ -13,8 +13,7 @@ describe('FinesSuspenseItemStore', () => {
   it('starts without a selected BU or unsaved changes', () => {
     expect(store.selectedBusinessUnitId()).toBeNull();
     expect(store.selectedBusinessUnitName()).toBeNull();
-    expect(store.submittedBusinessUnitId()).toBeNull();
-    expect(store.submittedBusinessUnitName()).toBeNull();
+    expect(store.searchCriteria()).toBeNull();
     expect(store.unsavedChanges()).toBe(false);
   });
 
@@ -41,29 +40,26 @@ describe('FinesSuspenseItemStore', () => {
     expect(store.selectedBusinessUnitName()).toBe('Test business unit');
   });
 
-  it('keeps submitted BU context independent of later selection changes and releases it after navigation', () => {
+  it('keeps only the latest submitted search independently of later form edits', () => {
     store.setSelectedBusinessUnit(22, 'Submitted BU');
-    store.setSubmittedBusinessUnit(22, 'Submitted BU');
+    store.setSearchCriteria({ businessUnitId: 22, businessUnitName: 'Submitted BU', reference: '1234' });
     store.setSelectedBusinessUnit(35, 'Amended BU');
 
-    expect(store.submittedBusinessUnitId()).toBe(22);
-    expect(store.submittedBusinessUnitName()).toBe('Submitted BU');
-    store.setSubmittedBusinessUnit(null, null);
-    expect(store.submittedBusinessUnitId()).toBeNull();
-    expect(store.submittedBusinessUnitName()).toBeNull();
+    expect(store.searchCriteria()).toEqual({ businessUnitId: 22, businessUnitName: 'Submitted BU', reference: '1234' });
+    store.setSearchCriteria({ businessUnitId: 35, businessUnitName: 'Amended BU', reference: '5678' });
+    expect(store.searchCriteria()).toEqual({ businessUnitId: 35, businessUnitName: 'Amended BU', reference: '5678' });
     expect(store.selectedBusinessUnitId()).toBe(35);
     expect(store.selectedBusinessUnitName()).toBe('Amended BU');
   });
 
   it('clears the selected BU and unsaved changes when the journey is reset', () => {
     store.setSelectedBusinessUnit(22, 'Test business unit');
-    store.setSubmittedBusinessUnit(22, 'Test business unit');
+    store.setSearchCriteria({ businessUnitId: 22, businessUnitName: 'Test business unit', reference: '1234' });
     store.setUnsavedChanges(true);
     store.resetStore();
     expect(store.selectedBusinessUnitId()).toBeNull();
     expect(store.selectedBusinessUnitName()).toBeNull();
-    expect(store.submittedBusinessUnitId()).toBeNull();
-    expect(store.submittedBusinessUnitName()).toBeNull();
+    expect(store.searchCriteria()).toBeNull();
     expect(store.unsavedChanges()).toBe(false);
   });
 });

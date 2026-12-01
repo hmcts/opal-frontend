@@ -1,4 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { Location } from '@angular/common';
+import { provideLocationMocks } from '@angular/common/testing';
 import { Subject } from 'rxjs';
 import { OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-suspense-item-summary.mock';
 import { OPAL_FINES_SUSPENSE_ITEM_SUMMARY_EMPTY_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-suspense-item-summary-empty.mock';
@@ -11,11 +13,11 @@ import { FinesSuspenseItemComponent } from '../fines-suspense-item.component';
 import { FinesSuspenseItemStore } from '../stores/fines-suspense-item.store';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-business-unit-ref-data.mock';
-import { of, throwError } from 'rxjs';
+import { filter, firstValueFrom, of, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { Component } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { provideRouter, Router } from '@angular/router';
+import { NavigationEnd, NavigationSkipped, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FinesSuspenseItemSearchComponent } from '../fines-suspense-item-search/fines-suspense-item-search.component';
@@ -42,6 +44,7 @@ describe('Suspense item navigation', () => {
     getBusinessUnitsByPermission.mockReset().mockReturnValue(of(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK));
     TestBed.configureTestingModule({
       providers: [
+        provideLocationMocks(),
         { provide: OpalUserService, useValue: { getLoggedInUserState } },
         { provide: OpalFines, useValue: { getBusinessUnitsByPermission, clearCache, getSuspenseItemSummary } },
         provideRouter([
@@ -57,6 +60,11 @@ describe('Suspense item navigation', () => {
     });
     const unit = OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0];
     TestBed.inject(FinesSuspenseItemStore).setSelectedBusinessUnit(unit.business_unit_id, unit.business_unit_name);
+    TestBed.inject(FinesSuspenseItemStore).setSearchCriteria({
+      businessUnitId: unit.business_unit_id,
+      businessUnitName: unit.business_unit_name,
+      reference: '1234',
+    });
   });
 
   afterEach(() => vi.restoreAllMocks());
@@ -88,6 +96,102 @@ describe('Suspense item navigation', () => {
     expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/search');
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Search for suspense item');
     expect(getSuspenseItemSummary).not.toHaveBeenCalled();
+  });
+
+  it('requires a submitted search even when a draft BU is selected', async () => {
+    const store = TestBed.inject(FinesSuspenseItemStore);
+    const unit = OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0];
+    store.resetStore();
+    store.setSelectedBusinessUnit(unit.business_unit_id, unit.business_unit_name);
+
+    const harness = await RouterTestingHarness.create('/fines/suspense-item/1234/results');
+
+    expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/search');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Search for suspense item');
+    expect(store.selectedBusinessUnitId()).toBe(unit.business_unit_id);
+    expect(getSuspenseItemSummary).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])(
+    'uses only the latest complete search through browser Back and Forward (same reference: %s)',
+    async (sameReference) => {
+      const harness = await RouterTestingHarness.create('/fines/suspense-item/search');
+      const router = TestBed.inject(Router);
+      const location = TestBed.inject(Location);
+      const store = TestBed.inject(FinesSuspenseItemStore);
+      const [firstUnit, secondUnit] = OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData;
+      const secondReference = sameReference ? '1234' : '5678';
+      // The harness starts routing explicitly; real application startup installs this listener.
+      router.setUpLocationChangeListener();
+
+      const navigateHistory = async (direction: 'back' | 'forward'): Promise<void> => {
+        const finished = firstValueFrom(
+          router.events.pipe(filter((event) => event instanceof NavigationEnd || event instanceof NavigationSkipped)),
+        );
+        location[direction]();
+        await finished;
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+      };
+
+      submitReference(harness, 'fsis_suspense_reference_number', '1234');
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      harness.routeNativeElement!.querySelector<HTMLAnchorElement>('opal-lib-govuk-back-link a')!.click();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      const autocomplete: AlphagovAccessibleAutocompleteComponent = harness.routeDebugElement!.query(
+        By.directive(AlphagovAccessibleAutocompleteComponent),
+      ).componentInstance;
+      autocomplete.getControl.setValue(secondUnit.business_unit_id);
+      submitReference(harness, 'fsis_suspense_reference_number', secondReference);
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      expect(getSuspenseItemSummary.mock.calls).toEqual([
+        [firstUnit.business_unit_id, '1234'],
+        [secondUnit.business_unit_id, secondReference],
+      ]);
+
+      await navigateHistory('back');
+      expect(router.url).toBe('/fines/suspense-item/search');
+      await navigateHistory('back');
+
+      if (sameReference) {
+        expect(router.url).toBe('/fines/suspense-item/1234/results');
+        expect(getSuspenseItemSummary).toHaveBeenCalledTimes(3);
+        expect(harness.routeNativeElement?.querySelector('.govuk-caption-l')?.textContent).toBe(
+          secondUnit.business_unit_name,
+        );
+      } else {
+        expect(router.url).toBe('/fines/suspense-item/search');
+        expect(getSuspenseItemSummary).toHaveBeenCalledTimes(2);
+        expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Search for suspense item');
+      }
+      expect(store.selectedBusinessUnitId()).toBe(secondUnit.business_unit_id);
+      expect(store.searchCriteria()).toEqual({
+        businessUnitId: secondUnit.business_unit_id,
+        businessUnitName: secondUnit.business_unit_name,
+        reference: secondReference,
+      });
+
+      await navigateHistory('forward');
+      await navigateHistory('forward');
+      expect(router.url).toBe(`/fines/suspense-item/${secondReference}/results`);
+      expect(getSuspenseItemSummary).toHaveBeenLastCalledWith(secondUnit.business_unit_id, secondReference);
+      expect(window.confirm).not.toHaveBeenCalled();
+    },
+  );
+
+  it('returns an older results reference to Search after a results-page retry', async () => {
+    const harness = await RouterTestingHarness.create('/fines/suspense-item/1234/results');
+    submitReference(harness, 'fsir_suspense_reference_number', '5678');
+    await harness.fixture.whenStable();
+
+    await harness.navigateByUrl('/fines/suspense-item/1234/results');
+
+    expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/search');
+    expect(getSuspenseItemSummary).toHaveBeenCalledTimes(2);
+    expect(TestBed.inject(FinesSuspenseItemStore).searchCriteria()?.reference).toBe('5678');
   });
 
   it('uses the normalised reference for the URL and API on initial search and same-reference retry', async () => {
@@ -306,8 +410,7 @@ describe('Suspense item navigation', () => {
 
       expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/search');
       expect(store.selectedBusinessUnitId()).toBe(amendedUnit.business_unit_id);
-      expect(store.submittedBusinessUnitId()).toBeNull();
-      expect(store.submittedBusinessUnitName()).toBeNull();
+      expect(store.searchCriteria()?.reference).toBe('1234');
       expect(store.unsavedChanges()).toBe(true);
       expect(autocomplete.getControl.value).toBe(amendedUnit.business_unit_id);
 
