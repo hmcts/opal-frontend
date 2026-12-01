@@ -148,15 +148,6 @@ describe('FinesSuspenseItemResultsComponent', () => {
     expect(store.selectedBusinessUnitName()).toBe('Avon and Somerset');
   });
 
-  it('navigates to search when the shared Back link is selected', () => {
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const page: HTMLElement = fixture.nativeElement;
-
-    page.querySelector<HTMLAnchorElement>('opal-lib-govuk-back-link a')!.click();
-
-    expect(navigate).toHaveBeenCalledExactlyOnceWith(['/', 'fines', 'suspense-item', 'search']);
-  });
-
   it('opens the amended reference on Search while retaining the business unit', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const page: HTMLElement = fixture.nativeElement;

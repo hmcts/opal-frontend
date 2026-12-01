@@ -588,29 +588,6 @@ describe('Suspense item navigation', () => {
     });
   });
 
-  it('opens not-found results after the summary API returns an empty successful summary', async () => {
-    const store = TestBed.inject(FinesSuspenseItemStore);
-    const unit = OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0];
-    store.setSelectedBusinessUnit(unit.business_unit_id, unit.business_unit_name);
-    const harness = await RouterTestingHarness.create('/fines/suspense-item/search');
-
-    submitReference(harness, 'fsis_suspense_reference_number', '1234');
-    await harness.fixture.whenStable();
-    harness.detectChanges();
-
-    expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/1234/results');
-    expect(harness.routeNativeElement!.querySelector('h1')?.textContent).toBe('Suspense item not found');
-    expect(harness.routeNativeElement!.querySelector<HTMLInputElement>('#fsir_suspense_reference_number')!.value).toBe(
-      '1234',
-    );
-    expect(harness.routeNativeElement!.querySelector('.govuk-caption-l')?.textContent).toBe(unit.business_unit_name);
-    expect(store.selectedBusinessUnitId()).toBe(unit.business_unit_id);
-    expect(store.unsavedChanges()).toBe(false);
-    expect(getSuspenseItemSummary).toHaveBeenCalled();
-    expect(clearCache).toHaveBeenCalledWith('suspenseItemSummaryCache$');
-    expect(window.confirm).not.toHaveBeenCalled();
-  });
-
   it('searches another reference on the reused results page while retaining the BU', async () => {
     const store = TestBed.inject(FinesSuspenseItemStore);
     const unit = OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0];

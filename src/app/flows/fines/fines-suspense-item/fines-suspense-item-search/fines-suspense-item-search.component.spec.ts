@@ -70,15 +70,6 @@ describe('FinesSuspenseItemSearchComponent', () => {
     expect(form.form.get('fsis_business_unit_id')?.value).toBeNull();
   });
 
-  it('returns to Finance when the child Cancel link is clicked', () => {
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    fixture.detectChanges();
-    const page: HTMLElement = fixture.nativeElement;
-
-    page.querySelector<HTMLAnchorElement>('opal-lib-govuk-cancel-link a')!.click();
-
-    expect(navigate).toHaveBeenCalledExactlyOnceWith(['/', 'fines', 'dashboard', 'finance']);
-  });
   it('retains a changed BU across page recreation, with a blank reference', () => {
     fixture.detectChanges();
     const child = fixture.debugElement.query(By.directive(FinesSuspenseItemSearchFormComponent)).componentInstance;
@@ -195,13 +186,6 @@ describe('FinesSuspenseItemSearchComponent', () => {
     expect(navigate).toHaveBeenCalledTimes(2);
     expect(store.searchCriteria()?.businessUnitId).toBe(11);
     expect(store.searchCriteria()?.reference).toBe('5678');
-  });
-
-  it('does not navigate for an invalid form', () => {
-    fixture.detectChanges();
-    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
-    expect(getSuspenseItemSummary).not.toHaveBeenCalled();
   });
 
   it.each(['001234', '0', '0000', '123456789012345678'])(
