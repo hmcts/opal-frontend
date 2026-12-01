@@ -4,10 +4,11 @@ import { IFinesMciCriminalAccountsResponse } from '../interfaces/fines-mci-crimi
 import { IOpalFinesBusinessUnit } from '@services/fines/opal-fines-service/interfaces/opal-fines-business-unit.interface';
 import {
   FinesMciJourney,
+  IFinesMciCriminalPayment,
   IFinesMciCourtFeeDraft,
   IFinesMciSuspensePayment,
-  IFinesMciTill,
   IFinesMciSuspensePayerDetails,
+  IFinesMciTill,
 } from './interfaces/fines-mci.interface';
 import { IFinesMciCriminalSearch } from './interfaces/fines-mci-criminal-search.interface';
 import { IFinesMciCourtFeePaymentDetails } from './interfaces/fines-mci-court-fee-payment-details.interface';
@@ -28,10 +29,13 @@ export const FinesMciStore = signalStore(
     selectedCriminalAccountAtAGlance: null as IOpalFinesAccountDefendantAtAGlance | null,
     draftJourney: null as FinesMciJourney | null,
     courtFeeDraft: null as IFinesMciCourtFeeDraft | null,
+    criminalPayment: null as IFinesMciCriminalPayment | null,
     courtFeePaymentDetails: null as IFinesMciCourtFeePaymentDetails | null,
     courtFeePaymentOrigin: null as FinesMciCourtFeePaymentOrigin | null,
     suspensePayment: null as IFinesMciSuspensePayment | null,
     suspensePayerDetails: null as IFinesMciSuspensePayerDetails | null,
+    suspenseNote: '',
+    editingPaymentId: null as string | null,
   })),
   withMethods((store) => {
     /** Returns the existing till ID or creates the first till for the current business unit. */
@@ -57,6 +61,7 @@ export const FinesMciStore = signalStore(
         patchState(store, {
           criminalSearch,
           criminalSearchResults: null,
+          criminalPayment: null,
           selectedCriminalAccount: null,
           selectedCriminalAccountAtAGlance: null,
           selectedCriminalAccountHeader: null,
@@ -66,6 +71,7 @@ export const FinesMciStore = signalStore(
       setCriminalSearchResults(criminalSearchResults: IFinesMciCriminalAccountsResponse | null): void {
         patchState(store, {
           criminalSearchResults,
+          criminalPayment: null,
           selectedCriminalAccount: null,
           selectedCriminalAccountAtAGlance: null,
           selectedCriminalAccountHeader: null,
@@ -74,6 +80,7 @@ export const FinesMciStore = signalStore(
       /** Sets or clears the selected account, invalidating both detail responses even when reselecting an account. */
       setSelectedCriminalAccount(selectedCriminalAccount: IFinesMciCriminalAccount | null): void {
         patchState(store, {
+          criminalPayment: null,
           selectedCriminalAccount,
           selectedCriminalAccountAtAGlance: null,
           selectedCriminalAccountHeader: null,
@@ -92,6 +99,7 @@ export const FinesMciStore = signalStore(
         patchState(store, {
           criminalSearch: null,
           criminalSearchResults: null,
+          criminalPayment: null,
           selectedCriminalAccount: null,
           selectedCriminalAccountAtAGlance: null,
           selectedCriminalAccountHeader: null,
@@ -104,17 +112,20 @@ export const FinesMciStore = signalStore(
           patchState(store, {
             businessUnit,
             tills: [],
+            draftJourney: null,
+            suspensePayment: null,
+            suspensePayerDetails: null,
+            suspenseNote: '',
+            editingPaymentId: null,
             criminalSearch: null,
             criminalSearchResults: null,
+            criminalPayment: null,
             selectedCriminalAccount: null,
             selectedCriminalAccountAtAGlance: null,
             selectedCriminalAccountHeader: null,
-            draftJourney: null,
             courtFeeDraft: null,
             courtFeePaymentDetails: null,
             courtFeePaymentOrigin: null,
-            suspensePayment: null,
-            suspensePayerDetails: null,
           });
           return;
         }
@@ -127,6 +138,7 @@ export const FinesMciStore = signalStore(
       setDraftJourney(draftJourney: FinesMciJourney | null): void {
         patchState(store, {
           draftJourney,
+          ...(draftJourney !== 'criminal' && { criminalPayment: null }),
           ...(draftJourney !== 'courtFee' && {
             courtFeeDraft: null,
             courtFeePaymentDetails: null,
@@ -156,6 +168,10 @@ export const FinesMciStore = signalStore(
       setCourtFeePaymentOrigin(courtFeePaymentOrigin: FinesMciCourtFeePaymentOrigin | null): void {
         patchState(store, { courtFeePaymentOrigin });
       },
+      /** Stores validated criminal payment details in application memory for the selected account. */
+      setCriminalPayment(criminalPayment: IFinesMciCriminalPayment | null): void {
+        patchState(store, { criminalPayment });
+      },
       /** Stores validated suspense details in application memory. */
       setSuspensePayment(suspensePayment: IFinesMciSuspensePayment | null): void {
         patchState(store, { suspensePayment });
@@ -163,6 +179,67 @@ export const FinesMciStore = signalStore(
       /** Stores payer details until the suspense payment is confirmed. */
       setSuspensePayerDetails(suspensePayerDetails: IFinesMciSuspensePayerDetails | null): void {
         patchState(store, { suspensePayerDetails });
+      },
+      /** Stores the suspense note while the payment is being checked. */
+      setSuspenseNote(suspenseNote: string): void {
+        patchState(store, { suspenseNote });
+      },
+      /** Restores a saved suspense payment for amendment. */
+      editSuspensePayment(paymentId: string): void {
+        const payment = store
+          .tills()
+          .flatMap((till) => till.payments)
+          .find((item) => item.paymentId === paymentId);
+        if (payment?.suspensePayment) {
+          patchState(store, {
+            draftJourney: 'suspense',
+            editingPaymentId: paymentId,
+            suspensePayment: payment.suspensePayment,
+            suspensePayerDetails: payment.suspensePayerDetails ?? null,
+            suspenseNote: payment.suspenseNote ?? '',
+          });
+        }
+      },
+      /** Saves a new suspense payment or replaces the one being amended. */
+      saveSuspensePayment(): void {
+        const suspensePayment = store.suspensePayment();
+        if (!suspensePayment) return;
+        const tillId = ensureTill();
+        const editingPaymentId = store.editingPaymentId();
+        const payment = {
+          paymentId: editingPaymentId ?? crypto.randomUUID(),
+          journey: 'suspense' as const,
+          suspensePayment,
+          suspensePayerDetails: store.suspensePayerDetails(),
+          suspenseNote: store.suspenseNote(),
+        };
+        patchState(store, {
+          tills: store.tills().map((till) =>
+            till.tillId === tillId
+              ? {
+                  ...till,
+                  payments: editingPaymentId
+                    ? till.payments.map((item) => (item.paymentId === editingPaymentId ? payment : item))
+                    : [...till.payments, payment],
+                }
+              : till,
+          ),
+          draftJourney: null,
+          editingPaymentId: null,
+          suspensePayment: null,
+          suspensePayerDetails: null,
+          suspenseNote: '',
+        });
+      },
+      /** Discards an in-progress suspense payment without changing saved payments. */
+      discardSuspensePayment(): void {
+        patchState(store, {
+          draftJourney: null,
+          editingPaymentId: null,
+          suspensePayment: null,
+          suspensePayerDetails: null,
+          suspenseNote: '',
+        });
       },
       /** Adds a payment journey to the matching till and returns the new payment ID. */
       addPayment(tillId: string, journey: FinesMciJourney): string {
@@ -183,17 +260,20 @@ export const FinesMciStore = signalStore(
         patchState(store, {
           businessUnit: null,
           tills: [],
+          draftJourney: null,
+          suspensePayment: null,
+          suspensePayerDetails: null,
+          suspenseNote: '',
+          editingPaymentId: null,
           criminalSearch: null,
           courtFeeDraft: null,
           courtFeePaymentDetails: null,
           courtFeePaymentOrigin: null,
           criminalSearchResults: null,
+          criminalPayment: null,
           selectedCriminalAccount: null,
           selectedCriminalAccountAtAGlance: null,
           selectedCriminalAccountHeader: null,
-          draftJourney: null,
-          suspensePayment: null,
-          suspensePayerDetails: null,
         });
       },
     };
