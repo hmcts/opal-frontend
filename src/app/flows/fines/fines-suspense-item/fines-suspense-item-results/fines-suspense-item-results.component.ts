@@ -41,8 +41,8 @@ export class FinesSuspenseItemResultsComponent extends AbstractFormParentBaseCom
 
   /**
    * Searches within the stored business unit and restores the leave warning if navigation fails or is cancelled.
+   * Results navigation runs asynchronously.
    * @param form - Validated values emitted by the results search form.
-   * @returns Nothing; results navigation runs asynchronously.
    */
   public handleFormSubmit(form: IAbstractFormBaseForm<IFinesSuspenseItemResultsSearchFormState>): void {
     // Ignore repeat submissions while the current search is pending, so they cannot
@@ -66,7 +66,6 @@ export class FinesSuspenseItemResultsComponent extends AbstractFormParentBaseCom
   /**
    * Keeps the route-leaving and browser-refresh warning state in sync.
    * @param unsavedChanges - Whether the results form reports unsaved edits.
-   * @returns Nothing.
    */
   public handleUnsavedChanges(unsavedChanges: boolean): void {
     this.stateUnsavedChanges = unsavedChanges;
@@ -75,7 +74,6 @@ export class FinesSuspenseItemResultsComponent extends AbstractFormParentBaseCom
 
   /**
    * Clears this page's edit warning after leaving, while retaining the journey's search context.
-   * @returns Nothing.
    */
   public ngOnDestroy(): void {
     this.suspenseItemStore.setUnsavedChanges(false);
@@ -83,7 +81,7 @@ export class FinesSuspenseItemResultsComponent extends AbstractFormParentBaseCom
 
   /**
    * Opens the initial search with the business unit retained and a blank reference.
-   * @returns Nothing; navigation runs asynchronously.
+   * Navigation runs asynchronously.
    */
   public navigateBackToSearch(): void {
     void this.navigationRouter.navigate([

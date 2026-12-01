@@ -48,7 +48,6 @@ export class FinesSuspenseItemResultsSearchFormComponent
 
   /**
    * Builds the reference form and registers edit tracking before the shared warning subscriptions.
-   * @returns Nothing.
    */
   private initialiseSearchForm(): void {
     this.form = new FormGroup({
@@ -63,7 +62,7 @@ export class FinesSuspenseItemResultsSearchFormComponent
 
   /**
    * Loads the newly activated reference and clears previous submission and validation state.
-   * @returns Nothing; emits false through unsavedChanges to clear the parent's warning.
+   * Emits false through unsavedChanges to clear the parent's warning.
    */
   private resetSearchForm(): void {
     this.form.reset({ fsir_suspense_reference_number: this.initialReference() });
@@ -74,8 +73,8 @@ export class FinesSuspenseItemResultsSearchFormComponent
 
   /**
    * Ignores pending submissions; otherwise normalises the reference before shared validation.
+   * The shared handler emits formSubmit only for a valid submission.
    * @param event - The browser's form submission event.
-   * @returns Nothing; the shared handler emits formSubmit only for a valid submission.
    */
   public override handleFormSubmit(event: SubmitEvent): void {
     // Ignore repeats before the shared submit handler can clear the leave warning.
@@ -89,7 +88,6 @@ export class FinesSuspenseItemResultsSearchFormComponent
 
   /**
    * Initialises edit tracking before the shared base so later edits correctly raise the leave warning.
-   * @returns Nothing.
    */
   public override ngOnInit(): void {
     this.initialiseSearchForm();
@@ -99,7 +97,6 @@ export class FinesSuspenseItemResultsSearchFormComponent
   /**
    * Resets an existing form when navigation supplies a different reference to the reused component.
    * @param changes - Input changes reported by Angular for this update.
-   * @returns Nothing.
    */
   public ngOnChanges(changes: SimpleChanges): void {
     if (changes['initialReference'] && this.form) {
