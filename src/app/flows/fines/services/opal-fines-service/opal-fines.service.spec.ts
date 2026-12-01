@@ -173,6 +173,17 @@ describe('OpalFines', () => {
     httpMock.expectNone(OPAL_FINES_PATHS.tills);
   });
 
+  it('loads court fees for the requested business unit', () => {
+    const response = { court_fees: [] };
+    const received = vi.fn();
+    service.getCourtFees(61).subscribe(received);
+    const request = httpMock.expectOne((req) => req.url === OPAL_FINES_PATHS.courtFees);
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('business_unit_id')).toBe('61');
+    request.flush(response);
+    expect(received).toHaveBeenCalledWith(response);
+  });
+
   it('should retry selected safe retrieval-only GET calls after transient timeout failures', () => {
     const next = vi.fn();
     const error = vi.fn();

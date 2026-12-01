@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { patchState } from '@ngrx/signals';
+import { unprotected } from '@ngrx/signals/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-business-unit-ref-data.mock';
@@ -243,5 +245,159 @@ describe('FinesMciCreateTillDetailsComponent', () => {
     expect(page.textContent).toContain('This amount contains a £36.00 overpayment.');
     expect(page.textContent).not.toContain('£122.00 overpayment');
     expect([...page.querySelectorAll('dl.govuk-summary-list')].at(-1)?.textContent).toContain('£1,550.00');
+  });
+
+  it('opens a saved payment for amendment and ignores an unknown payment', () => {
+    const store = TestBed.inject(FinesMciStore);
+    store.setSelectedCriminalAccount(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0]);
+    store.setCriminalPayment({
+      amount: '10.00',
+      payerType: 'defendant',
+      thirdPartyName: '',
+      methodOfPayment: 'notesCoins',
+      paymentReferencePostalOrder: '',
+      paymentReferenceCheque: '',
+      paymentReferenceCreditTransfer: '',
+      source: null,
+    });
+    const paymentId = store.saveCriminalPayment()!;
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    fixture.componentInstance.changePayment('missing');
+    expect(navigate).not.toHaveBeenCalled();
+    fixture.componentInstance.changePayment(paymentId);
+    expect(store.editingPaymentId()).toBe(paymentId);
+    expect(navigate).toHaveBeenCalledWith(
+      ['/', 'fines', 'manual-cash-input', 'create', 'till', 'check-payment'],
+      undefined,
+    );
+
+    fixture.componentInstance.removePayment(paymentId);
+    expect(navigate).toHaveBeenCalledWith(['/', 'fines', 'manual-cash-input', 'create', 'till', 'remove-payment'], {
+      queryParams: { paymentId },
+    });
+  });
+
+  it('keeps a created draft when navigation to the till list fails', async () => {
+    const store = TestBed.inject(FinesMciStore);
+    store.setSelectedCriminalAccount(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0]);
+    store.setCriminalPayment({
+      amount: '10.00',
+      payerType: 'defendant',
+      thirdPartyName: '',
+      methodOfPayment: 'postalOrder',
+      paymentReferencePostalOrder: 'PO1',
+      paymentReferenceCheque: '',
+      paymentReferenceCreditTransfer: '',
+      source: null,
+    });
+    store.saveCriminalPayment();
+    vi.spyOn(router, 'navigate').mockResolvedValue(false);
+
+    await fixture.componentInstance.createTill();
+
+    expect(createTill).toHaveBeenCalledOnce();
+    expect(createTill).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payments_in: [
+          expect.objectContaining({ payment_details: expect.objectContaining({ method: 'Postal Order' }) }),
+        ],
+      }),
+    );
+    expect(store.tills()[0].payments).toHaveLength(1);
+    await fixture.componentInstance.createTill();
+    expect(createTill).toHaveBeenCalledOnce();
+  });
+
+  it('does not submit an empty or incomplete till', async () => {
+    const store = TestBed.inject(FinesMciStore);
+    await fixture.componentInstance.createTill();
+    const tillId = store.ensureTill();
+    store.addPayment(tillId, 'criminal');
+    await fixture.componentInstance.createTill();
+    expect(createTill).not.toHaveBeenCalled();
+
+    store.setSelectedCriminalAccount({
+      ...OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0],
+      defendant_account_id: null,
+    });
+    store.setCriminalPayment({
+      amount: '10.00',
+      payerType: 'defendant',
+      thirdPartyName: '',
+      methodOfPayment: 'cheque',
+      paymentReferencePostalOrder: '',
+      paymentReferenceCheque: 'REF',
+      paymentReferenceCreditTransfer: '',
+      source: null,
+    });
+    store.saveCriminalPayment();
+    await fixture.componentInstance.createTill();
+    expect(createTill).not.toHaveBeenCalled();
+  });
+
+  it('shows an organisation without an account number and no overpayment when the balance is unavailable', () => {
+    const store = TestBed.inject(FinesMciStore);
+    store.setSelectedCriminalAccount({
+      ...OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0],
+      organisation_flag: true,
+      organisation_name: 'Example Organisation',
+      account_number: '',
+      account_balance: null,
+    });
+    store.setCriminalPayment({
+      amount: '10.00',
+      payerType: 'defendant',
+      thirdPartyName: '',
+      methodOfPayment: 'creditTransfer',
+      paymentReferencePostalOrder: '',
+      paymentReferenceCheque: '',
+      paymentReferenceCreditTransfer: 'CT1',
+      source: null,
+    });
+    store.saveCriminalPayment();
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.textContent).toContain('Example Organisation');
+    expect(page.textContent).toContain('Credit transfer');
+    expect(page.querySelector('.fines-mci-overpayment')).toBeNull();
+  });
+
+  it('uses a fallback label when a saved account has no name', () => {
+    const store = TestBed.inject(FinesMciStore);
+    store.setSelectedCriminalAccount({
+      ...OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0],
+      defendant_firstnames: '',
+      defendant_surname: '',
+      account_number: '',
+    });
+    store.setCriminalPayment({
+      amount: '10.00',
+      payerType: 'defendant',
+      thirdPartyName: '',
+      methodOfPayment: 'notesCoins',
+      paymentReferencePostalOrder: '',
+      paymentReferenceCheque: '',
+      paymentReferenceCreditTransfer: '',
+      source: null,
+    });
+    store.saveCriminalPayment();
+    patchState(unprotected(store), {
+      tills: store.tills().map((till) => ({
+        ...till,
+        payments: till.payments.map((payment) => ({
+          ...payment,
+          accountBalance: null,
+          criminalAccount: {
+            ...payment.criminalAccount!,
+            account_balance: null,
+          },
+        })),
+      })),
+    });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('tbody')?.textContent).toContain('—');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.fines-mci-overpayment')).toBeNull();
   });
 });

@@ -124,6 +124,17 @@ describe('FinesMciCreateAllocateComponent', () => {
     }
   });
 
+  it('dismisses the confirmation when browser history is unavailable', () => {
+    vi.stubGlobal('history', undefined);
+    try {
+      component.dismissCreatedBanner();
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).querySelector('[opal-lib-moj-alert]')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('should map a decimal amount and an omitted payment count from the till response', () => {
     const states: unknown[] = [];
     component.tillsState$.subscribe((state) => states.push(state));

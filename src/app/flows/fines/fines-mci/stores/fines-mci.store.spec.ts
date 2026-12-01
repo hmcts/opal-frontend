@@ -266,6 +266,16 @@ describe('FinesMciStore', () => {
       expect(store.tills()[0].payments).toEqual([]);
     });
 
+    it('does not edit a payment that is missing or has no criminal account', () => {
+      prepare();
+      const tillId = store.ensureTill();
+      const incompleteId = store.addPayment(tillId, 'criminal');
+
+      expect(store.editCriminalPayment('unknown-payment')).toBe(false);
+      expect(store.editCriminalPayment(incompleteId)).toBe(false);
+      expect(store.editingPaymentId()).toBeNull();
+    });
+
     it('restores the previous payment when navigation after an amendment fails', () => {
       prepare();
       const paymentId = store.saveCriminalPayment()!;
@@ -277,6 +287,24 @@ describe('FinesMciStore', () => {
       expect(store.tills()[0].payments[0].criminalPayment?.amount).toBe('10.01');
       expect(store.criminalPayment()?.amount).toBe('12.00');
       expect(store.editingPaymentId()).toBe(paymentId);
+    });
+
+    it('restores an amended payment without changing payments in another till', () => {
+      prepare();
+      const paymentId = store.saveCriminalPayment()!;
+      store.setCriminalPayment({ ...payment, amount: '20.00' });
+      const otherPaymentId = store.saveCriminalPayment()!;
+      const otherTill = { tillId: 'other-till', payments: [{ paymentId: 'other', journey: 'suspense' as const }] };
+      patchState(unprotected(store), { tills: [...store.tills(), otherTill] });
+      store.editCriminalPayment(paymentId);
+      store.setCriminalPayment({ ...payment, amount: '12.00' });
+      store.saveCriminalPayment();
+
+      store.undoCriminalPaymentSave(paymentId);
+
+      expect(store.tills()[0].payments[0].criminalPayment?.amount).toBe('10.01');
+      expect(store.tills()[0].payments[1].paymentId).toBe(otherPaymentId);
+      expect(store.tills()[1]).toEqual(otherTill);
     });
 
     it('adds the criminal payment to the current till while preserving another till', () => {
@@ -439,6 +467,17 @@ describe('FinesMciStore', () => {
     expect(store.addPayment('missing-till', 'courtFee')).toBe('00000000-0000-4000-8000-000000000002');
     expect(store.tills()).toEqual([{ tillId: '00000000-0000-4000-8000-000000000001', payments: [] }]);
     expect(store.draftJourney()).toBe('courtFee');
+  });
+
+  it('adds a payment to one till while leaving another till intact', () => {
+    const firstTillId = store.ensureTill();
+    const otherTill = { tillId: 'other-till', payments: [] };
+    patchState(unprotected(store), { tills: [...store.tills(), otherTill] });
+
+    store.addPayment(firstTillId, 'criminal');
+
+    expect(store.tills()[0].payments).toHaveLength(1);
+    expect(store.tills()[1]).toEqual(otherTill);
   });
 
   it('should clear the previous account selection when replacing or clearing search results without changing till state', () => {

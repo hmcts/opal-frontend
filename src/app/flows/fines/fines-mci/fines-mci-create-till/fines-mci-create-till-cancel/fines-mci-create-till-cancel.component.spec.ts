@@ -43,4 +43,17 @@ describe('FinesMciCreateTillCancelComponent', () => {
     expect(store.businessUnit()).toEqual(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
     expect(router.navigate).toHaveBeenCalledWith(['/', 'fines', 'manual-cash-input', 'create', 'till', 'details']);
   });
+
+  it('keeps the draft if navigation away from the confirmation page fails', async () => {
+    const store = TestBed.inject(FinesMciStore);
+    store.setBusinessUnit(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(false);
+    const fixture = TestBed.createComponent(FinesMciCreateTillCancelComponent);
+    fixture.detectChanges();
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!.click();
+    await fixture.whenStable();
+
+    expect(store.businessUnit()).toEqual(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
+  });
 });
