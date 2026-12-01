@@ -337,8 +337,7 @@ describe('Manual Cash Input - Check Suspense Payment', () => {
       });
     });
 
-    // Genuine defect: the component converts the valid 18-digit amount to Number and loses precision before formatting.
-    it.skip('(AC2) preserves pounds and pence for the maximum 18-digit amount', { tags: TAGS }, () => {
+    it('(AC2) preserves pounds and pence for the maximum 18-digit amount', { tags: TAGS }, () => {
       openCheckSuspensePayment({ ...IDENTIFIED_PAYMENT, amount: '123456789012345678.12' }, PAYER);
       assertSummaryValue('Amount', '£123,456,789,012,345,678.12');
     });

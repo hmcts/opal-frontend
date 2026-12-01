@@ -42,7 +42,6 @@ import { FinesMciPaymentCategoryCriminalAccountComponent } from 'src/app/flows/f
 import { FinesMciPaymentCategoryCriminalMatchesComponent } from 'src/app/flows/fines/fines-mci/fines-mci-payment-category-criminal-matches/fines-mci-payment-category-criminal-matches.component';
 import { FinesMciPaymentCategoryCriminalPaymentDetailsComponent } from 'src/app/flows/fines/fines-mci/fines-mci-payment-category-criminal-payment-details/fines-mci-payment-category-criminal-payment-details.component';
 import { finesMciCriminalAccountsResolver } from 'src/app/flows/fines/fines-mci/routing/resolvers/fines-mci-criminal-accounts/fines-mci-criminal-accounts.resolver';
-import { FinesMciCreateTillPayerDetailsComponent } from 'src/app/flows/fines/fines-mci/fines-mci-create-till/fines-mci-create-till-payer-details/fines-mci-create-till-payer-details.component';
 import { FinesMciPlaceholderComponent } from 'src/app/flows/fines/fines-mci/fines-mci-placeholder/fines-mci-placeholder.component';
 import { FinesMciStore } from 'src/app/flows/fines/fines-mci/stores/fines-mci.store';
 import { FinesApiStore } from 'src/app/flows/fines/fines-api/stores/fines-api.store';
@@ -185,11 +184,6 @@ const FINANCE_COMPONENT_ROUTES: Routes = [
             canDeactivate: [canDeactivateGuard],
           },
           {
-            path: FINES_MCI_ROUTING_PATHS.children.checkSuspensePayment,
-            component: FinesMciPlaceholderComponent,
-            data: { heading: 'Check suspense payment' },
-          },
-          {
             path: FINES_MCI_ROUTING_PATHS.children.details,
             component: FinesMciCreateTillDetailsComponent,
             canDeactivate: [canDeactivateGuard],
@@ -220,11 +214,6 @@ const FINANCE_COMPONENT_ROUTES: Routes = [
           {
             path: FINES_MCI_ROUTING_PATHS.children.checkSuspensePayment,
             component: FinesMciCreateTillCheckSuspensePaymentComponent,
-            canDeactivate: [canDeactivateGuard],
-          },
-          {
-            path: FINES_MCI_ROUTING_PATHS.children.payerDetails,
-            component: FinesMciCreateTillPayerDetailsComponent,
             canDeactivate: [canDeactivateGuard],
           },
         ],

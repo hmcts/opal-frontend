@@ -389,6 +389,11 @@ export class ManualCashInputActions {
     cy.location('pathname').should('eq', '/fines/manual-cash-input/create/till/details');
     cy.get(ManualCashInputLocators.tillDetails).should('contain.text', '£123.45');
     cy.get(ManualCashInputLocators.tillPaymentChangeLink).should('have.length', 1);
+    cy.get(ManualCashInputLocators.tillPaymentChangeLink).click();
+    cy.location('pathname').should('eq', '/fines/manual-cash-input/create/till/check-suspense-payment');
+    cy.get(ManualCashInputLocators.suspenseNote).should('have.value', 'Updated investigation note');
+    cy.get(ManualCashInputLocators.saveAndReviewTillButton).click();
+    cy.location('pathname').should('eq', '/fines/manual-cash-input/create/till/details');
   }
 
   /** Opens the payment details form from the summary Change link. */
@@ -654,20 +659,6 @@ export class ManualCashInputActions {
   /** Selects Back from the overpayment or underpayment confirmation. */
   public goBackFromCourtFeeConfirmation(): void {
     cy.get(ManualCashInputLocators.backLink).should('be.visible').click();
-  }
-
-  /** Confirms that the selected category opens its details destination.
-   * @param category - Payment category whose details destination should be displayed.
-   */
-  public assertPaymentCategoryDetailsAreDisplayed(category: 'courtFee' | 'suspense'): void {
-    const destinations = {
-      courtFee: { pathname: '/fines/manual-cash-input/create/till/court-fee-details', heading: 'Court fee details' },
-      suspense: { pathname: '/fines/manual-cash-input/create/till/suspense-details', heading: 'Suspense details' },
-    } as const;
-    const destination = destinations[category];
-
-    cy.location('pathname').should('eq', destination.pathname);
-    cy.contains('h1', destination.heading).should('be.visible');
   }
 
   /** Confirms an out-of-scope payment category leaves the user on Payment Category. */
