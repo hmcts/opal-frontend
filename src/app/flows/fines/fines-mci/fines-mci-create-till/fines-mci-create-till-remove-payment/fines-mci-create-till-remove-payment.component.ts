@@ -54,6 +54,7 @@ export class FinesMciCreateTillRemovePaymentComponent {
     };
   });
 
+  /** Returns to Till details without changing the selected payment. */
   protected back(): void {
     void this.router.navigate([
       '/',
@@ -65,6 +66,7 @@ export class FinesMciCreateTillRemovePaymentComponent {
     ]);
   }
 
+  /** Removes the selected criminal payment only while its full summary is still available. */
   protected remove(): void {
     if (this.paymentId && this.summary()) this.store.removePayment(this.paymentId);
     this.back();

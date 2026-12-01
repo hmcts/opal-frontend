@@ -79,6 +79,7 @@ export class FinesMciCreateTillDetailsComponent {
   protected readonly wasCreated = signal(false);
   protected readonly createFailed = signal(false);
 
+  /** Allows navigation within the till flow while passing through any route state or query parameters. */
   private navigateTo(path: string, extras?: NavigationExtras): void {
     this.allowIntendedNavigation = true;
     void this.router.navigate(
@@ -94,36 +95,44 @@ export class FinesMciCreateTillDetailsComponent {
     );
   }
 
+  /** Prevents leaving Till details except through one of its intended actions. */
   public canDeactivate(): CanDeactivateTypes {
     return this.allowIntendedNavigation;
   }
 
+  /** Warns before closing or refreshing while a till is in progress. */
   @HostListener('window:beforeunload')
   public handleBeforeUnload(): boolean {
     return false;
   }
 
+  /** Returns to business unit selection without discarding the current selection. */
   public navigateBack(): void {
     this.navigateTo(FINES_MCI_ROUTING_PATHS.children.selectBusinessUnit, { state: { preserveBusinessUnit: true } });
   }
 
+  /** Opens payment category selection for another payment in the till. */
   public addPayment(): void {
     this.navigateTo(FINES_MCI_ROUTING_PATHS.children.paymentCategory);
   }
 
+  /** Loads a saved criminal payment for amendment when it still exists in the till. */
   public changePayment(paymentId: string): void {
     if (!this.finesMciStore.editCriminalPayment(paymentId)) return;
     this.navigateTo(FINES_MCI_ROUTING_PATHS.children.checkPayment);
   }
 
+  /** Opens confirmation for removing the selected payment. */
   public removePayment(paymentId: string): void {
     this.navigateTo(FINES_MCI_ROUTING_PATHS.children.removePayment, { queryParams: { paymentId } });
   }
 
+  /** Opens the browser print dialog for saving or printing the draft till. */
   public printTill(): void {
     window.print();
   }
 
+  /** Submits a complete till once and clears its draft only after successful navigation to the till list. */
   public async createTill(): Promise<void> {
     if (this.isCreating() || this.wasCreated()) return;
     const businessUnit = this.finesMciStore.businessUnit();
@@ -175,6 +184,7 @@ export class FinesMciCreateTillDetailsComponent {
     }
   }
 
+  /** Opens delete confirmation without following the link's default URL. */
   public cancel(event: Event): void {
     event.preventDefault();
     this.navigateTo(FINES_MCI_ROUTING_PATHS.children.cancel);

@@ -201,10 +201,11 @@ export const FinesMciStore = signalStore(
           })),
         });
       },
+      /** Discards the edit marker and rollback snapshot when an amendment is cancelled. */
       clearEditingPayment(): void {
         patchState(store, { editingPaymentId: null, previousEditedPayment: null });
       },
-      /** Saves the criminal payment and defendant together, clearing the submitted draft. */
+      /** Adds or amends a criminal payment, preserving the previous entry for navigation rollback. */
       saveCriminalPayment(): string | null {
         const criminalPayment = store.criminalPayment();
         const criminalAccount = store.selectedCriminalAccount();
@@ -251,7 +252,7 @@ export const FinesMciStore = signalStore(
         });
         return paymentId;
       },
-      /** Restores the draft and removes only its saved entry when the onward navigation fails. */
+      /** Restores the draft and either the previous amended entry or removes a newly added entry after navigation fails. */
       undoCriminalPaymentSave(paymentId: string): void {
         const previous = store.previousEditedPayment();
         const saved = store
@@ -272,6 +273,7 @@ export const FinesMciStore = signalStore(
           draftJourney: 'criminal',
         });
       },
+      /** Discards the rollback snapshot after onward navigation succeeds. */
       finishCriminalPaymentSave(): void {
         patchState(store, { previousEditedPayment: null });
       },

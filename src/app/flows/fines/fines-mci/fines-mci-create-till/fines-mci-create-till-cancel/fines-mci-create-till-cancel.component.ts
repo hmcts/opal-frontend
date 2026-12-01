@@ -27,6 +27,7 @@ export class FinesMciCreateTillCancelComponent {
   private readonly store = inject(FinesMciStore);
   private readonly basePath = ['/', FINES_ROUTING_PATHS.root, FINES_MCI_ROUTING_PATHS.root];
 
+  /** Returns to the draft till without deleting its payments. */
   protected back(): void {
     void this.router.navigate([
       ...this.basePath,
@@ -36,6 +37,7 @@ export class FinesMciCreateTillCancelComponent {
     ]);
   }
 
+  /** Clears the draft only after navigation back to Manual cash input succeeds. */
   protected async deleteTill(): Promise<void> {
     const navigated = await this.router.navigate([...this.basePath, FINES_MCI_ROUTING_PATHS.children.createAllocate]);
     if (navigated) this.store.reset();
