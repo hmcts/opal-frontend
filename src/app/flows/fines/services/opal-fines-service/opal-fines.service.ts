@@ -1,3 +1,4 @@
+import { HANDLE_HTTP_ERROR_LOCALLY } from '@app/interceptors/app-http-error.interceptor';
 import { IOpalFinesDefendantAccountMaster } from './interfaces/opal-fines-defendant-account-master.interface';
 import { IOpalFinesAprPayload } from './interfaces/opal-fines-apr-payload.interface';
 import { IOpalFinesSourceMapping } from './interfaces/opal-fines-source-mapping.interface';
@@ -120,16 +121,18 @@ export class OpalFines {
   private readonly PARAM_COMPLETED_DATE_TO = 'completed_date_to';
   private readonly PARAM_INTERFACE_NAME = 'interface_name';
 
-  private retrySafeReadOptions() {
-    return { context: withHttpRetry(SAFE_READ_RETRY_POLICY) };
+  private retrySafeReadOptions(handleErrorsLocally = false) {
+    const context = withHttpRetry(SAFE_READ_RETRY_POLICY).set(HANDLE_HTTP_ERROR_LOCALLY, handleErrorsLocally);
+    return { context };
   }
 
   private withRetrySafeReadOptions<TOptions extends object>(
     options: TOptions,
+    handleErrorsLocally = false,
   ): TOptions & ReturnType<typeof this.retrySafeReadOptions> {
     return {
       ...options,
-      ...this.retrySafeReadOptions(),
+      ...this.retrySafeReadOptions(handleErrorsLocally),
     };
   }
 
@@ -610,22 +613,36 @@ export class OpalFines {
   }
 
   /**
-   * Retrieves the Opal fines result based on the provided result ID.
-   * @param result_id - Result ID.
-   * @param refresh - Whether to refresh the cached data. Defaulted to false.
-   * @returns An Observable that emits the Opal fines results reference data.
+   * Retrieves a result definition, optionally including the backend's Welsh parameters.
+   * A refresh invalidates both definitions for this result.
    */
-  public getResult(result_id: string, refresh = false): Observable<IOpalFinesResultRefData> {
+  public getResult(
+    resultId: string,
+    refresh = false,
+    {
+      includeWelsh = false,
+      handleErrorsLocally = false,
+    }: { includeWelsh?: boolean; handleErrorsLocally?: boolean } = {},
+  ): Observable<IOpalFinesResultRefData> {
     if (refresh) {
-      this.clearCache('resultCache$', result_id);
-    }
-    if (!this.cache.resultCache$[result_id]) {
-      this.cache.resultCache$[result_id] = this.http
-        .get<IOpalFinesResultRefData>(`${OPAL_FINES_PATHS.resultsRefData}/${result_id}`, this.retrySafeReadOptions())
-        .pipe(shareReplay(1));
+      this.clearCache('resultCache$', resultId);
     }
 
-    return this.cache.resultCache$[result_id];
+    let definitions = this.cache.resultCache$.get(resultId);
+    if (!definitions) {
+      definitions = {};
+      this.cache.resultCache$.set(resultId, definitions);
+    }
+    const language = includeWelsh ? 'welsh' : 'default';
+    const errorHandling = handleErrorsLocally ? 'local' : 'global';
+    const variant = `${language}:${errorHandling}` as const;
+    const options = includeWelsh
+      ? this.withRetrySafeReadOptions({ params: { include_welsh: true } }, handleErrorsLocally)
+      : this.retrySafeReadOptions(handleErrorsLocally);
+
+    return (definitions[variant] ??= this.http
+      .get<IOpalFinesResultRefData>(`${OPAL_FINES_PATHS.resultsRefData}/${resultId}`, options)
+      .pipe(shareReplay(1)));
   }
 
   /**
@@ -746,8 +763,13 @@ export class OpalFines {
    */
   public clearCache(cacheKey: keyof IOpalFinesCache, nestedKey?: string): void {
     if (cacheKey in OPAL_FINES_CACHE_DEFAULTS) {
-      if (nestedKey && this.cache[cacheKey]) {
-        delete this.cache[cacheKey][nestedKey as keyof (typeof this.cache)[typeof cacheKey]];
+      const cached = this.cache[cacheKey];
+      if (nestedKey && cached) {
+        if (cached instanceof Map) {
+          cached.delete(nestedKey);
+          return;
+        }
+        delete cached[nestedKey as keyof typeof cached];
       } else {
         /*eslint-disable @typescript-eslint/no-explicit-any */
         this.cache[cacheKey] = structuredClone(OPAL_FINES_CACHE_DEFAULTS as any)[cacheKey];
@@ -969,23 +991,25 @@ export class OpalFines {
   }
 
   /**
-   * Retrieves the defendant account party data.
-   * If the account details for the specified tab are not already cached, it makes an HTTP request to fetch the data and caches it for future use.
+   * Retrieves defendant account party data and caches it by both account and party ID.
+   * A refresh replaces the cached response for this account, party and error-handling mode.
    *
    * @param account_id - The ID of the defendant account.
    * @param defendant_party_id - The ID of the defendant account party.
-   * @returns An Observable that emits the account details at a glance for the specified tab.
+   * @returns An Observable that emits the specified defendant party.
    */
   public getDefendantAccountParty(
     account_id: number | null,
     defendant_party_id: string | null,
+    { handleErrorsLocally = false, refresh = false }: { handleErrorsLocally?: boolean; refresh?: boolean } = {},
   ): Observable<IOpalFinesAccountDefendantAccountParty> {
-    if (!this.cache.defendantAccountPartyCache$) {
+    const cacheKey = `${account_id}:${defendant_party_id}:${handleErrorsLocally}`;
+    if (refresh || !this.cache.defendantAccountPartyCache$[cacheKey]) {
       const url = `${OPAL_FINES_PATHS.defendantAccounts}/${account_id}/${OPAL_FINES_PATHS.defendantAccountParties}/${defendant_party_id}`;
-      this.cache.defendantAccountPartyCache$ = this.http
+      this.cache.defendantAccountPartyCache$[cacheKey] = this.http
         .get<IOpalFinesAccountDefendantAccountParty>(
           url,
-          this.withRetrySafeReadOptions({ observe: 'response' as const }),
+          this.withRetrySafeReadOptions({ observe: 'response' as const }, handleErrorsLocally),
         )
         .pipe(
           map((response: HttpResponse<IOpalFinesAccountDefendantAccountParty>) => {
@@ -999,7 +1023,7 @@ export class OpalFines {
           shareReplay(1),
         );
     }
-    return this.cache.defendantAccountPartyCache$;
+    return this.cache.defendantAccountPartyCache$[cacheKey];
   }
 
   /**
@@ -1261,12 +1285,13 @@ export class OpalFines {
    */
   public getDefendantAccountHeadingData(
     accountId: number | string,
+    { handleErrorsLocally = false }: { handleErrorsLocally?: boolean } = {},
   ): Observable<IOpalFinesAccountDefendantDetailsHeader> {
     const url = `${OPAL_FINES_PATHS.defendantAccounts}/${accountId}/header-summary`;
     return this.http
       .get<IOpalFinesAccountDefendantDetailsHeader>(
         url,
-        this.withRetrySafeReadOptions({ observe: 'response' as const }),
+        this.withRetrySafeReadOptions({ observe: 'response' as const }, handleErrorsLocally),
       )
       .pipe(
         map((response: HttpResponse<IOpalFinesAccountDefendantDetailsHeader>) => {

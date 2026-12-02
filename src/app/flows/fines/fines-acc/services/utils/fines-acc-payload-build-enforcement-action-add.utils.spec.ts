@@ -27,7 +27,7 @@ describe('buildEnforcementActionAddPayload', () => {
       result_id: 'COLLO',
       enforcement_result_responses: [
         { parameter_name: 'reason', response: 'Reason' },
-        { parameter_name: 'reason_cy', response: 'Rheswm' },
+        { parameter_name: 'cy_reason', response: 'Rheswm' },
         { parameter_name: 'hearing_date', response: '2026-05-20' },
       ],
       payment_terms: {
@@ -206,14 +206,21 @@ describe('buildEnforcementActionAddPayload', () => {
             type: FINES_ACC_ENF_ACTION_ADD_FIELD_TYPES.text,
             required: false,
             options: [],
-            welshControlName: 'fines-acc-enf-action-add_basisofcommittal_cy',
+          },
+          {
+            controlName: 'fines-acc-enf-action-add_cy_basisofcommittal',
+            parameterName: 'cy_basisOfCommittal',
+            label: 'Basis of committal - Welsh version',
+            type: FINES_ACC_ENF_ACTION_ADD_FIELD_TYPES.text,
+            required: false,
+            options: [],
           },
         ],
         {
           'fines-acc-enf-action-add_courtcode': '123',
           'fines-acc-enf-action-add_daysindefault': '14',
           'fines-acc-enf-action-add_basisofcommittal': 'Basis',
-          'fines-acc-enf-action-add_basisofcommittal_cy': 'Sail',
+          'fines-acc-enf-action-add_cy_basisofcommittal': 'Sail',
         },
         undefined,
         preserveParameterNames,
@@ -223,7 +230,7 @@ describe('buildEnforcementActionAddPayload', () => {
         { parameter_name: 'courtcode', response: '123' },
         { parameter_name: preserveParameterNames ? 'daysindefault' : 'days_in_default', response: '14' },
         { parameter_name: preserveParameterNames ? 'basisofcommittal' : 'basis_of_committal', response: 'Basis' },
-        { parameter_name: preserveParameterNames ? 'basisofcommittal_cy' : 'basis_of_committal_cy', response: 'Sail' },
+        { parameter_name: 'cy_basisOfCommittal', response: 'Sail' },
       ]);
     },
   );

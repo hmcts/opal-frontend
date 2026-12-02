@@ -1,3 +1,4 @@
+import 'cypress-axe';
 import { DOM_ELEMENTS as ENF_ACTION_SELECT } from '../../../../shared/selectors/account-enquiry/account.enquiry.enforcement-action-select.locators';
 import { DOM_ELEMENTS as ENF_ACTION_ADD } from '../accountEnquiry/locators/account.enquiry.enforcement-action-add.locators';
 import { ACCOUNT_ENQUIRY_ENFORCEMENT_STATUS_ELEMENTS as ENF } from '../../../../shared/selectors/account-enquiry/account.enquiry.enforcement.locators';
@@ -20,6 +21,7 @@ import {
 } from 'cypress/component/CommonIntercepts/CommonIntercepts';
 import { USER_STATE_MOCK_PERMISSION_BU77 } from 'cypress/component/CommonIntercepts/CommonUserState.mocks';
 import {
+  interceptDefendantDetails,
   interceptDefendantHeader,
   interceptEnforcementStatus,
 } from '../accountEnquiry/intercept/defendantAccountIntercepts';
@@ -29,8 +31,13 @@ import {
   DEFENDANT_HEADER_ORG_MOCK,
 } from '../accountEnquiry/mocks/defendant_details_mock';
 import { FINES_ACC_ENF_ACTION_ADD_RESULT_MOCK } from './mocks/add_enforcement_action_result.mock';
+import { OPAL_FINES_ACCOUNT_DEFENDANT_ACCOUNT_PARTY_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-account-party.mock';
+import { IOpalFinesAddEnforcementActionPayload } from '@services/fines/opal-fines-service/interfaces/opal-fines-add-enforcement-action-payload.interface';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK } from '@app/flows/fines/services/opal-fines-service/mocks/opal-fines-account-defendant-details-enforcement-tab-ref-data.mock';
-import { ADD_ENFORCEMENT_ACTION_ALL_FIELD_TYPES_RESULT_MOCK } from './mocks/add_enforcement_action_all_field_type_result.mock';
+import {
+  ADD_ENFORCEMENT_ACTION_ALL_FIELD_TYPES_RESULT_MOCK,
+  ADD_ENFORCEMENT_ACTION_WELSH_RESULT_MOCK,
+} from './mocks/add_enforcement_action_all_field_type_result.mock';
 import { FINES_ACC_RESTRICTED_ACCOUNT_STATUS_CODES } from '@app/flows/fines/fines-acc/constants/fines-acc-restricted-account-status-codes.constant';
 import { FinesAccDefendantDetailsEnforcementTab } from '@app/flows/fines/fines-acc/fines-acc-defendant-details/fines-acc-defendant-details-enforcement-tab/fines-acc-defendant-details-enforcement-tab.component';
 import { FinesAccEnfActionDeniedComponent } from '@app/flows/fines/fines-acc/fines-acc-enf-action-denied/fines-acc-enf-action-denied.component';
@@ -161,8 +168,7 @@ function mountNavigableEnforcementTab(
               path: `${enforcementPath}/${actionRoot}/${addPath}`,
               component: FinesAccEnfActionAddComponent,
               data: {
-                defendantAccountHeadingData: headerMock,
-                enforcementActionResult,
+                enforcementActionAdd: { heading: headerMock, result: enforcementActionResult },
               },
             },
           ],
@@ -195,13 +201,35 @@ function mountNavigableEnforcementTab(
   });
 }
 
+function interceptAllFieldTypesResult(): void {
+  cy.intercept({ method: 'GET', pathname: '/opal-fines-service/results/COLLO' }, (request) => {
+    const body =
+      request.query['include_welsh'] === 'true'
+        ? ADD_ENFORCEMENT_ACTION_WELSH_RESULT_MOCK
+        : ADD_ENFORCEMENT_ACTION_ALL_FIELD_TYPES_RESULT_MOCK;
+    request.reply({ statusCode: 200, body });
+  }).as('getAllFieldTypesCollectionOrderResult');
+}
+
+function interceptAddDefendantParty(accountId: string, documentLanguage: 'CY' | 'EN' | null = null): void {
+  const party = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_ACCOUNT_PARTY_MOCK);
+  const preferences = party.defendant_account_party.language_preferences!;
+  if (documentLanguage !== 'CY') {
+    preferences.document_language_preference =
+      documentLanguage === 'EN' ? { language_code: 'EN', language_display_name: 'English only' } : null;
+  }
+  interceptDefendantDetails(accountId, party, '123');
+}
+
 function setupAddEnforcementActionDetailsRoute(
   accountId: string,
   targetPath: string,
   userState = USER_STATE_MOCK_PERMISSION_BU77,
   accountStateOverrides = {},
+  documentLanguage: 'CY' | 'EN' | null = null,
 ) {
   interceptCourtsByBU(77);
+  interceptAddDefendantParty(accountId, documentLanguage);
 
   setupAccountEnquiryComponent({
     accountId,
@@ -651,6 +679,7 @@ describe(
         interceptAuthenticatedUser();
         interceptUserState(USER_STATE_MOCK_PERMISSION_BU77);
         interceptDefendantHeader(accountId, headerMock, '123');
+        interceptAddDefendantParty(accountId);
         interceptEnforcementStatus(accountId, enforcementMock, '123');
 
         interceptNextPermittedEnforcementActions(['WOC', 'WOA']);
@@ -1287,23 +1316,17 @@ describe(
         interceptEnforcementStatus(accountId, enforcementMock, '123');
         interceptEnforcers();
 
-        cy.intercept(
-          {
-            method: 'GET',
-            pathname: '/opal-fines-service/results/COLLO',
-          },
-          {
-            statusCode: 200,
-            body: ADD_ENFORCEMENT_ACTION_ALL_FIELD_TYPES_RESULT_MOCK,
-          },
-        ).as('getAllFieldTypesCollectionOrderResult');
+        interceptAllFieldTypesResult();
 
         setupAddEnforcementActionDetailsRoute(
           accountId,
           `/fines/account/defendant/${accountId}/enforcement/action/add?resultId=COLLO`,
         );
 
-        cy.wait('@getAllFieldTypesCollectionOrderResult');
+        cy.wait('@getAllFieldTypesCollectionOrderResult')
+          .its('request.query')
+          .should('not.have.property', 'include_welsh');
+        cy.get(ENF_ACTION_ADD.reasonWelshInput).should('not.exist');
 
         cy.contains('For example, account referred for enforcement').should('be.visible');
         cy.contains('For example, 31/01/2023').should('be.visible');
@@ -1326,13 +1349,12 @@ describe(
     );
 
     it(
-      'AC3, AC3a, AC3ai. English and Welsh account shows Welsh companion field and Welsh hint text',
-      { tags: ['@JIRA-STORY:PO-1782', '@JIRA-EPIC:PO-2630', '@R1B'] },
+      'AC3, AC3a, AC3ai. Welsh document preference displays accessible Welsh fields for all control types',
+      { tags: ['@JIRA-STORY:PO-11609', '@JIRA-STORY:PO-1782', '@JIRA-EPIC:PO-2630', '@R1B'] },
       () => {
         let headerMock = structuredClone(createDefendantHeaderMockWithName('Robert', 'Thomson'));
         headerMock.debtor_type = 'Defendant';
         headerMock.account_status_reference.account_status_code = 'L';
-        headerMock.business_unit_summary.welsh_speaking = 'Y';
 
         let enforcementMock = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
         enforcementMock.last_enforcement_action!.enforcement_action.result_id = 'COLLO';
@@ -1347,25 +1369,20 @@ describe(
         interceptEnforcementStatus(accountId, enforcementMock, '123');
         interceptEnforcers();
 
-        cy.intercept(
-          {
-            method: 'GET',
-            pathname: '/opal-fines-service/results/COLLO',
-          },
-          {
-            statusCode: 200,
-            body: ADD_ENFORCEMENT_ACTION_ALL_FIELD_TYPES_RESULT_MOCK,
-          },
-        ).as('getAllFieldTypesCollectionOrderResult');
+        interceptAllFieldTypesResult();
 
         setupAddEnforcementActionDetailsRoute(
           accountId,
           `/fines/account/defendant/${accountId}/enforcement/action/add?resultId=COLLO`,
           USER_STATE_MOCK_PERMISSION_BU77,
-          { welsh_speaking: 'Y' },
+          { welsh_speaking: 'N' },
+          'CY',
         );
 
-        cy.wait('@getAllFieldTypesCollectionOrderResult');
+        cy.wait('@getDefendantDetails');
+        cy.wait('@getAllFieldTypesCollectionOrderResult')
+          .its('request.query')
+          .should('have.property', 'include_welsh', 'true');
 
         cy.get(ENF_ACTION_ADD.reasonLabel).should('contain.text', 'Reason');
         cy.get(ENF_ACTION_ADD.reasonWelshLabel).should('contain.text', 'Reason - Welsh version');
@@ -1376,6 +1393,229 @@ describe(
           'contain.text',
           'Provide a Welsh version for the defendant',
         );
+
+        [
+          ENF_ACTION_ADD.reasonWelshInput,
+          ENF_ACTION_ADD.basisOfCommittalWelshInput,
+          ENF_ACTION_ADD.welshDateInput,
+          ENF_ACTION_ADD.welshIntegerInput,
+          ENF_ACTION_ADD.welshDecimalInput,
+          ENF_ACTION_ADD.welshRadioGroup,
+          ENF_ACTION_ADD.welshCheckboxGroup,
+          ENF_ACTION_ADD.welshEnforcerAutocomplete,
+        ].forEach((selector) => cy.get(selector).should('have.length', 1).and('be.visible'));
+        cy.get(ENF_ACTION_ADD.welshDecimalInput)
+          .should('have.attr', 'aria-describedby')
+          .and('contain', 'fines-acc-enf-action-add_cy_normaldeductionrate-hint');
+
+        cy.get(ENF_ACTION_ADD.reasonInput).focus();
+        cy.press(Cypress.Keyboard.Keys.TAB);
+        cy.focused().should('match', ENF_ACTION_ADD.reasonWelshInput);
+
+        cy.injectAxe({ axeCorePath: 'node_modules/axe-core/axe.min.js' });
+        cy.checkA11y('app-fines-acc-enf-action-add', { includedImpacts: ['critical', 'serious', 'moderate'] });
+
+        cy.get(ENF_ACTION_ADD.addEnforcementActionButton).click();
+        cy.focused().should('match', ENF_ACTION_ADD.errorSummary);
+        cy.checkA11y('app-fines-acc-enf-action-add', { includedImpacts: ['critical', 'serious', 'moderate'] });
+        cy.contains(`${ENF_ACTION_ADD.errorSummary} a`, 'Enter a/an Reason - Welsh version').click();
+        cy.focused().should('match', ENF_ACTION_ADD.reasonWelshInput);
+      },
+    );
+
+    it(
+      'uses the current account preference after the state guard redirects to account details',
+      { tags: ['@JIRA-STORY:PO-11609', '@JIRA-EPIC:PO-2630', '@R1B'] },
+      () => {
+        const welshAccount = '77';
+        const englishAccount = '78';
+        const heading = createDefendantHeaderMockWithName('Robert', 'Thomson');
+        const englishHeading = { ...heading, defendant_account_party_id: '1102' };
+        heading.business_unit_summary.welsh_speaking = 'N';
+        const englishParty = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_ACCOUNT_PARTY_MOCK);
+        englishParty.defendant_account_party.language_preferences!.document_language_preference = {
+          language_code: 'EN',
+          language_display_name: 'English only',
+        };
+        const status = OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK;
+        const accountUrl = (accountId: string) => `/fines/account/defendant/${accountId}`;
+        const addUrl = (accountId: string) =>
+          `${accountUrl(accountId)}/enforcement/action/add?resultId=COLLO#enforcement`;
+
+        interceptAuthenticatedUser();
+        interceptUserState(USER_STATE_MOCK_PERMISSION_BU77);
+        interceptDefendantHeader(welshAccount, heading, '123');
+        interceptDefendantHeader(englishAccount, englishHeading, '123');
+        interceptEnforcementStatus(englishAccount, status, '123');
+        cy.intercept('GET', '**/defendant-accounts/78/defendant-account-parties/1102', {
+          statusCode: 200,
+          body: englishParty,
+          headers: { ETag: '123' },
+        }).as('englishParty');
+        interceptEnforcers();
+        interceptAllFieldTypesResult();
+        setupAddEnforcementActionDetailsRoute(
+          welshAccount,
+          addUrl(welshAccount),
+          USER_STATE_MOCK_PERMISSION_BU77,
+          {},
+          'CY',
+        );
+
+        cy.wait('@getAllFieldTypesCollectionOrderResult')
+          .its('request.query')
+          .should('have.property', 'include_welsh', 'true');
+        cy.get(ENF_ACTION_ADD.reasonWelshInput).should('be.visible');
+
+        cy.get<Router>('@router').then((router) => router.navigateByUrl(addUrl(englishAccount)));
+        cy.get<Router>('@router')
+          .its('url')
+          .should('match', /\/defendant\/78\/details[?#]/);
+        cy.get(ENF.enforcementOverviewList).should('be.visible');
+        cy.get('@englishParty.all').should('have.length', 0);
+
+        cy.get<Router>('@router').then((router) => router.navigateByUrl(addUrl(englishAccount)));
+        cy.wait('@englishParty').its('request.url').should('include', '/78/defendant-account-parties/1102');
+        cy.wait('@getAllFieldTypesCollectionOrderResult')
+          .its('request.query')
+          .should('not.have.property', 'include_welsh');
+        cy.get(ENF_ACTION_ADD.reasonInput).should('be.visible');
+        cy.get(ENF_ACTION_ADD.reasonWelshInput).should('not.exist');
+
+        setupAccountEnquiryComponent({
+          ...COMPONENT_PROPERTIES,
+          accountId: englishAccount,
+          routerConfig: finesAccountRoutes,
+          targetPath: addUrl(englishAccount),
+        });
+        cy.get<Router>('@router')
+          .its('url')
+          .should('match', /\/defendant\/78\/details[?#]/);
+        cy.get(ENF.enforcementOverviewList).should('be.visible');
+        cy.get('@englishParty.all').should('have.length', 1);
+
+        cy.get<Router>('@router').then((router) => router.navigateByUrl(addUrl(englishAccount)));
+        cy.wait('@englishParty');
+        cy.wait('@getAllFieldTypesCollectionOrderResult')
+          .its('request.query')
+          .should('not.have.property', 'include_welsh');
+        cy.get(ENF_ACTION_ADD.reasonInput).should('be.visible');
+        cy.get(ENF_ACTION_ADD.reasonWelshInput).should('not.exist');
+      },
+    );
+
+    it(
+      'uses the updated document language preference when reopening Add for the same defendant',
+      { tags: ['@JIRA-STORY:PO-11609', '@JIRA-EPIC:PO-2630', '@R1B'] },
+      () => {
+        const accountId = '77';
+        const heading = createDefendantHeaderMockWithName('Robert', 'Thomson');
+        const status = {
+          ...OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK,
+          last_enforcement_action: null,
+        };
+        const addUrl = `/fines/account/defendant/${accountId}/enforcement/action/add?resultId=COLLO`;
+
+        interceptAuthenticatedUser();
+        interceptUserState(USER_STATE_MOCK_PERMISSION_BU77);
+        interceptDefendantHeader(accountId, heading, '123');
+        interceptEnforcementStatus(accountId, status, '123');
+        interceptEnforcers();
+        interceptAllFieldTypesResult();
+        setupAddEnforcementActionDetailsRoute(accountId, addUrl, USER_STATE_MOCK_PERMISSION_BU77, {}, 'EN');
+
+        cy.wait('@getDefendantDetails');
+        cy.wait('@getAllFieldTypesCollectionOrderResult')
+          .its('request.query')
+          .should('not.have.property', 'include_welsh');
+        cy.get(ENF_ACTION_ADD.reasonInput).should('be.visible');
+        cy.get(ENF_ACTION_ADD.reasonWelshInput).should('not.exist');
+
+        cy.get(ENF_ACTION_ADD.cancelLink).click();
+        cy.get(ENF.enforcementOverviewList).should('be.visible');
+
+        interceptAddDefendantParty(accountId, 'CY');
+        cy.get<Router>('@router').then((router) => router.navigateByUrl(addUrl));
+
+        cy.wait('@getAllFieldTypesCollectionOrderResult')
+          .its('request.query')
+          .should('have.property', 'include_welsh', 'true');
+        cy.wait('@getDefendantDetails');
+        cy.get(ENF_ACTION_ADD.reasonInput).should('be.visible');
+        cy.get(ENF_ACTION_ADD.reasonWelshInput).should('be.visible');
+      },
+    );
+
+    it(
+      'submits exact Welsh names and displays the saved response when revisiting the Enforcement tab',
+      { tags: ['@JIRA-STORY:PO-11609', '@JIRA-EPIC:PO-2630', '@R1B'] },
+      () => {
+        const accountId = '77';
+        const heading = createDefendantHeaderMockWithName('Robert', 'Thomson');
+        const status = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
+        status.last_enforcement_action!.enforcement_action.result_id = 'COLLO';
+        const resultUrl = '/opal-fines-service/results/COLLO';
+        const accountUrl = `/fines/account/defendant/${accountId}`;
+        const reason = { name: 'reason', prompt: 'Reason', type: 'text-60', mandatory: true, language_dependent: true };
+        const result = {
+          ...FINES_ACC_ENF_ACTION_ADD_RESULT_MOCK,
+          result_parameters: JSON.stringify([
+            reason,
+            { ...reason, name: 'cy_reason', hint: 'Provide a welsh version for the defendant' },
+          ]),
+        };
+
+        interceptAuthenticatedUser();
+        interceptUserState(USER_STATE_MOCK_PERMISSION_BU77);
+        interceptDefendantHeader(accountId, heading, '123');
+        interceptEnforcers();
+        cy.intercept('GET', `/opal-fines-service/defendant-accounts/${accountId}/enforcement-status`, (request) => {
+          request.reply({ statusCode: 200, body: status, headers: { ETag: '123' } });
+        });
+        cy.intercept({ method: 'GET', pathname: resultUrl, query: { include_welsh: 'true' } }, result).as(
+          'welshResult',
+        );
+        cy.intercept('POST', `/opal-fines-service/defendant-accounts/${accountId}/enforcements`, (request) => {
+          const payload = request.body as IOpalFinesAddEnforcementActionPayload;
+          status.last_enforcement_action!.result_responses = payload.enforcement_result_responses;
+          request.reply({ statusCode: 200, body: {} });
+        }).as('saveEnforcement');
+
+        setupAddEnforcementActionDetailsRoute(
+          accountId,
+          `${accountUrl}/enforcement/action/add?resultId=COLLO`,
+          USER_STATE_MOCK_PERMISSION_BU77,
+          {},
+          'CY',
+        );
+
+        cy.wait('@welshResult');
+        cy.get(ENF_ACTION_ADD.reasonInput).type('Test reason');
+        cy.get(ENF_ACTION_ADD.reasonWelshInput).type('Rheswm prawf');
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsNoRadio).check();
+        cy.get(ENF_ACTION_ADD.addEnforcementActionButton).click();
+        cy.wait('@saveEnforcement')
+          .its('request.body.enforcement_result_responses')
+          .should('deep.equal', [
+            { parameter_name: 'reason', response: 'Test reason' },
+            { parameter_name: 'cy_reason', response: 'Rheswm prawf' },
+          ]);
+
+        const checkSavedLabel = () => {
+          cy.get(ENF.lastEnforcementActionCard).contains(ENF.detailsLink, 'Details').click();
+          cy.get(ENF.detailsWelshReason).should('have.text', 'Reason - Welsh version');
+          cy.get(ENF.detailsWelshReasonValue).should('contain.text', 'Rheswm prawf');
+        };
+        checkSavedLabel();
+
+        setupAccountEnquiryComponent({
+          ...COMPONENT_PROPERTIES,
+          accountId,
+          routerConfig: finesAccountRoutes,
+          targetPath: `${accountUrl}/details#enforcement`,
+        });
+        cy.wait('@welshResult');
+        checkSavedLabel();
       },
     );
 
@@ -1386,7 +1626,6 @@ describe(
         let headerMock = structuredClone(createDefendantHeaderMockWithName('Robert', 'Thomson'));
         headerMock.debtor_type = 'Defendant';
         headerMock.account_status_reference.account_status_code = 'L';
-        headerMock.business_unit_summary.welsh_speaking = 'Y';
 
         let enforcementMock = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
         enforcementMock.last_enforcement_action!.enforcement_action.result_id = 'COLLO';
@@ -1401,22 +1640,14 @@ describe(
         interceptEnforcementStatus(accountId, enforcementMock, '123');
         interceptEnforcers();
 
-        cy.intercept(
-          {
-            method: 'GET',
-            pathname: '/opal-fines-service/results/COLLO',
-          },
-          {
-            statusCode: 200,
-            body: ADD_ENFORCEMENT_ACTION_ALL_FIELD_TYPES_RESULT_MOCK,
-          },
-        ).as('getAllFieldTypesCollectionOrderResult');
+        interceptAllFieldTypesResult();
 
         setupAddEnforcementActionDetailsRoute(
           accountId,
           `/fines/account/defendant/${accountId}/enforcement/action/add?resultId=COLLO`,
           USER_STATE_MOCK_PERMISSION_BU77,
-          { welsh_speaking: 'Y' },
+          { welsh_speaking: 'N' },
+          'CY',
         );
 
         cy.wait('@getAllFieldTypesCollectionOrderResult');
@@ -1439,7 +1670,6 @@ describe(
         let headerMock = structuredClone(createDefendantHeaderMockWithName('Robert', 'Thomson'));
         headerMock.debtor_type = 'Defendant';
         headerMock.account_status_reference.account_status_code = 'L';
-        headerMock.business_unit_summary.welsh_speaking = 'Y';
 
         let enforcementMock = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
         enforcementMock.last_enforcement_action!.enforcement_action.result_id = 'COLLO';
@@ -1454,28 +1684,20 @@ describe(
         interceptEnforcementStatus(accountId, enforcementMock, '123');
         interceptEnforcers();
 
-        cy.intercept(
-          {
-            method: 'GET',
-            pathname: '/opal-fines-service/results/COLLO',
-          },
-          {
-            statusCode: 200,
-            body: ADD_ENFORCEMENT_ACTION_ALL_FIELD_TYPES_RESULT_MOCK,
-          },
-        ).as('getAllFieldTypesCollectionOrderResult');
+        interceptAllFieldTypesResult();
 
         setupAddEnforcementActionDetailsRoute(
           accountId,
           `/fines/account/defendant/${accountId}/enforcement/action/add?resultId=COLLO`,
           USER_STATE_MOCK_PERMISSION_BU77,
-          { welsh_speaking: 'Y' },
+          { welsh_speaking: 'N' },
+          'CY',
         );
 
         cy.wait('@getAllFieldTypesCollectionOrderResult');
 
         cy.get(ENF_ACTION_ADD.reasonWelshInput).type('Rheswm');
-        cy.get(ENF_ACTION_ADD.basisOfCommittalWelshLabel).type('Rheswm');
+        cy.get(ENF_ACTION_ADD.basisOfCommittalWelshInput).type('Rheswm');
         cy.get(ENF_ACTION_ADD.addEnforcementActionButton).click();
 
         cy.get(ENF_ACTION_ADD.errorSummary).should('contain.text', 'Enter a/an Reason');
@@ -1494,7 +1716,6 @@ describe(
         let headerMock = structuredClone(createDefendantHeaderMockWithName('Robert', 'Thomson'));
         headerMock.debtor_type = 'Defendant';
         headerMock.account_status_reference.account_status_code = 'L';
-        headerMock.business_unit_summary.welsh_speaking = 'Y';
 
         let enforcementMock = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
         enforcementMock.last_enforcement_action!.enforcement_action.result_id = 'COLLO';
@@ -1509,22 +1730,14 @@ describe(
         interceptEnforcementStatus(accountId, enforcementMock, '123');
         interceptEnforcers();
 
-        cy.intercept(
-          {
-            method: 'GET',
-            pathname: '/opal-fines-service/results/COLLO',
-          },
-          {
-            statusCode: 200,
-            body: ADD_ENFORCEMENT_ACTION_ALL_FIELD_TYPES_RESULT_MOCK,
-          },
-        ).as('getAllFieldTypesCollectionOrderResult');
+        interceptAllFieldTypesResult();
 
         setupAddEnforcementActionDetailsRoute(
           accountId,
           `/fines/account/defendant/${accountId}/enforcement/action/add?resultId=COLLO`,
           USER_STATE_MOCK_PERMISSION_BU77,
-          { welsh_speaking: 'Y' },
+          { welsh_speaking: 'N' },
+          'CY',
         );
 
         cy.wait('@getAllFieldTypesCollectionOrderResult');
@@ -1545,7 +1758,6 @@ describe(
         let headerMock = structuredClone(createDefendantHeaderMockWithName('Robert', 'Thomson'));
         headerMock.debtor_type = 'Defendant';
         headerMock.account_status_reference.account_status_code = 'L';
-        headerMock.business_unit_summary.welsh_speaking = 'Y';
 
         let enforcementMock = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
         enforcementMock.last_enforcement_action!.enforcement_action.result_id = 'COLLO';
@@ -1560,22 +1772,14 @@ describe(
         interceptEnforcementStatus(accountId, enforcementMock, '123');
         interceptEnforcers();
 
-        cy.intercept(
-          {
-            method: 'GET',
-            pathname: '/opal-fines-service/results/COLLO',
-          },
-          {
-            statusCode: 200,
-            body: ADD_ENFORCEMENT_ACTION_ALL_FIELD_TYPES_RESULT_MOCK,
-          },
-        ).as('getAllFieldTypesCollectionOrderResult');
+        interceptAllFieldTypesResult();
 
         setupAddEnforcementActionDetailsRoute(
           accountId,
           `/fines/account/defendant/${accountId}/enforcement/action/add?resultId=COLLO`,
           USER_STATE_MOCK_PERMISSION_BU77,
-          { welsh_speaking: 'Y' },
+          { welsh_speaking: 'N' },
+          'CY',
         );
 
         cy.wait('@getAllFieldTypesCollectionOrderResult');
@@ -1584,7 +1788,7 @@ describe(
         cy.get(ENF_ACTION_ADD.basisOfCommittalInput).type('©µ±ö€@');
 
         cy.get(ENF_ACTION_ADD.reasonWelshInput).type('a'.repeat(61), { delay: 0 });
-        cy.get(ENF_ACTION_ADD.basisOfCommittalWelshLabel).type('©µ±ö€@');
+        cy.get(ENF_ACTION_ADD.basisOfCommittalWelshInput).type('©µ±ö€@');
 
         cy.get(ENF_ACTION_ADD.addEnforcementActionButton).click();
 
@@ -1617,7 +1821,6 @@ describe(
         let headerMock = structuredClone(createDefendantHeaderMockWithName('Robert', 'Thomson'));
         headerMock.debtor_type = 'Defendant';
         headerMock.account_status_reference.account_status_code = 'L';
-        headerMock.business_unit_summary.welsh_speaking = 'Y';
 
         let enforcementMock = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
         enforcementMock.last_enforcement_action!.enforcement_action.result_id = 'COLLO';
@@ -1632,22 +1835,14 @@ describe(
         interceptEnforcementStatus(accountId, enforcementMock, '123');
         interceptEnforcers();
 
-        cy.intercept(
-          {
-            method: 'GET',
-            pathname: '/opal-fines-service/results/COLLO',
-          },
-          {
-            statusCode: 200,
-            body: ADD_ENFORCEMENT_ACTION_ALL_FIELD_TYPES_RESULT_MOCK,
-          },
-        ).as('getAllFieldTypesCollectionOrderResult');
+        interceptAllFieldTypesResult();
 
         setupAddEnforcementActionDetailsRoute(
           accountId,
           `/fines/account/defendant/${accountId}/enforcement/action/add?resultId=COLLO`,
           USER_STATE_MOCK_PERMISSION_BU77,
-          { welsh_speaking: 'Y' },
+          { welsh_speaking: 'N' },
+          'CY',
         );
 
         cy.wait('@getAllFieldTypesCollectionOrderResult');
@@ -1673,7 +1868,6 @@ describe(
         let headerMock = structuredClone(createDefendantHeaderMockWithName('Robert', 'Thomson'));
         headerMock.debtor_type = 'Defendant';
         headerMock.account_status_reference.account_status_code = 'L';
-        headerMock.business_unit_summary.welsh_speaking = 'Y';
 
         let enforcementMock = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
         enforcementMock.last_enforcement_action!.enforcement_action.result_id = 'COLLO';
@@ -1713,7 +1907,8 @@ describe(
           accountId,
           `/fines/account/defendant/${accountId}/enforcement/action/add?resultId=COLLO`,
           USER_STATE_MOCK_PERMISSION_BU77,
-          { welsh_speaking: 'Y' },
+          { welsh_speaking: 'N' },
+          'CY',
         );
 
         cy.wait('@getMandatoryDateCollectionOrderResult');
@@ -1741,7 +1936,6 @@ describe(
         let headerMock = structuredClone(createDefendantHeaderMockWithName('Robert', 'Thomson'));
         headerMock.debtor_type = 'Defendant';
         headerMock.account_status_reference.account_status_code = 'L';
-        headerMock.business_unit_summary.welsh_speaking = 'Y';
 
         let enforcementMock = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
         enforcementMock.last_enforcement_action!.enforcement_action.result_id = 'COLLO';
@@ -1756,22 +1950,14 @@ describe(
         interceptEnforcementStatus(accountId, enforcementMock, '123');
         interceptEnforcers();
 
-        cy.intercept(
-          {
-            method: 'GET',
-            pathname: '/opal-fines-service/results/COLLO',
-          },
-          {
-            statusCode: 200,
-            body: ADD_ENFORCEMENT_ACTION_ALL_FIELD_TYPES_RESULT_MOCK,
-          },
-        ).as('getAllFieldTypesCollectionOrderResult');
+        interceptAllFieldTypesResult();
 
         setupAddEnforcementActionDetailsRoute(
           accountId,
           `/fines/account/defendant/${accountId}/enforcement/action/add?resultId=COLLO`,
           USER_STATE_MOCK_PERMISSION_BU77,
-          { welsh_speaking: 'Y' },
+          { welsh_speaking: 'N' },
+          'CY',
         );
 
         cy.wait('@getAllFieldTypesCollectionOrderResult');
@@ -1789,7 +1975,6 @@ describe(
         let headerMock = structuredClone(createDefendantHeaderMockWithName('Robert', 'Thomson'));
         headerMock.debtor_type = 'Defendant';
         headerMock.account_status_reference.account_status_code = 'L';
-        headerMock.business_unit_summary.welsh_speaking = 'Y';
 
         let enforcementMock = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
         enforcementMock.last_enforcement_action!.enforcement_action.result_id = 'COLLO';
@@ -1804,22 +1989,14 @@ describe(
         interceptEnforcementStatus(accountId, enforcementMock, '123');
         interceptEnforcers();
 
-        cy.intercept(
-          {
-            method: 'GET',
-            pathname: '/opal-fines-service/results/COLLO',
-          },
-          {
-            statusCode: 200,
-            body: ADD_ENFORCEMENT_ACTION_ALL_FIELD_TYPES_RESULT_MOCK,
-          },
-        ).as('getAllFieldTypesCollectionOrderResult');
+        interceptAllFieldTypesResult();
 
         setupAddEnforcementActionDetailsRoute(
           accountId,
           `/fines/account/defendant/${accountId}/enforcement/action/add?resultId=COLLO`,
           USER_STATE_MOCK_PERMISSION_BU77,
-          { welsh_speaking: 'Y' },
+          { welsh_speaking: 'N' },
+          'CY',
         );
 
         cy.wait('@getAllFieldTypesCollectionOrderResult');
@@ -1838,7 +2015,6 @@ describe(
         let headerMock = structuredClone(createDefendantHeaderMockWithName('Robert', 'Thomson'));
         headerMock.debtor_type = 'Defendant';
         headerMock.account_status_reference.account_status_code = 'L';
-        headerMock.business_unit_summary.welsh_speaking = 'Y';
 
         let enforcementMock = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
         enforcementMock.last_enforcement_action!.enforcement_action.result_id = 'COLLO';
@@ -1853,22 +2029,14 @@ describe(
         interceptEnforcementStatus(accountId, enforcementMock, '123');
         interceptEnforcers();
 
-        cy.intercept(
-          {
-            method: 'GET',
-            pathname: '/opal-fines-service/results/COLLO',
-          },
-          {
-            statusCode: 200,
-            body: ADD_ENFORCEMENT_ACTION_ALL_FIELD_TYPES_RESULT_MOCK,
-          },
-        ).as('getAllFieldTypesCollectionOrderResult');
+        interceptAllFieldTypesResult();
 
         setupAddEnforcementActionDetailsRoute(
           accountId,
           `/fines/account/defendant/${accountId}/enforcement/action/add?resultId=COLLO`,
           USER_STATE_MOCK_PERMISSION_BU77,
-          { welsh_speaking: 'Y' },
+          { welsh_speaking: 'N' },
+          'CY',
         );
 
         cy.wait('@getAllFieldTypesCollectionOrderResult');
@@ -1886,7 +2054,6 @@ describe(
         let headerMock = structuredClone(createDefendantHeaderMockWithName('Robert', 'Thomson'));
         headerMock.debtor_type = 'Defendant';
         headerMock.account_status_reference.account_status_code = 'L';
-        headerMock.business_unit_summary.welsh_speaking = 'Y';
 
         let enforcementMock = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
         enforcementMock.last_enforcement_action!.enforcement_action.result_id = 'COLLO';
@@ -1901,22 +2068,14 @@ describe(
         interceptEnforcementStatus(accountId, enforcementMock, '123');
         interceptEnforcers();
 
-        cy.intercept(
-          {
-            method: 'GET',
-            pathname: '/opal-fines-service/results/COLLO',
-          },
-          {
-            statusCode: 200,
-            body: ADD_ENFORCEMENT_ACTION_ALL_FIELD_TYPES_RESULT_MOCK,
-          },
-        ).as('getAllFieldTypesCollectionOrderResult');
+        interceptAllFieldTypesResult();
 
         setupAddEnforcementActionDetailsRoute(
           accountId,
           `/fines/account/defendant/${accountId}/enforcement/action/add?resultId=COLLO`,
           USER_STATE_MOCK_PERMISSION_BU77,
-          { welsh_speaking: 'Y' },
+          { welsh_speaking: 'N' },
+          'CY',
         );
 
         cy.wait('@getAllFieldTypesCollectionOrderResult');
@@ -2223,6 +2382,7 @@ describe(
         interceptAuthenticatedUser();
         interceptUserState(USER_STATE_MOCK_PERMISSION_BU77);
         interceptDefendantHeader(accountId, headerMock, '123');
+        interceptAddDefendantParty(accountId);
         interceptEnforcementStatus(accountId, enforcementMock, '123');
         interceptCourtsByBU(77);
         interceptEnforcers();

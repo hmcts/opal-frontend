@@ -93,7 +93,7 @@ describe('FinesAccEnfActionAddComponent', () => {
     }).compileComponents();
   });
 
-  it('should create and map result parameters using the Welsh-speaking account store value', () => {
+  it('should create and map only the result parameters resolved for the Add form', () => {
     createComponent();
 
     expect(component).toBeTruthy();
@@ -101,12 +101,11 @@ describe('FinesAccEnfActionAddComponent', () => {
     expect(component.partyName).toBe(FINES_ACC_ENF_ACTION_ADD_ACCOUNT_STATE_MOCK.party_name);
     expect(mockPayloadService.transformDefendantAccountHeaderForStore).toHaveBeenCalledWith(
       12345,
-      activatedRouteStub.snapshot.data.defendantAccountHeadingData,
+      activatedRouteStub.snapshot.data.enforcementActionAdd.heading,
     );
     expect(mockFinesAccStore.setAccountState).toHaveBeenCalledWith(FINES_ACC_ENF_ACTION_ADD_ACCOUNT_STATE_MOCK);
     expect(mockAddService.mapResultParamsToFormStructure).toHaveBeenCalledWith(
-      activatedRouteStub.snapshot.data.enforcementActionResult.result_parameters,
-      true,
+      activatedRouteStub.snapshot.data.enforcementActionAdd.result.result_parameters,
     );
     expect(component.fields).toEqual(FINES_ACC_ENF_ACTION_ADD_MAPPED_FIELDS_MOCK);
   });
@@ -136,11 +135,11 @@ describe('FinesAccEnfActionAddComponent', () => {
   });
 
   it('should populate court codes and name/code labels from lowercase apidata and resolved courts', () => {
-    activatedRouteStub.snapshot.data.enforcementActionResult.result_parameters =
+    activatedRouteStub.snapshot.data.enforcementActionAdd.result.result_parameters =
       FINES_ACC_ENF_ACTION_ADD_COURT_RESULT_PARAMETERS_MOCK;
     (activatedRouteStub.snapshot.data as Record<string, unknown>)['courtsRefData'] =
       structuredClone(OPAL_FINES_COURT_REF_DATA_MOCK);
-    const addService = new FinesAccEnfActionAddService();
+    const addService = TestBed.runInInjectionContext(() => new FinesAccEnfActionAddService());
     mockAddService.mapResultParamsToFormStructure.mockImplementation(
       addService.mapResultParamsToFormStructure.bind(addService),
     );
@@ -156,10 +155,10 @@ describe('FinesAccEnfActionAddComponent', () => {
   });
 
   it('should provide no court suggestions when the resolved court list is empty', () => {
-    activatedRouteStub.snapshot.data.enforcementActionResult.result_parameters =
+    activatedRouteStub.snapshot.data.enforcementActionAdd.result.result_parameters =
       FINES_ACC_ENF_ACTION_ADD_COURT_RESULT_PARAMETERS_MOCK;
     (activatedRouteStub.snapshot.data as Record<string, unknown>)['courtsRefData'] = { count: 0, refData: [] };
-    const addService = new FinesAccEnfActionAddService();
+    const addService = TestBed.runInInjectionContext(() => new FinesAccEnfActionAddService());
     mockAddService.mapResultParamsToFormStructure.mockImplementation(
       addService.mapResultParamsToFormStructure.bind(addService),
     );
@@ -191,14 +190,14 @@ describe('FinesAccEnfActionAddComponent', () => {
   });
 
   it.each(['SUMM', 'BWTD', 'CWN', 'REW'])('should submit the selected court code for %s', async (resultId) => {
-    Object.assign(activatedRouteStub.snapshot.data.enforcementActionResult, {
+    Object.assign(activatedRouteStub.snapshot.data.enforcementActionAdd.result, {
       result_id: resultId,
       allow_payment_terms: false,
       result_parameters: FINES_ACC_ENF_ACTION_ADD_COURT_RESULT_PARAMETERS_MOCK,
     });
     (activatedRouteStub.snapshot.data as Record<string, unknown>)['courtsRefData'] =
       structuredClone(OPAL_FINES_COURT_REF_DATA_MOCK);
-    const addService = new FinesAccEnfActionAddService();
+    const addService = TestBed.runInInjectionContext(() => new FinesAccEnfActionAddService());
     mockAddService.mapResultParamsToFormStructure.mockImplementation(
       addService.mapResultParamsToFormStructure.bind(addService),
     );
@@ -269,7 +268,7 @@ describe('FinesAccEnfActionAddComponent', () => {
     expect(component.fields[0].options).toEqual([]);
   });
 
-  it('should map result parameters without Welsh fields when the account is not Welsh speaking', () => {
+  it('should use the resolved definitions regardless of the business unit Welsh-speaking flag', () => {
     mockPayloadService.transformDefendantAccountHeaderForStore.mockReturnValue(
       FINES_ACC_ENF_ACTION_ADD_NON_WELSH_ACCOUNT_STATE_MOCK,
     );
@@ -277,13 +276,12 @@ describe('FinesAccEnfActionAddComponent', () => {
     createComponent();
 
     expect(mockAddService.mapResultParamsToFormStructure).toHaveBeenCalledWith(
-      activatedRouteStub.snapshot.data.enforcementActionResult.result_parameters,
-      false,
+      activatedRouteStub.snapshot.data.enforcementActionAdd.result.result_parameters,
     );
   });
 
   it('should show payment terms for COLLO even when the allow payment terms flag is false', () => {
-    activatedRouteStub.snapshot.data.enforcementActionResult =
+    activatedRouteStub.snapshot.data.enforcementActionAdd.result =
       FINES_ACC_ENF_ACTION_ADD_COLLO_RESULT_WITHOUT_PAYMENT_TERMS_FLAG_MOCK;
 
     createComponent();
@@ -335,7 +333,8 @@ describe('FinesAccEnfActionAddComponent', () => {
   });
 
   it('should navigate to the add new action prompt when the result allows additional action', () => {
-    activatedRouteStub.snapshot.data.enforcementActionResult = FINES_ACC_ENF_ACTION_ADD_ADDITIONAL_ACTION_RESULT_MOCK;
+    activatedRouteStub.snapshot.data.enforcementActionAdd.result =
+      FINES_ACC_ENF_ACTION_ADD_ADDITIONAL_ACTION_RESULT_MOCK;
     createComponent();
     const routerNavigateSpy = vi.spyOn(component as never, 'routerNavigate');
 

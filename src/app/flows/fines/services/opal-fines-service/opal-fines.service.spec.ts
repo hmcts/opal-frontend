@@ -1,3 +1,4 @@
+import { appHttpErrorInterceptor } from '@app/interceptors/app-http-error.interceptor';
 import { OPAL_FINES_SOURCE_MAPPINGS_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-source-mappings.mock';
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -64,7 +65,6 @@ import { IOpalFinesEnforcersRefData } from './interfaces/opal-fines-enforcers-re
 import { IOpalFinesEnforcer } from './interfaces/opal-fines-enforcer.interface';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Router } from '@angular/router';
-import { httpErrorInterceptor } from '@hmcts/opal-frontend-common/interceptors/http-error';
 import { AppInsightsService } from '@hmcts/opal-frontend-common/services/app-insights-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { IOpalFinesApr } from './interfaces/opal-fines-apr.interface';
@@ -1206,6 +1206,38 @@ describe('OpalFines', () => {
     req2.flush(expectedResponse);
   });
 
+  it('caches result variants independently and refreshes and clears them by result ID', () => {
+    const resultId = 'COLLO';
+    const baseUrl = `${OPAL_FINES_PATHS.resultsRefData}/${resultId}`;
+    const welshUrl = `${baseUrl}?include_welsh=true`;
+    const base = OPAL_FINES_RESULT_REF_DATA_MOCK;
+    const welsh = { ...base, result_parameters: '[{"name":"cy_reason"}]' };
+
+    const baseRequest$ = service.getResult(resultId);
+    const welshRequest$ = service.getResult(resultId, false, { includeWelsh: true });
+    baseRequest$.subscribe((data) => expect(data).toEqual(base));
+    welshRequest$.subscribe((data) => expect(data).toEqual(welsh));
+    httpMock.expectOne(baseUrl).flush(base);
+    httpMock.expectOne(welshUrl).flush(welsh);
+    expect(service.getResult(resultId, false, { includeWelsh: false })).toBe(baseRequest$);
+    expect(service.getResult(resultId, false, { includeWelsh: true })).toBe(welshRequest$);
+
+    service.getResult(resultId, true, { includeWelsh: true }).subscribe();
+    httpMock.expectOne(welshUrl).flush(welsh);
+    service.getResult(resultId).subscribe();
+    httpMock.expectOne(baseUrl).flush(base);
+
+    service.clearCache('resultCache$', resultId);
+    service.getResult(resultId, false, { includeWelsh: true }).subscribe();
+    service.getResult(resultId).subscribe();
+    httpMock.expectOne(welshUrl).flush(welsh);
+    httpMock.expectOne(baseUrl).flush(base);
+
+    service.clearAllCaches();
+    service.getResult(resultId, false, { includeWelsh: true }).subscribe();
+    httpMock.expectOne(welshUrl).flush(welsh);
+  });
+
   it('should return the result name and code in a pretty format', () => {
     const result: IOpalFinesResults = OPAL_FINES_RESULTS_REF_DATA_MOCK.refData[0];
 
@@ -1774,6 +1806,69 @@ describe('OpalFines', () => {
     httpMock.expectNone(apiUrl);
   });
 
+  it('refreshes matching defendant party data without invalidating other consumers', () => {
+    const accountId = 77;
+    const partyId = '11';
+    const url = `${OPAL_FINES_PATHS.defendantAccounts}/${accountId}/${OPAL_FINES_PATHS.defendantAccountParties}/${partyId}`;
+    const welshParty = OPAL_FINES_ACCOUNT_DEFENDANT_ACCOUNT_PARTY_MOCK;
+    const englishParty = structuredClone(welshParty);
+    englishParty.defendant_account_party.language_preferences!.document_language_preference = {
+      language_code: 'EN',
+      language_display_name: 'English only',
+    };
+    const localErrors = { handleErrorsLocally: true };
+
+    service.getDefendantAccountParty(accountId, partyId).subscribe();
+    httpMock.expectOne(url).flush(englishParty);
+    service.getDefendantAccountParty(accountId, partyId, localErrors).subscribe();
+    httpMock.expectOne(url).flush(englishParty);
+
+    service.getDefendantAccountParty(accountId, partyId, { ...localErrors, refresh: true }).subscribe((data) => {
+      expect(data.defendant_account_party).toEqual(welshParty.defendant_account_party);
+    });
+    httpMock.expectOne(url).flush(welshParty);
+
+    service.getDefendantAccountParty(accountId, partyId).subscribe((data) => {
+      expect(data.defendant_account_party).toEqual(englishParty.defendant_account_party);
+    });
+    httpMock.expectNone(url);
+  });
+
+  it('scopes defendant parties to both identifiers and invalidates them on account cache clear', () => {
+    const partyA = OPAL_FINES_ACCOUNT_DEFENDANT_ACCOUNT_PARTY_MOCK;
+    const partyB = structuredClone(partyA);
+    partyB.defendant_account_party.language_preferences!.document_language_preference = {
+      language_code: 'EN',
+      language_display_name: 'English only',
+    };
+    const path = (accountId: number, partyId: string) =>
+      `${OPAL_FINES_PATHS.defendantAccounts}/${accountId}/${OPAL_FINES_PATHS.defendantAccountParties}/${partyId}`;
+
+    const read = (accountId: number, partyId: string, expected: typeof partyA) =>
+      service.getDefendantAccountParty(accountId, partyId).subscribe((data) => {
+        expect(data.defendant_account_party.language_preferences).toEqual(
+          expected.defendant_account_party.language_preferences,
+        );
+      });
+
+    read(77, '11', partyA);
+    read(78, '11', partyB);
+    read(77, '12', partyB);
+    httpMock.expectOne(path(77, '12')).flush(partyB);
+    httpMock.expectOne(path(78, '11')).flush(partyB);
+    httpMock.expectOne(path(77, '11')).flush(partyA);
+
+    read(77, '11', partyA);
+    httpMock.expectNone(path(77, '11'));
+    service.clearAccountDetailsCache();
+    read(77, '11', partyB);
+    httpMock.expectOne(path(77, '11')).flush(partyB);
+
+    service.clearCache('defendantAccountPartyCache$');
+    read(77, '11', partyA);
+    httpMock.expectOne(path(77, '11')).flush(partyA);
+  });
+
   it('should getParentOrGuardianAccountParty', () => {
     const account_id: number = 77;
     const apiUrl = `${OPAL_FINES_PATHS.defendantAccounts}/${account_id}/${OPAL_FINES_PATHS.defendantAccountParties}/${FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK.defendant_account_party_id}`;
@@ -2198,7 +2293,7 @@ describe('OpalFines', () => {
 
   it('should clear all account detail caches', () => {
     service['cache']['defendantAccountAtAGlanceCache$'] = of(OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK);
-    service['cache']['defendantAccountPartyCache$'] = of(OPAL_FINES_ACCOUNT_DEFENDANT_ACCOUNT_PARTY_MOCK);
+    service['cache']['defendantAccountPartyCache$']['77:11'] = of(OPAL_FINES_ACCOUNT_DEFENDANT_ACCOUNT_PARTY_MOCK);
     service['cache']['defendantAccountParentOrGuardianAccountPartyCache$'] = of(
       OPAL_FINES_ACCOUNT_DEFENDANT_ACCOUNT_PARTY_MOCK,
     );
@@ -2227,7 +2322,7 @@ describe('OpalFines', () => {
     service.clearAccountDetailsCache();
 
     expect(service['cache']['defendantAccountAtAGlanceCache$']).toBeNull();
-    expect(service['cache']['defendantAccountPartyCache$']).toBeNull();
+    expect(service['cache']['defendantAccountPartyCache$']).toEqual({});
     expect(service['cache']['defendantAccountParentOrGuardianAccountPartyCache$']).toBeNull();
     expect(service['cache']['defendantAccountEnforcementCache$']).toBeNull();
     expect(service['cache']['defendantAccountImpositionsCache$']).toBeNull();
@@ -3163,7 +3258,7 @@ describe('OpalFines', () => {
   });
 });
 
-describe('APR removal with standard global HTTP error handling', () => {
+describe('Opal Fines reads and writes with the app HTTP error interceptor', () => {
   let service: OpalFines;
   let http: HttpTestingController;
   let router: { navigate: ReturnType<typeof vi.fn> };
@@ -3175,7 +3270,7 @@ describe('APR removal with standard global HTTP error handling', () => {
     globalStore = { setBannerError: vi.fn(), resetBannerError: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(withInterceptors([httpErrorInterceptor, httpRetryInterceptor])),
+        provideHttpClient(withInterceptors([appHttpErrorInterceptor, httpRetryInterceptor])),
         provideHttpClientTesting(),
         { provide: Router, useValue: router },
         { provide: GlobalStore, useValue: globalStore },
@@ -3239,5 +3334,46 @@ describe('APR removal with standard global HTTP error handling', () => {
     });
     expect(error).toHaveBeenCalledOnce();
     http.expectNone(url);
+  });
+
+  const errorBody = { status: 404, retriable: false };
+  const errorStatus = { status: 404, statusText: 'Not found' };
+  const localErrors = { handleErrorsLocally: true };
+  const headerUrl = '/opal-fines-service/defendant-accounts/77/header-summary';
+  const partyUrl = '/opal-fines-service/defendant-accounts/77/defendant-account-parties/11';
+  const resultUrl = '/opal-fines-service/results/COLLO?include_welsh=true';
+
+  it('lets Add enforcement handle header, party and result errors without global navigation or banners', () => {
+    const error = vi.fn();
+    service.getDefendantAccountHeadingData(77, localErrors).subscribe({ error });
+    service.getDefendantAccountParty(77, '11', localErrors).subscribe({ error });
+    service.getResult('COLLO', true, { ...localErrors, includeWelsh: true }).subscribe({ error });
+
+    for (const url of [headerUrl, partyUrl, resultUrl]) {
+      http.expectOne(url).flush(errorBody, errorStatus);
+    }
+
+    expect(error).toHaveBeenCalledTimes(3);
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(globalStore.setBannerError).not.toHaveBeenCalled();
+  });
+
+  it('retains global error handling for standard consumers of the same party and result', () => {
+    const error = vi.fn();
+    const localParty = service.getDefendantAccountParty(77, '11', localErrors);
+    const localResult = service.getResult('COLLO', false, { ...localErrors, includeWelsh: true });
+    const standardParty = service.getDefendantAccountParty(77, '11');
+    const standardResult = service.getResult('COLLO', false, { includeWelsh: true });
+
+    expect(standardParty).not.toBe(localParty);
+    expect(standardResult).not.toBe(localResult);
+    standardParty.subscribe({ error });
+    standardResult.subscribe({ error });
+    http.expectOne(partyUrl).flush(errorBody, errorStatus);
+    http.expectOne(resultUrl).flush(errorBody, errorStatus);
+
+    expect(error).toHaveBeenCalledTimes(2);
+    expect(router.navigate).toHaveBeenCalledTimes(2);
+    expect(router.navigate).toHaveBeenCalledWith(['/error/internal-server'], { state: { operationId: null } });
   });
 });

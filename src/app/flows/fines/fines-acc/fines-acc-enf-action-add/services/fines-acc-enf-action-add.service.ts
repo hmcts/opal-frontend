@@ -1,4 +1,5 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
+import { DateService } from '@hmcts/opal-frontend-common/services/date-service';
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 import { IAbstractFormBaseFieldErrors } from '@hmcts/opal-frontend-common/components/abstract/abstract-form-base/interfaces';
 import { IGovUkSelectOptions } from '@hmcts/opal-frontend-common/components/govuk/govuk-select/interfaces';
@@ -8,7 +9,11 @@ import { FINES_ACC_ENF_ACTION_ADD_FIELD_TYPE_ALIASES } from '../constants/fines-
 import { FINES_ACC_ENF_ACTION_ADD_FIELD_TYPES } from '../constants/fines-acc-enf-action-add-field-types.constant';
 import { FINES_ACC_ENF_ACTION_ADD_MENU_FIELD_TYPES } from '../constants/fines-acc-enf-action-add-menu-field-types.constant';
 import { FINES_ACC_ENF_ACTION_ADD_TEXT_FIELD_TYPES } from '../constants/fines-acc-enf-action-add-text-field-types.constant';
-import { FINES_ACC_ENF_ACTION_ADD_WELSH_CONTROL_SUFFIX } from '../constants/fines-acc-enf-action-add-welsh-control-suffix.constant';
+import {
+  getWelshResponseBaseName,
+  isWelshEnforcementParameter,
+  labelWelshEnforcementParameter,
+} from '../utils/fines-acc-enf-action-welsh-parameter.utils';
 import { IFinesAccEnfActionAddFormField } from '../interfaces/fines-acc-enf-action-add-form-field.interface';
 import { IFinesAccEnfActionAddFormStructure } from '../interfaces/fines-acc-enf-action-add-form-structure.interface';
 import { IFinesAccEnfActionAddResultParam } from '../interfaces/fines-acc-enf-action-add-result-param.interface';
@@ -22,6 +27,7 @@ const FIELD_TYPE_ALIASES = FINES_ACC_ENF_ACTION_ADD_FIELD_TYPE_ALIASES;
   providedIn: 'root',
 })
 export class FinesAccEnfActionAddService {
+  private readonly dateService = inject(DateService);
   /**
    * Determines whether a dynamic result parameter is mandatory.
    */
@@ -44,50 +50,31 @@ export class FinesAccEnfActionAddService {
   }
 
   /**
-   * Maps one API result parameter to the internal dynamic form field model.
-   *
-   * @param param - Parameter configuration supplied by the results API.
-   * @param hasWelshLanguagePreference - Whether the account needs Welsh companion fields.
-   * @returns The dynamic field with its configured data source and validation metadata.
+   * Maps one backend definition to its dynamic form field.
    */
   private mapParamToField(
     param: IFinesAccEnfActionAddResultParam,
-    hasWelshLanguagePreference: boolean,
+    controlName: string,
   ): IFinesAccEnfActionAddFormField {
-    const type = this.mapFieldType(param.type, param.max);
-    const controlName = this.getControlName(param.name);
-    const options = this.mapOptions(param.options);
-    const hasWelshField =
-      hasWelshLanguagePreference &&
-      this.isFieldType(FINES_ACC_ENF_ACTION_ADD_TEXT_FIELD_TYPES, type) &&
-      this.isLanguageDependent(param.languageDependent);
-
+    const isWelsh = isWelshEnforcementParameter(param.name);
     return {
       controlName,
       parameterName: param.name,
-      label: param.prompt,
-      type,
+      label: isWelsh ? labelWelshEnforcementParameter(param.prompt) : param.prompt,
+      type: this.mapFieldType(param.type, param.max),
       required: this.isRequired(param),
-      min: param.min,
-      max: param.max,
-      hint: param.hint,
-      options,
+      min: this.mapLimit(param.min),
+      max: this.mapLimit(param.max),
+      hint: isWelsh
+        ? param.hint?.replace(/\bwelsh\b/g, 'Welsh') || 'Provide a Welsh version for the defendant'
+        : param.hint,
+      options: this.mapOptions(param.options),
       apiData: param.apidata,
-      ...(type === FIELD_TYPES.menuCheckbox
-        ? {
-            checkboxControls: options.map((option) => ({
-              controlName: `${controlName}_${this.getOptionControlSuffix(option.value)}`,
-              option,
-            })),
-          }
-        : {}),
-      ...(hasWelshField
-        ? {
-            welshControlName: `${controlName}${FINES_ACC_ENF_ACTION_ADD_WELSH_CONTROL_SUFFIX}`,
-            welshLabel: `${param.prompt} - Welsh version`,
-          }
-        : {}),
     };
+  }
+
+  private mapLimit(limit: number | string | undefined): number | string | undefined {
+    return typeof limit === 'string' && /^-?\d+(\.\d+)?$/.test(limit.trim()) ? Number(limit) : limit;
   }
 
   /**
@@ -150,13 +137,6 @@ export class FinesAccEnfActionAddService {
   }
 
   /**
-   * Determines whether a language-dependent API value is enabled.
-   */
-  private isLanguageDependent(value: boolean | string | undefined): boolean {
-    return this.isTruthy(value);
-  }
-
-  /**
    * Checks a normalized API field type against a supported alias list.
    */
   private isApiFieldType(aliases: readonly string[], normalizedType: string): boolean {
@@ -181,12 +161,28 @@ export class FinesAccEnfActionAddService {
   }
 
   /**
-   * Builds a stable checkbox control suffix from a menu option value.
+   * Keeps the usual control name when available and disambiguates names that normalise identically.
    */
-  private getOptionControlSuffix(optionValue: string | number): string {
-    return String(optionValue)
-      .replace(/[^a-zA-Z0-9]/g, '_')
-      .toLowerCase();
+  private allocateControlName(preferredName: string, usedNames: Set<string>): string {
+    let name = preferredName;
+    let suffix = 2;
+    while (usedNames.has(name)) {
+      name = `${preferredName}_${suffix++}`;
+    }
+    usedNames.add(name);
+    return name;
+  }
+
+  private addCheckboxControls(field: IFinesAccEnfActionAddFormField, usedNames: Set<string>): void {
+    if (field.type === FIELD_TYPES.menuCheckbox) {
+      field.checkboxControls = field.options.map((option) => {
+        const suffix = String(option.value)
+          .replace(/[^a-zA-Z0-9]/g, '_')
+          .toLowerCase();
+        const controlName = this.allocateControlName(`${field.controlName}_${suffix}`, usedNames);
+        return { controlName, option };
+      });
+    }
   }
 
   /**
@@ -203,14 +199,18 @@ export class FinesAccEnfActionAddService {
           message: `Select ${field.max} or fewer options for ${field.label}`,
           priority: 2,
         },
+        min: {
+          message: `Select at least ${field.min} options for ${field.label}`,
+          priority: 3,
+        },
       };
     }
 
     switch (field.type) {
       case FIELD_TYPES.date:
-        return this.buildDateFieldErrors(field.label);
+        return this.buildDateFieldErrors(field.label, field.min, field.max);
       case FIELD_TYPES.decimal:
-        return this.buildDecimalFieldErrors(field.label);
+        return this.buildDecimalFieldErrors(field.label, field.min);
       case FIELD_TYPES.integer:
         return {
           required: {
@@ -259,7 +259,11 @@ export class FinesAccEnfActionAddService {
   /**
    * Builds validation error messages shared by date fields.
    */
-  private buildDateFieldErrors(label: string): IAbstractFormBaseFieldErrors[string] {
+  private buildDateFieldErrors(
+    label: string,
+    min?: number | string,
+    max?: number | string,
+  ): IAbstractFormBaseFieldErrors[string] {
     return {
       required: {
         message: `Enter a/an ${label}`,
@@ -273,13 +277,23 @@ export class FinesAccEnfActionAddService {
         message: 'Enter a valid date',
         priority: 3,
       },
+      ...(typeof min === 'string' && this.dateService.isValidDate(min, 'yyyy-MM-dd')
+        ? { dateMin: { message: `${label} must be on or after ${this.formatDateBoundary(min)}`, priority: 4 } }
+        : {}),
+      ...(typeof max === 'string' && this.dateService.isValidDate(max, 'yyyy-MM-dd')
+        ? { dateMax: { message: `${label} must be on or before ${this.formatDateBoundary(max)}`, priority: 5 } }
+        : {}),
     };
+  }
+
+  private formatDateBoundary(value: string): string {
+    return this.dateService.getFromFormatToFormat(value, 'yyyy-MM-dd', 'dd/MM/yyyy');
   }
 
   /**
    * Builds validation error messages shared by decimal fields.
    */
-  private buildDecimalFieldErrors(label: string): IAbstractFormBaseFieldErrors[string] {
+  private buildDecimalFieldErrors(label: string, min?: number | string): IAbstractFormBaseFieldErrors[string] {
     return {
       required: {
         message: `Enter a/an ${label}`,
@@ -304,6 +318,10 @@ export class FinesAccEnfActionAddService {
       max: {
         message: `${label} must be less than or equal to the maximum amount`,
         priority: 4,
+      },
+      min: {
+        message: `${label} must be ${min} or more`,
+        priority: 5,
       },
     };
   }
@@ -332,16 +350,12 @@ export class FinesAccEnfActionAddService {
   private setPairError(control: AbstractControl | null | undefined, errorKey: string, shouldSet: boolean): void {
     if (!control) return;
 
-    const errors = control.errors ?? {};
-    if (shouldSet) {
+    const errors = { ...control.errors };
+    if (shouldSet && !errors[errorKey]) {
       control.setErrors({ ...errors, [errorKey]: true });
-      return;
-    }
-
-    if (errors[errorKey]) {
+    } else if (!shouldSet && errors[errorKey]) {
       delete errors[errorKey];
-      const remainingErrors = errors;
-      control.setErrors(Object.keys(remainingErrors).length ? remainingErrors : null);
+      control.setErrors(Object.keys(errors).length ? errors : null);
     }
   }
 
@@ -352,22 +366,38 @@ export class FinesAccEnfActionAddService {
     return new Map(
       this.parseResultParams(resultParameters)
         .filter((param) => typeof param?.name === 'string' && typeof param?.prompt === 'string' && param.prompt.trim())
-        .map((param) => [param.name, param.prompt.trim()]),
+        .map(({ name, prompt }) => [
+          name,
+          isWelshEnforcementParameter(name) ? labelWelshEnforcementParameter(prompt) : prompt.trim(),
+        ]),
     );
   }
 
   /**
    * Maps the result parameter JSON string into the dynamic form structure used by the add screen.
    */
-  public mapResultParamsToFormStructure(
-    resultParameters: string | undefined,
-    hasWelshLanguagePreference: boolean,
-  ): IFinesAccEnfActionAddFormStructure {
-    const resultParams = this.parseResultParams(resultParameters);
+  public mapResultParamsToFormStructure(resultParameters: string | undefined): IFinesAccEnfActionAddFormStructure {
+    const usedNames = new Set<string>(Object.values(CONTROL_NAMES));
+    const fields = this.parseResultParams(resultParameters).map((param) =>
+      this.mapParamToField(param, this.allocateControlName(this.getControlName(param.name), usedNames)),
+    );
+    fields.forEach((field) => this.addCheckboxControls(field, usedNames));
+    return { fields };
+  }
 
-    return {
-      fields: resultParams.map((param) => this.mapParamToField(param, hasWelshLanguagePreference)),
-    };
+  /** Builds validators for explicit English and Welsh text pairs. */
+  public buildPairedLanguageValidators(fields: IFinesAccEnfActionAddFormField[]): ValidatorFn[] {
+    const textFields = fields.filter((field) =>
+      this.isFieldType(FINES_ACC_ENF_ACTION_ADD_TEXT_FIELD_TYPES, field.type),
+    );
+    const fieldsByName = new Map(textFields.map((field) => [field.parameterName, field]));
+    return textFields
+      .filter((field) => isWelshEnforcementParameter(field.parameterName))
+      .flatMap((welshField) => {
+        const englishName = getWelshResponseBaseName(welshField.parameterName);
+        const englishField = englishName && fieldsByName.get(englishName);
+        return englishField ? [this.pairedLanguageValidator(englishField.controlName, welshField.controlName)] : [];
+      });
   }
 
   /**
@@ -376,14 +406,6 @@ export class FinesAccEnfActionAddService {
   public buildFieldErrors(fields: IFinesAccEnfActionAddFormField[]): IAbstractFormBaseFieldErrors {
     const fieldErrors = fields.reduce<IAbstractFormBaseFieldErrors>((errors, field) => {
       errors[field.controlName] = this.buildDynamicFieldErrors(field);
-
-      if (field.welshControlName && field.welshLabel) {
-        errors[field.welshControlName] = this.buildDynamicFieldErrors({
-          ...field,
-          controlName: field.welshControlName,
-          label: field.welshLabel,
-        });
-      }
 
       return errors;
     }, {});

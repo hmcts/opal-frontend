@@ -1,3 +1,4 @@
+import { isWelshEnforcementParameter } from '../../fines-acc-enf-action-add/utils/fines-acc-enf-action-welsh-parameter.utils';
 import { FINES_ACC_ENF_ACTION_ADD_RESULT_PARAMETER_NAME_MAP } from '../../fines-acc-enf-action-add/constants/fines-acc-enf-action-add-result-parameter-name-map.constant';
 import { DateService } from '@hmcts/opal-frontend-common/services/date-service';
 import { IOpalFinesAddEnforcementActionPayload } from '@services/fines/opal-fines-service/interfaces/opal-fines-add-enforcement-action-payload.interface';
@@ -50,7 +51,7 @@ function canAddPaymentTerms(result: IOpalFinesResultRefData): boolean {
 }
 
 /**
- * Builds result response entries from dynamic form fields and Welsh companion fields.
+ * Builds result response entries from populated dynamic form fields.
  * @param field The form field to build responses for.
  * @param formState The current state of the form.
  * @param preserveParameterNames Whether to preserve the original parameter names.
@@ -61,31 +62,13 @@ function buildFieldResponses(
   formState: IFinesAccEnfActionAddFormState,
   preserveParameterNames: boolean,
 ): { parameter_name: string; response: string }[] {
-  const parameterName = preserveParameterNames ? field.parameterName : toSnakeCaseParameterName(field.parameterName);
+  const useBackendName = preserveParameterNames || isWelshEnforcementParameter(field.parameterName);
+  const parameterName = useBackendName ? field.parameterName : toSnakeCaseParameterName(field.parameterName);
   const response =
     field.type === FIELD_TYPES.menuCheckbox
       ? getCheckboxResponseValue(field, formState)
       : getResponseValue(formState[field.controlName], field.type);
-  const responses = response
-    ? [
-        {
-          parameter_name: parameterName,
-          response,
-        },
-      ]
-    : [];
-
-  if (field.welshControlName) {
-    const welshResponse = getResponseValue(formState[field.welshControlName], field.type);
-    if (welshResponse) {
-      responses.push({
-        parameter_name: `${parameterName}_cy`,
-        response: welshResponse,
-      });
-    }
-  }
-
-  return responses;
+  return response ? [{ parameter_name: parameterName, response }] : [];
 }
 
 /**

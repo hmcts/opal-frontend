@@ -7,7 +7,7 @@ import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service
 import { catchError, EMPTY } from 'rxjs';
 import { FINES_ACC_DEFENDANT_ROUTING_PATHS } from '../routing/constants/fines-acc-defendant-routing-paths.constant';
 import { FINES_ACC_ENF_ACTION_ROUTING_PATHS } from '../fines-acc-enf-action-select/constants/fines-acc-enf-action-select-routing-paths.constant';
-import { IOpalFinesAccountDefendantDetailsHeader } from '../fines-acc-defendant-details/interfaces/fines-acc-defendant-details-header.interface';
+import { IEnforcementActionAddRouteData } from '../routing/resolvers/fines-acc-enf-action-add/enforcement-action-result.resolver';
 import { FinesAccPayloadService } from '../services/fines-acc-payload.service';
 import { FinesAccountStore } from '../stores/fines-acc.store';
 import { FinesAccEnfActionAddFormComponent } from './fines-acc-enf-action-add-form/fines-acc-enf-action-add-form.component';
@@ -38,12 +38,10 @@ export class FinesAccEnfActionAddComponent extends AbstractFormParentBaseCompone
   private readonly addService = inject(FinesAccEnfActionAddService);
   private readonly payloadService = inject(FinesAccPayloadService);
   private readonly accountId = Number(this.route.snapshot.paramMap.get('accountId'));
-  private readonly defendantAccountHeadingData = this.route.snapshot.data[
-    'defendantAccountHeadingData'
-  ] as IOpalFinesAccountDefendantDetailsHeader;
+  private readonly actionData = this.route.snapshot.data['enforcementActionAdd'] as IEnforcementActionAddRouteData;
   private readonly accountState = this.payloadService.transformDefendantAccountHeaderForStore(
     this.accountId,
-    this.defendantAccountHeadingData,
+    this.actionData.heading,
   );
   public readonly accountNumber = this.accountState.account_number ?? '';
   public readonly partyName = this.accountState.party_name ?? '';
@@ -57,7 +55,7 @@ export class FinesAccEnfActionAddComponent extends AbstractFormParentBaseCompone
    */
   private populateApiDataOptions(fields: IFinesAccEnfActionAddFormField[]): IFinesAccEnfActionAddFormField[] {
     return fields.map((field) => {
-      if (field.type !== FIELD_TYPES.menuAutocomplete) return field;
+      if (field.type !== FIELD_TYPES.menuAutocomplete || field.options.length > 0) return field;
 
       if (field.apiData === API_DATA_KEYS.courts) {
         const courts = this.route.snapshot.data['courtsRefData'] as IOpalFinesCourtRefData;
@@ -88,7 +86,7 @@ export class FinesAccEnfActionAddComponent extends AbstractFormParentBaseCompone
    * Returns the selected enforcement action result resolved before the page loads.
    */
   public get result(): IOpalFinesResultRefData {
-    return this.route.snapshot.data['enforcementActionResult'] as IOpalFinesResultRefData;
+    return this.actionData.result;
   }
 
   /**
@@ -175,9 +173,8 @@ export class FinesAccEnfActionAddComponent extends AbstractFormParentBaseCompone
    */
   public ngOnInit(): void {
     this.finesAccStore.setAccountState(this.accountState);
-    const hasWelshLanguagePreference = this.finesAccStore.welsh_speaking() === 'Y';
     this.fields = this.populateApiDataOptions(
-      this.addService.mapResultParamsToFormStructure(this.result.result_parameters, hasWelshLanguagePreference).fields,
+      this.addService.mapResultParamsToFormStructure(this.result.result_parameters).fields,
     );
   }
 }

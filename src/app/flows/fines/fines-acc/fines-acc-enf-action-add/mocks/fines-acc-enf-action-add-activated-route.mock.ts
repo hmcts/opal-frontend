@@ -7,12 +7,14 @@ export const createFinesAccEnfActionAddActivatedRouteMock = () => ({
   snapshot: {
     paramMap: convertToParamMap({ accountId: '12345' }),
     data: {
-      defendantAccountHeadingData: structuredClone(FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK),
-      enforcementActionResult: {
-        ...structuredClone(OPAL_FINES_RESULT_REF_DATA_MOCK),
-        allow_payment_terms: true,
-        allow_additional_action: false,
-      } as IOpalFinesResultRefData,
+      enforcementActionAdd: {
+        heading: structuredClone(FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK),
+        result: {
+          ...structuredClone(OPAL_FINES_RESULT_REF_DATA_MOCK),
+          allow_payment_terms: true,
+          allow_additional_action: false,
+        } as IOpalFinesResultRefData,
+      },
     },
   },
 });
