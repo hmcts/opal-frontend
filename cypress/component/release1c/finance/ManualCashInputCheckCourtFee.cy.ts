@@ -7,7 +7,7 @@ import { OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK } from 'src/app/flows/fines/serv
 import { ManualCashInputLocators as Mci } from '../../../shared/selectors/finance.locators';
 import { setupFinancePageComponent } from './setup/SetupComponent';
 
-const TAGS = ['@JIRA-STORY:PO-3672', '@JIRA-LABEL:manual-cash-input', '@JIRA-EPIC:PO-2439', '@R1CFinancialMovements'];
+const TAGS = ['@JIRA-STORY:PO-3672', '@JIRA-LABEL:manual-cash-input', '@JIRA-EPIC:PO-2660', '@R1CFinancialMovements'];
 const BUSINESS_UNIT = OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0];
 const COURT_FEES_ENDPOINT = '/opal-fines-service/court-fees';
 const COURT_FEES_RESPONSE = {

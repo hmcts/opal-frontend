@@ -1,1 +1,391 @@
-{"cypress/e2e/functional/opal/features/release1a/authorisation/AccountLogout.feature":{"time":8372,"weight":4},"cypress/e2e/functional/opal/features/release1a/globalApiInterceptor.feature":{"time":49347,"weight":29},"cypress/e2e/functional/opal/features/release1a/manualAccountCreation/DraftAccountsRelease1aFeatureToggles.feature":{"time":1052,"weight":0},"cypress/e2e/functional/opal/features/release1a/manualAccountCreation/checkAndValidateDraftAccounts/checkAndValidateDraftAccounts.feature":{"time":41421,"weight":24},"cypress/e2e/functional/opal/features/release1a/manualAccountCreation/checkAndValidateDraftAccounts/draftAccountsConcurrency.feature":{"time":3988,"weight":2},"cypress/e2e/functional/opal/features/release1a/manualAccountCreation/checkAndValidate/checkAndValidate.feature":{"time":58112,"weight":34},"cypress/e2e/functional/opal/features/release1a/manualAccountCreation/checkAndValidate/checkAndValidateAccessibility.feature":{"time":25132,"weight":14},"cypress/e2e/functional/opal/features/release1a/manualAccountCreation/checkAndValidate/fixedPenaltyFailedAccounts.feature":{"time":3829,"weight":2},"cypress/e2e/functional/opal/features/release1a/manualAccountCreation/fixedPenalty/fixedPenalty.feature":{"time":90180,"weight":53},"cypress/e2e/functional/opal/features/release1a/manualAccountCreation/fixedPenalty/fixedPenaltyAccessibility.feature":{"time":3594,"weight":2},"cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/PopulateAndSubmit.feature":{"time":110161,"weight":65},"cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/PopulateAndSubmitAccessibility.feature":{"time":28660,"weight":17},"cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/AccountCommentsAndNotes.feature":{"time":20301,"weight":12},"cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/CompanyDetails.feature":{"time":16695,"weight":9},"cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/ContactDetails.feature":{"time":16958,"weight":10},"cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/CourtDetails.feature":{"time":18736,"weight":11},"cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/EmployerDetails.feature":{"time":16801,"weight":9},"cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/LanguagePreferences.feature":{"time":5971,"weight":3},"cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/LocalJusticeAreasFiltering.feature":{"time":8165,"weight":4},"cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/OffenceDetails.feature":{"time":169724,"weight":100},"cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/ParentGuardianDetails.feature":{"time":21191,"weight":12},"cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/PaymentTerms.feature":{"time":20415,"weight":12},"cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/PersonalDetails.feature":{"time":21733,"weight":12},"cypress/e2e/functional/opal/features/release1b/featureToggle/SearchAndMatchesRelease1bFeatureToggles.feature":{"time":2478,"weight":1},"cypress/e2e/functional/opal/features/release1b/featureToggle/finesPrimaryNavigationR1B.feature":{"time":3105,"weight":1},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AccountEnquiriesAmendPaymentTermsAccessibility.feature":{"time":7606,"weight":4},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AccountEnquiriesConsolidation.feature":{"time":5078,"weight":3},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AccountEnquiriesConsolidationAccessibility.feature":{"time":10823,"weight":6},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AccountEnquiriesRequestPaymentCard.feature":{"time":6478,"weight":3},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AccountEnquiriesRequestPaymentCardAccessibility.feature":{"time":4546,"weight":2},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthAccountEnquiriesAmendPaymentTerms.feature":{"time":30272,"weight":17},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthAccountEnquiriesViewDetails.feature":{"time":83490,"weight":49},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthAccountEnquiriesViewDetailsAccessibility.feature":{"time":10952,"weight":6},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthAccountEnquiriesViewImpositions.feature":{"time":6395,"weight":3},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthAccountEnquiriesViewImpositionsAccessibility.feature":{"time":4769,"weight":2},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthAddAccountNote.feature":{"time":21834,"weight":12},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthAddAccountNoteAccessibility.feature":{"time":4446,"weight":2},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthCollectionOrder.feature":{"time":30060,"weight":17},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthDefendantAccountEnforcementsAccessibility.feature":{"time":4329,"weight":2},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthEnforcementAction.feature":{"time":5876,"weight":3},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthEnforcementOverride.feature":{"time":56222,"weight":33},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthFineAccountEnquiryAccessibility.feature":{"time":22494,"weight":13},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthViewDefendantAccountSummary.feature":{"time":16594,"weight":9},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthViewDefendantAccountSummaryAccessibility.feature":{"time":8430,"weight":5},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthViewDefendantAccountSummaryJourneys.feature":{"time":18367,"weight":10},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyAccountEnquiriesAmendPaymentTerms.feature":{"time":6956,"weight":4},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyAccountEnquiriesViewDetails.feature":{"time":29855,"weight":17},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyAccountEnquiriesViewDetailsAccessibility.feature":{"time":2933,"weight":1},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyAddAccountNote.feature":{"time":10586,"weight":6},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyAddAccountNoteAccessibility.feature":{"time":3621,"weight":2},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyCollectionOrder.feature":{"time":10402,"weight":6},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyDefendantAccountEnforcementsAccessibility.feature":{"time":2405,"weight":1},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyEnforcementOverride.feature":{"time":20892,"weight":12},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyFineAccountEnquiryAccessibility.feature":{"time":6378,"weight":3},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyViewDefendantAccountSummary.feature":{"time":4092,"weight":2},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyViewDefendantAccountSummaryAccessibility.feature":{"time":5500,"weight":3},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/parent-guardian-to-pay/ParentGuardianToPayAccountEnquiriesAmendPaymentTerms.feature":{"time":14182,"weight":8},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/parent-guardian-to-pay/ParentGuardianToPayAccountEnquiriesViewDetails.feature":{"time":158500,"weight":94},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/parent-guardian-to-pay/ParentGuardianToPayCollectionOrder.feature":{"time":15553,"weight":9},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/parent-guardian-to-pay/ParentGuardianToPayDefendantAccountEnforcementsAccessibility.feature":{"time":5735,"weight":3},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/parent-guardian-to-pay/ParentGuardianToPayEnforcementOverride.feature":{"time":34601,"weight":20},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/parent-guardian-to-pay/ParentGuardianToPayFineAccountEnquiryAccessibility.feature":{"time":12911,"weight":7},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/parent-guardian-to-pay/ParentGuardianToPayViewDefendantAccountSummary.feature":{"time":19894,"weight":11},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/parent-guardian-to-pay/ParentGuardianToPayViewDefendantAccountSummaryAccessibility.feature":{"time":7311,"weight":4},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/major-creditor/MajorCreditorAccountEnquiriesViewDetailsAccessibility.feature":{"time":5574,"weight":3},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/major-creditor/MajorCreditorHistoryAndNotes.feature":{"time":5830,"weight":3},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/minor-creditor/MinorCreditorAccountEnquiriesViewDetails.feature":{"time":30652,"weight":18},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/minor-creditor/MinorCreditorAccountEnquiriesViewDetailsAccessibility.feature":{"time":13595,"weight":8},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/minor-creditor/MinorCreditorAmendDefendantPaymentTerms.feature":{"time":10647,"weight":6},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/minor-creditor/MinorCreditorViewDefendantAccountSummaryAccessibility.feature":{"time":14250,"weight":8},"cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/minor-creditor/MinorCreditorViewDefendantAccountSummaryJourneys.feature":{"time":4740,"weight":2},"cypress/e2e/functional/opal/features/release1b/globalApiInterceptorR1b.feature":{"time":16008,"weight":9},"cypress/e2e/functional/opal/features/release1b/manualAccountCreation/checkAndValidate/ApprovedTabListsRecentAccountsHyperlinks.feature":{"time":770,"weight":0},"cypress/e2e/functional/opal/features/release1b/searchAndMatches/defendant/adult-youth/DefendantAdultYouthSearchAndMatches.feature":{"time":17710,"weight":10},"cypress/e2e/functional/opal/features/release1b/searchAndMatches/defendant/adult-youth/DefendantAdultYouthSearchAndMatchesJourneys.feature":{"time":6995,"weight":4},"cypress/e2e/functional/opal/features/release1b/searchAndMatches/defendant/company/DefendantCompanySearchAndMatches.feature":{"time":10525,"weight":6},"cypress/e2e/functional/opal/features/release1b/searchAndMatches/defendant/shared/DefendantSharedSearchAndMatches.feature":{"time":16847,"weight":9},"cypress/e2e/functional/opal/features/release1b/searchAndMatches/major-creditor/MajorCreditorSearchAndMatches.feature":{"time":2209,"weight":1},"cypress/e2e/functional/opal/features/release1b/searchAndMatches/minor-creditor/MinorCreditorSearchAndMatches.feature":{"time":17151,"weight":10},"cypress/e2e/functional/opal/features/release1b/searchAndMatches/minor-creditor/MinorCreditorSearchAndMatchesJourneys.feature":{"time":7427,"weight":4},"cypress/e2e/functional/opal/features/release1b/searchAndMatches/searchAndMatchesAccessibility.feature":{"time":4756,"weight":2},"cypress/e2e/functional/opal/features/release1b/searchAndMatches/searchForAccountFilterByBU.feature":{"time":7942,"weight":4},"cypress/e2e/functional/opal/features/release1c/AdministrationRelease1cAdministrationFeatureToggles.feature":{"time":540,"weight":0},"cypress/e2e/functional/opal/features/release1c/FinancialMovementsRelease1cFinancialMovementsFeatureToggles.feature":{"time":480,"weight":0},"cypress/e2e/functional/opal/features/release1c/ReportsRelease1cEnforcementOperationalReportingFeatureToggles.feature":{"time":1781,"weight":1},"cypress/e2e/functional/opal/features/release1c/WriteOffRelease1cFeatureToggles.feature":{"time":431,"weight":0},"cypress/e2e/functional/opal/features/release1c/aprManagement/AprManagementAccess.feature":{"time":7569,"weight":4},"cypress/e2e/functional/opal/features/release1c/aprManagement/AprManagementAccessibility.feature":{"time":6711,"weight":3},"cypress/e2e/functional/opal/features/release1c/aprManagement/AprManagementAddAndChange.feature":{"time":27762,"weight":16},"cypress/e2e/functional/opal/features/release1c/aprManagement/AprManagementRemoval.feature":{"time":13989,"weight":8},"cypress/e2e/functional/opal/features/release1c/consolidation/FineAccountConsolidation.feature":{"time":22488,"weight":13},"cypress/e2e/functional/opal/features/release1c/consolidation/FinesAccountConsolidationAccessibility.feature":{"time":14726,"weight":8},"cypress/e2e/functional/opal/features/release1c/finance/AutomaticCashInputProcessing.feature":{"time":1688,"weight":1},"cypress/e2e/functional/opal/features/release1c/finance/AutomaticCashInputProcessingAccessibility.feature":{"time":2552,"weight":1},"cypress/e2e/functional/opal/features/release1c/finance/AutomaticCashInputSelectBusinessUnits.feature":{"time":589,"weight":0},"cypress/e2e/functional/opal/features/release1c/finance/AutomaticCashInputSelectBusinessUnitsAccessibility.feature":{"time":682,"weight":0},"cypress/e2e/functional/opal/features/release1c/finance/ManualCashInputCourtFeeDetails.feature":{"time":30185,"weight":17},"cypress/e2e/functional/opal/features/release1c/finance/ManualCashInputCreateTill.feature":{"time":7219,"weight":4},"cypress/e2e/functional/opal/features/release1c/finance/ManualCashInputCreateTillAccessibility.feature":{"time":11338,"weight":6},"cypress/e2e/functional/opal/features/release1c/finance/ManualCashInputPaymentCategory.feature":{"time":6418,"weight":3},"cypress/e2e/functional/opal/features/release1c/finance/ManualCashInputSearchResults.feature":{"time":3441,"weight":2},"cypress/e2e/functional/opal/features/release1c/finance/outboundInterfaceFiles.feature":{"time":995,"weight":0},"cypress/e2e/functional/opal/features/release1c/finance/outboundInterfaceFilesAccessibility.feature":{"time":732,"weight":0},"cypress/e2e/functional/opal/features/release1c/finance/variantBankingFileUpload.feature":{"time":686,"weight":0},"cypress/e2e/functional/opal/features/release1c/finance/variantBankingFileUploadAccessibility.feature":{"time":805,"weight":0},"cypress/e2e/functional/opal/features/release1c/navigation/financeLandingPage.feature":{"time":2996,"weight":1},"cypress/e2e/functional/opal/features/release1c/navigation/financeLandingPageAccessibility.feature":{"time":1576,"weight":0},"cypress/e2e/functional/opal/features/release1c/navigation/finesPrimaryNavigationJourneyVisibility.feature":{"time":7969,"weight":4},"cypress/e2e/functional/opal/features/release1c/navigation/finesPrimaryNavigationR1C.feature":{"time":1113,"weight":0},"cypress/e2e/functional/opal/features/release1c/navigation/reportsLandingPage.feature":{"time":1609,"weight":0},"cypress/e2e/functional/opal/features/release1c/navigation/reportsLandingPageAccessibility.feature":{"time":620,"weight":0}}
+{
+  "cypress/e2e/functional/opal/features/release1a/authorisation/AccountLogout.feature": { "time": 6074, "weight": 4 },
+  "cypress/e2e/functional/opal/features/release1a/globalApiInterceptor.feature": { "time": 49750, "weight": 33 },
+  "cypress/e2e/functional/opal/features/release1a/manualAccountCreation/DraftAccountsRelease1aFeatureToggles.feature": {
+    "time": 1311,
+    "weight": 0
+  },
+  "cypress/e2e/functional/opal/features/release1a/manualAccountCreation/checkAndValidate/checkAndValidate.feature": {
+    "time": 39635,
+    "weight": 26
+  },
+  "cypress/e2e/functional/opal/features/release1a/manualAccountCreation/checkAndValidate/checkAndValidateAccessibility.feature": {
+    "time": 11731,
+    "weight": 7
+  },
+  "cypress/e2e/functional/opal/features/release1a/manualAccountCreation/checkAndValidate/fixedPenaltyFailedAccounts.feature": {
+    "time": 8436,
+    "weight": 5
+  },
+  "cypress/e2e/functional/opal/features/release1a/manualAccountCreation/checkAndValidateDraftAccounts/checkAndValidateDraftAccounts.feature": {
+    "time": 25028,
+    "weight": 17
+  },
+  "cypress/e2e/functional/opal/features/release1a/manualAccountCreation/checkAndValidateDraftAccounts/draftAccountsConcurrency.feature": {
+    "time": 2541,
+    "weight": 1
+  },
+  "cypress/e2e/functional/opal/features/release1a/manualAccountCreation/fixedPenalty/fixedPenalty.feature": {
+    "time": 88286,
+    "weight": 60
+  },
+  "cypress/e2e/functional/opal/features/release1a/manualAccountCreation/fixedPenalty/fixedPenaltyAccessibility.feature": {
+    "time": 3245,
+    "weight": 2
+  },
+  "cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/PopulateAndSubmit.feature": {
+    "time": 104075,
+    "weight": 70
+  },
+  "cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/PopulateAndSubmitAccessibility.feature": {
+    "time": 24555,
+    "weight": 16
+  },
+  "cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/AccountCommentsAndNotes.feature": {
+    "time": 20508,
+    "weight": 13
+  },
+  "cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/CompanyDetails.feature": {
+    "time": 16700,
+    "weight": 11
+  },
+  "cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/ContactDetails.feature": {
+    "time": 15511,
+    "weight": 10
+  },
+  "cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/CourtDetails.feature": {
+    "time": 17190,
+    "weight": 11
+  },
+  "cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/EmployerDetails.feature": {
+    "time": 15342,
+    "weight": 10
+  },
+  "cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/LanguagePreferences.feature": {
+    "time": 8693,
+    "weight": 5
+  },
+  "cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/LocalJusticeAreasFiltering.feature": {
+    "time": 7388,
+    "weight": 5
+  },
+  "cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/OffenceDetails.feature": {
+    "time": 165740,
+    "weight": 112
+  },
+  "cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/ParentGuardianDetails.feature": {
+    "time": 21227,
+    "weight": 14
+  },
+  "cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/PaymentTerms.feature": {
+    "time": 20641,
+    "weight": 14
+  },
+  "cypress/e2e/functional/opal/features/release1a/manualAccountCreation/populateAndSubmit/pages/PersonalDetails.feature": {
+    "time": 19963,
+    "weight": 13
+  },
+  "cypress/e2e/functional/opal/features/release1b/featureToggle/SearchAndMatchesRelease1bFeatureToggles.feature": {
+    "time": 3478,
+    "weight": 2
+  },
+  "cypress/e2e/functional/opal/features/release1b/featureToggle/finesPrimaryNavigationR1B.feature": {
+    "time": 3246,
+    "weight": 2
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AccountEnquiriesAmendPaymentTermsAccessibility.feature": {
+    "time": 5716,
+    "weight": 3
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AccountEnquiriesConsolidation.feature": {
+    "time": 4092,
+    "weight": 2
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AccountEnquiriesConsolidationAccessibility.feature": {
+    "time": 7510,
+    "weight": 5
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AccountEnquiriesRequestPaymentCard.feature": {
+    "time": 3967,
+    "weight": 2
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AccountEnquiriesRequestPaymentCardAccessibility.feature": {
+    "time": 3739,
+    "weight": 2
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthAccountEnquiriesAmendPaymentTerms.feature": {
+    "time": 25764,
+    "weight": 17
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthAccountEnquiriesViewDetails.feature": {
+    "time": 48530,
+    "weight": 32
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthAccountEnquiriesViewDetailsAccessibility.feature": {
+    "time": 5705,
+    "weight": 3
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthAccountEnquiriesViewImpositions.feature": {
+    "time": 3161,
+    "weight": 2
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthAccountEnquiriesViewImpositionsAccessibility.feature": {
+    "time": 3842,
+    "weight": 2
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthAddAccountNote.feature": {
+    "time": 12714,
+    "weight": 8
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthAddAccountNoteAccessibility.feature": {
+    "time": 4688,
+    "weight": 3
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthCollectionOrder.feature": {
+    "time": 23113,
+    "weight": 15
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthDefendantAccountEnforcementsAccessibility.feature": {
+    "time": 3759,
+    "weight": 2
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthEnforcementAction.feature": {
+    "time": 7180,
+    "weight": 4
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthEnforcementOverride.feature": {
+    "time": 38234,
+    "weight": 25
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthFineAccountEnquiryAccessibility.feature": {
+    "time": 18210,
+    "weight": 12
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthViewDefendantAccountSummary.feature": {
+    "time": 10039,
+    "weight": 6
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthViewDefendantAccountSummaryAccessibility.feature": {
+    "time": 7066,
+    "weight": 4
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/adult-youth/AdultYouthViewDefendantAccountSummaryJourneys.feature": {
+    "time": 2901,
+    "weight": 1
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyAccountEnquiriesAmendPaymentTerms.feature": {
+    "time": 8501,
+    "weight": 5
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyAccountEnquiriesViewDetails.feature": {
+    "time": 25316,
+    "weight": 17
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyAccountEnquiriesViewDetailsAccessibility.feature": {
+    "time": 4238,
+    "weight": 2
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyAddAccountNote.feature": {
+    "time": 11604,
+    "weight": 7
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyAddAccountNoteAccessibility.feature": {
+    "time": 4907,
+    "weight": 3
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyCollectionOrder.feature": {
+    "time": 12355,
+    "weight": 8
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyDefendantAccountEnforcementsAccessibility.feature": {
+    "time": 3769,
+    "weight": 2
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyEnforcementOverride.feature": {
+    "time": 23709,
+    "weight": 16
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyFineAccountEnquiryAccessibility.feature": {
+    "time": 8634,
+    "weight": 5
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyViewDefendantAccountSummary.feature": {
+    "time": 5956,
+    "weight": 4
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/company/CompanyViewDefendantAccountSummaryAccessibility.feature": {
+    "time": 6985,
+    "weight": 4
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/parent-guardian-to-pay/ParentGuardianToPayAccountEnquiriesAmendPaymentTerms.feature": {
+    "time": 7967,
+    "weight": 5
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/parent-guardian-to-pay/ParentGuardianToPayAccountEnquiriesViewDetails.feature": {
+    "time": 114982,
+    "weight": 78
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/parent-guardian-to-pay/ParentGuardianToPayDefendantAccountEnforcementsAccessibility.feature": {
+    "time": 4226,
+    "weight": 2
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/parent-guardian-to-pay/ParentGuardianToPayEnforcementOverride.feature": {
+    "time": 14066,
+    "weight": 9
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/parent-guardian-to-pay/ParentGuardianToPayFineAccountEnquiryAccessibility.feature": {
+    "time": 6074,
+    "weight": 4
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/parent-guardian-to-pay/ParentGuardianToPayViewDefendantAccountSummary.feature": {
+    "time": 9089,
+    "weight": 6
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/defendant/parent-guardian-to-pay/ParentGuardianToPayViewDefendantAccountSummaryAccessibility.feature": {
+    "time": 5660,
+    "weight": 3
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/major-creditor/MajorCreditorAccountEnquiriesViewDetailsAccessibility.feature": {
+    "time": 6225,
+    "weight": 4
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/major-creditor/MajorCreditorHistoryAndNotes.feature": {
+    "time": 6756,
+    "weight": 4
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/minor-creditor/MinorCreditorAccountEnquiriesViewDetails.feature": {
+    "time": 19766,
+    "weight": 13
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/minor-creditor/MinorCreditorAccountEnquiriesViewDetailsAccessibility.feature": {
+    "time": 8560,
+    "weight": 5
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/minor-creditor/MinorCreditorAmendDefendantPaymentTerms.feature": {
+    "time": 7716,
+    "weight": 5
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/minor-creditor/MinorCreditorViewDefendantAccountSummaryAccessibility.feature": {
+    "time": 8162,
+    "weight": 5
+  },
+  "cypress/e2e/functional/opal/features/release1b/fineAccountEnquiry/minor-creditor/MinorCreditorViewDefendantAccountSummaryJourneys.feature": {
+    "time": 4746,
+    "weight": 3
+  },
+  "cypress/e2e/functional/opal/features/release1b/globalApiInterceptorR1b.feature": { "time": 12677, "weight": 8 },
+  "cypress/e2e/functional/opal/features/release1b/manualAccountCreation/checkAndValidate/ApprovedTabListsRecentAccountsHyperlinks.feature": {
+    "time": 1032,
+    "weight": 0
+  },
+  "cypress/e2e/functional/opal/features/release1b/searchAndMatches/defendant/adult-youth/DefendantAdultYouthSearchAndMatches.feature": {
+    "time": 19477,
+    "weight": 13
+  },
+  "cypress/e2e/functional/opal/features/release1b/searchAndMatches/defendant/adult-youth/DefendantAdultYouthSearchAndMatchesJourneys.feature": {
+    "time": 5462,
+    "weight": 3
+  },
+  "cypress/e2e/functional/opal/features/release1b/searchAndMatches/defendant/company/DefendantCompanySearchAndMatches.feature": {
+    "time": 11493,
+    "weight": 7
+  },
+  "cypress/e2e/functional/opal/features/release1b/searchAndMatches/defendant/shared/DefendantSharedSearchAndMatches.feature": {
+    "time": 17298,
+    "weight": 11
+  },
+  "cypress/e2e/functional/opal/features/release1b/searchAndMatches/major-creditor/MajorCreditorSearchAndMatches.feature": {
+    "time": 2889,
+    "weight": 1
+  },
+  "cypress/e2e/functional/opal/features/release1b/searchAndMatches/minor-creditor/MinorCreditorSearchAndMatches.feature": {
+    "time": 19849,
+    "weight": 13
+  },
+  "cypress/e2e/functional/opal/features/release1b/searchAndMatches/minor-creditor/MinorCreditorSearchAndMatchesJourneys.feature": {
+    "time": 4826,
+    "weight": 3
+  },
+  "cypress/e2e/functional/opal/features/release1b/searchAndMatches/searchAndMatchesAccessibility.feature": {
+    "time": 5003,
+    "weight": 3
+  },
+  "cypress/e2e/functional/opal/features/release1b/searchAndMatches/searchForAccountFilterByBU.feature": {
+    "time": 8937,
+    "weight": 6
+  },
+  "cypress/e2e/functional/opal/features/release1c/AdministrationRelease1cAdministrationFeatureToggles.feature": {
+    "time": 820,
+    "weight": 0
+  },
+  "cypress/e2e/functional/opal/features/release1c/FinancialMovementsRelease1cFinancialMovementsFeatureToggles.feature": {
+    "time": 825,
+    "weight": 0
+  },
+  "cypress/e2e/functional/opal/features/release1c/ReportsRelease1cEnforcementOperationalReportingFeatureToggles.feature": {
+    "time": 1966,
+    "weight": 1
+  },
+  "cypress/e2e/functional/opal/features/release1c/WriteOffRelease1cFeatureToggles.feature": {
+    "time": 616,
+    "weight": 0
+  },
+  "cypress/e2e/functional/opal/features/release1c/consolidation/FineAccountConsolidation.feature": {
+    "time": 23960,
+    "weight": 16
+  },
+  "cypress/e2e/functional/opal/features/release1c/consolidation/FinesAccountConsolidationAccessibility.feature": {
+    "time": 10517,
+    "weight": 7
+  },
+  "cypress/e2e/functional/opal/features/release1c/finance/AutomaticCashInputProcessing.feature": {
+    "time": 1737,
+    "weight": 1
+  },
+  "cypress/e2e/functional/opal/features/release1c/finance/AutomaticCashInputProcessingAccessibility.feature": {
+    "time": 3015,
+    "weight": 2
+  },
+  "cypress/e2e/functional/opal/features/release1c/finance/AutomaticCashInputSelectBusinessUnits.feature": {
+    "time": 819,
+    "weight": 0
+  },
+  "cypress/e2e/functional/opal/features/release1c/finance/AutomaticCashInputSelectBusinessUnitsAccessibility.feature": {
+    "time": 934,
+    "weight": 0
+  },
+  "cypress/e2e/functional/opal/features/release1c/finance/ManualCashInputCreateTill.feature": {
+    "time": 8541,
+    "weight": 5
+  },
+  "cypress/e2e/functional/opal/features/release1c/finance/ManualCashInputCreateTillAccessibility.feature": {
+    "time": 4198,
+    "weight": 2
+  },
+  "cypress/e2e/functional/opal/features/release1c/finance/ManualCashInputPaymentCategory.feature": {
+    "time": 7437,
+    "weight": 5
+  },
+  "cypress/e2e/functional/opal/features/release1c/finance/ManualCashInputSearchResults.feature": {
+    "time": 2071,
+    "weight": 1
+  },
+  "cypress/e2e/functional/opal/features/release1c/navigation/financeLandingPage.feature": { "time": 3043, "weight": 2 },
+  "cypress/e2e/functional/opal/features/release1c/navigation/financeLandingPageAccessibility.feature": {
+    "time": 1878,
+    "weight": 1
+  },
+  "cypress/e2e/functional/opal/features/release1c/navigation/finesPrimaryNavigationJourneyVisibility.feature": {
+    "time": 6910,
+    "weight": 4
+  },
+  "cypress/e2e/functional/opal/features/release1c/navigation/finesPrimaryNavigationR1C.feature": {
+    "time": 1421,
+    "weight": 0
+  },
+  "cypress/e2e/functional/opal/features/release1c/navigation/reportsLandingPage.feature": { "time": 2105, "weight": 1 },
+  "cypress/e2e/functional/opal/features/release1c/navigation/reportsLandingPageAccessibility.feature": {
+    "time": 815,
+    "weight": 0
+  }
+}

@@ -64,6 +64,20 @@ export const ManualCashInputLocators = {
   paymentCategoryHeading: '#fines-mci-create-till-payment-category h1',
   paymentCategoryForm: '#fines-mci-create-till-payment-category form',
   paymentCategoryRadio: (value: string): string => `input[name="paymentCategory"][value="${value}"]`,
+  courtFeeCheck: {
+    page: 'app-fines-mci-create-till-court-fee-check',
+    row: (id: string): string => `#fines-mci-court-fee-payment-summary${id.charAt(0).toUpperCase()}${id.slice(1)}`,
+    note: '#suspenseNote',
+    noteError: '#suspenseNote-error-message',
+    saveReview: '#save-and-review-till',
+    saveAdd: '#save-and-add-payment',
+    payments: '#fines-mci-till-payments .govuk-summary-list__row',
+  },
+  courtFeePayer: {
+    radioGroup: (name: string): string => `input[type="radio"][name="${name}"]`,
+    radio: (name: string, value: string): string => `input[name="${name}"][value="${value}"]`,
+    companyName: '#companyName',
+  },
   courtFeeDetailsPage: '#fines-mci-create-till-court-fee-details',
   checkCourtFeeSummaryRowValue: (rowId: string): string =>
     `#fines-mci-court-fee-payment-summary${rowId.charAt(0).toUpperCase()}${rowId.slice(1)}Value`,

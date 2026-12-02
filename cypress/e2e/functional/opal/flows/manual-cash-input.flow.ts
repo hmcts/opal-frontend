@@ -258,4 +258,84 @@ export class ManualCashInputFlow {
   public acceptCancelAfterBusinessUnitSelection(): void {
     this.actions.acceptCancelAfterBusinessUnitSelection();
   }
+  /** Delegates the court fee journey interaction.
+   * @param companyName - Court fee journey value.
+   */
+  public completeCourtFeePayer(companyName: string): void {
+    this.actions.completeCourtFeePayer(companyName);
+  }
+
+  /** Delegates the court fee journey interaction.
+   */
+  public assertCourtFeeCheck(): void {
+    this.actions.assertCourtFeeCheck();
+  }
+
+  /** Delegates the court fee journey interaction.
+   * @param row - Court fee journey value.
+   * @param value - Court fee journey value.
+   */
+  public assertCourtFeeReviewValue(row: string, value: string): void {
+    this.actions.assertCourtFeeReviewValue(row, value);
+  }
+
+  /** Delegates the court fee journey interaction.
+   * @param note - Court fee journey value.
+   */
+  public enterCourtFeeNote(note: string): void {
+    this.actions.enterCourtFeeNote(note);
+  }
+
+  /** Delegates the court fee journey interaction.
+   * @param destination - Court fee journey value.
+   */
+  public saveCourtFee(destination: 'review' | 'add'): void {
+    this.actions.saveCourtFee(destination);
+  }
+
+  /** Delegates the court fee journey interaction.
+   */
+  public assertCourtFeeNoteValidation(): void {
+    this.actions.assertCourtFeeNoteValidation();
+  }
+
+  /** Delegates the court fee journey interaction.
+   * @param count - Court fee journey value.
+   * @param amount - Court fee journey value.
+   */
+  public assertCourtFeeOnTill(count: number, amount: string): void {
+    this.actions.assertCourtFeeOnTill(count, amount);
+  }
+
+  /** Delegates the court fee journey interaction.
+   */
+  public changeSavedCourtFee(): void {
+    this.actions.changeSavedCourtFee();
+  }
+
+  /** Delegates the court fee journey interaction.
+   * @param row - Court fee journey value.
+   */
+  public changeCourtFeeReviewField(row: string): void {
+    this.actions.changeCourtFeeReviewField(row);
+  }
+
+  /** Delegates the court fee journey interaction.
+   * @param note - Court fee journey value.
+   */
+  public assertCourtFeeNote(note: string): void {
+    this.actions.assertCourtFeeNote(note);
+  }
+
+  /** Verifies that cancelled payment and company payer details have been cleared. */
+  public assertCourtFeePayerFormIsBlank(): void {
+    this.actions.assertCourtFeePayerFormIsBlank();
+  }
+
+  /** Answers the court fee cancellation confirmation.
+   * @param choice - User choice to accept or decline cancellation.
+   */
+  public cancelCourtFeeReview(choice: string): void {
+    this.actions.cancelCourtFeeReview(choice === 'accept');
+  }
 }
