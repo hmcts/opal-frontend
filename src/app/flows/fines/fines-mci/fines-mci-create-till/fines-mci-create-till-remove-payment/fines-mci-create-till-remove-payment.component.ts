@@ -58,17 +58,6 @@ export class FinesMciCreateTillRemovePaymentComponent {
     };
   });
 
-  /** Allows only explicit page actions to leave without the shared unsaved-draft warning. */
-  public canDeactivate(): CanDeactivateTypes {
-    return this.allowNavigation || this.store.businessUnit() === null || this.store.createdTillId() !== null;
-  }
-
-  /** Warns before closing or refreshing while a till remains in memory. */
-  @HostListener('window:beforeunload')
-  public handleBeforeUnload(): boolean {
-    return this.store.businessUnit() === null || this.store.createdTillId() !== null;
-  }
-
   /** Returns to Till details without changing the selected payment. */
   protected async back(): Promise<boolean> {
     if (this.isNavigating) return false;
@@ -98,5 +87,16 @@ export class FinesMciCreateTillRemovePaymentComponent {
     const paymentId = this.paymentId;
     const canRemove = !!(paymentId && this.summary());
     if ((await this.back()) && canRemove && paymentId) this.store.removePayment(paymentId);
+  }
+
+  /** Allows only explicit page actions to leave without the shared unsaved-draft warning. */
+  public canDeactivate(): CanDeactivateTypes {
+    return this.allowNavigation || this.store.businessUnit() === null || this.store.createdTillId() !== null;
+  }
+
+  /** Warns before closing or refreshing while a till remains in memory. */
+  @HostListener('window:beforeunload')
+  public handleBeforeUnload(): boolean {
+    return this.store.businessUnit() === null || this.store.createdTillId() !== null;
   }
 }
