@@ -1,5 +1,6 @@
 import { AutomaticCashInputLocators } from '../../../../shared/selectors/automatic-cash-input.locators';
 import { FinanceLocators } from '../../../../shared/selectors/finance.locators';
+import { CommonLocators } from '../../../../shared/selectors/common.locators';
 import { createScopedLogger } from '../../../../support/utils/log.helper';
 import { requestLoggedInUserState, UserStateRecord } from './user-state.actions';
 
@@ -117,8 +118,9 @@ export class AutomaticCashInputActions {
    * Selects one permitted BU and submits deterministic tills for allocation.
    * The allocation endpoint is stubbed: no environment records or reports are created by this functional test.
    * @param tillCount Number of available tills to select.
+   * @param outcome Allocation response or selection validation scenario.
    */
-  public allocateTills(tillCount = 1): void {
+  public allocateTills(tillCount = 1, outcome: 'success' | 'no-selection' | 'failure' = 'success'): void {
     let businessUnitId = 0;
     const tillIds = Array.from({ length: tillCount }, (_, index) => 901 + index);
 
@@ -139,7 +141,21 @@ export class AutomaticCashInputActions {
         })),
       });
     }).as(TILLS_ALIAS);
-    cy.intercept('POST', ALLOCATE_TILLS_ENDPOINT, { statusCode: 204 }).as(ALLOCATE_TILLS_ALIAS);
+    cy.intercept(
+      'POST',
+      ALLOCATE_TILLS_ENDPOINT,
+      outcome === 'failure'
+        ? {
+            statusCode: 500,
+            body: {
+              retriable: true,
+              title: 'Temporary System Issue',
+              detail: 'Please try again later or contact the help desk.',
+              operation_id: 'OP12345',
+            },
+          }
+        : { statusCode: 204 },
+    ).as(ALLOCATE_TILLS_ALIAS);
 
     cy.get(AutomaticCashInputLocators.businessUnitCheckboxes)
       .first()
@@ -154,6 +170,15 @@ export class AutomaticCashInputActions {
     cy.get(AutomaticCashInputLocators.allocateTabLink).click();
     cy.wait(`@${INTERFACE_JOBS_SUMMARY_ALIAS}`);
     cy.wait(`@${TILLS_ALIAS}`);
+    if (outcome === 'no-selection') {
+      cy.get(AutomaticCashInputLocators.allocateSubmitButton).click();
+      cy.get(AutomaticCashInputLocators.allocateErrorSummary).should(
+        'contain.text',
+        'Select at least 1 till to allocate.',
+      );
+      cy.get(`@${ALLOCATE_TILLS_ALIAS}.all`).should('have.length', 0);
+      return;
+    }
     if (tillCount === 1) {
       cy.get(AutomaticCashInputLocators.allocateTillCheckbox(901)).check({ force: true });
     } else {
@@ -173,7 +198,16 @@ export class AutomaticCashInputActions {
         tillIds.map((tillId) => ({ till_id: tillId, business_unit_id: businessUnitId })),
       );
       expect(interception.request.body.tills).to.have.length(tillCount);
+      if (outcome === 'failure') {
+        expect(interception.response?.statusCode).to.eq(500);
+      }
     });
+    if (outcome === 'failure') {
+      cy.get(CommonLocators.globalErrorBanner).should('be.visible');
+      cy.get(CommonLocators.globalErrorBannerHeading).should('have.text', 'Temporary System Issue');
+      cy.get(AutomaticCashInputLocators.allocateTillCheckbox(901)).should('be.checked');
+      cy.get(AutomaticCashInputLocators.allocateSuccessBanner).should('not.exist');
+    }
   }
 
   /**

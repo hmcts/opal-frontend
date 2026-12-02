@@ -11,6 +11,14 @@ When('I allocate one available till', () => {
   automaticCashInputFlow().allocateOneTill();
 });
 
+When('I request allocation without selecting a till', () => {
+  automaticCashInputFlow().submitAllocationWithoutSelection();
+});
+
+When('allocation of an available till fails', () => {
+  automaticCashInputFlow().submitAllocationWithFailure();
+});
+
 When('I select and allocate all five available tills', () => {
   automaticCashInputFlow().allocateFiveTills();
 });

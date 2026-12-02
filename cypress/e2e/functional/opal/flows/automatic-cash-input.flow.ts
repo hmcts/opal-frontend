@@ -18,6 +18,16 @@ export class AutomaticCashInputFlow {
     this.actions.allocateTills();
   }
 
+  /** Displays the allocation selection validation. */
+  public submitAllocationWithoutSelection(): void {
+    this.actions.allocateTills(1, 'no-selection');
+  }
+
+  /** Displays the allocation failure feedback. */
+  public submitAllocationWithFailure(): void {
+    this.actions.allocateTills(1, 'failure');
+  }
+
   /** Selects all five available tills and submits them together. */
   public allocateFiveTills(): void {
     this.actions.allocateTills(5);
