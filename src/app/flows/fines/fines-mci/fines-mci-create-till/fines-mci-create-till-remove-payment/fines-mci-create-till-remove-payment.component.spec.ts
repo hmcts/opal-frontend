@@ -40,7 +40,7 @@ describe('FinesMciCreateTillRemovePaymentComponent', () => {
     }).compileComponents();
   });
 
-  it('removes only the selected payment after confirmation', () => {
+  it('removes only the selected payment after confirmation', async () => {
     const store = TestBed.inject(FinesMciStore);
     paymentId = addCriminalPayment('50.00');
     const retainedPaymentId = addCriminalPayment('20.00');
@@ -58,11 +58,12 @@ describe('FinesMciCreateTillRemovePaymentComponent', () => {
     expect(page.textContent).toContain('AB123456C');
     expect(page.querySelector('button')?.textContent).toBe('Yes – remove');
     page.querySelector<HTMLButtonElement>('button')!.click();
+    await fixture.whenStable();
     expect(store.tills()[0].payments.map((payment) => payment.paymentId)).toEqual([retainedPaymentId]);
     expect(router.navigate).toHaveBeenCalledWith(['/', 'fines', 'manual-cash-input', 'create', 'till', 'details']);
   });
 
-  it('returns to the till without removing the payment when cancelled', () => {
+  it('returns to the till without removing the payment when cancelled', async () => {
     const store = TestBed.inject(FinesMciStore);
     paymentId = addCriminalPayment('50.00');
     const router = TestBed.inject(Router);
@@ -74,8 +75,56 @@ describe('FinesMciCreateTillRemovePaymentComponent', () => {
       (link) => link.textContent === 'No – cancel',
     );
     cancel!.click();
+    await fixture.whenStable();
     expect(store.tills()[0].payments.map((payment) => payment.paymentId)).toEqual([paymentId]);
     expect(router.navigate).toHaveBeenCalledWith(['/', 'fines', 'manual-cash-input', 'create', 'till', 'details']);
+  });
+
+  it('warns before unload and guards unintended departure while a draft till exists', () => {
+    paymentId = addCriminalPayment('50.00');
+    const fixture = TestBed.createComponent(FinesMciCreateTillRemovePaymentComponent);
+    fixture.detectChanges();
+    const beforeUnload = new Event('beforeunload', { cancelable: true });
+
+    expect(fixture.componentInstance.canDeactivate()).toBe(false);
+    expect(window.dispatchEvent(beforeUnload)).toBe(false);
+    expect(beforeUnload.defaultPrevented).toBe(true);
+  });
+
+  it('retains the payment and leave warning when confirmation navigation fails', async () => {
+    const store = TestBed.inject(FinesMciStore);
+    paymentId = addCriminalPayment('50.00');
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(false);
+    const fixture = TestBed.createComponent(FinesMciCreateTillRemovePaymentComponent);
+    fixture.detectChanges();
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!.click();
+    await fixture.whenStable();
+
+    expect(store.tills()[0].payments.map((payment) => payment.paymentId)).toEqual([paymentId]);
+    expect(fixture.componentInstance.canDeactivate()).toBe(false);
+  });
+
+  it('handles a second Remove click while navigation is pending only once', async () => {
+    const store = TestBed.inject(FinesMciStore);
+    paymentId = addCriminalPayment('50.00');
+    let finishNavigation!: (navigated: boolean) => void;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        finishNavigation = resolve;
+      }),
+    );
+    const fixture = TestBed.createComponent(FinesMciCreateTillRemovePaymentComponent);
+    fixture.detectChanges();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!;
+
+    button.click();
+    button.click();
+    expect(navigate).toHaveBeenCalledOnce();
+    expect(store.tills()[0].payments).toHaveLength(1);
+
+    finishNavigation(true);
+    await vi.waitFor(() => expect(store.tills()[0].payments).toHaveLength(0));
   });
 
   it('shows the exact amount for a large saved payment', () => {
@@ -212,14 +261,14 @@ describe('FinesMciCreateTillRemovePaymentComponent', () => {
     expect(store.tills()[0].payments).toHaveLength(1);
   });
 
-  it('keeps the till unchanged when removal is requested after a payment disappears', () => {
+  it('keeps the till unchanged when removal is requested after a payment disappears', async () => {
     const store = TestBed.inject(FinesMciStore);
     paymentId = addCriminalPayment('25.00');
     const fixture = TestBed.createComponent(FinesMciCreateTillRemovePaymentComponent);
     fixture.detectChanges();
     store.removePayment(paymentId);
 
-    (fixture.componentInstance as unknown as { remove: () => void }).remove();
+    await (fixture.componentInstance as unknown as { remove: () => Promise<void> }).remove();
 
     expect(store.tills()[0].payments).toEqual([]);
   });

@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, HostListener, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FINES_ROUTING_PATHS } from '@app/flows/fines/routing/constants/fines-routing-paths.constant';
+import { CanDeactivateTypes } from '@hmcts/opal-frontend-common/guards/can-deactivate/types';
 import { FINES_MCI_ROUTING_PATHS } from '../../routing/constants/fines-mci-routing-paths.constant';
 import { FinesMciStore } from '../../stores/fines-mci.store';
 import { formatPounds, parsePoundsToPence } from '../utils/fines-mci-court-fee-payment.utils';
@@ -11,6 +12,8 @@ import { formatPounds, parsePoundsToPence } from '../utils/fines-mci-court-fee-p
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FinesMciCreateTillRemovePaymentComponent {
+  private allowNavigation = false;
+  private isNavigating = false;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly store = inject(FinesMciStore);
@@ -55,21 +58,45 @@ export class FinesMciCreateTillRemovePaymentComponent {
     };
   });
 
-  /** Returns to Till details without changing the selected payment. */
-  protected back(): void {
-    void this.router.navigate([
-      '/',
-      FINES_ROUTING_PATHS.root,
-      FINES_MCI_ROUTING_PATHS.root,
-      FINES_MCI_ROUTING_PATHS.children.create,
-      FINES_MCI_ROUTING_PATHS.children.till,
-      FINES_MCI_ROUTING_PATHS.children.details,
-    ]);
+  /** Allows only explicit page actions to leave without the shared unsaved-draft warning. */
+  public canDeactivate(): CanDeactivateTypes {
+    return this.allowNavigation || this.store.businessUnit() === null || this.store.createdTillId() !== null;
   }
 
-  /** Removes the selected criminal payment only while its full summary is still available. */
-  protected remove(): void {
-    if (this.paymentId && this.summary()) this.store.removePayment(this.paymentId);
-    this.back();
+  /** Warns before closing or refreshing while a till remains in memory. */
+  @HostListener('window:beforeunload')
+  public handleBeforeUnload(): boolean {
+    return this.store.businessUnit() === null || this.store.createdTillId() !== null;
+  }
+
+  /** Returns to Till details without changing the selected payment. */
+  protected async back(): Promise<boolean> {
+    if (this.isNavigating) return false;
+    this.isNavigating = true;
+    this.allowNavigation = true;
+    try {
+      const navigated = await this.router.navigate([
+        '/',
+        FINES_ROUTING_PATHS.root,
+        FINES_MCI_ROUTING_PATHS.root,
+        FINES_MCI_ROUTING_PATHS.children.create,
+        FINES_MCI_ROUTING_PATHS.children.till,
+        FINES_MCI_ROUTING_PATHS.children.details,
+      ]);
+      if (!navigated) this.allowNavigation = false;
+      return navigated;
+    } catch {
+      this.allowNavigation = false;
+      return false;
+    } finally {
+      this.isNavigating = false;
+    }
+  }
+
+  /** Removes a confirmed criminal payment only after Till details opens successfully. */
+  protected async remove(): Promise<void> {
+    const paymentId = this.paymentId;
+    const canRemove = !!(paymentId && this.summary());
+    if ((await this.back()) && canRemove && paymentId) this.store.removePayment(paymentId);
   }
 }

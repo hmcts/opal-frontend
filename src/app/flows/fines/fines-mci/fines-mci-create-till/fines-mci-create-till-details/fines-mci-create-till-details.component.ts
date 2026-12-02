@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, HostListener, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, HostListener, inject, OnDestroy } from '@angular/core';
 import { NavigationExtras, Router } from '@angular/router';
 import { FINES_ROUTING_PATHS } from '@app/flows/fines/routing/constants/fines-routing-paths.constant';
 import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
@@ -32,8 +32,9 @@ import { MojAlertIconComponent } from '@hmcts/opal-frontend-common/components/mo
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FinesMciCreateTillDetailsComponent {
+export class FinesMciCreateTillDetailsComponent implements OnDestroy {
   private allowIntendedNavigation = false;
+  private destroyed = false;
   private readonly router = inject(Router);
   private readonly api = inject(OpalFines);
   protected readonly finesMciStore = inject(FinesMciStore);
@@ -83,11 +84,11 @@ export class FinesMciCreateTillDetailsComponent {
   protected readonly isCreated = computed(() =>
     this.finesMciStore.tills().some((till) => till.tillId === this.finesMciStore.createdTillId()),
   );
-  protected readonly isCreating = signal(false);
-  protected readonly createFailed = signal(false);
+  protected readonly isCreating = computed(() => this.finesMciStore.pendingTillId() !== null);
 
-  /** Allows navigation within the till flow while passing through any route state or query parameters. */
+  /** Allows navigation within the till flow only when no submission is pending. */
   private navigateTo(path: string, extras?: NavigationExtras): void {
+    if (this.isCreating()) return;
     this.allowIntendedNavigation = true;
     void this.router.navigate(
       [
@@ -102,9 +103,9 @@ export class FinesMciCreateTillDetailsComponent {
     );
   }
 
-  /** Prevents leaving Till details except through one of its intended actions. */
+  /** Prevents leaving during submission or through an unintended route change. */
   public canDeactivate(): CanDeactivateTypes {
-    return this.allowIntendedNavigation || this.isCreated();
+    return !this.isCreating() && (this.allowIntendedNavigation || this.isCreated());
   }
 
   /** Warns before closing or refreshing while a till is in progress. */
@@ -120,20 +121,20 @@ export class FinesMciCreateTillDetailsComponent {
 
   /** Opens payment category selection for another payment in the till. */
   public addPayment(): void {
-    if (this.isCreated()) return;
+    if (this.isCreating() || this.isCreated()) return;
     this.navigateTo(FINES_MCI_ROUTING_PATHS.children.paymentCategory);
   }
 
   /** Loads a saved criminal payment for amendment when it still exists in the till. */
   public changePayment(paymentId: string): void {
-    if (this.isCreated()) return;
+    if (this.isCreating() || this.isCreated()) return;
     if (!this.finesMciStore.editCriminalPayment(paymentId)) return;
     this.navigateTo(FINES_MCI_ROUTING_PATHS.children.checkPayment);
   }
 
   /** Opens confirmation for removing the selected payment. */
   public removePayment(paymentId: string): void {
-    if (this.isCreated()) return;
+    if (this.isCreating() || this.isCreated()) return;
     this.navigateTo(FINES_MCI_ROUTING_PATHS.children.removePayment, { queryParams: { paymentId } });
   }
 
@@ -142,7 +143,7 @@ export class FinesMciCreateTillDetailsComponent {
     window.print();
   }
 
-  /** Submits a complete draft once, recording success before attempting navigation. */
+  /** Locks and submits a complete draft once, recording success before attempting navigation. */
   public async createTill(): Promise<void> {
     if (this.isCreating() || this.isCreated()) return;
     const businessUnit = this.finesMciStore.businessUnit();
@@ -159,6 +160,7 @@ export class FinesMciCreateTillDetailsComponent {
       )
     )
       return;
+    const tillId = tills[0].tillId;
     const methodNames = {
       notesCoins: 'Notes & Coins',
       cheque: 'Cheque',
@@ -182,17 +184,15 @@ export class FinesMciCreateTillDetailsComponent {
         };
       }),
     };
-    this.isCreating.set(true);
-    this.createFailed.set(false);
+    if (!this.finesMciStore.beginTillCreation(tillId)) return;
     try {
       await firstValueFrom(this.api.createTill(payload));
-      this.finesMciStore.markTillCreated(tills[0].tillId);
+      this.finesMciStore.markTillCreated(tillId);
     } catch {
-      this.createFailed.set(true);
-    } finally {
-      this.isCreating.set(false);
+      // The shared HTTP interceptor presents the error; keep the draft available for retry.
+      this.finesMciStore.releaseTillCreation(tillId);
     }
-    if (this.isCreated()) await this.returnToTillList();
+    if (!this.destroyed && this.isCreated()) await this.returnToTillList();
   }
 
   /** Retries navigation after creation without posting the draft again. */
@@ -213,7 +213,12 @@ export class FinesMciCreateTillDetailsComponent {
   /** Opens delete confirmation without following the link's default URL. */
   public cancel(event: Event): void {
     event.preventDefault();
-    if (this.isCreated()) return;
+    if (this.isCreating() || this.isCreated()) return;
     this.navigateTo(FINES_MCI_ROUTING_PATHS.children.cancel);
+  }
+
+  /** Leaves the in-flight request to settle against its draft without navigating from a destroyed view. */
+  public ngOnDestroy(): void {
+    this.destroyed = true;
   }
 }

@@ -23,6 +23,7 @@ export const FinesMciStore = signalStore(
   withState(() => ({
     businessUnit: null as IOpalFinesBusinessUnit | null,
     tills: [] as IFinesMciTill[],
+    pendingTillId: null as string | null,
     createdTillId: null as string | null,
     criminalSearch: null as IFinesMciCriminalSearch | null,
     criminalSearchResults: null as IFinesMciCriminalAccountsResponse | null,
@@ -108,13 +109,15 @@ export const FinesMciStore = signalStore(
           selectedCriminalAccountHeader: null,
         });
       },
-      /** Sets the business unit, clearing payment and search state when the unit changes. */
+      /** Sets the business unit, clearing draft state on change unless a till request is pending. */
       setBusinessUnit(businessUnit: IOpalFinesBusinessUnit): void {
         const currentBusinessUnit = store.businessUnit();
         if (currentBusinessUnit && currentBusinessUnit.business_unit_id !== businessUnit.business_unit_id) {
+          if (store.pendingTillId()) return;
           patchState(store, {
             businessUnit,
             tills: [],
+            pendingTillId: null,
             createdTillId: null,
             criminalSearch: null,
             criminalSearchResults: null,
@@ -138,9 +141,21 @@ export const FinesMciStore = signalStore(
       },
       /** Ensures a till exists and returns its ID. */
       ensureTill,
-      /** Marks the submitted draft as created so it cannot be posted again if navigation fails. */
+      /** Locks the current draft before posting it and rejects a second submission. */
+      beginTillCreation(tillId: string): boolean {
+        if (store.pendingTillId() || store.createdTillId() || !store.tills().some((till) => till.tillId === tillId))
+          return false;
+        patchState(store, { pendingTillId: tillId });
+        return true;
+      },
+      /** Records a successful submission only for the draft that was locked for the request. */
       markTillCreated(tillId: string): void {
-        patchState(store, { createdTillId: tillId });
+        if (store.pendingTillId() !== tillId) return;
+        patchState(store, { pendingTillId: null, createdTillId: tillId });
+      },
+      /** Unlocks the submitted draft after a failed request so it can be retried. */
+      releaseTillCreation(tillId: string): void {
+        if (store.pendingTillId() === tillId) patchState(store, { pendingTillId: null });
       },
       /** Stores the selected payment journey and discards a criminal edit when that journey ends. */
       setDraftJourney(draftJourney: FinesMciJourney | null): void {
@@ -181,8 +196,9 @@ export const FinesMciStore = signalStore(
       setCriminalPayment(criminalPayment: IFinesMciCriminalPayment | null): void {
         patchState(store, { criminalPayment });
       },
-      /** Restores a saved criminal payment for amendment. */
+      /** Restores a saved criminal payment for amendment while the till is editable. */
       editCriminalPayment(paymentId: string): boolean {
+        if (store.pendingTillId()) return false;
         const saved = store
           .tills()
           .flatMap((till) => till.payments)
@@ -198,8 +214,9 @@ export const FinesMciStore = signalStore(
         });
         return true;
       },
-      /** Removes a payment from the current till. */
+      /** Removes a payment from the current till while no submission is pending. */
       removePayment(paymentId: string): void {
+        if (store.pendingTillId()) return;
         patchState(store, {
           tills: store.tills().map((till) => ({
             ...till,
@@ -211,8 +228,9 @@ export const FinesMciStore = signalStore(
       clearEditingPayment(): void {
         patchState(store, { editingPaymentId: null, previousEditedPayment: null });
       },
-      /** Adds or amends a criminal payment, preserving the previous entry for navigation rollback. */
+      /** Adds or amends a criminal payment while editable, preserving the previous entry for navigation rollback. */
       saveCriminalPayment(): string | null {
+        if (store.pendingTillId()) return null;
         const criminalPayment = store.criminalPayment();
         const criminalAccount = store.selectedCriminalAccount();
         if (!store.businessUnit() || !criminalPayment || !criminalAccount) return null;
@@ -305,8 +323,9 @@ export const FinesMciStore = signalStore(
       setSuspensePayerDetails(suspensePayerDetails: IFinesMciSuspensePayerDetails | null): void {
         patchState(store, { suspensePayerDetails });
       },
-      /** Adds a payment journey to the matching till and returns the new payment ID. */
+      /** Adds a payment to the matching till, returning an empty ID while submission is pending. */
       addPayment(tillId: string, journey: FinesMciJourney): string {
+        if (store.pendingTillId()) return '';
         const paymentId = crypto.randomUUID();
         const tillExists = store.tills().some((till) => till.tillId === tillId);
         patchState(store, {
@@ -319,11 +338,13 @@ export const FinesMciStore = signalStore(
         });
         return paymentId;
       },
-      /** Clears the business unit, tills, payment drafts and submitted search criteria. */
+      /** Clears the draft and related state only when no till request is pending. */
       reset(): void {
+        if (store.pendingTillId()) return;
         patchState(store, {
           businessUnit: null,
           tills: [],
+          pendingTillId: null,
           createdTillId: null,
           criminalSearch: null,
           courtFeeDraft: null,

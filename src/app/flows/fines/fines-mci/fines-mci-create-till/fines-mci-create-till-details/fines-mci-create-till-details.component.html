@@ -1,5 +1,7 @@
 <div class="govuk-grid-column-full govuk-!-margin-bottom-4">
-  <opal-lib-govuk-back-link (clickEvent)="navigateBack()"></opal-lib-govuk-back-link>
+  @if (!isCreating()) {
+    <opal-lib-govuk-back-link (clickEvent)="navigateBack()"></opal-lib-govuk-back-link>
+  }
 </div>
 
 <div id="fines-mci-create-till-details">
@@ -37,7 +39,7 @@
               <th scope="col" class="govuk-table__header">Amount</th>
               <th scope="col" class="govuk-table__header">Received from</th>
               <th scope="col" class="govuk-table__header">Method</th>
-              @if (!isCreated()) {
+              @if (!isCreated() && !isCreating()) {
                 <th scope="col" class="govuk-table__header govuk-!-text-align-right">Actions</th>
               }
             </tr>
@@ -50,7 +52,7 @@
                 <td class="govuk-table__cell">{{ payment.amount }}</td>
                 <td class="govuk-table__cell">{{ payment.receivedFrom }}</td>
                 <td class="govuk-table__cell">{{ payment.method }}</td>
-                @if (!isCreated()) {
+                @if (!isCreated() && !isCreating()) {
                   <td class="govuk-table__cell govuk-!-text-align-right">
                     <a href="#" class="govuk-link" (click)="$event.preventDefault(); changePayment(payment.id)"
                       >Change<span class="govuk-visually-hidden"> {{ payment.name }}</span></a
@@ -64,7 +66,7 @@
               </tr>
               @if (payment.overpayment) {
                 <tr class="govuk-table__row fines-mci-overpayment-row">
-                  <td [attr.colspan]="isCreated() ? 5 : 6" class="govuk-table__cell">
+                  <td [attr.colspan]="isCreated() || isCreating() ? 5 : 6" class="govuk-table__cell">
                     <div class="govuk-body govuk-!-margin-bottom-0 fines-mci-overpayment">
                       <opal-lib-moj-alert-icon icon type="information" [applyColour]="true"></opal-lib-moj-alert-icon>
                       <span
@@ -87,7 +89,7 @@
   }
   <div class="govuk-grid-row">
     <div class="govuk-grid-column-two-thirds">
-      @if (!isCreated()) {
+      @if (!isCreated() && !isCreating()) {
         <opal-lib-govuk-button
           buttonId="fines-mci-add-payment"
           buttonClasses="govuk-button--secondary"
@@ -117,9 +119,6 @@
         <button type="button" class="govuk-button" (click)="returnToTillList()">Continue to Manual cash input</button>
       } @else {
         <h2 class="govuk-heading-m govuk-!-margin-top-6">Create till</h2>
-        @if (createFailed()) {
-          <p class="govuk-error-message" role="alert">The till could not be created. Try again.</p>
-        }
       }
       @if (payments().length && !isCreated()) {
         <p class="govuk-body">
@@ -134,7 +133,7 @@
         <p class="govuk-body">You must add at least 1 payment to the till.</p>
       }
 
-      @if (!isCreated()) {
+      @if (!isCreated() && !isCreating()) {
         <div class="govuk-!-margin-top-4 govuk-!-margin-bottom-7">
           <a
             id="fines-mci-delete-till"

@@ -486,15 +486,70 @@ describe('FinesMciStore', () => {
     const [firstUnit, nextUnit] = OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData;
     store.setBusinessUnit(firstUnit);
     const tillId = store.ensureTill();
+    expect(store.beginTillCreation(tillId)).toBe(true);
     store.markTillCreated(tillId);
+    expect(store.pendingTillId()).toBeNull();
     expect(store.createdTillId()).toBe(tillId);
+    expect(store.beginTillCreation(tillId)).toBe(false);
 
     store.setBusinessUnit(nextUnit);
     expect(store.createdTillId()).toBeNull();
     const nextTillId = store.ensureTill();
+    expect(store.beginTillCreation(nextTillId)).toBe(true);
     store.markTillCreated(nextTillId);
     store.reset();
     expect(store.createdTillId()).toBeNull();
+  });
+
+  it('locks the pending till against duplicate submission and payment changes until a failed request is released', () => {
+    const [businessUnit, anotherBusinessUnit] = OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData;
+    store.setBusinessUnit(businessUnit);
+    store.setSelectedCriminalAccount(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0]);
+    store.setCriminalPayment({
+      amount: '10.00',
+      payerType: 'defendant',
+      thirdPartyName: '',
+      methodOfPayment: 'notesCoins',
+      paymentReferencePostalOrder: '',
+      paymentReferenceCheque: '',
+      paymentReferenceCreditTransfer: '',
+      source: null,
+    });
+    const paymentId = store.saveCriminalPayment()!;
+    const tillId = store.tills()[0].tillId;
+    expect(store.beginTillCreation('unknown-till')).toBe(false);
+
+    expect(store.beginTillCreation(tillId)).toBe(true);
+    expect(store.pendingTillId()).toBe(tillId);
+    expect(store.beginTillCreation(tillId)).toBe(false);
+    store.markTillCreated('unknown-till');
+    expect(store.pendingTillId()).toBe(tillId);
+    expect(store.editCriminalPayment(paymentId)).toBe(false);
+    store.setSelectedCriminalAccount(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0]);
+    store.setCriminalPayment({
+      amount: '20.00',
+      payerType: 'defendant',
+      thirdPartyName: '',
+      methodOfPayment: 'notesCoins',
+      paymentReferencePostalOrder: '',
+      paymentReferenceCheque: '',
+      paymentReferenceCreditTransfer: '',
+      source: null,
+    });
+    expect(store.saveCriminalPayment()).toBeNull();
+    store.removePayment(paymentId);
+    expect(store.addPayment(tillId, 'criminal')).toBe('');
+    store.setBusinessUnit(anotherBusinessUnit);
+    store.reset();
+    expect(store.businessUnit()).toEqual(businessUnit);
+    expect(store.tills()[0].payments.map((payment) => payment.paymentId)).toEqual([paymentId]);
+
+    store.releaseTillCreation('unknown-till');
+    expect(store.pendingTillId()).toBe(tillId);
+    store.releaseTillCreation(tillId);
+    expect(store.pendingTillId()).toBeNull();
+    expect(store.editCriminalPayment(paymentId)).toBe(true);
+    expect(store.beginTillCreation(tillId)).toBe(true);
   });
 
   it('should reuse the in-progress till when ensuring a till exists', () => {

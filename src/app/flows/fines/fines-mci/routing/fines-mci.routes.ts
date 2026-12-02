@@ -17,6 +17,7 @@ import { finesMciCriminalAccountStateGuard } from './guards/fines-mci-criminal-a
 import { finesMciFlowStateGuard } from './guards/fines-mci-flow-state.guard';
 import { finesMciCourtFeeDraftGuard } from './guards/fines-mci-court-fee-draft.guard';
 import { finesMciCourtFeeCheckGuard } from './guards/fines-mci-court-fee-check.guard';
+import { finesMciTillDetailsCanDeactivateGuard } from './guards/fines-mci-till-details-can-deactivate.guard';
 import { finesMciCourtFeesResolver } from './resolvers/fines-mci-court-fees.resolver';
 import { finesMciPaymentMappingsResolver } from './resolvers/fines-mci-payment-mappings.resolver';
 import { finesMciCriminalAccountsResolver } from './resolvers/fines-mci-criminal-accounts/fines-mci-criminal-accounts.resolver';
@@ -77,7 +78,7 @@ export const routing: Routes = [
                 (c) => c.FinesMciCreateTillDetailsComponent,
               ),
             canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
-            canDeactivate: [canDeactivateGuard],
+            canDeactivate: [finesMciTillDetailsCanDeactivateGuard],
             data: {
               permission: 'PROCESS_AND_ALLOCATE_PAYMENTS',
               routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
@@ -94,6 +95,7 @@ export const routing: Routes = [
                 (c) => c.FinesMciCreateTillRemovePaymentComponent,
               ),
             canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+            canDeactivate: [canDeactivateGuard],
             data: {
               routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
               title: FINES_MCI_ROUTING_TITLES.children.createTillRemovePayment,
