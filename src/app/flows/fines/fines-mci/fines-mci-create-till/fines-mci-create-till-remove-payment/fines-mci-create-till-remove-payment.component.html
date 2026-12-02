@@ -1,42 +1,40 @@
-<div class="govuk-grid-row">
-  <div class="govuk-grid-column-two-thirds">
-    <h1 class="govuk-heading-l">Are you sure you want to remove this payment?</h1>
+<div class="govuk-grid-column-two-thirds">
+  <h1 class="govuk-heading-l">Are you sure you want to remove this payment?</h1>
 
-    @if (summary(); as payment) {
-      <dl class="govuk-summary-list">
-        <div class="govuk-summary-list__row">
-          <dt class="govuk-summary-list__key">Payment category</dt>
-          <dd class="govuk-summary-list__value">Criminal</dd>
-        </div>
-        <div class="govuk-summary-list__row">
-          <dt class="govuk-summary-list__key">Defendant</dt>
-          <dd class="govuk-summary-list__value">{{ payment.defendant }}</dd>
-        </div>
-        <div class="govuk-summary-list__row">
-          <dt class="govuk-summary-list__key">Amount</dt>
-          <dd class="govuk-summary-list__value">{{ payment.amount }}</dd>
-        </div>
-        <div class="govuk-summary-list__row">
-          <dt class="govuk-summary-list__key">Payment received from</dt>
-          <dd class="govuk-summary-list__value">{{ payment.receivedFrom }}</dd>
-        </div>
-        <div class="govuk-summary-list__row">
-          <dt class="govuk-summary-list__key">Method of payment</dt>
-          <dd class="govuk-summary-list__value">{{ payment.method }}</dd>
-        </div>
-        <div class="govuk-summary-list__row">
-          <dt class="govuk-summary-list__key">Payment reference</dt>
-          <dd class="govuk-summary-list__value">{{ payment.reference }}</dd>
-        </div>
-      </dl>
-
-      <div class="govuk-button-group">
-        <button type="button" class="govuk-button govuk-button--warning" (click)="remove()">Yes – remove</button>
-        <a class="govuk-link" href="#" (click)="$event.preventDefault(); back()">No – cancel</a>
+  @if (summary(); as payment) {
+    <dl class="govuk-summary-list">
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">Payment category</dt>
+        <dd class="govuk-summary-list__value">Criminal</dd>
       </div>
-    } @else {
-      <p class="govuk-body">This payment is no longer in the till.</p>
-      <a class="govuk-link" href="#" (click)="$event.preventDefault(); back()">Back to till details</a>
-    }
-  </div>
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">Defendant</dt>
+        <dd class="govuk-summary-list__value">{{ payment.defendant }}</dd>
+      </div>
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">Amount</dt>
+        <dd class="govuk-summary-list__value">{{ payment.amount }}</dd>
+      </div>
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">Payment received from</dt>
+        <dd class="govuk-summary-list__value">{{ payment.receivedFrom }}</dd>
+      </div>
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">Method of payment</dt>
+        <dd class="govuk-summary-list__value">{{ payment.method }}</dd>
+      </div>
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">Payment reference</dt>
+        <dd class="govuk-summary-list__value">{{ payment.reference }}</dd>
+      </div>
+    </dl>
+
+    <div class="govuk-button-group">
+      <button type="button" class="govuk-button govuk-button--warning" (click)="remove()">Yes – remove</button>
+      <a class="govuk-link" href="#" (click)="$event.preventDefault(); back()">No – cancel</a>
+    </div>
+  } @else {
+    <p class="govuk-body">This payment is no longer in the till.</p>
+    <a class="govuk-link" href="#" (click)="$event.preventDefault(); back()">Back to till details</a>
+  }
 </div>

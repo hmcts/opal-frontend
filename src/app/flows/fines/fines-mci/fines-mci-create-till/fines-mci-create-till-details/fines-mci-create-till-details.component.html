@@ -4,7 +4,7 @@
   }
 </div>
 
-<div id="fines-mci-create-till-details">
+<div id="fines-mci-create-till-details" class="govuk-grid-column-full">
   <div class="govuk-grid-row">
     <div class="govuk-grid-column-two-thirds">
       <h1 class="govuk-heading-l">Till details</h1>
@@ -121,6 +121,12 @@
         <h2 class="govuk-heading-m govuk-!-margin-top-6">Create till</h2>
       }
       @if (payments().length && !isCreated()) {
+        @if (isOutcomeUnconfirmed()) {
+          <p class="govuk-body" role="alert">
+            We could not confirm whether this till was created. Do not create it again. Contact support to check the
+            till before starting another.
+          </p>
+        }
         <p class="govuk-body">
           You cannot change these details after you have created the till. You can download the till details to share
           for review before you create the till.

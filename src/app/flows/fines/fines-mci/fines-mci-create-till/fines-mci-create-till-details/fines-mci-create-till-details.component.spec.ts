@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FinesMciStore } from '../../stores/fines-mci.store';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { of, Subject, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-defendant-account-response-individual.mock';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-at-a-glance.mock';
 import { FinesMciCreateTillDetailsComponent } from './fines-mci-create-till-details.component';
@@ -205,7 +206,7 @@ describe('FinesMciCreateTillDetailsComponent', () => {
     );
   });
 
-  it('keeps the draft for retry without a duplicate local error when till creation fails', async () => {
+  it('keeps the draft editable after an explicit request rejection', async () => {
     const store = TestBed.inject(FinesMciStore);
     store.setSelectedCriminalAccount(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0]);
     store.setCriminalPayment({
@@ -219,7 +220,7 @@ describe('FinesMciCreateTillDetailsComponent', () => {
       source: null,
     });
     store.saveCriminalPayment();
-    createTill.mockReturnValue(throwError(() => new Error('API unavailable')));
+    createTill.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
     fixture.detectChanges();
     await fixture.componentInstance.createTill();
     fixture.detectChanges();
@@ -227,6 +228,7 @@ describe('FinesMciCreateTillDetailsComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('button.govuk-button')).toBeTruthy();
     expect(store.tills()[0].payments).toHaveLength(1);
     expect(store.pendingTillId()).toBeNull();
+    expect(store.unconfirmedTillId()).toBeNull();
     expect(store.createdTillId()).toBeNull();
     expect(createTill).toHaveBeenCalledOnce();
 
@@ -236,6 +238,50 @@ describe('FinesMciCreateTillDetailsComponent', () => {
     expect(createTill).toHaveBeenCalledTimes(2);
     expect(store.createdTillId()).toBe(store.tills()[0].tillId);
   });
+
+  it.each([0, 408, 500])(
+    'locks an unconfirmed submission after HTTP %i and does not send a second POST',
+    async (status) => {
+      const store = TestBed.inject(FinesMciStore);
+      store.setSelectedCriminalAccount(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0]);
+      store.setCriminalPayment({
+        amount: '10.00',
+        payerType: 'defendant',
+        thirdPartyName: '',
+        methodOfPayment: 'notesCoins',
+        paymentReferencePostalOrder: '',
+        paymentReferenceCheque: '',
+        paymentReferenceCreditTransfer: '',
+        source: null,
+      });
+      store.saveCriminalPayment();
+      const tillId = store.tills()[0].tillId;
+      createTill.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+      fixture.detectChanges();
+
+      await fixture.componentInstance.createTill();
+      fixture.detectChanges();
+
+      expect(store.pendingTillId()).toBe(tillId);
+      expect(store.unconfirmedTillId()).toBe(tillId);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'We could not confirm whether this till was created',
+      );
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button.govuk-button')?.disabled,
+      ).toBe(true);
+      expect(fixture.componentInstance.canDeactivate()).toBe(false);
+      await fixture.componentInstance.createTill();
+      expect(createTill).toHaveBeenCalledOnce();
+
+      fixture.destroy();
+      fixture = TestBed.createComponent(FinesMciCreateTillDetailsComponent);
+      fixture.detectChanges();
+      await fixture.componentInstance.createTill();
+      expect(createTill).toHaveBeenCalledOnce();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Do not create it again');
+    },
+  );
 
   it('shows an overpayment notice only for the payment that exceeds its account balance', () => {
     const store = TestBed.inject(FinesMciStore);
@@ -600,7 +646,7 @@ describe('FinesMciCreateTillDetailsComponent', () => {
     expect(createTill).toHaveBeenCalledOnce();
   });
 
-  it('unlocks the draft for a new component when an in-flight request fails after destruction', async () => {
+  it('unlocks the draft for a new component when an in-flight request is rejected after destruction', async () => {
     const store = TestBed.inject(FinesMciStore);
     store.setSelectedCriminalAccount(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0]);
     store.setCriminalPayment({
@@ -622,7 +668,7 @@ describe('FinesMciCreateTillDetailsComponent', () => {
     fixture = TestBed.createComponent(FinesMciCreateTillDetailsComponent);
     fixture.detectChanges();
 
-    pendingRequest.error(new Error('API unavailable'));
+    pendingRequest.error(new HttpErrorResponse({ status: 400 }));
     await originalSubmission;
     expect(store.pendingTillId()).toBeNull();
     expect(store.createdTillId()).toBeNull();

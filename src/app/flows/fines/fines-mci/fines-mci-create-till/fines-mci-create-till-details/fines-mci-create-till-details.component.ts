@@ -15,6 +15,7 @@ import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service
 import { IOpalFinesCreateTillRequest } from '@services/fines/opal-fines-service/interfaces/opal-fines-create-till.interface';
 import { firstValueFrom } from 'rxjs';
 import { MojAlertIconComponent } from '@hmcts/opal-frontend-common/components/moj/moj-alert';
+import { HttpErrorResponse } from '@angular/common/http';
 
 @Component({
   selector: 'app-fines-mci-create-till-details',
@@ -86,6 +87,7 @@ export class FinesMciCreateTillDetailsComponent implements OnDestroy {
     this.finesMciStore.tills().some((till) => till.tillId === this.finesMciStore.createdTillId()),
   );
   protected readonly isCreating = computed(() => this.finesMciStore.pendingTillId() !== null);
+  protected readonly isOutcomeUnconfirmed = computed(() => this.finesMciStore.unconfirmedTillId() !== null);
 
   /** Allows navigation within the till flow only when no submission is pending. */
   private async navigateTo(path: string, extras?: NavigationExtras): Promise<boolean> {
@@ -203,9 +205,13 @@ export class FinesMciCreateTillDetailsComponent implements OnDestroy {
     try {
       await firstValueFrom(this.api.createTill(payload));
       this.finesMciStore.markTillCreated(tillId);
-    } catch {
-      // The shared HTTP interceptor presents the error; keep the draft available for retry.
-      this.finesMciStore.releaseTillCreation(tillId);
+    } catch (error) {
+      // A missing acknowledgement can follow a committed POST. Only explicit client rejections release the draft.
+      if (error instanceof HttpErrorResponse && [400, 401, 403, 404, 405, 415, 422].includes(error.status)) {
+        this.finesMciStore.releaseTillCreation(tillId);
+      } else {
+        this.finesMciStore.markTillCreationUnconfirmed(tillId);
+      }
     }
     if (!this.destroyed && this.isCreated()) await this.returnToTillList();
   }

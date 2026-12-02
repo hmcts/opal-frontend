@@ -7,16 +7,14 @@ import { FinesMciStore } from '../../stores/fines-mci.store';
 @Component({
   selector: 'app-fines-mci-create-till-cancel',
   template: `
-    <div class="govuk-grid-row">
-      <div class="govuk-grid-column-two-thirds">
-        <h1 class="govuk-heading-l">Are you sure you want to delete this till?</h1>
-        <p class="govuk-body">You will lose any payments you have added and will need to start again.</p>
-        <div class="govuk-button-group">
-          <button type="button" class="govuk-button govuk-button--warning" (click)="deleteTill()">
-            Yes – delete till
-          </button>
-          <a class="govuk-link" href="#" (click)="$event.preventDefault(); back()">No – go back</a>
-        </div>
+    <div class="govuk-grid-column-two-thirds">
+      <h1 class="govuk-heading-l">Are you sure you want to delete this till?</h1>
+      <p class="govuk-body">You will lose any payments you have added and will need to start again.</p>
+      <div class="govuk-button-group">
+        <button type="button" class="govuk-button govuk-button--warning" (click)="deleteTill()">
+          Yes – delete till
+        </button>
+        <a class="govuk-link" href="#" (click)="$event.preventDefault(); back()">No – go back</a>
       </div>
     </div>
   `,

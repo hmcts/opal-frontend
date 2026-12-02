@@ -24,6 +24,7 @@ export const FinesMciStore = signalStore(
     businessUnit: null as IOpalFinesBusinessUnit | null,
     tills: [] as IFinesMciTill[],
     pendingTillId: null as string | null,
+    unconfirmedTillId: null as string | null,
     createdTillId: null as string | null,
     criminalSearch: null as IFinesMciCriminalSearch | null,
     criminalSearchResults: null as IFinesMciCriminalAccountsResponse | null,
@@ -129,6 +130,7 @@ export const FinesMciStore = signalStore(
             businessUnit,
             tills: [],
             pendingTillId: null,
+            unconfirmedTillId: null,
             createdTillId: null,
             criminalSearch: null,
             criminalSearchResults: null,
@@ -159,14 +161,18 @@ export const FinesMciStore = signalStore(
         patchState(store, { pendingTillId: tillId });
         return true;
       },
+      /** Keeps an unacknowledged POST locked until its outcome can be verified outside this draft. */
+      markTillCreationUnconfirmed(tillId: string): void {
+        if (store.pendingTillId() === tillId) patchState(store, { unconfirmedTillId: tillId });
+      },
       /** Records a successful submission only for the draft that was locked for the request. */
       markTillCreated(tillId: string): void {
         if (store.pendingTillId() !== tillId) return;
-        patchState(store, { pendingTillId: null, createdTillId: tillId });
+        patchState(store, { pendingTillId: null, unconfirmedTillId: null, createdTillId: tillId });
       },
       /** Unlocks the submitted draft after a failed request so it can be retried. */
       releaseTillCreation(tillId: string): void {
-        if (store.pendingTillId() === tillId) patchState(store, { pendingTillId: null });
+        if (store.pendingTillId() === tillId) patchState(store, { pendingTillId: null, unconfirmedTillId: null });
       },
       /** Stores the selected payment journey and discards a criminal edit when that journey ends. */
       setDraftJourney(draftJourney: FinesMciJourney | null): void {
@@ -365,6 +371,7 @@ export const FinesMciStore = signalStore(
           businessUnit: null,
           tills: [],
           pendingTillId: null,
+          unconfirmedTillId: null,
           createdTillId: null,
           criminalSearch: null,
           courtFeeDraft: null,

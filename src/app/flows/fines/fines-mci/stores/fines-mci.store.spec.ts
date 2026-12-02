@@ -567,6 +567,23 @@ describe('FinesMciStore', () => {
     expect(store.beginTillCreation(tillId)).toBe(true);
   });
 
+  it('keeps an unconfirmed till locked and clears that status only after a definite rejection', () => {
+    store.setBusinessUnit(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
+    const tillId = store.ensureTill();
+    store.markTillCreationUnconfirmed(tillId);
+    expect(store.unconfirmedTillId()).toBeNull();
+
+    expect(store.beginTillCreation(tillId)).toBe(true);
+    store.markTillCreationUnconfirmed('other-till');
+    expect(store.unconfirmedTillId()).toBeNull();
+    store.markTillCreationUnconfirmed(tillId);
+    expect(store.unconfirmedTillId()).toBe(tillId);
+    expect(store.beginTillCreation(tillId)).toBe(false);
+    store.releaseTillCreation(tillId);
+    expect(store.pendingTillId()).toBeNull();
+    expect(store.unconfirmedTillId()).toBeNull();
+  });
+
   it('should reuse the in-progress till when ensuring a till exists', () => {
     vi.spyOn(crypto, 'randomUUID').mockReturnValue('00000000-0000-4000-8000-000000000001');
     const tillId = store.ensureTill();
