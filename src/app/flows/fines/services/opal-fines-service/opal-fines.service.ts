@@ -992,6 +992,7 @@ export class OpalFines {
 
   /**
    * Retrieves defendant account party data and caches it by both account and party ID.
+   * A refresh replaces the cached response for this account, party and error-handling mode.
    *
    * @param account_id - The ID of the defendant account.
    * @param defendant_party_id - The ID of the defendant account party.
@@ -1000,10 +1001,10 @@ export class OpalFines {
   public getDefendantAccountParty(
     account_id: number | null,
     defendant_party_id: string | null,
-    { handleErrorsLocally = false }: { handleErrorsLocally?: boolean } = {},
+    { handleErrorsLocally = false, refresh = false }: { handleErrorsLocally?: boolean; refresh?: boolean } = {},
   ): Observable<IOpalFinesAccountDefendantAccountParty> {
     const cacheKey = `${account_id}:${defendant_party_id}:${handleErrorsLocally}`;
-    if (!this.cache.defendantAccountPartyCache$[cacheKey]) {
+    if (refresh || !this.cache.defendantAccountPartyCache$[cacheKey]) {
       const url = `${OPAL_FINES_PATHS.defendantAccounts}/${account_id}/${OPAL_FINES_PATHS.defendantAccountParties}/${defendant_party_id}`;
       this.cache.defendantAccountPartyCache$[cacheKey] = this.http
         .get<IOpalFinesAccountDefendantAccountParty>(

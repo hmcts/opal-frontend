@@ -107,8 +107,8 @@ Feature: Adult Youth Fine Account Enquiry Accessibility
     Given I create a "adultOrYouthOnly" draft account with the following details and set status "Publishing Pending" using user "opal-test-10@dev.platform.hmcts.net":
       | Account_status                                    | Submitted                             |
       | account.defendant.forenames                       | Evan                                  |
-      | account.defendant.surname                         | WelshEnforcementAccess{uniq}          |
-      | account.defendant.email_address_1                 | WelshEnforcementAccess{uniq}@test.com |
+      | account.defendant.surname                         | WelshEnfAccess{uniq}                  |
+      | account.defendant.email_address_1                 | WelshEnfAccess{uniq}@test.com         |
       | account.account_type                              | Fine                                  |
       | account.prosecutor_case_reference                 | PCR-COLLO-{uniqUpper}                 |
       | account.collection_order_made                     | false                                 |
@@ -118,7 +118,7 @@ Feature: Adult Youth Fine Account Enquiry Accessibility
       | account.defendant.debtor_detail.document_language | CY                                    |
       | account.defendant.debtor_detail.hearing_language  | EN                                    |
       | account.payment_terms.enforcements[0].result_id   | PRIS                                  |
-    When the add enforcement action form is displayed for defendant account with last name "WelshEnforcementAccess{uniq}"
+    When the add enforcement action form is displayed for defendant account with last name "WelshEnfAccess{uniq}"
     And the enforcement action is "Collection order (COLLO)"
     And I continue to the confirm enforcement action page
     Then the Welsh reserve terms field should be displayed

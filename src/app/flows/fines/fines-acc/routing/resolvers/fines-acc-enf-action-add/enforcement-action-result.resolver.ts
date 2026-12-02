@@ -40,7 +40,7 @@ export const enforcementActionResultResolver: ResolveFn<IEnforcementActionAddRou
         return of(redirectToEnforcement(route));
       }
 
-      return opalFines.getDefendantAccountParty(accountId, partyId, readOptions).pipe(
+      return opalFines.getDefendantAccountParty(accountId, partyId, { ...readOptions, refresh: true }).pipe(
         switchMap(({ defendant_account_party: party }) => {
           if (!party) {
             return of(redirectToEnforcement(route));

@@ -100,6 +100,7 @@ describe('enforcementActionResultResolver', () => {
       expect(api.getDefendantAccountHeadingData).toHaveBeenCalledWith(77, { handleErrorsLocally: true });
       expect(api.getDefendantAccountParty).toHaveBeenCalledWith(77, heading.defendant_account_party_id, {
         handleErrorsLocally: true,
+        refresh: true,
       });
       expect(api.getResult).toHaveBeenCalledWith('REM', true, { includeWelsh: expected, handleErrorsLocally: true });
       expect(page.data['enforcementActionAdd']).toEqual({ heading, result });

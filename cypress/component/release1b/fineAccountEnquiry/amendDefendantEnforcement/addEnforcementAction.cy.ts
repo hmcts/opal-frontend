@@ -1505,6 +1505,48 @@ describe(
     );
 
     it(
+      'uses the updated document language preference when reopening Add for the same defendant',
+      { tags: ['@JIRA-STORY:PO-11609', '@JIRA-EPIC:PO-2630', '@R1B'] },
+      () => {
+        const accountId = '77';
+        const heading = createDefendantHeaderMockWithName('Robert', 'Thomson');
+        const status = {
+          ...OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK,
+          last_enforcement_action: null,
+        };
+        const addUrl = `/fines/account/defendant/${accountId}/enforcement/action/add?resultId=COLLO`;
+
+        interceptAuthenticatedUser();
+        interceptUserState(USER_STATE_MOCK_PERMISSION_BU77);
+        interceptDefendantHeader(accountId, heading, '123');
+        interceptEnforcementStatus(accountId, status, '123');
+        interceptEnforcers();
+        interceptAllFieldTypesResult();
+        setupAddEnforcementActionDetailsRoute(accountId, addUrl, USER_STATE_MOCK_PERMISSION_BU77, {}, 'EN');
+
+        cy.wait('@getDefendantDetails');
+        cy.wait('@getAllFieldTypesCollectionOrderResult')
+          .its('request.query')
+          .should('not.have.property', 'include_welsh');
+        cy.get(ENF_ACTION_ADD.reasonInput).should('be.visible');
+        cy.get(ENF_ACTION_ADD.reasonWelshInput).should('not.exist');
+
+        cy.get(ENF_ACTION_ADD.cancelLink).click();
+        cy.get(ENF.enforcementOverviewList).should('be.visible');
+
+        interceptAddDefendantParty(accountId, 'CY');
+        cy.get<Router>('@router').then((router) => router.navigateByUrl(addUrl));
+
+        cy.wait('@getAllFieldTypesCollectionOrderResult')
+          .its('request.query')
+          .should('have.property', 'include_welsh', 'true');
+        cy.wait('@getDefendantDetails');
+        cy.get(ENF_ACTION_ADD.reasonInput).should('be.visible');
+        cy.get(ENF_ACTION_ADD.reasonWelshInput).should('be.visible');
+      },
+    );
+
+    it(
       'submits exact Welsh names and displays the saved response when revisiting the Enforcement tab',
       { tags: ['@JIRA-STORY:PO-11609', '@JIRA-EPIC:PO-2630', '@R1B'] },
       () => {

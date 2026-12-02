@@ -1806,6 +1806,34 @@ describe('OpalFines', () => {
     httpMock.expectNone(apiUrl);
   });
 
+  it('refreshes matching defendant party data without invalidating other consumers', () => {
+    const accountId = 77;
+    const partyId = '11';
+    const url = `${OPAL_FINES_PATHS.defendantAccounts}/${accountId}/${OPAL_FINES_PATHS.defendantAccountParties}/${partyId}`;
+    const welshParty = OPAL_FINES_ACCOUNT_DEFENDANT_ACCOUNT_PARTY_MOCK;
+    const englishParty = structuredClone(welshParty);
+    englishParty.defendant_account_party.language_preferences!.document_language_preference = {
+      language_code: 'EN',
+      language_display_name: 'English only',
+    };
+    const localErrors = { handleErrorsLocally: true };
+
+    service.getDefendantAccountParty(accountId, partyId).subscribe();
+    httpMock.expectOne(url).flush(englishParty);
+    service.getDefendantAccountParty(accountId, partyId, localErrors).subscribe();
+    httpMock.expectOne(url).flush(englishParty);
+
+    service.getDefendantAccountParty(accountId, partyId, { ...localErrors, refresh: true }).subscribe((data) => {
+      expect(data.defendant_account_party).toEqual(welshParty.defendant_account_party);
+    });
+    httpMock.expectOne(url).flush(welshParty);
+
+    service.getDefendantAccountParty(accountId, partyId).subscribe((data) => {
+      expect(data.defendant_account_party).toEqual(englishParty.defendant_account_party);
+    });
+    httpMock.expectNone(url);
+  });
+
   it('scopes defendant parties to both identifiers and invalidates them on account cache clear', () => {
     const partyA = OPAL_FINES_ACCOUNT_DEFENDANT_ACCOUNT_PARTY_MOCK;
     const partyB = structuredClone(partyA);
