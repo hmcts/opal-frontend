@@ -82,6 +82,7 @@ import { IOpalFinesReportInstancesParams } from './interfaces/opal-fines-report-
 import { IOpalFinesReportInstancesResponse } from './interfaces/opal-fines-report-instances-response.interface';
 import { IOpalFinesTillsParams } from './interfaces/opal-fines-tills-params.interface';
 import { IOpalFinesTillsResponse } from './interfaces/opal-fines-tills-response.interface';
+import { IOpalFinesCreateTillRequest } from './interfaces/opal-fines-create-till.interface';
 import { IOpalFinesInterfaceJobsSummaryParams } from './interfaces/opal-fines-interface-jobs-summary-params.interface';
 import { IOpalFinesInterfaceJobsSummaryResponse } from './interfaces/opal-fines-interface-jobs-summary-response.interface';
 import { IOpalFinesProcessInterfaceJobsPayload } from './interfaces/opal-fines-process-interface-jobs-payload.interface';
@@ -1927,5 +1928,18 @@ export class OpalFines {
       OPAL_FINES_PATHS.tills,
       this.withRetrySafeReadOptions({ params: httpParams }),
     );
+  }
+
+  /** Persists a manual till with exact decimal JSON numbers for payment amounts. */
+  public createTill(payload: IOpalFinesCreateTillRequest): Observable<void> {
+    const amounts = payload.payments_in.map(({ payment_details }) => {
+      const match = /^(-?)(\d*)(?:\.(\d{0,2}))?$/.exec(payment_details.amount);
+      if (!match || (!match[2] && !match[3])) throw new Error('Invalid till payment amount');
+      const whole = BigInt(match[2] || '0').toString();
+      return `${match[1]}${whole}${match[3] ? `.${match[3]}` : ''}`;
+    });
+    let amountIndex = 0;
+    const body = JSON.stringify(payload).replace(/"amount":"[^"]*"/g, () => `"amount":${amounts[amountIndex++]}`);
+    return this.http.post<void>(OPAL_FINES_PATHS.tills, body, { headers: { 'Content-Type': 'application/json' } });
   }
 }

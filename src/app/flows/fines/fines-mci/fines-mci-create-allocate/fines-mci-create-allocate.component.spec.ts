@@ -81,6 +81,60 @@ describe('FinesMciCreateAllocateComponent', () => {
     expect(text).toContain(expectedDate);
   });
 
+  it('shows the created till confirmation above the title and the refreshed till in the table, then dismisses it', () => {
+    const previousState = history.state;
+    fixture.destroy();
+    history.replaceState({ ...previousState, tillCreatedIn: 'Avon and Somerset' }, '');
+    opalFinesServiceMock.getTills.mockReturnValue(
+      of({
+        tills: [
+          {
+            ...tillsResponse.tills[0],
+            till_number: 5576,
+            payments_count: 2,
+            amount: '200.00',
+            business_unit_name: 'Avon and Somerset',
+          },
+        ],
+      }),
+    );
+
+    try {
+      fixture = TestBed.createComponent(FinesMciCreateAllocateComponent);
+      fixture.detectChanges();
+      const page = fixture.nativeElement as HTMLElement;
+      const alert = page.querySelector<HTMLElement>('[opal-lib-moj-alert]');
+      expect(alert?.classList).toContain('moj-alert--success');
+      expect(alert?.querySelector('.moj-alert__heading')).toBeNull();
+      expect(alert?.textContent).toContain('Till created in Avon and Somerset.');
+      expect(alert!.compareDocumentPosition(page.querySelector('h1')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(page.textContent).toContain('5576');
+      expect(page.textContent).toContain('£200.00');
+      expect(opalFinesServiceMock.getTills).toHaveBeenCalledWith({
+        statuses: ['CREATED', 'FAILED'],
+        auto_payments: false,
+      });
+
+      alert?.querySelector<HTMLButtonElement>('.moj-alert__dismiss')?.click();
+      fixture.detectChanges();
+      expect(page.querySelector('[opal-lib-moj-alert]')).toBeNull();
+      expect(history.state.tillCreatedIn).toBeNull();
+    } finally {
+      history.replaceState(previousState, '');
+    }
+  });
+
+  it('dismisses the confirmation when browser history is unavailable', () => {
+    vi.stubGlobal('history', undefined);
+    try {
+      component.dismissCreatedBanner();
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).querySelector('[opal-lib-moj-alert]')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('should map a decimal amount and an omitted payment count from the till response', () => {
     const states: unknown[] = [];
     component.tillsState$.subscribe((state) => states.push(state));

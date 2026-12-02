@@ -36,6 +36,7 @@ import { finesMciCourtFeeDraftGuard } from './guards/fines-mci-court-fee-draft.g
 import { finesMciCourtFeesResolver } from './resolvers/fines-mci-court-fees.resolver';
 import { finesMciPaymentMappingsResolver } from './resolvers/fines-mci-payment-mappings.resolver';
 import { finesMciCourtFeeCheckGuard } from './guards/fines-mci-court-fee-check.guard';
+import { finesMciTillDetailsCanDeactivateGuard } from './guards/fines-mci-till-details-can-deactivate.guard';
 import { FinesMciCreateTillCourtFeeCheckComponent } from '../fines-mci-create-till/fines-mci-create-till-court-fee-check/fines-mci-create-till-court-fee-check.component';
 import { FinesMciCreateTillCourtFeeDetailsComponent } from '../fines-mci-create-till/fines-mci-create-till-court-fee-details/fines-mci-create-till-court-fee-details.component';
 import { FinesMciCreateTillSuspenseDetailsComponent } from '../fines-mci-create-till/fines-mci-create-till-suspense-details/fines-mci-create-till-suspense-details.component';
@@ -78,6 +79,92 @@ describe('finesMci routes', () => {
     ?.find((route) => route.path === FINES_MCI_ROUTING_PATHS.children.payment)
     ?.children?.find((route) => route.path === FINES_MCI_ROUTING_PATHS.children.category)
     ?.children?.find((route) => route.path === FINES_MCI_ROUTING_PATHS.children.criminal);
+
+  it('blocks leaving Till details during a POST even if the user would confirm leaving', async () => {
+    const detailsRoute = createTillRoute!.children!.find(
+      (route) => route.path === FINES_MCI_ROUTING_PATHS.children.details,
+    )!;
+    expect(detailsRoute.canDeactivate).toEqual([finesMciTillDetailsCanDeactivateGuard]);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: OpalFines, useValue: {} },
+        provideRouter([
+          { ...detailsRoute, path: 'details', canActivate: [], resolve: {} },
+          { path: 'destination', component: RouteDestinationComponent },
+        ]),
+      ],
+    });
+    const store = TestBed.inject(FinesMciStore);
+    store.setBusinessUnit(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
+    const tillId = store.ensureTill();
+    const harness = await RouterTestingHarness.create('/details');
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    expect(store.beginTillCreation(tillId)).toBe(true);
+
+    expect(await TestBed.inject(Router).navigateByUrl('/destination')).toBe(false);
+    expect(TestBed.inject(Router).url).toBe('/details');
+    expect(confirm).not.toHaveBeenCalled();
+
+    store.releaseTillCreation(tillId);
+    expect(await TestBed.inject(Router).navigateByUrl('/destination')).toBe(true);
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(harness.routeNativeElement).toBeTruthy();
+  });
+
+  it.each([
+    ['Cancel', 'a.govuk-link', 1],
+    ['Remove', 'button.govuk-button--warning', 0],
+  ] as const)(
+    'warns on an unintended departure from Remove payment and allows %s',
+    async (_action, selector, count) => {
+      const removeRoute = createTillRoute!.children!.find(
+        (route) => route.path === FINES_MCI_ROUTING_PATHS.children.removePayment,
+      )!;
+      expect(removeRoute.canDeactivate).toEqual([canDeactivateGuard]);
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([
+            {
+              path: 'fines/manual-cash-input/create/till',
+              children: [
+                { ...removeRoute, canActivate: [], resolve: {} },
+                { path: FINES_MCI_ROUTING_PATHS.children.details, component: RouteDestinationComponent },
+              ],
+            },
+            { path: 'destination', component: RouteDestinationComponent },
+          ]),
+        ],
+      });
+      const store = TestBed.inject(FinesMciStore);
+      store.setBusinessUnit(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
+      store.setSelectedCriminalAccount(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0]);
+      store.setCriminalPayment({
+        amount: '50.00',
+        payerType: 'defendant',
+        thirdPartyName: '',
+        methodOfPayment: 'cheque',
+        paymentReferencePostalOrder: '',
+        paymentReferenceCheque: 'AB123456C',
+        paymentReferenceCreditTransfer: '',
+        source: null,
+      });
+      const paymentId = store.saveCriminalPayment()!;
+      const harness = await RouterTestingHarness.create(
+        `/fines/manual-cash-input/create/till/remove-payment?paymentId=${paymentId}`,
+      );
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+      expect(await TestBed.inject(Router).navigateByUrl('/destination')).toBe(false);
+      expect(confirm).toHaveBeenCalledOnce();
+      expect(store.tills()[0].payments).toHaveLength(1);
+
+      harness.routeNativeElement!.querySelector<HTMLElement>(selector)!.click();
+      await harness.fixture.whenStable();
+      expect(TestBed.inject(Router).url).toBe('/fines/manual-cash-input/create/till/details');
+      expect(confirm).toHaveBeenCalledOnce();
+      expect(store.tills()[0].payments).toHaveLength(count);
+    },
+  );
 
   it.each([
     FINES_MCI_ROUTING_PATHS.children.searchAccount,

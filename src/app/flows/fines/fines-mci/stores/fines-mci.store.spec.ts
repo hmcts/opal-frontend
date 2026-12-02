@@ -10,6 +10,7 @@ import { IFinesMciSuspensePayment, IFinesMciCriminalPayment } from './interfaces
 import { IFinesMciCriminalSearch } from './interfaces/fines-mci-criminal-search.interface';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-at-a-glance.mock';
 import { FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK } from '../../fines-acc/fines-acc-defendant-details/mocks/fines-acc-defendant-details-header.mock';
+import { FINES_MCI_CRIMINAL_SEARCH_MOCK } from '../mocks/fines-mci-criminal-search.mock';
 const SUSPENSE_PAYMENT: IFinesMciSuspensePayment = {
   amount: '10.00',
   payerType: 'thirdParty',
@@ -237,13 +238,143 @@ describe('FinesMciStore', () => {
       expect(store.tills()).toEqual([
         {
           tillId: expect.any(String),
-          payments: [{ paymentId, journey: 'criminal', criminalPayment: payment, criminalAccount: account }],
+          payments: [
+            {
+              paymentId,
+              journey: 'criminal',
+              criminalPayment: payment,
+              criminalAccount: account,
+              accountBalance: account.account_balance,
+            },
+          ],
         },
       ]);
       expect(store.criminalPayment()).toBeNull();
       expect(store.draftJourney()).toBeNull();
       store.setCriminalPayment({ ...payment, amount: '20.00' });
       expect(store.tills()[0].payments[0].criminalPayment).toEqual(payment);
+    });
+
+    it('amends a saved criminal payment without adding another row and can remove it', () => {
+      prepare();
+      const paymentId = store.saveCriminalPayment()!;
+      expect(store.editCriminalPayment(paymentId)).toBe(true);
+      store.setCriminalPayment({ ...payment, amount: '12.00' });
+      expect(store.saveCriminalPayment()).toBe(paymentId);
+      expect(store.tills()[0].payments).toHaveLength(1);
+      expect(store.tills()[0].payments[0].criminalPayment?.amount).toBe('12.00');
+      store.removePayment(paymentId);
+      expect(store.tills()[0].payments).toEqual([]);
+    });
+
+    it('replaces the original payment after searching for another defendant', () => {
+      prepare();
+      const paymentId = store.saveCriminalPayment()!;
+      const replacementAccount = {
+        ...account,
+        defendant_account_id: 987654,
+        account_number: 'REPLACEMENT',
+      };
+
+      expect(store.editCriminalPayment(paymentId)).toBe(true);
+      store.resetCriminalSearch();
+      store.setCriminalSearch(FINES_MCI_CRIMINAL_SEARCH_MOCK);
+      store.setCriminalSearchResults(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK);
+      expect(store.editingPaymentId()).toBe(paymentId);
+
+      store.setSelectedCriminalAccount(replacementAccount);
+      store.setCriminalPayment({ ...payment, amount: '12.00' });
+      expect(store.saveCriminalPayment()).toBe(paymentId);
+      expect(store.tills()[0].payments).toHaveLength(1);
+      expect(store.tills()[0].payments[0]).toMatchObject({
+        paymentId,
+        criminalAccount: replacementAccount,
+        criminalPayment: { amount: '12.00' },
+      });
+      expect(store.editingPaymentId()).toBeNull();
+    });
+
+    it('discards the edit ID when the criminal journey is abandoned', () => {
+      prepare();
+      const paymentId = store.saveCriminalPayment()!;
+      store.editCriminalPayment(paymentId);
+
+      store.setDraftJourney(null);
+
+      expect(store.editingPaymentId()).toBeNull();
+      expect(store.tills()[0].payments[0].paymentId).toBe(paymentId);
+    });
+
+    it('restores the saved account details needed to amend a criminal payment', () => {
+      prepare();
+      const atAGlance = { ...OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK, account_balance: -80 };
+      const header = FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK;
+      store.setSelectedCriminalAccountAtAGlance(atAGlance);
+      store.setSelectedCriminalAccountHeader(header);
+      const paymentId = store.saveCriminalPayment()!;
+      store.resetCriminalSearch();
+
+      expect(store.editCriminalPayment(paymentId)).toBe(true);
+      expect(store.selectedCriminalAccount()).toEqual(account);
+      expect(store.selectedCriminalAccountAtAGlance()).toEqual(atAGlance);
+      expect(store.selectedCriminalAccountHeader()).toEqual(header);
+      expect(store.criminalPayment()).toEqual(payment);
+    });
+
+    it('does not restore a stale edit draft after a new payment supersedes it', () => {
+      prepare();
+      const paymentId = store.saveCriminalPayment()!;
+      const previousDraft = store.captureCriminalEditDraft();
+      expect(store.editCriminalPayment(paymentId)).toBe(true);
+      store.clearEditingPayment();
+      store.resetCriminalSearch();
+
+      store.restoreCriminalEditDraft(paymentId, previousDraft);
+
+      expect(store.editingPaymentId()).toBeNull();
+      expect(store.criminalPayment()).toBeNull();
+      expect(store.tills()[0].payments[0].paymentId).toBe(paymentId);
+    });
+
+    it('does not edit a payment that is missing or has no criminal account', () => {
+      prepare();
+      const tillId = store.ensureTill();
+      const incompleteId = store.addPayment(tillId, 'criminal');
+
+      expect(store.editCriminalPayment('unknown-payment')).toBe(false);
+      expect(store.editCriminalPayment(incompleteId)).toBe(false);
+      expect(store.editingPaymentId()).toBeNull();
+    });
+
+    it('restores the previous payment when navigation after an amendment fails', () => {
+      prepare();
+      const paymentId = store.saveCriminalPayment()!;
+      store.finishCriminalPaymentSave();
+      store.editCriminalPayment(paymentId);
+      store.setCriminalPayment({ ...payment, amount: '12.00' });
+      store.saveCriminalPayment();
+      store.undoCriminalPaymentSave(paymentId);
+      expect(store.tills()[0].payments[0].criminalPayment?.amount).toBe('10.01');
+      expect(store.criminalPayment()?.amount).toBe('12.00');
+      expect(store.editingPaymentId()).toBe(paymentId);
+    });
+
+    it('restores an amended payment without changing payments in another till', () => {
+      prepare();
+      const paymentId = store.saveCriminalPayment()!;
+      store.setCriminalPayment({ ...payment, amount: '20.00' });
+      const otherPaymentId = store.saveCriminalPayment()!;
+      const otherTill = { tillId: 'other-till', payments: [{ paymentId: 'other', journey: 'suspense' as const }] };
+      patchState(unprotected(store), { tills: [...store.tills(), otherTill] });
+      store.editCriminalPayment(paymentId);
+      store.setCriminalPayment({ ...payment, amount: '12.00' });
+      store.saveCriminalPayment();
+
+      store.undoCriminalPaymentSave(paymentId);
+
+      expect(store.tills()[0].payments[0].criminalPayment?.amount).toBe('10.01');
+      expect(store.tills()[0].payments[1].paymentId).toBe(otherPaymentId);
+      expect(store.tills()[1]).toEqual(otherTill);
     });
 
     it('adds the criminal payment to the current till while preserving another till', () => {
@@ -366,6 +497,93 @@ describe('FinesMciStore', () => {
     expect(store.tills()).toEqual([{ tillId: '00000000-0000-4000-8000-000000000001', payments: [] }]);
   });
 
+  it('tracks creation for the current draft and clears it when the draft is reset or the business unit changes', () => {
+    const [firstUnit, nextUnit] = OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData;
+    store.setBusinessUnit(firstUnit);
+    const tillId = store.ensureTill();
+    expect(store.beginTillCreation(tillId)).toBe(true);
+    store.markTillCreated(tillId);
+    expect(store.pendingTillId()).toBeNull();
+    expect(store.createdTillId()).toBe(tillId);
+    expect(store.beginTillCreation(tillId)).toBe(false);
+
+    store.setBusinessUnit(nextUnit);
+    expect(store.createdTillId()).toBeNull();
+    const nextTillId = store.ensureTill();
+    expect(store.beginTillCreation(nextTillId)).toBe(true);
+    store.markTillCreated(nextTillId);
+    store.reset();
+    expect(store.createdTillId()).toBeNull();
+  });
+
+  it('locks the pending till against duplicate submission and payment changes until a failed request is released', () => {
+    const [businessUnit, anotherBusinessUnit] = OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData;
+    store.setBusinessUnit(businessUnit);
+    store.setSelectedCriminalAccount(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0]);
+    store.setCriminalPayment({
+      amount: '10.00',
+      payerType: 'defendant',
+      thirdPartyName: '',
+      methodOfPayment: 'notesCoins',
+      paymentReferencePostalOrder: '',
+      paymentReferenceCheque: '',
+      paymentReferenceCreditTransfer: '',
+      source: null,
+    });
+    const paymentId = store.saveCriminalPayment()!;
+    const tillId = store.tills()[0].tillId;
+    expect(store.beginTillCreation('unknown-till')).toBe(false);
+
+    expect(store.beginTillCreation(tillId)).toBe(true);
+    expect(store.pendingTillId()).toBe(tillId);
+    expect(store.beginTillCreation(tillId)).toBe(false);
+    store.markTillCreated('unknown-till');
+    expect(store.pendingTillId()).toBe(tillId);
+    expect(store.editCriminalPayment(paymentId)).toBe(false);
+    store.setSelectedCriminalAccount(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0]);
+    store.setCriminalPayment({
+      amount: '20.00',
+      payerType: 'defendant',
+      thirdPartyName: '',
+      methodOfPayment: 'notesCoins',
+      paymentReferencePostalOrder: '',
+      paymentReferenceCheque: '',
+      paymentReferenceCreditTransfer: '',
+      source: null,
+    });
+    expect(store.saveCriminalPayment()).toBeNull();
+    store.removePayment(paymentId);
+    expect(store.addPayment(tillId, 'criminal')).toBe('');
+    store.setBusinessUnit(anotherBusinessUnit);
+    store.reset();
+    expect(store.businessUnit()).toEqual(businessUnit);
+    expect(store.tills()[0].payments.map((payment) => payment.paymentId)).toEqual([paymentId]);
+
+    store.releaseTillCreation('unknown-till');
+    expect(store.pendingTillId()).toBe(tillId);
+    store.releaseTillCreation(tillId);
+    expect(store.pendingTillId()).toBeNull();
+    expect(store.editCriminalPayment(paymentId)).toBe(true);
+    expect(store.beginTillCreation(tillId)).toBe(true);
+  });
+
+  it('keeps an unconfirmed till locked and clears that status only after a definite rejection', () => {
+    store.setBusinessUnit(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
+    const tillId = store.ensureTill();
+    store.markTillCreationUnconfirmed(tillId);
+    expect(store.unconfirmedTillId()).toBeNull();
+
+    expect(store.beginTillCreation(tillId)).toBe(true);
+    store.markTillCreationUnconfirmed('other-till');
+    expect(store.unconfirmedTillId()).toBeNull();
+    store.markTillCreationUnconfirmed(tillId);
+    expect(store.unconfirmedTillId()).toBe(tillId);
+    expect(store.beginTillCreation(tillId)).toBe(false);
+    store.releaseTillCreation(tillId);
+    expect(store.pendingTillId()).toBeNull();
+    expect(store.unconfirmedTillId()).toBeNull();
+  });
+
   it('should reuse the in-progress till when ensuring a till exists', () => {
     vi.spyOn(crypto, 'randomUUID').mockReturnValue('00000000-0000-4000-8000-000000000001');
     const tillId = store.ensureTill();
@@ -406,6 +624,17 @@ describe('FinesMciStore', () => {
     expect(store.addPayment('missing-till', 'courtFee')).toBe('00000000-0000-4000-8000-000000000002');
     expect(store.tills()).toEqual([{ tillId: '00000000-0000-4000-8000-000000000001', payments: [] }]);
     expect(store.draftJourney()).toBe('courtFee');
+  });
+
+  it('adds a payment to one till while leaving another till intact', () => {
+    const firstTillId = store.ensureTill();
+    const otherTill = { tillId: 'other-till', payments: [] };
+    patchState(unprotected(store), { tills: [...store.tills(), otherTill] });
+
+    store.addPayment(firstTillId, 'criminal');
+
+    expect(store.tills()[0].payments).toHaveLength(1);
+    expect(store.tills()[1]).toEqual(otherTill);
   });
 
   it('should clear the previous account selection when replacing or clearing search results without changing till state', () => {

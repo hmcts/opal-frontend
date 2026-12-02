@@ -9,6 +9,7 @@ export const FINES_MCI_ROUTING_TITLES = {
     createTillSelectBusinessUnit: 'Select business unit',
     createTillDetails: 'Till details',
     createTillCheckPayment: 'Check payment',
+    createTillRemovePayment: 'Remove payment',
     createTillPaymentCategory: 'Payment category',
     createTillSuspenseDetails: 'Suspense details',
     createTillCourtFeeDetails: 'Court fee',

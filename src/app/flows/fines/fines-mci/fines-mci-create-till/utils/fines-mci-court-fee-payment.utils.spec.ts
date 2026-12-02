@@ -1,8 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { compareCourtFeeAmounts, comparePayment, formatPounds } from './fines-mci-court-fee-payment.utils';
+import {
+  compareCourtFeeAmounts,
+  comparePayment,
+  formatPounds,
+  parsePoundsToPence,
+} from './fines-mci-court-fee-payment.utils';
 
 describe('court fee payment utilities', () => {
   const fee = { court_fee_id: 1, court_fee_code: 'CF001', description: 'Application', amount: 12.5 };
+
+  it.each([
+    ['90071992547409.91', 9007199254740991n],
+    ['.09', 9n],
+    ['-10.01', -1001n],
+    ['12.345', null],
+  ])('parses £%s into exact pence', (amount, expected) => {
+    expect(parsePoundsToPence(amount)).toBe(expected);
+  });
 
   it.each([
     ['25.00', 12.5, '2', 0n],

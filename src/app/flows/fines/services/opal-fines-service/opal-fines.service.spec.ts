@@ -68,6 +68,7 @@ import { httpErrorInterceptor } from '@hmcts/opal-frontend-common/interceptors/h
 import { AppInsightsService } from '@hmcts/opal-frontend-common/services/app-insights-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { IOpalFinesApr } from './interfaces/opal-fines-apr.interface';
+import { IOpalFinesCreateTillRequest } from './interfaces/opal-fines-create-till.interface';
 import { OPAL_FINES_ENFORCER_MOCK } from './mocks/opal-fines-enforcer.mock';
 import { OPAL_FINES_MINOR_CREDITOR_UPDATE_PAYLOAD_MOCK } from './mocks/opal-fines-minor-creditor-update-payload.mock';
 import { OPAL_FINES_ACCOUNT_MINOR_CREDITOR_CREDITOR_MOCK } from './mocks/opal-fines-account-minor-creditor-creditor.mock';
@@ -144,6 +145,98 @@ describe('OpalFines', () => {
 
   it('should be created', () => {
     expect(service).toBeTruthy();
+  });
+
+  it('posts a manual till to the Add Till endpoint once', () => {
+    const payload: IOpalFinesCreateTillRequest = {
+      business_unit_id: 61,
+      payments_in: [
+        {
+          defendant_account_id: 1,
+          payment_details: {
+            amount: '10.00',
+            method: 'Cheque',
+            destination_type: 'Fines',
+            allocation_type: 'FULL',
+            additional_information: 'Defendant',
+          },
+        },
+      ],
+    };
+    const complete = vi.fn();
+    service.createTill(payload).subscribe({ complete });
+    const request = httpMock.expectOne(OPAL_FINES_PATHS.tills);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.headers.get('Content-Type')).toBe('application/json');
+    expect(request.request.body).toContain('"amount":10.00');
+    expect(JSON.parse(request.request.body)).toEqual({
+      ...payload,
+      payments_in: [
+        { ...payload.payments_in[0], payment_details: { ...payload.payments_in[0].payment_details, amount: 10 } },
+      ],
+    });
+    request.flush(null, { status: 201, statusText: 'Created' });
+    expect(complete).toHaveBeenCalledOnce();
+    httpMock.expectNone(OPAL_FINES_PATHS.tills);
+  });
+
+  it('serialises large and short decimal amounts as exact JSON numbers', () => {
+    const paymentDetails = {
+      amount: '90071992547409.91',
+      method: 'Cheque' as const,
+      destination_type: 'Fines' as const,
+      allocation_type: 'FULL' as const,
+      additional_information: 'Defendant' as const,
+    };
+    service
+      .createTill({
+        business_unit_id: 61,
+        payments_in: [
+          { defendant_account_id: 1, payment_details: paymentDetails },
+          { defendant_account_id: 2, payment_details: { ...paymentDetails, amount: '.09' } },
+          { defendant_account_id: 3, payment_details: { ...paymentDetails, amount: '10' } },
+        ],
+      })
+      .subscribe();
+
+    const request = httpMock.expectOne(OPAL_FINES_PATHS.tills);
+    expect(request.request.body).toContain('"amount":90071992547409.91');
+    expect(request.request.body).toContain('"amount":0.09');
+    expect(request.request.body).toContain('"amount":10');
+    expect(request.request.body).not.toContain('"amount":"');
+    request.flush(null, { status: 201, statusText: 'Created' });
+  });
+
+  it('rejects a till payment amount with more than two decimal places', () => {
+    expect(() =>
+      service.createTill({
+        business_unit_id: 61,
+        payments_in: [
+          {
+            defendant_account_id: 1,
+            payment_details: {
+              amount: '10.001',
+              method: 'Cheque',
+              destination_type: 'Fines',
+              allocation_type: 'FULL',
+              additional_information: 'Defendant',
+            },
+          },
+        ],
+      }),
+    ).toThrow('Invalid till payment amount');
+    httpMock.expectNone(OPAL_FINES_PATHS.tills);
+  });
+
+  it('loads court fees for the requested business unit', () => {
+    const response = { court_fees: [] };
+    const received = vi.fn();
+    service.getCourtFees(61).subscribe(received);
+    const request = httpMock.expectOne((req) => req.url === OPAL_FINES_PATHS.courtFees);
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('business_unit_id')).toBe('61');
+    request.flush(response);
+    expect(received).toHaveBeenCalledWith(response);
   });
 
   it('should retry selected safe retrieval-only GET calls after transient timeout failures', () => {
