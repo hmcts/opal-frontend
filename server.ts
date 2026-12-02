@@ -14,12 +14,14 @@ global['self'] = win;
 
 import 'zone.js/node';
 import { APP_BASE_HREF } from '@angular/common';
+import { CSP_NONCE } from '@angular/core';
 import { CommonEngine } from '@angular/ssr/node';
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import { existsSync } from 'node:fs';
 import { Logger } from '@hmcts/nodejs-logging';
 import config from 'config';
 import bootstrap from './src/main.server';
+import { createSsrDocument, isHtmlDocumentPath } from './server/security/csp';
 
 import {
   getRoutesConfig,
@@ -38,6 +40,7 @@ import { Routes } from '@hmcts/opal-frontend-common-node/routes';
 const indexHtml = existsSync(join(distFolder, 'index.original.html'))
   ? join(distFolder, 'index.original.html')
   : join(distFolder, 'index.html');
+const ssrTemplate: string = fs.readFileSync(indexHtml, 'utf8');
 
 const sessionConfiguration: SessionConfiguration = {
   sessionExpiryUrl: '/session/expiry',
@@ -115,27 +118,34 @@ function app(): Express {
 
   // Serve static files from /browser. Using middleware instead of wildcard route
   // avoids path-to-regexp wildcard errors introduced in Express 5.
-  server.use(
-    express.static(distFolder, {
-      maxAge: '1y',
-      index: false,
-    }),
-  );
+  const serveStaticAssets = express.static(distFolder, {
+    maxAge: '1y',
+    index: false,
+  });
+  server.use((req: Request, res: Response, next: NextFunction) => {
+    // HTML needs a fresh nonce and must go through SSR, including direct index.html requests.
+    if (isHtmlDocumentPath(req.path)) {
+      return next();
+    }
+    return serveStaticAssets(req, res, next);
+  });
 
   // All regular routes use the Angular engine
   server.get(/.*/, async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { protocol, originalUrl, baseUrl, headers } = req;
+      const nonce: string | undefined = res.locals['cspNonce'];
 
       const html = await commonEngine.render({
         bootstrap,
-        documentFilePath: indexHtml,
+        document: createSsrDocument(ssrTemplate, nonce),
         url: `${protocol}://${headers.host}${originalUrl}`,
         publicPath: distFolder,
         // Critical CSS inlining generates an onload handler blocked by script-src-attr 'none'.
         inlineCriticalCss: false,
         providers: [
           { provide: APP_BASE_HREF, useValue: baseUrl },
+          { provide: CSP_NONCE, useValue: nonce ?? null },
           {
             provide: 'serverTransferState',
             useValue: serverTransferState,
@@ -143,6 +153,7 @@ function app(): Express {
         ],
       });
 
+      res.setHeader('Cache-Control', 'no-store');
       res.send(html);
     } catch (err) {
       ssrLogger.error('SSR render failed', err);
