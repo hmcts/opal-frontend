@@ -387,6 +387,81 @@ describe('FinesMciCreateTillDetailsComponent', () => {
     });
   });
 
+  it.each(['cancelled', 'rejected'] as const)(
+    'restores the previous draft when Change navigation is %s',
+    async (outcome) => {
+      const store = TestBed.inject(FinesMciStore);
+      store.setSelectedCriminalAccount(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0]);
+      store.setCriminalPayment({
+        amount: '50.00',
+        payerType: 'defendant',
+        thirdPartyName: '',
+        methodOfPayment: 'notesCoins',
+        paymentReferencePostalOrder: '',
+        paymentReferenceCheque: '',
+        paymentReferenceCreditTransfer: '',
+        source: null,
+      });
+      const paymentId = store.saveCriminalPayment()!;
+      store.setCriminalPayment({ ...store.tills()[0].payments[0].criminalPayment!, amount: '25.00' });
+      store.setDraftJourney('criminal');
+      const previousDraft = store.captureCriminalEditDraft();
+      const navigate = vi.spyOn(router, 'navigate');
+      if (outcome === 'cancelled') navigate.mockResolvedValue(false);
+      else navigate.mockRejectedValue(new Error('Navigation rejected'));
+
+      await fixture.componentInstance.changePayment(paymentId);
+
+      expect(store.captureCriminalEditDraft()).toEqual(previousDraft);
+      expect(store.tills()[0].payments[0].criminalPayment?.amount).toBe('50.00');
+      expect(fixture.componentInstance.canDeactivate()).toBe(false);
+    },
+  );
+
+  it('adds a new payment when Add supersedes a pending Change navigation', async () => {
+    const store = TestBed.inject(FinesMciStore);
+    const account = OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0];
+    store.setSelectedCriminalAccount(account);
+    store.setCriminalPayment({
+      amount: '50.00',
+      payerType: 'defendant',
+      thirdPartyName: '',
+      methodOfPayment: 'notesCoins',
+      paymentReferencePostalOrder: '',
+      paymentReferenceCheque: '',
+      paymentReferenceCreditTransfer: '',
+      source: null,
+    });
+    const originalId = store.saveCriminalPayment()!;
+    let finishChange!: (navigated: boolean) => void;
+    const navigate = vi.spyOn(router, 'navigate');
+    navigate
+      .mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            finishChange = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(true);
+
+    const pendingChange = fixture.componentInstance.changePayment(originalId);
+    expect(store.editingPaymentId()).toBe(originalId);
+    fixture.componentInstance.addPayment();
+    expect(store.editingPaymentId()).toBeNull();
+    expect(store.criminalPayment()).toBeNull();
+    finishChange(false);
+    await pendingChange;
+    expect(store.editingPaymentId()).toBeNull();
+
+    store.setSelectedCriminalAccount(account);
+    store.setCriminalPayment({ ...store.tills()[0].payments[0].criminalPayment!, amount: '30.00' });
+    const addedId = store.saveCriminalPayment();
+
+    expect(addedId).not.toBe(originalId);
+    expect(store.tills()[0].payments.map((payment) => payment.criminalPayment?.amount)).toEqual(['50.00', '30.00']);
+    expect(navigate).toHaveBeenCalledTimes(2);
+  });
+
   it('records creation before navigation and retries from a new component without another POST', async () => {
     const store = TestBed.inject(FinesMciStore);
     store.setSelectedCriminalAccount(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0]);

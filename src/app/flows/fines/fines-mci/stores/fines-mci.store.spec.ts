@@ -321,6 +321,21 @@ describe('FinesMciStore', () => {
       expect(store.criminalPayment()).toEqual(payment);
     });
 
+    it('does not restore a stale edit draft after a new payment supersedes it', () => {
+      prepare();
+      const paymentId = store.saveCriminalPayment()!;
+      const previousDraft = store.captureCriminalEditDraft();
+      expect(store.editCriminalPayment(paymentId)).toBe(true);
+      store.clearEditingPayment();
+      store.resetCriminalSearch();
+
+      store.restoreCriminalEditDraft(paymentId, previousDraft);
+
+      expect(store.editingPaymentId()).toBeNull();
+      expect(store.criminalPayment()).toBeNull();
+      expect(store.tills()[0].payments[0].paymentId).toBe(paymentId);
+    });
+
     it('does not edit a payment that is missing or has no criminal account', () => {
       prepare();
       const tillId = store.ensureTill();

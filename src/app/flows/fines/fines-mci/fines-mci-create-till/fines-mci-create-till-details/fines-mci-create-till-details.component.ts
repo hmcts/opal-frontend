@@ -35,6 +35,7 @@ import { MojAlertIconComponent } from '@hmcts/opal-frontend-common/components/mo
 export class FinesMciCreateTillDetailsComponent implements OnDestroy {
   private allowIntendedNavigation = false;
   private destroyed = false;
+  private navigationAttempt = 0;
   private readonly router = inject(Router);
   private readonly api = inject(OpalFines);
   protected readonly finesMciStore = inject(FinesMciStore);
@@ -87,20 +88,25 @@ export class FinesMciCreateTillDetailsComponent implements OnDestroy {
   protected readonly isCreating = computed(() => this.finesMciStore.pendingTillId() !== null);
 
   /** Allows navigation within the till flow only when no submission is pending. */
-  private navigateTo(path: string, extras?: NavigationExtras): void {
-    if (this.isCreating()) return;
+  private async navigateTo(path: string, extras?: NavigationExtras): Promise<boolean> {
+    if (this.isCreating()) return false;
+    const attempt = ++this.navigationAttempt;
     this.allowIntendedNavigation = true;
-    void this.router.navigate(
-      [
-        '/',
-        FINES_ROUTING_PATHS.root,
-        FINES_MCI_ROUTING_PATHS.root,
-        FINES_MCI_ROUTING_PATHS.children.create,
-        FINES_MCI_ROUTING_PATHS.children.till,
-        path,
-      ],
-      extras,
-    );
+    const navigated = await this.router
+      .navigate(
+        [
+          '/',
+          FINES_ROUTING_PATHS.root,
+          FINES_MCI_ROUTING_PATHS.root,
+          FINES_MCI_ROUTING_PATHS.children.create,
+          FINES_MCI_ROUTING_PATHS.children.till,
+          path,
+        ],
+        extras,
+      )
+      .catch(() => false);
+    if (!navigated && this.navigationAttempt === attempt) this.allowIntendedNavigation = false;
+    return navigated;
   }
 
   /** Prevents leaving during submission or through an unintended route change. */
@@ -116,26 +122,35 @@ export class FinesMciCreateTillDetailsComponent implements OnDestroy {
 
   /** Returns to business unit selection without discarding the current selection. */
   public navigateBack(): void {
-    this.navigateTo(FINES_MCI_ROUTING_PATHS.children.selectBusinessUnit, { state: { preserveBusinessUnit: true } });
+    void this.navigateTo(FINES_MCI_ROUTING_PATHS.children.selectBusinessUnit, {
+      state: { preserveBusinessUnit: true },
+    });
   }
 
   /** Opens payment category selection for another payment in the till. */
   public addPayment(): void {
     if (this.isCreating() || this.isCreated()) return;
-    this.navigateTo(FINES_MCI_ROUTING_PATHS.children.paymentCategory);
+    this.finesMciStore.clearEditingPayment();
+    this.finesMciStore.resetCriminalSearch();
+    void this.navigateTo(FINES_MCI_ROUTING_PATHS.children.paymentCategory);
   }
 
   /** Loads a saved criminal payment for amendment when it still exists in the till. */
-  public changePayment(paymentId: string): void {
+  public async changePayment(paymentId: string): Promise<void> {
     if (this.isCreating() || this.isCreated()) return;
+    const previousDraft = this.finesMciStore.captureCriminalEditDraft();
     if (!this.finesMciStore.editCriminalPayment(paymentId)) return;
-    this.navigateTo(FINES_MCI_ROUTING_PATHS.children.checkPayment);
+    const attempt = this.navigationAttempt + 1;
+    const navigated = await this.navigateTo(FINES_MCI_ROUTING_PATHS.children.checkPayment);
+    if (!navigated && this.navigationAttempt === attempt) {
+      this.finesMciStore.restoreCriminalEditDraft(paymentId, previousDraft);
+    }
   }
 
   /** Opens confirmation for removing the selected payment. */
   public removePayment(paymentId: string): void {
     if (this.isCreating() || this.isCreated()) return;
-    this.navigateTo(FINES_MCI_ROUTING_PATHS.children.removePayment, { queryParams: { paymentId } });
+    void this.navigateTo(FINES_MCI_ROUTING_PATHS.children.removePayment, { queryParams: { paymentId } });
   }
 
   /** Opens the browser print dialog for saving or printing the draft till. */
@@ -214,7 +229,7 @@ export class FinesMciCreateTillDetailsComponent implements OnDestroy {
   public cancel(event: Event): void {
     event.preventDefault();
     if (this.isCreating() || this.isCreated()) return;
-    this.navigateTo(FINES_MCI_ROUTING_PATHS.children.cancel);
+    void this.navigateTo(FINES_MCI_ROUTING_PATHS.children.cancel);
   }
 
   /** Leaves the in-flight request to settle against its draft without navigating from a destroyed view. */

@@ -41,6 +41,17 @@ export const FinesMciStore = signalStore(
     suspensePayerDetails: null as IFinesMciSuspensePayerDetails | null,
   })),
   withMethods((store) => {
+    /** Captures the fields replaced when a saved criminal payment is opened for amendment. */
+    const criminalEditDraft = () => ({
+      editingPaymentId: store.editingPaymentId(),
+      previousEditedPayment: store.previousEditedPayment(),
+      criminalPayment: store.criminalPayment(),
+      selectedCriminalAccount: store.selectedCriminalAccount(),
+      selectedCriminalAccountAtAGlance: store.selectedCriminalAccountAtAGlance(),
+      selectedCriminalAccountHeader: store.selectedCriminalAccountHeader(),
+      draftJourney: store.draftJourney(),
+    });
+
     /** Returns the existing till ID or creates the first till for the current business unit. */
     const ensureTill = (): string => {
       const existingTill = store.tills()[0];
@@ -213,6 +224,15 @@ export const FinesMciStore = signalStore(
           draftJourney: 'criminal',
         });
         return true;
+      },
+      /** Captures the draft so a cancelled Change navigation can restore it. */
+      captureCriminalEditDraft(): ReturnType<typeof criminalEditDraft> {
+        return criminalEditDraft();
+      },
+      /** Restores the draft only while the same amendment remains active. */
+      restoreCriminalEditDraft(paymentId: string, draft: ReturnType<typeof criminalEditDraft>): void {
+        if (store.editingPaymentId() !== paymentId) return;
+        patchState(store, draft);
       },
       /** Removes a payment from the current till while no submission is pending. */
       removePayment(paymentId: string): void {
