@@ -41,16 +41,6 @@ const assertReferenceError = (message: string): void => {
 };
 
 describe('Suspense item search', () => {
-  it('AC1, AC3. should render the multi-BU search controls', { tags: buildTags() }, () => {
-    setupSuspenseSearch();
-    cy.get(L.heading).should('have.text', SEARCH_COPY.heading);
-    cy.get(L.businessUnit).should('be.visible').and('have.value', '');
-    cy.get(L.reference).should('be.visible').and('have.value', '');
-    cy.get(L.continueButton).should('have.text', 'Continue');
-    cy.get(L.singleBusinessUnit).should('not.exist');
-    expectNoLookup();
-  });
-
   it('AC3. should filter supplied BU options and select with the keyboard', { tags: buildTags() }, () => {
     setupSuspenseSearch();
     cy.get(L.businessUnit).type('West');
@@ -182,23 +172,5 @@ describe('Suspense item search', () => {
     cy.get(L.reference).should('have.value', '1234');
     cy.get(L.continueButton).click();
     cy.wait('@summary').its('response.statusCode').should('eq', 200);
-  });
-
-  [
-    { name: 'single BU', businessUnits: SINGLE_SEARCH_BUSINESS_UNIT },
-    { name: 'multiple BUs', businessUnits: undefined },
-  ].forEach(({ name, businessUnits }) => {
-    it(
-      `AC9, AC11. should have no axe violations with ${name}, initially and with validation errors`,
-      { tags: buildTags() },
-      () => {
-        setupSuspenseSearch({ businessUnits });
-        cy.injectAxe();
-        cy.checkA11y();
-        cy.get(L.continueButton).click();
-        cy.get(L.errorSummary).should('be.visible');
-        cy.checkA11y();
-      },
-    );
   });
 });

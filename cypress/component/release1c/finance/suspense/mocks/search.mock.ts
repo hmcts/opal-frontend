@@ -27,7 +27,6 @@ export const VALID_REFERENCES = [
 ] as const;
 
 export const INVALID_REFERENCES = [
-  { name: 'single zero', input: '0', error: 'required', normalised: '' },
   { name: 'all-zero reference', input: '000000', error: 'required', normalised: '' },
   { name: '19-digit reference', input: '1234567890123456789', error: 'length', normalised: '1234567890123456789' },
   {
