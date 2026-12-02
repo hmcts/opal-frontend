@@ -1,4 +1,4 @@
-@JIRA-LABEL:manual-cash-input @JIRA-LABEL:accessibility @JIRA-STORY:PO-3533 @R1CFinancialMovements
+@JIRA-LABEL:manual-cash-input @JIRA-LABEL:accessibility @JIRA-EPIC:PO-2439 @JIRA-STORY:PO-3533 @R1CFinancialMovements
 Feature: Manual Cash Input - Check Payment accessibility
 
   Background:
