@@ -15,7 +15,7 @@ import {
 import { IComponentProperties } from '../setup/setupComponent.interface';
 import { setupAccountEnquiryComponent } from '../setup/SetupComponent';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
-import { APP_MODE_FEATURE_FLAG } from '@app/flows/fines/constants/environment-feature-flags.constant';
+import { IS_LEGACY_MODE_FEATURE_FLAG } from '@app/flows/fines/constants/environment-feature-flags.constant';
 import { RELEASE_1B_1_1_FEATURE_FLAG } from '@app/flows/fines/constants/release-feature-flags.constant';
 
 const ACCOUNT_ENQUIRY_JIRA_LABEL = '@JIRA-LABEL:account-enquiry';
@@ -158,7 +158,7 @@ describe('Account Enquiry Payment Terms - Payment card', () => {
           const store = new GlobalStore();
           store.setFeatureFlags({
             [RELEASE_1B_1_1_FEATURE_FLAG]: true,
-            [APP_MODE_FEATURE_FLAG]: 'legacy',
+            [IS_LEGACY_MODE_FEATURE_FLAG]: true,
           });
           return store;
         },
