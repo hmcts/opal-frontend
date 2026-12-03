@@ -183,7 +183,8 @@ export class FinesAccDefendantDetailsImpositionsTabComponent extends AbstractSor
     menu: MojButtonMenuComponent,
     actionGroup: HTMLElement,
   ): void {
-    if (menu.isExpanded && !(nextFocusedElement instanceof Node && actionGroup.contains(nextFocusedElement))) {
+    // A pointer click can blur the toggle without moving focus before the menu item receives the click.
+    if (menu.isExpanded && nextFocusedElement instanceof Node && !actionGroup.contains(nextFocusedElement)) {
       menu.toggleButtonMenu();
     }
   }
