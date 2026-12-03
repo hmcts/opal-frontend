@@ -430,6 +430,7 @@ function seedPublishedAdultOrYouthDefendantAccount(
  * - ticket number
  * - fp registration number / fp_registration_number
  * - issuing authority
+ * - issuing authority code (for Opal-mode prosecutor reference data)
  * - time of offence
  * - place of offence
  * - business unit id
@@ -467,6 +468,7 @@ Given('a published non-vehicle fixed penalty account exists:', (table: DataTable
   const overrides = buildPublishedNonVehicleFixedPenaltyOverrides({
     businessUnitId,
     issuingAuthority,
+    issuingAuthorityCode: values['issuing authority code'],
     ticketNumber,
     fpRegistrationNumber,
     title,
