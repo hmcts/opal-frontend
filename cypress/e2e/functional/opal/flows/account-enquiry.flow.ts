@@ -200,6 +200,15 @@ export class AccountEnquiryFlow {
   private readonly responsiveLayout = new AccountDetailsResponsiveLayoutActions();
 
   /**
+   * Uses the functional runner's mode for shared scenarios and requires Legacy in UAT.
+   *
+   * @param mode - Expected mode from the scenario.
+   */
+  public assertFinesServiceMode(mode: 'configured' | 'Legacy'): void {
+    this.minorCreditorDetails.assertFinesServiceMode(mode === 'Legacy' || isLegacyAccountMode());
+  }
+
+  /**
    * Loads the legacy defendant validation fixture used by the Search and Matches journeys.
    *
    * @param fixturePath - Cypress fixture path relative to `cypress/fixtures`.

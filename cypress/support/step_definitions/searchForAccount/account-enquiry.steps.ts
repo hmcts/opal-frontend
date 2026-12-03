@@ -887,6 +887,30 @@ When('I go to the Creditor tab', () => {
   accountEnquiryFlow().goToCreditorTab();
 });
 
+Given(/^the Fines Service is running in "(configured|Legacy)" mode$/, (mode: 'configured' | 'Legacy') => {
+  accountEnquiryFlow().assertFinesServiceMode(mode);
+});
+
+When('I go to the minor creditor At a glance tab', () => {
+  minorCreditorDetails().goToAtAGlance();
+});
+
+When(/^I (add|remove) the minor creditor payment hold$/, (action: 'add' | 'remove') => {
+  minorCreditorDetails().changePaymentHold(action === 'add');
+});
+
+When('I refresh the minor creditor account', () => {
+  minorCreditorDetails().refresh();
+});
+
+Then(/^the minor creditor payments should be (on hold|off hold)$/, (status: 'on hold' | 'off hold') => {
+  minorCreditorDetails().assertPaymentHoldStatus(status === 'on hold');
+});
+
+Then('the minor creditor BACS details should be:', (table: DataTable) => {
+  minorCreditorDetails().assertBacsDetails(table.rowsHash());
+});
+
 /**
  * @step Stubs the History and notes API for the current account.
  */

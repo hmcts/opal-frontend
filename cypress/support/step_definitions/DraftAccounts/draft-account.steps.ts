@@ -684,6 +684,7 @@ Given('a published Welsh-speaking parent or guardian account exists:', (table: D
  * - last name
  * - address line 1
  * - postcode
+ * - bank account name, sort code, bank account number and payment reference (supply all four for BACS)
  * - publishing user / approving user / approval user
  *
  * @example
@@ -711,6 +712,17 @@ Given('a published account exists with an individual minor creditor:', (table: D
     );
   }
 
+  const bankAccountName = values['bank account name'];
+  const bankSortCode = values['sort code'];
+  const bankAccountNumber = values['bank account number'];
+  const bankAccountReference = values['payment reference'];
+  const bankFields = [bankAccountName, bankSortCode, bankAccountNumber, bankAccountReference];
+  const hasBacs = bankFields.some(Boolean);
+
+  if (hasBacs && !bankFields.every(Boolean)) {
+    throw new Error('Supply all four BACS fields when publishing a minor creditor with bank details');
+  }
+
   const overrides = {
     account: {
       prosecutor_case_reference: prosecutorCaseReference,
@@ -732,6 +744,15 @@ Given('a published account exists with an individual minor creditor:', (table: D
                 surname: lastName,
                 address_line_1: addressLine1,
                 post_code: postcode,
+                ...(hasBacs && {
+                  payout_hold: false,
+                  pay_by_bacs: true,
+                  bank_account_type: '1',
+                  bank_account_name: bankAccountName,
+                  bank_sort_code: bankSortCode,
+                  bank_account_number: bankAccountNumber,
+                  bank_account_ref: bankAccountReference,
+                }),
               },
             },
           ],

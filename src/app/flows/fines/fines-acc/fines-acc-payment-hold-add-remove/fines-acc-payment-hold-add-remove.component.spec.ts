@@ -2,12 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FinesAccPaymentHoldAddRemoveComponent } from './fines-acc-payment-hold-add-remove.component';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FinesAccountStore } from '../stores/fines-acc.store';
-import { FinesAccPayloadService } from '../services/fines-acc-payload.service';
 import { OpalFines } from '../../services/opal-fines-service/opal-fines.service';
 import { FINES_ACC_MINOR_CREDITOR_ROUTING_PATHS } from '../routing/constants/fines-acc-minor-creditor-routing-paths.constant';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { OPAL_FINES_MINOR_CREDITOR_UPDATE_PAYLOAD_MOCK } from '../../services/opal-fines-service/mocks/opal-fines-minor-creditor-update-payload.mock';
 import { FINES_ACC_BANNER_MESSAGES } from '../stores/constants/fines-acc-store-banner-messages.constant';
 import { FinesAccPaymentHoldAddRemoveAction } from './types/fines-acc-payment-hold-add-remove-actions.type';
 
@@ -18,7 +16,6 @@ describe('FinesAccPaymentHoldAddRemoveComponent', () => {
   let routeMock: {
     snapshot: {
       data: {
-        minorCreditorAccountAtAGlance: object;
         paymentHoldAction?: FinesAccPaymentHoldAddRemoveAction;
       };
     };
@@ -31,11 +28,9 @@ describe('FinesAccPaymentHoldAddRemoveComponent', () => {
     business_unit_id: ReturnType<typeof vi.fn>;
     setSuccessMessage: ReturnType<typeof vi.fn>;
   };
-  let finesAccPayloadServiceMock: {
-    buildMinorCreditorAccountUpdatePayload: ReturnType<typeof vi.fn>;
-  };
   let opalFinesServiceMock: {
     updateMinorCreditorAccount: ReturnType<typeof vi.fn>;
+    clearCache: ReturnType<typeof vi.fn>;
   };
 
   const createComponent = (paymentHoldAction: FinesAccPaymentHoldAddRemoveAction = 'add'): void => {
@@ -47,11 +42,7 @@ describe('FinesAccPaymentHoldAddRemoveComponent', () => {
   beforeEach(async () => {
     routeMock = {
       snapshot: {
-        data: {
-          minorCreditorAccountAtAGlance: {
-            creditor_account_id: '100',
-          },
-        },
+        data: {},
       },
     };
 
@@ -68,14 +59,9 @@ describe('FinesAccPaymentHoldAddRemoveComponent', () => {
       setSuccessMessage: vi.fn(),
     };
 
-    finesAccPayloadServiceMock = {
-      buildMinorCreditorAccountUpdatePayload: vi
-        .fn()
-        .mockImplementation(() => structuredClone(OPAL_FINES_MINOR_CREDITOR_UPDATE_PAYLOAD_MOCK)),
-    };
-
     opalFinesServiceMock = {
       updateMinorCreditorAccount: vi.fn().mockReturnValue(of({})),
+      clearCache: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -92,10 +78,6 @@ describe('FinesAccPaymentHoldAddRemoveComponent', () => {
         {
           provide: FinesAccountStore,
           useValue: finesAccStoreMock,
-        },
-        {
-          provide: FinesAccPayloadService,
-          useValue: finesAccPayloadServiceMock,
         },
         {
           provide: OpalFines,
@@ -149,10 +131,12 @@ describe('FinesAccPaymentHoldAddRemoveComponent', () => {
     expect(element.querySelector('#removePaymentHold')?.textContent?.trim()).toBe('Yes - remove hold');
   });
 
-  it('should navigate to minor creditor details page with at-a-glance fragment', () => {
+  it('should cancel without saving and return to At a glance', () => {
     createComponent();
 
     component.navigateToMinorCreditorDetailsPage();
+
+    expect(opalFinesServiceMock.updateMinorCreditorAccount).not.toHaveBeenCalled();
 
     expect(routerMock.navigate).toHaveBeenCalledWith(
       [`../../${FINES_ACC_MINOR_CREDITOR_ROUTING_PATHS.children.details}`],
@@ -169,13 +153,14 @@ describe('FinesAccPaymentHoldAddRemoveComponent', () => {
 
     component.handlePaymentHold();
 
-    expect(finesAccPayloadServiceMock.buildMinorCreditorAccountUpdatePayload).toHaveBeenCalledWith(
-      routeMock.snapshot.data.minorCreditorAccountAtAGlance,
+    expect(opalFinesServiceMock.updateMinorCreditorAccount).toHaveBeenCalledExactlyOnceWith(
+      1,
+      { payment_hold: { hold_payment: true } },
+      'v1',
+      'LONDON',
     );
-    expect(opalFinesServiceMock.updateMinorCreditorAccount).toHaveBeenCalledWith(1, expect.any(Object), 'v1', 'LONDON');
-
-    const updatePayload = opalFinesServiceMock.updateMinorCreditorAccount.mock.calls[0][1];
-    expect(updatePayload.payment.hold_payment).toBe(true);
+    expect(opalFinesServiceMock.clearCache).toHaveBeenCalledWith('minorCreditorAccountAtAGlanceCache$');
+    expect(opalFinesServiceMock.clearCache).toHaveBeenCalledWith('minorCreditorAccountCreditorCache$');
     expect(finesAccStoreMock.setSuccessMessage).not.toHaveBeenCalled();
     expect(routerMock.navigate).toHaveBeenCalledWith(
       [`../../${FINES_ACC_MINOR_CREDITOR_ROUTING_PATHS.children.details}`],
@@ -192,13 +177,14 @@ describe('FinesAccPaymentHoldAddRemoveComponent', () => {
 
     component.handlePaymentHold();
 
-    expect(finesAccPayloadServiceMock.buildMinorCreditorAccountUpdatePayload).toHaveBeenCalledWith(
-      routeMock.snapshot.data.minorCreditorAccountAtAGlance,
+    expect(opalFinesServiceMock.updateMinorCreditorAccount).toHaveBeenCalledExactlyOnceWith(
+      1,
+      { payment_hold: { hold_payment: false } },
+      'v1',
+      'LONDON',
     );
-    expect(opalFinesServiceMock.updateMinorCreditorAccount).toHaveBeenCalledWith(1, expect.any(Object), 'v1', 'LONDON');
-
-    const updatePayload = opalFinesServiceMock.updateMinorCreditorAccount.mock.calls[0][1];
-    expect(updatePayload.payment.hold_payment).toBe(false);
+    expect(opalFinesServiceMock.clearCache).toHaveBeenCalledWith('minorCreditorAccountAtAGlanceCache$');
+    expect(opalFinesServiceMock.clearCache).toHaveBeenCalledWith('minorCreditorAccountCreditorCache$');
     expect(finesAccStoreMock.setSuccessMessage).toHaveBeenCalledWith(FINES_ACC_BANNER_MESSAGES.paymentHoldRemoved);
     expect(routerMock.navigate).toHaveBeenCalledWith(
       [`../../${FINES_ACC_MINOR_CREDITOR_ROUTING_PATHS.children.details}`],
@@ -216,9 +202,7 @@ describe('FinesAccPaymentHoldAddRemoveComponent', () => {
 
     component.handlePaymentHold();
 
-    expect(finesAccPayloadServiceMock.buildMinorCreditorAccountUpdatePayload).toHaveBeenCalledWith(
-      routeMock.snapshot.data.minorCreditorAccountAtAGlance,
-    );
+    expect(opalFinesServiceMock.clearCache).not.toHaveBeenCalled();
     expect(finesAccStoreMock.setSuccessMessage).not.toHaveBeenCalled();
     expect(routerMock.navigate).not.toHaveBeenCalled();
   });

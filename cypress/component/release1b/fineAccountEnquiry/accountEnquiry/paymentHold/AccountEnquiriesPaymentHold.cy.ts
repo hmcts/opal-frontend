@@ -4,7 +4,6 @@ import { USER_STATE_MOCK_NO_PERMISSION } from '../../../../CommonIntercepts/Comm
 import { interceptAuthenticatedUser, interceptUserState } from 'cypress/component/CommonIntercepts/CommonIntercepts';
 import {
   interceptMinorCreditorAtAGlance,
-  interceptMinorCreditorAtAGlanceSequence,
   interceptMinorCreditorHeader,
   interceptPatchMinorCreditorAccount,
 } from '../intercept/defendantAccountIntercepts';
@@ -68,13 +67,13 @@ const setupMinorCreditorAtAGlance = (
 const setupPaymentHoldPage = (
   routeSegment: 'add' | 'remove',
   userState: typeof USER_STATE_MOCK_NO_PERMISSION,
-  atAGlanceResponses: ReturnType<typeof createMinorCreditorAtAGlanceWithoutDefendantMock>[],
+  atAGlance: ReturnType<typeof createMinorCreditorAtAGlanceWithoutDefendantMock>,
 ) => {
   const header = createMinorCreditorHeaderMock();
 
   interceptUserState(userState);
   interceptMinorCreditorHeader(MINOR_CREDITOR_ACCOUNT_ID, header, '1');
-  interceptMinorCreditorAtAGlanceSequence(MINOR_CREDITOR_ACCOUNT_ID, atAGlanceResponses, '1');
+  interceptMinorCreditorAtAGlance(MINOR_CREDITOR_ACCOUNT_ID, atAGlance, '1');
   interceptPatchMinorCreditorAccount(MINOR_CREDITOR_ACCOUNT_ID);
 
   setupAccountEnquiryComponent({
@@ -94,13 +93,28 @@ const setupPaymentHoldPage = (
 
 const setupAddPaymentHoldPage = (
   userState: typeof USER_STATE_MOCK_NO_PERMISSION,
-  atAGlanceResponses: ReturnType<typeof createMinorCreditorAtAGlanceWithoutDefendantMock>[],
-) => setupPaymentHoldPage('add', userState, atAGlanceResponses);
+  atAGlance: ReturnType<typeof createMinorCreditorAtAGlanceWithoutDefendantMock>,
+) => setupPaymentHoldPage('add', userState, atAGlance);
 
 const setupRemovePaymentHoldPage = (
   userState: typeof USER_STATE_MOCK_NO_PERMISSION,
-  atAGlanceResponses: ReturnType<typeof createMinorCreditorAtAGlanceWithoutDefendantMock>[],
-) => setupPaymentHoldPage('remove', userState, atAGlanceResponses);
+  atAGlance: ReturnType<typeof createMinorCreditorAtAGlanceWithoutDefendantMock>,
+) => setupPaymentHoldPage('remove', userState, atAGlance);
+
+const assertHoldPatch = (holdPayment: boolean) => {
+  cy.wait('@patchMinorCreditorAccount')
+    .its('request')
+    .should((request) => {
+      expect(new URL(request.url).pathname).to.equal(
+        `/opal-fines-service/minor-creditor-accounts/${MINOR_CREDITOR_ACCOUNT_ID}`,
+      );
+      expect(request.headers['if-match']).to.equal('1');
+      expect(request.headers['business-unit-id']).to.equal(
+        createMinorCreditorHeaderMock().business_unit.business_unit_id,
+      );
+      expect(request.body).to.deep.equal({ payment_hold: { hold_payment: holdPayment } });
+    });
+};
 
 const assertPaymentHoldConfirmationScreen = (headingLabel: string, buttonSelector: string, buttonLabel: string) => {
   cy.get(DOM.headingWithCaption).should('exist');
@@ -183,7 +197,7 @@ describe('Minor Creditor Payment Hold', () => {
         const initialAtAGlance = createMinorCreditorAtAGlanceWithoutDefendantMock();
         initialAtAGlance.payment.hold_payment = false;
 
-        setupAddPaymentHoldPage(createUserStateWithPaymentHoldPermission(), [initialAtAGlance]);
+        setupAddPaymentHoldPage(createUserStateWithPaymentHoldPermission(), initialAtAGlance);
 
         assertPaymentHoldConfirmationScreen(
           DOM.labelAddPaymentHoldConfirmation,
@@ -200,7 +214,7 @@ describe('Minor Creditor Payment Hold', () => {
         const initialAtAGlance = createMinorCreditorAtAGlanceWithoutDefendantMock();
         initialAtAGlance.payment.hold_payment = false;
 
-        setupAddPaymentHoldPage(createUserStateWithPaymentHoldPermission(), [initialAtAGlance, initialAtAGlance]);
+        setupAddPaymentHoldPage(createUserStateWithPaymentHoldPermission(), initialAtAGlance);
 
         cy.contains(DOM.cancelLink, DOM.labelNoCancel).click();
 
@@ -221,17 +235,16 @@ describe('Minor Creditor Payment Hold', () => {
         ),
       },
       () => {
-        const initialAtAGlance = createMinorCreditorAtAGlanceWithoutDefendantMock();
-        initialAtAGlance.payment.hold_payment = false;
-
         const updatedAtAGlance = createMinorCreditorAtAGlanceWithoutDefendantMock();
         updatedAtAGlance.payment.hold_payment = true;
 
-        setupAddPaymentHoldPage(createUserStateWithPaymentHoldPermission(), [initialAtAGlance, updatedAtAGlance]);
+        setupAddPaymentHoldPage(createUserStateWithPaymentHoldPermission(), updatedAtAGlance);
 
+        cy.get(DOM.addPaymentHoldButton).should('be.visible');
+        cy.get('@getMinorCreditorAtAGlance.all').should('have.length', 0);
         cy.get(DOM.addPaymentHoldButton).click();
 
-        cy.wait('@patchMinorCreditorAccount').its('request.body.payment.hold_payment').should('equal', true);
+        assertHoldPatch(true);
         cy.get(DOM.minorCreditorAtAGlanceTabComponent).should('exist');
         cy.contains(VERSION_CONTROL.warningBannerText, VERSION_CONTROL.labelPaymentsOnHold).should('be.visible');
 
@@ -320,7 +333,7 @@ describe('Minor Creditor Payment Hold', () => {
         const initialAtAGlance = createMinorCreditorAtAGlanceWithoutDefendantMock();
         initialAtAGlance.payment.hold_payment = true;
 
-        setupRemovePaymentHoldPage(createUserStateWithPaymentHoldPermission(), [initialAtAGlance]);
+        setupRemovePaymentHoldPage(createUserStateWithPaymentHoldPermission(), initialAtAGlance);
 
         assertPaymentHoldConfirmationScreen(
           DOM.labelRemovePaymentHoldConfirmation,
@@ -337,7 +350,7 @@ describe('Minor Creditor Payment Hold', () => {
         const initialAtAGlance = createMinorCreditorAtAGlanceWithoutDefendantMock();
         initialAtAGlance.payment.hold_payment = true;
 
-        setupRemovePaymentHoldPage(createUserStateWithPaymentHoldPermission(), [initialAtAGlance, initialAtAGlance]);
+        setupRemovePaymentHoldPage(createUserStateWithPaymentHoldPermission(), initialAtAGlance);
 
         cy.contains(DOM.cancelLink, DOM.labelNoCancel).click();
 
@@ -358,17 +371,16 @@ describe('Minor Creditor Payment Hold', () => {
         ),
       },
       () => {
-        const initialAtAGlance = createMinorCreditorAtAGlanceWithoutDefendantMock();
-        initialAtAGlance.payment.hold_payment = true;
-
         const updatedAtAGlance = createMinorCreditorAtAGlanceWithoutDefendantMock();
         updatedAtAGlance.payment.hold_payment = false;
 
-        setupRemovePaymentHoldPage(createUserStateWithPaymentHoldPermission(), [initialAtAGlance, updatedAtAGlance]);
+        setupRemovePaymentHoldPage(createUserStateWithPaymentHoldPermission(), updatedAtAGlance);
 
+        cy.get(DOM.removePaymentHoldButton).should('be.visible');
+        cy.get('@getMinorCreditorAtAGlance.all').should('have.length', 0);
         cy.get(DOM.removePaymentHoldButton).click();
 
-        cy.wait('@patchMinorCreditorAccount').its('request.body.payment.hold_payment').should('equal', false);
+        assertHoldPatch(false);
         cy.get(DOM.minorCreditorAtAGlanceTabComponent).should('exist');
         cy.get(VERSION_CONTROL.successBanner)
           .should('exist')
