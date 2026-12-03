@@ -256,6 +256,8 @@
         [tabData]="tabData"
         [style]="tabContentStyles"
         [paginationPageTitle]="accountStore.party_name() ?? ''"
+        [actions]="writeOffActions"
+        (actionSelected)="openWriteOff()"
       ></app-fines-acc-defendant-details-impositions-tab>
     }
   }
