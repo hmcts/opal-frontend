@@ -70,7 +70,11 @@
             {{ row['Created by'] }}
           </td>
           <td opal-lib-moj-sortable-table-row-data id="reportInstanceStatus-{{ rowIndex }}">{{ row.Status }}</td>
-          <td opal-lib-moj-sortable-table-row-data id="reportInstanceAction-{{ rowIndex }}">
+          <td
+            opal-lib-moj-sortable-table-row-data
+            id="reportInstanceAction-{{ rowIndex }}"
+            class="report-download-actions"
+          >
             @if (row.isDownloadable) {
               @if (row.supportedFileTypes.includes('CSV')) {
                 <!-- CSV download links are covered by PO-2309. -->
