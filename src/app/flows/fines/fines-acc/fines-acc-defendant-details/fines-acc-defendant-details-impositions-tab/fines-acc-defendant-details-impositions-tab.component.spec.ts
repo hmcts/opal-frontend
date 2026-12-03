@@ -27,6 +27,15 @@ describe('FinesAccDefendantDetailsImpositionsTabComponent', () => {
     return { component, fixture };
   };
 
+  const buildWriteOffActions = () => {
+    const router = TestBed.inject(Router);
+    return [
+      { label: 'Write off', destination: router.parseUrl('/fines/account/defendant/77/write-off/denied') },
+      { label: 'Test action A', destination: router.parseUrl('#test-action-a') },
+      { label: 'Test action B', destination: router.parseUrl('#test-action-b') },
+    ];
+  };
+
   it('should create', () => {
     const { component } = setupComponent();
 
@@ -35,13 +44,7 @@ describe('FinesAccDefendantDetailsImpositionsTabComponent', () => {
 
   it.each([1, 2, 3])('should emit the supplied destination with %i available actions', (actionCount) => {
     const { component, fixture } = setupComponent({ version: null, impositions: [] });
-    const router = TestBed.inject(Router);
-    const destination = router.parseUrl('/fines/account/defendant/77/write-off/denied');
-    const actions = [
-      { label: 'Write off', destination },
-      { label: 'Test action A', destination: router.parseUrl('#test-action-a') },
-      { label: 'Test action B', destination: router.parseUrl('#test-action-b') },
-    ];
+    const actions = buildWriteOffActions();
     const selected = vi.fn();
     component.actionSelected.subscribe(selected);
     fixture.componentRef.setInput('actions', actions.slice(0, actionCount));
@@ -62,8 +65,32 @@ describe('FinesAccDefendantDetailsImpositionsTabComponent', () => {
     );
     expect(writeOffButton).toBeTruthy();
     writeOffButton?.click();
-    expect(selected).toHaveBeenCalledExactlyOnceWith(destination);
+    expect(selected).toHaveBeenCalledExactlyOnceWith(actions[0].destination);
     expect(element.textContent).toContain('There are no impositions for this account.');
+  });
+
+  it('should expose disclosure semantics and close only when focus leaves the actions', () => {
+    const { fixture } = setupComponent({ version: null, impositions: [] });
+    fixture.componentRef.setInput('actions', buildWriteOffActions());
+    fixture.detectChanges();
+
+    const element: HTMLElement = fixture.nativeElement;
+    const toggle = element.querySelector('button[aria-controls="impositions-actions-menu"]') as HTMLButtonElement;
+    const firstItem = element.querySelector('#impositions-actions-menu button') as HTMLButtonElement;
+
+    expect(toggle.hasAttribute('aria-haspopup')).toBe(false);
+    toggle.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+    toggle.click();
+    toggle.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: firstItem }));
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    firstItem.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('should render imposition rows with formatted dates and amounts', () => {
