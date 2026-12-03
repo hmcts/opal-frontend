@@ -49,6 +49,7 @@ describe('FinesAccDefendantDetailsComponent', () => {
       navigate: vi.fn().mockName('Router.navigate'),
     };
     activatedRouteStub = {
+      data: of({}),
       fragment: of('at-a-glance'),
       snapshot: {
         data: {
@@ -528,35 +529,57 @@ describe('FinesAccDefendantDetailsComponent', () => {
     expect(component.accountStore.writeOffHeading()).toEqual(otherHeading);
   });
 
-  it.each(['component', 'route'])('keeps eligibility from the newer %s read', (newerRead) => {
-    const older = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
-    const newer = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
-    mockOpalFinesService.getDefendantAccountHeadingData.mockReturnValueOnce(older).mockReturnValueOnce(newer);
+  it('keeps a pending Details refresh effective when route entry is checked', () => {
+    const pendingHeader = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
+    mockOpalFinesService.getDefendantAccountHeadingData.mockReturnValueOnce(pendingHeader);
+    mockOpalFinesService.getDefendantAccountAtAGlance.mockClear();
+    TestBed.inject(GlobalStore).setFeatureFlags({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true });
+    mockPayloadService.transformDefendantAccountHeaderForStore.mockReturnValue({
+      ...MOCK_FINES_ACCOUNT_STATE,
+      base_version: '"7"',
+    });
+    const onDecision = vi.fn();
+
+    component.refreshPage();
+    TestBed.inject(FinesAccWriteOffEntryService)
+      .getDecisionForRoute(component.accountId, FINES_PERMISSIONS['search-and-view-accounts'])
+      .subscribe(onDecision);
+
+    expect(onDecision).toHaveBeenCalledExactlyOnceWith('unavailable');
+    expect(mockOpalFinesService.getDefendantAccountHeadingData).toHaveBeenCalledExactlyOnceWith(component.accountId);
+    expect(component.accountStore.writeOffHeading()).toBeNull();
+    expect(mockOpalFinesService.getDefendantAccountAtAGlance).not.toHaveBeenCalled();
+
+    const refreshedHeader = { ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK, allow_writeoffs: true, version: '"7"' };
+    pendingHeader.next(refreshedHeader);
+    pendingHeader.complete();
+
+    expect(component.accountData).toEqual(refreshedHeader);
+    expect(component.accountStore.base_version()).toBe('"7"');
+    expect(component.accountStore.writeOffHeading()?.allowWriteOffs).toBe(true);
+    expect(mockOpalFinesService.getDefendantAccountAtAGlance).toHaveBeenCalledExactlyOnceWith(component.accountId);
+  });
+
+  it('ignores a route fallback superseded by a Details refresh', () => {
+    const routeHeader = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
+    const refreshedHeader = { ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK, allow_writeoffs: true, version: '"7"' };
+    mockOpalFinesService.getDefendantAccountHeadingData
+      .mockReturnValueOnce(routeHeader)
+      .mockReturnValueOnce(of(refreshedHeader));
     component.accountStore.setWriteOffHeading(null);
     TestBed.inject(GlobalStore).setFeatureFlags({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true });
     const onDecision = vi.fn();
-    const loadRouteDecision = () => {
-      TestBed.inject(FinesAccWriteOffEntryService)
-        .getDecisionForRoute(component.accountId, FINES_PERMISSIONS['search-and-view-accounts'])
-        .subscribe(onDecision);
-    };
 
-    if (newerRead === 'component') {
-      loadRouteDecision();
-      component.refreshPage();
-    } else {
-      component.refreshPage();
-      loadRouteDecision();
-    }
-
-    const heading = { ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK, allow_writeoffs: false, version: '"7"' };
-    newer.next(heading);
-    newer.complete();
-    older.next({ ...heading, allow_writeoffs: true, version: '"6"' });
-    older.complete();
+    TestBed.inject(FinesAccWriteOffEntryService)
+      .getDecisionForRoute(component.accountId, FINES_PERMISSIONS['search-and-view-accounts'])
+      .subscribe(onDecision);
+    component.refreshPage();
+    routeHeader.next({ ...refreshedHeader, allow_writeoffs: false, version: '"6"' });
+    routeHeader.complete();
 
     expect(onDecision).toHaveBeenCalledExactlyOnceWith('unavailable');
-    expect(component.accountStore.writeOffHeading()?.allowWriteOffs).toBe(false);
+    expect(component.accountData).toEqual(refreshedHeader);
+    expect(component.accountStore.writeOffHeading()?.allowWriteOffs).toBe(true);
   });
 
   it('should navigate to access-denied if user lacks permission for the add account note page', () => {

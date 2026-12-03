@@ -1,3 +1,4 @@
+import { HttpContext } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { IOpalUserState } from '@hmcts/opal-frontend-common/services/opal-user-service/interfaces';
@@ -161,7 +162,7 @@ describe('FinesAccWriteOffEntryService', () => {
     expect(await routeDecision()).toBe('allowed');
     expect(store.writeOffHeading()).toEqual(eligibleHeading);
     expect(await routeDecision()).toBe('allowed');
-    expect(getHeading).toHaveBeenCalledExactlyOnceWith(accountId);
+    expect(getHeading).toHaveBeenCalledExactlyOnceWith(accountId, expect.any(HttpContext));
   });
 
   it.each([false, undefined])('closes entry and reuses a header read with flag %s', async (allow_writeoffs) => {
@@ -171,7 +172,7 @@ describe('FinesAccWriteOffEntryService', () => {
     expect(await routeDecision()).toBe('unavailable');
     expect(store.writeOffHeading()?.allowWriteOffs).toBe(false);
     expect(await routeDecision()).toBe('unavailable');
-    expect(getHeading).toHaveBeenCalledExactlyOnceWith(accountId);
+    expect(getHeading).toHaveBeenCalledExactlyOnceWith(accountId, expect.any(HttpContext));
   });
 
   it('closes entry if the fallback heading read fails and can retry a later navigation', async () => {
@@ -236,6 +237,20 @@ describe('FinesAccWriteOffEntryService', () => {
     expect(store.writeOffHeading()).toBeNull();
   });
 
+  it('allows route fallback after the pending Details refresh is cancelled', async () => {
+    const pendingHeader = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
+    getHeading.mockReturnValueOnce(pendingHeader);
+    const refresh = service.refreshHeading(accountId).subscribe();
+
+    expect(await routeDecision()).toBe('unavailable');
+    expect(getHeading).toHaveBeenCalledExactlyOnceWith(accountId);
+
+    refresh.unsubscribe();
+
+    expect(await routeDecision()).toBe('allowed');
+    expect(getHeading).toHaveBeenNthCalledWith(2, accountId, expect.any(HttpContext));
+  });
+
   it('drops the error for a superseded Account Details refresh', () => {
     const olderHeader = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
     getHeading.mockReturnValueOnce(olderHeader);
@@ -272,7 +287,7 @@ describe('FinesAccWriteOffEntryService', () => {
     getHeading.mockReturnValueOnce(oldHeader);
 
     const oldDecision = routeDecision();
-    expect(getHeading).toHaveBeenCalledExactlyOnceWith(accountId);
+    expect(getHeading).toHaveBeenCalledExactlyOnceWith(accountId, expect.any(HttpContext));
 
     store.setAccountState({ ...MOCK_FINES_ACCOUNT_STATE, account_id: otherAccountId });
     store.setAccountState({ ...MOCK_FINES_ACCOUNT_STATE, account_id: accountId });
