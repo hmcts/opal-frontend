@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-details-impositions.mock';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FinesAccDefendantDetailsImpositionsTabComponent } from './fines-acc-defendant-details-impositions-tab.component';
 
 describe('FinesAccDefendantDetailsImpositionsTabComponent', () => {
@@ -31,6 +31,39 @@ describe('FinesAccDefendantDetailsImpositionsTabComponent', () => {
     const { component } = setupComponent();
 
     expect(component).toBeTruthy();
+  });
+
+  it.each([1, 2, 3])('should emit the supplied destination with %i available actions', (actionCount) => {
+    const { component, fixture } = setupComponent({ version: null, impositions: [] });
+    const router = TestBed.inject(Router);
+    const destination = router.parseUrl('/fines/account/defendant/77/write-off/denied');
+    const actions = [
+      { label: 'Write off', destination },
+      { label: 'Test action A', destination: router.parseUrl('#test-action-a') },
+      { label: 'Test action B', destination: router.parseUrl('#test-action-b') },
+    ];
+    const selected = vi.fn();
+    component.actionSelected.subscribe(selected);
+    fixture.componentRef.setInput('actions', actions.slice(0, actionCount));
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    const menuToggle = element.querySelector<HTMLButtonElement>('button[aria-controls="impositions-actions-menu"]');
+
+    if (actionCount === 3) {
+      expect(menuToggle).toBeTruthy();
+      menuToggle?.click();
+      fixture.detectChanges();
+    } else {
+      expect(menuToggle).toBeNull();
+    }
+
+    const writeOffButton = Array.from(element.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === 'Write off',
+    );
+    expect(writeOffButton).toBeTruthy();
+    writeOffButton?.click();
+    expect(selected).toHaveBeenCalledExactlyOnceWith(destination);
+    expect(element.textContent).toContain('There are no impositions for this account.');
   });
 
   it('should render imposition rows with formatted dates and amounts', () => {
@@ -420,5 +453,6 @@ describe('FinesAccDefendantDetailsImpositionsTabComponent', () => {
     });
 
     expect(fixture.nativeElement.textContent).toContain('There are no impositions for this account.');
+    expect(fixture.nativeElement.querySelector('#impositions-actions')).toBeNull();
   });
 });
