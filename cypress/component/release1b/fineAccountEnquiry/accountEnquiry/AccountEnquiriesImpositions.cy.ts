@@ -307,6 +307,7 @@ describe('Account Enquiry Impositions actions', () => {
 
     cy.get(IMPOSITIONS.actionsMenu).should('not.be.visible');
     cy.contains(IMPOSITIONS.actionsMenuToggle, /^\s*Actions\s*$/).should('have.attr', 'aria-expanded', 'false');
+    cy.get(IMPOSITIONS.actionsMenuToggle).should('not.have.attr', 'aria-haspopup');
     cy.get(IMPOSITIONS.actionsMenuToggle).click().should('have.attr', 'aria-expanded', 'true');
     cy.get(IMPOSITIONS.menuItems).should('have.length', 3);
     cy.contains(IMPOSITIONS.menuItems, WRITE_OFF_LABEL).should('be.visible');
@@ -333,6 +334,23 @@ describe('Account Enquiry Impositions actions', () => {
       cy.press(Cypress.Keyboard.Keys.TAB);
       cy.contains(IMPOSITIONS.menuItems, WRITE_OFF_LABEL).should('be.focused').type('{enter}');
       expectSelectedWriteOffType();
+    },
+  );
+
+  it(
+    'AC5. should close the Actions menu when Tab moves focus back to the table',
+    { tags: buildWriteOffTags('@JIRA-LABEL:accessibility') },
+    () => {
+      mountImpositionsActions(3);
+
+      cy.get(IMPOSITIONS.actionsMenuToggle).click();
+      cy.contains(IMPOSITIONS.menuItems, 'Test action B').focus().should('be.focused');
+      cy.get(IMPOSITIONS.actionsMenuToggle).should('have.attr', 'aria-expanded', 'true');
+      cy.press(Cypress.Keyboard.Keys.TAB);
+
+      cy.get(IMPOSITIONS.table).contains('button', 'Date added').should('be.focused').and('be.visible');
+      cy.get(IMPOSITIONS.actionsMenuToggle).should('have.attr', 'aria-expanded', 'false');
+      cy.get(IMPOSITIONS.actionsMenu).should('not.be.visible');
     },
   );
 
