@@ -9,7 +9,7 @@ import {
   MojSubNavigationItemComponent,
 } from '@hmcts/opal-frontend-common/components/moj/moj-sub-navigation';
 import { FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK } from './mocks/fines-acc-defendant-details-header.mock';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, of, Subject, throwError } from 'rxjs';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-at-a-glance.mock';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_ACCOUNT_PARTY_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-account-party.mock';
@@ -27,6 +27,10 @@ import { OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_CONSOLIDATED_ACCOUNTS_MOCK } from 
 import { FINES_ACC_DEFENDANT_ACCOUNT_TABS_CACHE_MAP } from './constants/fines-acc-defendant-account-tabs-cache-map.constant';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FINES_ACC_RESTRICTED_ACCOUNT_STATUS_CODES } from '../constants/fines-acc-restricted-account-status-codes.constant';
+import { FinesAccWriteOffEntryService } from '../fines-acc-write-off/fines-acc-write-off-entry.service';
+import { IOpalFinesAccountDefendantDetailsHeader } from './interfaces/fines-acc-defendant-details-header.interface';
+import { FINES_PERMISSIONS } from '@constants/fines-permissions.constant';
+import { RELEASE_1C_WRITE_OFF_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
 import { FinesAccSummaryHeaderComponent } from '../fines-acc-summary-header/fines-acc-summary-header.component';
 
 describe('FinesAccDefendantDetailsComponent', () => {
@@ -466,6 +470,93 @@ describe('FinesAccDefendantDetailsComponent', () => {
     expect(mockOpalFinesService.getDefendantAccountHeadingData).toHaveBeenCalledWith(
       Number(MOCK_FINES_ACCOUNT_STATE.account_id),
     );
+  });
+
+  it.each([true, false, undefined])('seeds eligibility from the resolved flag %s', (allow_writeoffs) => {
+    const heading = { ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK, allow_writeoffs };
+    activatedRouteStub.snapshot!.data['defendantAccountHeadingData'] = heading;
+
+    component['getHeaderDataFromRoute']();
+
+    expect(component.accountStore.writeOffHeading()).toEqual({
+      accountId: component.accountId,
+      allowWriteOffs: allow_writeoffs === true,
+      statusCode: heading.account_status_reference.account_status_code,
+      accountBalance: heading.payment_state_summary.account_balance,
+      businessUnitId: Number(heading.business_unit_summary.business_unit_id),
+    });
+    expect(mockOpalFinesService.getDefendantAccountHeadingData).not.toHaveBeenCalled();
+  });
+
+  it('ignores superseded eligibility', () => {
+    const superseded = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
+    const active = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
+    const previousAccount = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
+    mockOpalFinesService.getDefendantAccountHeadingData
+      .mockReturnValueOnce(superseded)
+      .mockReturnValueOnce(active)
+      .mockReturnValueOnce(previousAccount);
+    const heading = { ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK, allow_writeoffs: true, version: '"7"' };
+
+    component.refreshPage();
+    expect(component.accountStore.writeOffHeading()).toBeNull();
+    component.refreshPage();
+    active.next(heading);
+    active.complete();
+    superseded.next({ ...heading, allow_writeoffs: false, version: '"6"' });
+    superseded.complete();
+
+    expect(component.accountStore.writeOffHeading()?.allowWriteOffs).toBe(true);
+    expect(component.accountData.version).toBe('"7"');
+
+    component.refreshPage();
+    expect(component.accountStore.writeOffHeading()).toBeNull();
+    const otherAccountId = component.accountId + 1;
+    component.accountStore.setAccountState({ ...MOCK_FINES_ACCOUNT_STATE, account_id: otherAccountId });
+    const otherHeading = {
+      accountId: otherAccountId,
+      allowWriteOffs: false,
+      statusCode: 'L',
+      accountBalance: -15,
+      businessUnitId: 77,
+    };
+    component.accountStore.setWriteOffHeading(otherHeading);
+    previousAccount.next(heading);
+    previousAccount.complete();
+
+    expect(component.accountStore.account_id()).toBe(otherAccountId);
+    expect(component.accountStore.writeOffHeading()).toEqual(otherHeading);
+  });
+
+  it.each(['component', 'route'])('keeps eligibility from the newer %s read', (newerRead) => {
+    const older = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
+    const newer = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
+    mockOpalFinesService.getDefendantAccountHeadingData.mockReturnValueOnce(older).mockReturnValueOnce(newer);
+    component.accountStore.setWriteOffHeading(null);
+    TestBed.inject(GlobalStore).setFeatureFlags({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true });
+    const onDecision = vi.fn();
+    const loadRouteDecision = () => {
+      TestBed.inject(FinesAccWriteOffEntryService)
+        .getDecisionForRoute(component.accountId, FINES_PERMISSIONS['search-and-view-accounts'])
+        .subscribe(onDecision);
+    };
+
+    if (newerRead === 'component') {
+      loadRouteDecision();
+      component.refreshPage();
+    } else {
+      component.refreshPage();
+      loadRouteDecision();
+    }
+
+    const heading = { ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK, allow_writeoffs: false, version: '"7"' };
+    newer.next(heading);
+    newer.complete();
+    older.next({ ...heading, allow_writeoffs: true, version: '"6"' });
+    older.complete();
+
+    expect(onDecision).toHaveBeenCalledExactlyOnceWith('unavailable');
+    expect(component.accountStore.writeOffHeading()?.allowWriteOffs).toBe(false);
   });
 
   it('should navigate to access-denied if user lacks permission for the add account note page', () => {
