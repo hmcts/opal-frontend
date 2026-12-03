@@ -1,5 +1,5 @@
-import { OPAL_FINES_SUSPENSE_ITEM_SUMMARY_EMPTY_MOCK } from './mocks/opal-fines-suspense-item-summary-empty.mock';
 import { OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK } from './mocks/opal-fines-suspense-item-summary.mock';
+import { OPAL_FINES_SUSPENSE_ITEM_SUMMARY_EMPTY_MOCK } from './mocks/opal-fines-suspense-item-summary-empty.mock';
 import { OPAL_FINES_SOURCE_MAPPINGS_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-source-mappings.mock';
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';

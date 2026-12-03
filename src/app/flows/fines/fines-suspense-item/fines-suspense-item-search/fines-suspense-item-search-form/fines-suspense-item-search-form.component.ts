@@ -1,7 +1,3 @@
-import {
-  createSuspenseItemReferenceControl,
-  normaliseSuspenseItemReferenceControl,
-} from '../../utils/fines-suspense-item-reference-control.utils';
 import { GovukErrorSummaryComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-error-summary';
 import { FINES_SUSPENSE_ITEM_SEARCH_FIELD_ERRORS } from '../constants/fines-suspense-item-search-field-errors.constant';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -29,6 +25,10 @@ import {
 } from '@hmcts/opal-frontend-common/components/govuk/govuk-summary-list';
 import { GovukTextInputComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-text-input';
 import { IFinesSuspenseItemSearchFormState } from '../interfaces/fines-suspense-item-search-form-state.interface';
+import {
+  createSuspenseItemReferenceControl,
+  normaliseSuspenseItemReferenceControl,
+} from '../../utils/fines-suspense-item-reference-control.utils';
 
 @Component({
   selector: 'app-fines-suspense-item-search-form',
@@ -55,7 +55,6 @@ export class FinesSuspenseItemSearchFormComponent extends AbstractFormBaseCompon
 
   @Input({ required: true }) public autoCompleteItems!: IAlphagovAccessibleAutocompleteItem[];
   @Input({ required: true }) public initialBusinessUnitId!: number | null;
-
   public readonly pending = input(false);
 
   @Output() public businessUnitChange = new EventEmitter<number | null>();
@@ -90,12 +89,6 @@ export class FinesSuspenseItemSearchFormComponent extends AbstractFormBaseCompon
     }
     normaliseSuspenseItemReferenceControl(this.form.controls['fsis_suspense_reference_number']);
     super.handleFormSubmit(event);
-  }
-
-  /** Restores the leave-page warning when a submitted lookup fails. */
-  public restoreUnsavedChanges(): void {
-    this.formSubmitted = false;
-    this.unsavedChanges.emit(this.hasUnsavedChanges());
   }
 
   /**

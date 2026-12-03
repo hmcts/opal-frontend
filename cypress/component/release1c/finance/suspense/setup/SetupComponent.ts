@@ -1,10 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
-import { ActivatedRoute, provideRouter } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { mount } from 'cypress/angular';
 import { FinesSuspenseItemSearchComponent } from 'src/app/flows/fines/fines-suspense-item/fines-suspense-item-search/fines-suspense-item-search.component';
 import { FinesSuspenseItemStore } from 'src/app/flows/fines/fines-suspense-item/stores/fines-suspense-item.store';
 import { IOpalFinesBusinessUnitRefData } from 'src/app/flows/fines/services/opal-fines-service/interfaces/opal-fines-business-unit-ref-data.interface';
-import { OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK } from 'src/app/flows/fines/services/opal-fines-service/mocks/opal-fines-suspense-item-summary.mock';
 import { SEARCH_BUSINESS_UNITS } from '../mocks/search.mock';
 
 interface SearchSetupOptions {
@@ -14,11 +13,6 @@ interface SearchSetupOptions {
 
 /** Mounts the real coordinating parent; resolved BU data is the external boundary. */
 export const setupSuspenseSearch = (options: SearchSetupOptions = {}): void => {
-  cy.intercept('GET', '**/suspense-accounts/*/suspense-items/*/summary', {
-    statusCode: 200,
-    body: structuredClone(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK),
-  }).as('summary');
-
   cy.document().then((document) => {
     // Representative document shell for component Axe checks; this does not test the route title resolver.
     document.documentElement.lang = 'en';
@@ -40,12 +34,18 @@ export const setupSuspenseSearch = (options: SearchSetupOptions = {}): void => {
         provide: FinesSuspenseItemStore,
         useFactory: () => {
           const store = new FinesSuspenseItemStore();
-          store.setSelectedBusinessUnitId(options.retainedBusinessUnitId ?? null);
+          const retainedId = options.retainedBusinessUnitId ?? null;
+          const unit = (options.businessUnits ?? SEARCH_BUSINESS_UNITS).refData.find(
+            (businessUnit) => businessUnit.business_unit_id === retainedId,
+          );
+          store.setSelectedBusinessUnit(retainedId, unit?.business_unit_name ?? null);
           return store;
         },
       },
     ],
   }).then(({ fixture }) => {
-    cy.wrap(fixture.debugElement.injector.get(FinesSuspenseItemStore)).as('suspenseStore');
+    const injector = fixture.debugElement.injector;
+    cy.stub(injector.get(Router), 'navigate').as('navigateToResults').resolves(true);
+    cy.wrap(injector.get(FinesSuspenseItemStore)).as('suspenseStore');
   });
 };
