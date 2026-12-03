@@ -9,6 +9,7 @@ import {
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -81,6 +82,7 @@ export class FinesReportsSummaryListComponent
   private readonly store = inject(FinesReportsSummaryListStore);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly reportTable = viewChild(FinesReportsSummaryListTableWrapperComponent);
   private readonly refreshReportInstances$ = new Subject<IFinesReportsSummaryListQueryState>();
   private readonly reportTypeChanges$ = new Subject<void>();
   private readonly routeWithReportId = this.activatedRoute.parent ?? this.activatedRoute;
@@ -162,15 +164,19 @@ export class FinesReportsSummaryListComponent
       },
     ];
   });
-  public readonly tableData = computed<IFinesReportsSummaryListTableData[]>(() =>
-    mapReportInstancesToTableData(
+  public readonly overLimit = computed(() => isReportInstancesOverLimit(this.reportInstancesResponse()));
+  public readonly resultLimit = computed(() => getReportInstancesLimitFromResponse(this.reportInstancesResponse()));
+  public readonly tableData = computed<IFinesReportsSummaryListTableData[]>(() => {
+    if (this.loading() || this.loadError() || this.overLimit()) {
+      return [];
+    }
+
+    return mapReportInstancesToTableData(
       getReportInstancesFromResponse(this.reportInstancesResponse()),
       this.businessUnitRefData(),
       this.dateService,
-    ),
-  );
-  public readonly overLimit = computed(() => isReportInstancesOverLimit(this.reportInstancesResponse()));
-  public readonly resultLimit = computed(() => getReportInstancesLimitFromResponse(this.reportInstancesResponse()));
+    );
+  });
 
   public get pageHeading(): string {
     return (
@@ -198,6 +204,9 @@ export class FinesReportsSummaryListComponent
       )
       .subscribe(() => {
         this.reportTypeChanges$.next();
+        const table = this.reportTable();
+        table?.cancelPendingDownloads();
+        table?.resetResults();
         this.reportInstancesResponse.set(null);
         this.loading.set(false);
         this.loadError.set(false);
@@ -389,6 +398,7 @@ export class FinesReportsSummaryListComponent
     const query = this.getFinesReportQueryFromFilters(filters);
     this.store.setFilters(filters);
     this.store.setAppliedQuery(query);
+    this.reportTable()?.resetResults();
     this.reportInstancesResponse.set(null);
     this.loading.set(true);
     this.loadError.set(false);

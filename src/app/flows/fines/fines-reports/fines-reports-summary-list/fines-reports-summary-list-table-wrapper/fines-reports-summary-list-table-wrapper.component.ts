@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { finalize, noop } from 'rxjs';
+import { finalize, noop, Subject, takeUntil } from 'rxjs';
 import { AbstractReportInstancesTableBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-report-instances-table-base';
 import {
   MojSortableTableComponent,
@@ -55,6 +55,7 @@ export class FinesReportsSummaryListTableWrapperComponent extends AbstractReport
   private readonly destroyRef = inject(DestroyRef);
   private readonly downloadInjector = inject(Injector);
   private readonly reportDownloadLink = viewChild.required<ElementRef<HTMLAnchorElement>>('reportDownloadLink');
+  private readonly cancelPendingDownloads$ = new Subject<void>();
 
   public readonly fileTypes = input<IOpalFinesFileTypeMapping[]>([]);
   public readonly pdfFileType = computed(() => this.fileTypes().find((type) => type.code === 'PDF'));
@@ -68,6 +69,18 @@ export class FinesReportsSummaryListTableWrapperComponent extends AbstractReport
     existingSortState: IFinesReportsSummaryListTableWrapperTableSort | null,
   ) {
     this.abstractExistingSortState = existingSortState;
+  }
+
+  public resetResults(): void {
+    this.onSortChange({
+      key: 'Date and time',
+      sortType: FINES_REPORTS_SUMMARY_LIST_TABLE_WRAPPER_TABLE_SORT_DEFAULT['Date and time'],
+    });
+    this.pageChangeAnnouncement.set('');
+  }
+
+  public cancelPendingDownloads(): void {
+    this.cancelPendingDownloads$.next();
   }
 
   /** Downloads an available PDF using the mapped media type and shared binary-file handler. */
@@ -90,6 +103,7 @@ export class FinesReportsSummaryListTableWrapperComponent extends AbstractReport
         fallbackFilename: `report-${instanceId}.${fileType.code.toLowerCase()}`,
       })
       .pipe(
+        takeUntil(this.cancelPendingDownloads$),
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
           this.pendingPdfDownloads.update((pending) => {
