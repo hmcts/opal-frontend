@@ -49,7 +49,7 @@ describe('finesAccWriteOffEntryGuard', () => {
   let permittedBusinessUnits: number[];
 
   function setAccount(id: number): void {
-    store.setAccountState({ ...FINES_ACCOUNT_STATE, account_id: id });
+    store.setAccountState({ ...FINES_ACCOUNT_STATE, account_id: id, party_type: 'Defendant' });
   }
 
   beforeEach(() => {
@@ -138,6 +138,34 @@ describe('finesAccWriteOffEntryGuard', () => {
     expect(router.url).toBe(detailsUrl);
     expect(decide).not.toHaveBeenCalled();
     expect(getHeading).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { party_type: 'Minor Creditor', suffix: '' },
+    { party_type: 'Major Creditor', suffix: '?filter=active#result' },
+  ])(
+    'sends matching $party_type context to defendant Details before checking entry',
+    async ({ party_type, suffix }) => {
+      setAccount(accountId);
+      entryService.setHeadingFromHeader(accountId, eligibleHeader);
+      store.setAccountState({ ...store.getAccountState(), party_type });
+      const decide = vi.spyOn(entryService, 'getDecisionForRoute');
+
+      await RouterTestingHarness.create(selectTypeUrl + suffix);
+
+      expect(router.url).toBe(detailsUrl + suffix);
+      expect(decide).not.toHaveBeenCalled();
+      expect(getHeading).not.toHaveBeenCalled();
+    },
+  );
+
+  it('allows a Parent/Guardian account to enter with its confirmed heading', async () => {
+    store.setAccountState({ ...FINES_ACCOUNT_STATE, account_id: accountId, party_type: 'Parent/Guardian' });
+
+    await RouterTestingHarness.create(selectTypeUrl);
+
+    expect(router.url).toBe(selectTypeUrl);
+    expect(getHeading).toHaveBeenCalledExactlyOnceWith(accountId, expect.any(HttpContext));
   });
 
   it('preserves the context guard redirect with its query and fragment on direct denied entry', async () => {

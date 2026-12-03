@@ -22,6 +22,7 @@ describe('FinesAccWriteOffEntryService', () => {
   const ownerId = 77;
   const otherBusinessUnitId = 78;
   const permissionId = FINES_PERMISSIONS['search-and-view-accounts'];
+  const defendantState = { ...MOCK_FINES_ACCOUNT_STATE, account_id: accountId, party_type: 'Defendant' };
   const eligibleHeading: IFinesAccWriteOffHeading = {
     accountId,
     allowWriteOffs: true,
@@ -75,7 +76,7 @@ describe('FinesAccWriteOffEntryService', () => {
     });
     store = TestBed.inject(FinesAccountStore);
     service = TestBed.inject(FinesAccWriteOffEntryService);
-    store.setAccountState({ ...MOCK_FINES_ACCOUNT_STATE, account_id: accountId });
+    store.setAccountState(defendantState);
     store.setWriteOffHeading(eligibleHeading);
   });
 
@@ -144,6 +145,86 @@ describe('FinesAccWriteOffEntryService', () => {
     expect(await routeDecision()).toBe('allowed');
     expect(getHeading).not.toHaveBeenCalled();
   });
+
+  it.each([String(otherAccountId), undefined])('closes entry for a header identifying defendant %s', async (id) => {
+    const header = { ...eligibleHeader, defendant_account_id: id } as IOpalFinesAccountDefendantDetailsHeader;
+    service.setHeadingFromHeader(accountId, header);
+    expect(store.writeOffHeading()).toBeNull();
+
+    getHeading.mockReturnValue(of(header));
+    expect(await firstValueFrom(service.refreshHeading(accountId))).toEqual(header);
+    expect(service.getDecision(accountId, permissionId)).toBe('unavailable');
+    expect(await routeDecision()).toBe('unavailable');
+    expect(store.writeOffHeading()).toBeNull();
+  });
+
+  it('preserves the current defendant snapshot when another account supplies a resolved heading', () => {
+    service.setHeadingFromHeader(otherAccountId, { ...eligibleHeader, allow_writeoffs: false });
+    expect(store.writeOffHeading()).toEqual(eligibleHeading);
+  });
+
+  it('requires a fresh heading after a tab observes a conflicting version', async () => {
+    store.compareVersion(defendantState.base_version);
+    expect(await routeDecision()).toBe('allowed');
+    expect(getHeading).not.toHaveBeenCalled();
+
+    store.compareVersion('"8"');
+    expect(service.getDecision(accountId, permissionId)).toBe('unavailable');
+    expect(store.hasVersionMismatch()).toBe(true);
+    const freshHeading = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
+    getHeading.mockReturnValueOnce(freshHeading);
+    const decision = routeDecision();
+    expect(getHeading).toHaveBeenCalledExactlyOnceWith(accountId, expect.any(HttpContext));
+    freshHeading.next({ ...eligibleHeader, version: '"9"' });
+    expect(await decision).toBe('allowed');
+    expect(await routeDecision()).toBe('allowed');
+    expect(getHeading).toHaveBeenCalledTimes(1);
+    expect(store.base_version()).toBe(defendantState.base_version);
+  });
+
+  it.each([
+    { version: '"7"', tabVersion: '"8"', decision: 'unavailable' },
+    { version: '"8"', tabVersion: '"8"', decision: 'allowed' },
+    { version: null, tabVersion: null, decision: 'unavailable' },
+  ])(
+    'keeps a pending Details response at version $version available for rendering after a tab mismatch',
+    async ({ version, tabVersion, decision }) => {
+      const pendingHeader = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
+      getHeading.mockReturnValueOnce(pendingHeader);
+      const details = firstValueFrom(service.refreshHeading(accountId));
+      store.compareVersion(tabVersion);
+      expect(await routeDecision()).toBe('unavailable');
+      const header = { ...eligibleHeader, version };
+      pendingHeader.next(header);
+
+      expect(await details).toEqual(header);
+      expect(service.getDecision(accountId, permissionId)).toBe(decision);
+    },
+  );
+
+  it.each(['Minor Creditor', 'Major Creditor', null])(
+    'retires the snapshot and in-flight reads on switching to %s with the same ID',
+    async (party_type) => {
+      store.setAccountState({ ...defendantState, party_type });
+      expect(store.writeOffHeading()).toBeNull();
+      store.setWriteOffHeading(eligibleHeading);
+      expect(service.getDecision(accountId, permissionId)).toBe('unavailable');
+      expect(await routeDecision()).toBe('unavailable');
+      expect(getHeading).not.toHaveBeenCalled();
+
+      store.setAccountState(defendantState);
+      const pendingHeader = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
+      getHeading.mockReturnValueOnce(pendingHeader);
+      const decision = routeDecision();
+      expect(pendingHeader.observed).toBe(true);
+      store.setAccountState({ ...defendantState, party_type });
+      expect(pendingHeader.observed).toBe(false);
+      store.setAccountState(defendantState);
+      pendingHeader.next(eligibleHeader);
+      expect(await decision).toBe('unavailable');
+      expect(store.writeOffHeading()).toBeNull();
+    },
+  );
 
   it('skips the route fallback without matching account context or the release flag', async () => {
     store.setWriteOffHeading(null);
@@ -289,8 +370,8 @@ describe('FinesAccWriteOffEntryService', () => {
     const oldDecision = routeDecision();
     expect(getHeading).toHaveBeenCalledExactlyOnceWith(accountId, expect.any(HttpContext));
 
-    store.setAccountState({ ...MOCK_FINES_ACCOUNT_STATE, account_id: otherAccountId });
-    store.setAccountState({ ...MOCK_FINES_ACCOUNT_STATE, account_id: accountId });
+    store.setAccountState({ ...defendantState, account_id: otherAccountId });
+    store.setAccountState(defendantState);
     oldHeader.next(eligibleHeader);
     oldHeader.complete();
 

@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 describe('FinesAccountStore', () => {
   let store: FinesAccountStoreType;
   let initialState: IFinesAccountState;
+  const defendantState = { ...MOCK_FINES_ACCOUNT_STATE, party_type: 'Defendant' };
   const heading: IFinesAccWriteOffHeading = {
     accountId: MOCK_FINES_ACCOUNT_STATE.account_id!,
     allowWriteOffs: true,
@@ -40,14 +41,14 @@ describe('FinesAccountStore', () => {
     store.setWriteOffHeading(heading);
     expect(store.writeOffHeading()).toBeNull();
 
-    store.setAccountState(MOCK_FINES_ACCOUNT_STATE);
+    store.setAccountState(defendantState);
     store.setWriteOffHeading(heading);
     expect(store.writeOffHeading()).toEqual(heading);
 
     store.setWriteOffHeading({ ...heading, accountId: heading.accountId + 1 });
     expect(store.writeOffHeading()).toEqual(heading);
 
-    store.setAccountState({ ...MOCK_FINES_ACCOUNT_STATE, base_version: '"7"' });
+    store.setAccountState({ ...defendantState, base_version: '"7"' });
     expect(store.writeOffHeading()).toEqual(heading);
     expect(store.getAccountState()).not.toHaveProperty('writeOffHeading');
   });
@@ -55,13 +56,13 @@ describe('FinesAccountStore', () => {
   it.each(['switch account', 'clear account', 'reset store', 'invalidate heading'])(
     'clears the completed heading when asked to %s',
     (action) => {
-      store.setAccountState(MOCK_FINES_ACCOUNT_STATE);
+      store.setAccountState(defendantState);
       store.setWriteOffHeading(heading);
       expect(store.writeOffHeading()).toEqual(heading);
 
       switch (action) {
         case 'switch account':
-          store.setAccountState({ ...MOCK_FINES_ACCOUNT_STATE, account_id: heading.accountId + 1 });
+          store.setAccountState({ ...defendantState, account_id: heading.accountId + 1 });
           break;
         case 'clear account':
           store.clearAccountState();

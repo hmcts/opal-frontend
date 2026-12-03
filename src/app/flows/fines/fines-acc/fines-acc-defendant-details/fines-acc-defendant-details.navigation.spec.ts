@@ -65,6 +65,31 @@ describe('Defendant Account Details navigation', () => {
     TestBed.inject(GlobalStore).setUserState(OPAL_USER_STATE_MOCK);
   });
 
+  it('renders the resolved Details heading and its ETag while closing entry for a mismatched defendant ID', async () => {
+    const store = TestBed.inject(FinesAccountStore);
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    const navigation = harness.navigateByUrl(
+      `${detailsUrl}/123/details#impositions`,
+      FinesAccDefendantDetailsComponent,
+    );
+    const headingRequest = await vi.waitFor(() => http.expectOne(`${accountsUrl}/123/header-summary`));
+    headingRequest.flush({ ...secondHeading, allow_writeoffs: true }, { headers: { ETag: '"11"' } });
+    const component = await navigation;
+    http
+      .expectOne(`${accountsUrl}/123/impositions`)
+      .flush(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK, {
+        headers: { ETag: '"11"' },
+      });
+
+    expect(component.accountId).toBe(123);
+    expect(component.accountData.account_number).toBe(secondHeading.account_number);
+    expect(component.accountData.version).toBe('"11"');
+    expect(store.base_version()).toBe('"11"');
+    expect(store.writeOffHeading()).toBeNull();
+    http.verify();
+  });
+
   it.each(laterAccountTabs)('reuses the route for a new account on $fragment', async ({ fragment, endpoint, body }) => {
     const lateRefresh = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
     vi.spyOn(TestBed.inject(OpalFines), 'getDefendantAccountHeadingData')

@@ -34,6 +34,14 @@ import { RELEASE_1C_WRITE_OFF_FEATURE_FLAG } from '../../constants/release-featu
 import { FinesAccSummaryHeaderComponent } from '../fines-acc-summary-header/fines-acc-summary-header.component';
 
 describe('FinesAccDefendantDetailsComponent', () => {
+  const defendantState = {
+    ...MOCK_FINES_ACCOUNT_STATE,
+    party_type: FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK.debtor_type,
+  };
+  const defendantHeader = {
+    ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK,
+    defendant_account_id: String(defendantState.account_id),
+  };
   let component: FinesAccDefendantDetailsComponent;
   let fixture: ComponentFixture<FinesAccDefendantDetailsComponent>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -53,7 +61,7 @@ describe('FinesAccDefendantDetailsComponent', () => {
       fragment: of('at-a-glance'),
       snapshot: {
         data: {
-          defendantAccountHeadingData: structuredClone(FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK),
+          defendantAccountHeadingData: structuredClone(defendantHeader),
         },
         fragment: 'at-a-glance',
         paramMap: convertToParamMap({ accountId: '123' }),
@@ -68,7 +76,7 @@ describe('FinesAccDefendantDetailsComponent', () => {
       transformPayload: vi.fn().mockName('FinesAccPayloadService.transformPayload'),
       buildHistoryFilterPayload: vi.fn().mockName('FinesAccPayloadService.buildHistoryFilterPayload'),
     };
-    mockPayloadService.transformDefendantAccountHeaderForStore.mockReturnValue(MOCK_FINES_ACCOUNT_STATE);
+    mockPayloadService.transformDefendantAccountHeaderForStore.mockReturnValue(defendantState);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     mockPayloadService.transformPayload.mockImplementation((...args: any[]) => {
       return args[0]; // returns the first argument = payload
@@ -90,7 +98,7 @@ describe('FinesAccDefendantDetailsComponent', () => {
       getDefendantAccountFixedPenalty: vi.fn().mockName('OpalFines.getDefendantAccountFixedPenalty'),
       getDefendantAccountConsolidatedAccounts: vi.fn().mockName('OpalFines.getDefendantAccountConsolidatedAccounts'),
     };
-    mockOpalFinesService.getDefendantAccountHeadingData.mockReturnValue(of(FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK));
+    mockOpalFinesService.getDefendantAccountHeadingData.mockReturnValue(of(defendantHeader));
     mockOpalFinesService.getDefendantAccountAtAGlance.mockReturnValue(
       of(OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK),
     );
@@ -160,7 +168,7 @@ describe('FinesAccDefendantDetailsComponent', () => {
   });
 
   it('should initialize accountData and activeTab from route data', () => {
-    expect(component.accountData).toEqual(FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK);
+    expect(component.accountData).toEqual(defendantHeader);
     expect(component.activeTab).toBe('at-a-glance');
   });
 
@@ -466,15 +474,13 @@ describe('FinesAccDefendantDetailsComponent', () => {
   });
 
   it('should refresh the data for the header and current tab when refreshPage is called', () => {
-    component.accountStore.setAccountState(MOCK_FINES_ACCOUNT_STATE);
+    component.accountStore.setAccountState(defendantState);
     component.refreshPage();
-    expect(mockOpalFinesService.getDefendantAccountHeadingData).toHaveBeenCalledWith(
-      Number(MOCK_FINES_ACCOUNT_STATE.account_id),
-    );
+    expect(mockOpalFinesService.getDefendantAccountHeadingData).toHaveBeenCalledWith(Number(defendantState.account_id));
   });
 
   it.each([true, false, undefined])('seeds eligibility from the resolved flag %s', (allow_writeoffs) => {
-    const heading = { ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK, allow_writeoffs };
+    const heading = { ...defendantHeader, allow_writeoffs };
     activatedRouteStub.snapshot!.data['defendantAccountHeadingData'] = heading;
 
     component['getHeaderDataFromRoute']();
@@ -497,7 +503,7 @@ describe('FinesAccDefendantDetailsComponent', () => {
       .mockReturnValueOnce(superseded)
       .mockReturnValueOnce(active)
       .mockReturnValueOnce(previousAccount);
-    const heading = { ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK, allow_writeoffs: true, version: '"7"' };
+    const heading = { ...defendantHeader, allow_writeoffs: true, version: '"7"' };
 
     component.refreshPage();
     expect(component.accountStore.writeOffHeading()).toBeNull();
@@ -513,7 +519,7 @@ describe('FinesAccDefendantDetailsComponent', () => {
     component.refreshPage();
     expect(component.accountStore.writeOffHeading()).toBeNull();
     const otherAccountId = component.accountId + 1;
-    component.accountStore.setAccountState({ ...MOCK_FINES_ACCOUNT_STATE, account_id: otherAccountId });
+    component.accountStore.setAccountState({ ...defendantState, account_id: otherAccountId });
     const otherHeading = {
       accountId: otherAccountId,
       allowWriteOffs: false,
@@ -535,7 +541,7 @@ describe('FinesAccDefendantDetailsComponent', () => {
     mockOpalFinesService.getDefendantAccountAtAGlance.mockClear();
     TestBed.inject(GlobalStore).setFeatureFlags({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true });
     mockPayloadService.transformDefendantAccountHeaderForStore.mockReturnValue({
-      ...MOCK_FINES_ACCOUNT_STATE,
+      ...defendantState,
       base_version: '"7"',
     });
     const onDecision = vi.fn();
@@ -550,7 +556,7 @@ describe('FinesAccDefendantDetailsComponent', () => {
     expect(component.accountStore.writeOffHeading()).toBeNull();
     expect(mockOpalFinesService.getDefendantAccountAtAGlance).not.toHaveBeenCalled();
 
-    const refreshedHeader = { ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK, allow_writeoffs: true, version: '"7"' };
+    const refreshedHeader = { ...defendantHeader, allow_writeoffs: true, version: '"7"' };
     pendingHeader.next(refreshedHeader);
     pendingHeader.complete();
 
@@ -562,7 +568,7 @@ describe('FinesAccDefendantDetailsComponent', () => {
 
   it('ignores a route fallback superseded by a Details refresh', () => {
     const routeHeader = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
-    const refreshedHeader = { ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK, allow_writeoffs: true, version: '"7"' };
+    const refreshedHeader = { ...defendantHeader, allow_writeoffs: true, version: '"7"' };
     mockOpalFinesService.getDefendantAccountHeadingData
       .mockReturnValueOnce(routeHeader)
       .mockReturnValueOnce(of(refreshedHeader));
