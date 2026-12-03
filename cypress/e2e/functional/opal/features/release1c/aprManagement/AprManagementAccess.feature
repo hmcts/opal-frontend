@@ -16,14 +16,14 @@ Feature: Alternate Payment Reference Management access
       When the Payment terms tab is displayed for defendant account with last name "AprAccess{uniq}"
       Then the APR Management link is hidden
 
-    @R1CBankingInterfaces
+    @R1CBankingInterfaces @JIRA-TEST-KEY:PO-12361
     Scenario: A user with APR permission in the account's business unit can open APR Management
       When I open APR Management for defendant "AprAccess{uniq}"
       Then I should see the header containing text "Manage Alternate Payment References"
 
   Rule: User has APR permission only in another business unit
     # The published fixture uses BU 77. opal-test-4 has APR permission in another unit.
-    @R1CBankingInterfaces
+    @R1CBankingInterfaces @JIRA-TEST-KEY:PO-12362
     Scenario: A user with APR permission in another business unit is denied access
       Given a published adult or youth defendant account exists:
         | first name                | Jordan           |
