@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
+import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import {
   MojAlertComponent,
   MojAlertContentComponent,
@@ -48,6 +49,7 @@ export class FinesAecConfigComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly opalFines = inject(OpalFines);
   private readonly payloadService = inject(FinesAecPayloadService);
+  private readonly globalStore = inject(GlobalStore);
 
   public readonly store = inject(FinesAecStore);
   public readonly tabs = FINES_AEC_TABS;
@@ -81,13 +83,15 @@ export class FinesAecConfigComponent implements OnInit {
             // The shared HTTP interceptor presents request errors in the global banner.
             catchError(() => EMPTY),
           );
+        } else {
+          this.globalStore.resetBannerError();
         }
       });
   }
 
   /** Returns to the temporary Auto-enforcement navigation page. */
   public navigateBack(): void {
-    this.router.navigate(['..', FINES_AEC_ROUTING_PATHS.children.navigation], {
+    void this.router.navigate(['..', FINES_AEC_ROUTING_PATHS.children.navigation], {
       relativeTo: this.activatedRoute,
     });
   }
