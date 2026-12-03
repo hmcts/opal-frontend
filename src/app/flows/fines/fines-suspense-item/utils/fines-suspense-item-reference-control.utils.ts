@@ -8,7 +8,7 @@ export function createSuspenseItemReferenceControl(initialReference: string): Fo
     validators: [
       Validators.required,
       patternValidator(NUMERIC_PATTERN, 'numericalTextPattern'),
-      Validators.maxLength(18),
+      Validators.maxLength(7),
     ],
   });
 }

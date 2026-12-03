@@ -43,8 +43,8 @@ describe('FinesSuspenseItemResultsSearchFormComponent', () => {
   it.each([
     ['001234', '1234'],
     ['100200', '100200'],
-    ['987654321098765432', '987654321098765432'],
-    ['0'.repeat(100) + '987654321098765432', '987654321098765432'],
+    ['9876543', '9876543'],
+    ['0'.repeat(100) + '9876543', '9876543'],
   ])('normalises %s before validating and submitting the reference', (reference, normalised) => {
     const submitted = vi.fn();
     component['formSubmit'].subscribe(submitted);
@@ -73,9 +73,9 @@ describe('FinesSuspenseItemResultsSearchFormComponent', () => {
     [' 123', 'Enter suspense reference number in the correct format'],
     ['123 ', 'Enter suspense reference number in the correct format'],
     [' ', 'Enter suspense reference number in the correct format'],
-    ['a'.repeat(19), 'Enter suspense reference number in the correct format'],
-    ['9'.repeat(19), 'Reference number must be 18 characters or fewer'],
-    ['0'.repeat(20) + '9'.repeat(19), 'Reference number must be 18 characters or fewer'],
+    ['a'.repeat(8), 'Enter suspense reference number in the correct format'],
+    ['9'.repeat(8), 'Reference number must be 7 characters or fewer'],
+    ['0'.repeat(20) + '9'.repeat(8), 'Reference number must be 7 characters or fewer'],
   ])('blocks invalid reference %s with linked summary and inline errors', (reference, message) => {
     const submitted = vi.fn();
     component['formSubmit'].subscribe(submitted);

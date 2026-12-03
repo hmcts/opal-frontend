@@ -8,5 +8,5 @@ export const SUSPENSE_RESULTS_MOCK = {
     suspense_item_number: null,
     suspense_item_type: null,
   },
-  permittedLookups: ['73/987654321', '73/987654322'],
+  permittedLookups: ['73/9876543', '73/9876544'],
 } as const;

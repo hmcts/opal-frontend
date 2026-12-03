@@ -188,7 +188,7 @@ describe('FinesSuspenseItemSearchComponent', () => {
     expect(store.searchCriteria()?.reference).toBe('5678');
   });
 
-  it.each(['001234', '0', '0000', '123456789012345678'])(
+  it.each(['001234', '0', '0000', '1234567'])(
     'preserves the entered reference %s in the URL without numeric conversion',
     (reference) => {
       fixture.detectChanges();

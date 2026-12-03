@@ -6,7 +6,7 @@ import { IFinesSuspenseItemSearchCriteria } from 'src/app/flows/fines/fines-susp
 export const RESULTS_SEARCH_MOCK: IFinesSuspenseItemSearchCriteria = {
   businessUnitId: OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK.business_unit_details!.business_unit_id,
   businessUnitName: OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK.business_unit_details!.business_unit_name,
-  reference: '987654321',
+  reference: '9876543',
 };
 
 export const RESULTS_BUSINESS_UNITS_MOCK: IOpalFinesBusinessUnitRefData = {
@@ -21,7 +21,7 @@ export const RESULTS_BUSINESS_UNITS_MOCK: IOpalFinesBusinessUnitRefData = {
   ],
 };
 
-export const LONG_REFERENCE = '123456789012345678';
+export const LONG_REFERENCE = '1234567';
 export const FOUND_RESULTS_MOCK = {
   ...OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK,
   suspense_item_number: LONG_REFERENCE,

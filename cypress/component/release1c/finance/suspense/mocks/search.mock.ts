@@ -21,18 +21,18 @@ export const SINGLE_SEARCH_BUSINESS_UNIT: IOpalFinesBusinessUnitRefData = {
 export const VALID_REFERENCES = [
   { name: 'ordinary reference', input: '1234', expected: '1234' },
   { name: 'leading zeroes', input: '001234', expected: '1234' },
-  { name: '18-digit reference without precision loss', input: '123456789012345678', expected: '123456789012345678' },
-  { name: '20 characters reduced to 18 digits', input: '00123456789012345678', expected: '123456789012345678' },
+  { name: '7-digit reference', input: '1234567', expected: '1234567' },
+  { name: '9 characters reduced to 7 digits', input: '001234567', expected: '1234567' },
   { name: 'internal zeroes', input: '1002003', expected: '1002003' },
 ] as const;
 
 export const INVALID_REFERENCES = [
   { name: 'all-zero reference', input: '000000', error: 'required', normalised: '' },
-  { name: '19-digit reference', input: '1234567890123456789', error: 'length', normalised: '1234567890123456789' },
+  { name: '8-digit reference', input: '12345678', error: 'length', normalised: '12345678' },
   {
-    name: '19 digits after removing leading zeroes',
-    input: '001234567890123456789',
+    name: '8 digits after removing leading zeroes',
+    input: '0012345678',
     error: 'length',
-    normalised: '1234567890123456789',
+    normalised: '12345678',
   },
 ] as const;

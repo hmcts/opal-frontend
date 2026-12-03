@@ -43,7 +43,7 @@ describe('Suspense item results - not found', () => {
     'AC3, AC4. should retry amended and unchanged references with fresh lookups in the retained BU',
     { tags: buildTags() },
     () => {
-      const reference = '987654322';
+      const reference = '9876544';
       interceptSummary(reference, 'retryLookup');
       cy.get(Results.reference).clear().type(reference);
       cy.get(Results.search).click();
@@ -63,7 +63,7 @@ describe('Suspense item results - not found', () => {
     },
   );
 
-  it('AC1b, AC3, AC4. should normalise an 18-digit retry and switch to the found result', { tags: buildTags() }, () => {
+  it('AC1b, AC3, AC4. should normalise a 7-digit retry and switch to the found result', { tags: buildTags() }, () => {
     interceptSummary(LONG_REFERENCE, 'foundLookup', FOUND_RESULTS_MOCK);
     cy.get(Results.reference).clear().type(`000${LONG_REFERENCE}`);
     cy.get(Results.search).click();
@@ -98,7 +98,7 @@ describe('Suspense item results - not found', () => {
     'AC3, AC6. should block an empty retry, focus its error link and recover using the keyboard',
     { tags: buildTags() },
     () => {
-      const reference = '987654322';
+      const reference = '9876544';
       interceptSummary(reference, 'correctedLookup');
       cy.get(Results.reference).clear();
       cy.get(Results.search).click();

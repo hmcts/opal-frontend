@@ -144,9 +144,9 @@ describe('Suspense item search', () => {
     cy.get(L.reference).type('1234');
     cy.get(L.continueButton).click();
     assertResultsNavigation(73, '1234');
-    cy.get(L.reference).clear().type('123456789012345678');
+    cy.get(L.reference).clear().type('1234567');
     cy.get(L.continueButton).click();
-    assertResultsNavigation(73, '123456789012345678');
+    assertResultsNavigation(73, '1234567');
     cy.get(L.businessUnit).should('have.value', 'West London');
   });
 

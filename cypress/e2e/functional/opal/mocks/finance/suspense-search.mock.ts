@@ -28,5 +28,5 @@ export const SUSPENSE_SEARCH_SUMMARIES: Readonly<Record<string, SuspenseSummaryF
   '47/1234': buildSummary(47, 'Bristol', '1234', 1002, '175.00'),
   '73/1234': buildSummary(73, 'West London', '1234', 1003, '125.00'),
   '77/1234': buildSummary(77, 'Camberwell Green', '1234', 1004, '375.00'),
-  '77/123456789012345678': buildSummary(77, 'Camberwell Green', '123456789012345678', 1005, '250.00'),
+  '77/1234567': buildSummary(77, 'Camberwell Green', '1234567', 1005, '250.00'),
 };

@@ -34,8 +34,8 @@ Feature: Suspense item search and results
     Then the suspense lookup uses business unit 77 and reference "1234"
     When I return from suspense results using Back
     Then the returned suspense search has business unit "Camberwell Green" retained
-    When I search for suspense reference "00123456789012345678"
-    Then the suspense lookup uses business unit 77 and reference "123456789012345678"
+    When I search for suspense reference "001234567"
+    Then the suspense lookup uses business unit 77 and reference "1234567"
     When I return from suspense results using Back
     Then the returned suspense search has business unit "Camberwell Green" retained
 
@@ -51,12 +51,12 @@ Feature: Suspense item search and results
   Scenario: AC1, AC3, AC4, AC5, AC8 - Retry an unsuccessful search and return with the business unit retained
     Given I am logged in with email "opal-test@dev.platform.hmcts.net"
     And the suspense summary service returns controlled not-found results
-    When I search for suspense reference "987654321" in business unit "West London"
-    Then I should see the header "Suspense item not found" and the URL should contain "/fines/suspense-item/987654321/results"
-    And the suspense lookup and results use business unit 73 named "West London" and reference "987654321"
-    When I retry the suspense search with reference "987654322"
-    Then I should see the header "Suspense item not found" and the URL should contain "/fines/suspense-item/987654322/results"
-    And the suspense lookup and results use business unit 73 named "West London" and reference "987654322"
+    When I search for suspense reference "9876543" in business unit "West London"
+    Then I should see the header "Suspense item not found" and the URL should contain "/fines/suspense-item/9876543/results"
+    And the suspense lookup and results use business unit 73 named "West London" and reference "9876543"
+    When I retry the suspense search with reference "9876544"
+    Then I should see the header "Suspense item not found" and the URL should contain "/fines/suspense-item/9876544/results"
+    And the suspense lookup and results use business unit 73 named "West London" and reference "9876544"
     When I return from suspense results using Back
     Then I should see the header "Search for suspense item" and the URL should contain "/fines/suspense-item/search"
     And the returned suspense search has business unit "West London" retained
