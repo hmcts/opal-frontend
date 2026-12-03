@@ -13,7 +13,6 @@ import { FinesAccWriteOffEntryService } from './flows/fines/fines-acc/fines-acc-
 import { MOCK_FINES_ACCOUNT_STATE } from './flows/fines/fines-acc/mocks/fines-acc-state.mock';
 import { FinesAccountStore } from './flows/fines/fines-acc/stores/fines-acc.store';
 import { OPAL_FINES_PATHS } from './flows/fines/services/opal-fines-service/constants/opal-fines-paths.constant';
-import { OpalFines } from './flows/fines/services/opal-fines-service/opal-fines.service';
 import { appConfig } from './app.config';
 
 type ProviderRecord = {
@@ -56,6 +55,7 @@ describe('appConfig', () => {
   const hasServerTransferState = vi.spyOn(TransferState.prototype, 'hasKey');
   const logException = vi.fn();
   const accountId = 123;
+  const defendantState = { ...MOCK_FINES_ACCOUNT_STATE, account_id: accountId, party_type: 'Defendant' };
   const headerUrl = `${OPAL_FINES_PATHS.defendantAccounts}/${accountId}/header-summary`;
 
   beforeEach(() => {
@@ -152,7 +152,7 @@ describe('appConfig', () => {
       const store = TestBed.inject(GlobalStore);
       const setBannerError = vi.spyOn(store, 'setBannerError');
       store.setFeatureFlags({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true });
-      TestBed.inject(FinesAccountStore).setAccountState({ ...MOCK_FINES_ACCOUNT_STATE, account_id: accountId });
+      TestBed.inject(FinesAccountStore).setAccountState(defendantState);
       const decision = firstValueFrom(
         TestBed.inject(FinesAccWriteOffEntryService).getDecisionForRoute(
           accountId,
@@ -173,10 +173,41 @@ describe('appConfig', () => {
     },
   );
 
+  it('cancels a superseded Details request through the configured HTTP chain', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const account = TestBed.inject(FinesAccountStore);
+    account.setAccountState(defendantState);
+    const entry = TestBed.inject(FinesAccWriteOffEntryService);
+    const http = TestBed.inject(HttpTestingController);
+    const older = { next: vi.fn(), error: vi.fn(), complete: vi.fn() };
+    const current = vi.fn();
+
+    entry.refreshHeading(accountId).subscribe(older);
+    const superseded = http.expectOne(headerUrl);
+    entry.refreshHeading(accountId).subscribe(current);
+    const newer = http.expectOne(headerUrl);
+    const cancelledOnRefresh = superseded.cancelled;
+    newer.flush({ defendant_account_id: String(accountId), allow_writeoffs: true }, { headers: { ETag: '"8"' } });
+    if (!superseded.cancelled) {
+      superseded.flush({ status: 403, retriable: false }, { status: 403, statusText: 'Forbidden' });
+    }
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(cancelledOnRefresh).toBe(true);
+    expect(older.complete).toHaveBeenCalledOnce();
+    expect(older.next).not.toHaveBeenCalled();
+    expect(older.error).not.toHaveBeenCalled();
+    expect(current).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ version: '"8"' }));
+    expect(account.writeOffHeading()?.allowWriteOffs).toBe(true);
+    expect(logException).not.toHaveBeenCalled();
+    http.verify();
+  });
+
   it('keeps the global error redirect for the ordinary Account Details heading read', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const error = vi.fn();
-    TestBed.inject(OpalFines).getDefendantAccountHeadingData(accountId).subscribe({ error });
+    TestBed.inject(FinesAccountStore).setAccountState(defendantState);
+    TestBed.inject(FinesAccWriteOffEntryService).refreshHeading(accountId).subscribe({ error });
     const http = TestBed.inject(HttpTestingController);
 
     http.expectOne(headerUrl).flush({ status: 403, retriable: false }, { status: 403, statusText: 'Forbidden' });

@@ -5,6 +5,7 @@ import { FINES_ROUTING_PATHS } from '@routing/fines/constants/fines-routing-path
 import { from, isObservable, map, of, switchMap, take } from 'rxjs';
 import { FINES_ACC_DEFENDANT_DETAILS_TABS_KEYS } from '../../fines-acc-defendant-details/constants/fines-acc-defendant-details-tabs-keys.constant';
 import { FinesAccWriteOffEntryService } from '../../fines-acc-write-off/fines-acc-write-off-entry.service';
+import { FinesAccountStore } from '../../stores/fines-acc.store';
 import { FINES_ACC_DEFENDANT_ROUTING_PATHS } from '../constants/fines-acc-defendant-routing-paths.constant';
 import { FINES_ACC_ROUTING_PATHS } from '../constants/fines-acc-routing-paths.constant';
 import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from '../constants/fines-acc-write-off-routing-paths.constant';
@@ -31,6 +32,13 @@ export const finesAccWriteOffEntryGuard: CanActivateFn = (route, state) => {
         FINES_ACC_DEFENDANT_ROUTING_PATHS.root,
         accountId,
       ];
+      const detailsPath = [...accountPath, FINES_ACC_DEFENDANT_ROUTING_PATHS.children.details];
+      if (injector.get(FinesAccountStore).defendantAccountId() !== Number(accountId)) {
+        return of(
+          router.createUrlTree(detailsPath, { queryParams: route.queryParams, fragment: route.fragment ?? undefined }),
+        );
+      }
+
       const entry = route.data['writeOffEntry'];
 
       return injector
@@ -56,7 +64,7 @@ export const finesAccWriteOffEntryGuard: CanActivateFn = (route, state) => {
               }
             }
 
-            return router.createUrlTree([...accountPath, FINES_ACC_DEFENDANT_ROUTING_PATHS.children.details], {
+            return router.createUrlTree(detailsPath, {
               fragment: FINES_ACC_DEFENDANT_DETAILS_TABS_KEYS.impositions,
             });
           }),
