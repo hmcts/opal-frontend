@@ -6,7 +6,7 @@
       <div class="moj-page-header-actions__actions">
         <div #actionGroup id="impositions-actions" class="moj-button-group">
           @if (availableActions.length < 3) {
-            @for (action of availableActions; track action; let actionIndex = $index) {
+            @for (action of availableActions; track action.destination.toString(); let actionIndex = $index) {
               <button
                 opalLibGovukButton
                 [buttonId]="'impositions-action-' + actionIndex"
@@ -25,7 +25,7 @@
               (focusout)="closeActionsMenuOnFocusOut($event.relatedTarget, actionsMenu, actionGroup)"
             >
               <!-- The shared menu item is outside the tab order and the toggle does not move focus. -->
-              @for (action of availableActions; track action) {
+              @for (action of availableActions; track action.destination.toString()) {
                 <li>
                   <button class="moj-button-menu__item" type="button" (click)="actionSelected.emit(action.destination)">
                     {{ action.label }}
