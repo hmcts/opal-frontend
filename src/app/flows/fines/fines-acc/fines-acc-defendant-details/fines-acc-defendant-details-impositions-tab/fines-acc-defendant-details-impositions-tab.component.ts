@@ -1,6 +1,18 @@
 import { OPAL_FINES_CREDITOR_ACCOUNT_TYPES } from '@services/fines/opal-fines-service/constants/opal-fines-creditor-account-types.constant';
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, Input, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Input,
+  input,
+  output,
+  Renderer2,
+  signal,
+  ViewChild,
+} from '@angular/core';
 import { RouterLink, UrlTree } from '@angular/router';
 import { AbstractSortableTablePaginationComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-sortable-table-pagination';
 import { CustomHorizontalScrollPaneComponent } from '@hmcts/opal-frontend-common/components/custom/custom-horizontal-scroll-pane';
@@ -50,9 +62,20 @@ import { IAccountEnquiryImpositionTabTableRow } from '../interfaces/account-enqu
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FinesAccDefendantDetailsImpositionsTabComponent extends AbstractSortableTablePaginationComponent {
+  private readonly renderer = inject(Renderer2);
+
   protected readonly DATE_INPUT_FORMAT = 'yyyy-MM-dd';
   protected readonly DATE_OUTPUT_FORMAT = 'dd MMM yyyy';
   protected readonly zeroBalanceRowClass = 'govuk-light-grey-background-colour';
+
+  @ViewChild('actionsMenu', { read: ElementRef })
+  protected set actionsMenuHost(menuHost: ElementRef<HTMLElement> | undefined) {
+    const toggle = menuHost?.nativeElement.querySelector('button[aria-controls]');
+    if (toggle) {
+      // The shared toggle advertises an ARIA menu. This disclosure uses native buttons and Tab.
+      this.renderer.removeAttribute(toggle, 'aria-haspopup');
+    }
+  }
 
   @Input({ required: true }) public set tabData(tabData: IOpalFinesAccountDefendantDetailsImpositionsTabRefData) {
     this.setTableData(tabData.impositions.map((imposition) => this.mapImpositionToTableRow(imposition)));
@@ -153,5 +176,15 @@ export class FinesAccDefendantDetailsImpositionsTabComponent extends AbstractSor
       hasZeroBalance,
       rowClasses: hasZeroBalance ? this.zeroBalanceRowClass : '',
     };
+  }
+
+  protected closeActionsMenuOnFocusOut(
+    nextFocusedElement: EventTarget | null,
+    menu: MojButtonMenuComponent,
+    actionGroup: HTMLElement,
+  ): void {
+    if (menu.isExpanded && !(nextFocusedElement instanceof Node && actionGroup.contains(nextFocusedElement))) {
+      menu.toggleButtonMenu();
+    }
   }
 }
