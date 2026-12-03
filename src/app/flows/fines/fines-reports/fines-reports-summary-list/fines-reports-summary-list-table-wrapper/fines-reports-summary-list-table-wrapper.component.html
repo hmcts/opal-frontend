@@ -1,3 +1,4 @@
+<a #reportDownloadLink hidden>Download report</a>
 <opal-lib-custom-horizontal-scroll-pane>
   <opal-lib-moj-sortable-table tableClasses="govuk-!-margin-bottom-3">
     <ng-container caption>
@@ -70,9 +71,29 @@
           </td>
           <td opal-lib-moj-sortable-table-row-data id="reportInstanceStatus-{{ rowIndex }}">{{ row.Status }}</td>
           <td opal-lib-moj-sortable-table-row-data id="reportInstanceAction-{{ rowIndex }}">
-            @if (row.isDownloadable && row.supportsCsv) {
-              <!-- Placeholder value. CSV download actions will become a link in a future ticket, PO-2309. -->
-              <span>CSV</span>
+            @if (row.isDownloadable) {
+              @if (row.supportedFileTypes.includes('CSV')) {
+                <!-- CSV download links are covered by PO-2309. -->
+                <span class="govuk-!-margin-right-2">CSV</span>
+              }
+              @if (row.supportedFileTypes.includes('PDF')) {
+                @if (pdfFileType(); as fileType) {
+                  @let isDownloading = pendingPdfDownloads().has(row.instanceId);
+                  <button
+                    type="button"
+                    id="report-download-{{ row.instanceId }}-{{ fileType.code }}"
+                    class="report-download-button govuk-link govuk-link--no-visited-state govuk-!-margin-right-2"
+                    [attr.aria-disabled]="isDownloading ? 'true' : null"
+                    [attr.aria-busy]="isDownloading ? 'true' : null"
+                    (click)="onDownloadPdf(row.instanceId)"
+                  >
+                    {{ fileType.display_name
+                    }}<span class="govuk-visually-hidden">
+                      download for {{ row.Title }}, {{ row.dateTimeDisplay }}, report {{ row.instanceId }}</span
+                    >
+                  </button>
+                }
+              }
             }
           </td>
         </tr>

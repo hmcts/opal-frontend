@@ -4,6 +4,7 @@ import { routing } from './fines-reports.routes';
 import { FINES_REPORTS_ROUTING_PATHS } from './constants/fines-reports-routing-paths.constant';
 import { FINES_REPORTS_ROUTING_TITLES } from './constants/fines-reports-routing-titles.constant';
 import { finesReportsBusinessUnitsResolver } from './resolvers/fines-reports-business-units/fines-reports-business-units.resolver';
+import { finesReportsFileTypesResolver } from './resolvers/fines-reports-file-types/fines-reports-file-types.resolver';
 
 describe('finesReports routes', () => {
   it('should redirect bare report routes to the summary list', () => {
@@ -64,5 +65,6 @@ describe('finesReports routes', () => {
     );
 
     expect(summaryListRoute?.resolve?.['businessUnits']).toBe(finesReportsBusinessUnitsResolver);
+    expect(summaryListRoute?.resolve?.['fileTypes']).toBe(finesReportsFileTypesResolver);
   });
 });

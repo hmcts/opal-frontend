@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
@@ -115,6 +116,10 @@ describe('FinesReportsSummaryListComponent', () => {
       options.useParentRoute === false && !options.omitRouteParams ? { [childParamName]: currentReportId } : {},
     );
     const routeData: Record<string, unknown> = {
+      fileTypes: [
+        { code: 'CSV', display_name: 'CSV', mime_type: 'text/csv' },
+        { code: 'PDF', display_name: 'PDF', mime_type: 'application/pdf' },
+      ],
       reportMetadata:
         currentReportId === yourReportsId
           ? null
@@ -159,6 +164,7 @@ describe('FinesReportsSummaryListComponent', () => {
       imports: [FinesReportsSummaryListComponent],
       providers: [
         provideRouter([]),
+        provideHttpClient(),
         {
           provide: ActivatedRoute,
           useValue: activatedRoute,
@@ -277,8 +283,12 @@ describe('FinesReportsSummaryListComponent', () => {
     expect(text).toContain('London Central & South East');
     expect(text).toContain('opal-test');
     expect(text).toContain('Ready');
-    expect(fixture.nativeElement.querySelector('#reportInstanceAction-0')?.querySelector('a')).toBeNull();
-    expect(fixture.nativeElement.querySelector('#reportInstanceAction-0')?.textContent?.trim()).toBe('CSV');
+    const actionCell: HTMLTableCellElement = fixture.nativeElement.querySelector('#reportInstanceAction-0');
+    expect(actionCell.querySelector('span')?.textContent?.trim()).toBe('CSV');
+    expect(actionCell.querySelector('button')?.firstChild?.textContent?.trim()).toBe('PDF');
+    expect(actionCell.querySelector('button')?.getAttribute('type')).toBe('button');
+    expect(actionCell.querySelectorAll('a')).toHaveLength(0);
+    expect(actionCell.querySelectorAll('button')).toHaveLength(1);
   });
 
   it('should render no reports found when the report list is empty', async () => {

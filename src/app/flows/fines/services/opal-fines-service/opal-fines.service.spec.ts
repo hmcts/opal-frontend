@@ -82,6 +82,7 @@ import { OPAL_FINES_MINOR_CREDITOR_ACCOUNT_HISTORY_PARAMS_MOCK } from './mocks/o
 import { OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_CONSOLIDATED_ACCOUNTS_MOCK } from './mocks/opal-fines-account-defendant-details-consolidated-accounts.mock';
 import { IOpalFinesReport } from './interfaces/opal-fines-report.interface';
 import { IOpalFinesReportInstancesResponse } from './interfaces/opal-fines-report-instances-response.interface';
+import { IOpalFinesFileTypeMapping } from './interfaces/opal-fines-file-type-mapping.interface';
 
 const INTERFACE_JOBS_SUMMARY_RESPONSE: IOpalFinesInterfaceJobsSummaryResponse = {
   interface_jobs: [
@@ -492,6 +493,42 @@ describe('OpalFines', () => {
     expect(received).toHaveBeenCalledExactlyOnceWith(mappings);
   });
 
+  describe('getFileTypeMappings', () => {
+    it('returns file codes, labels and media types supplied by the mappings API', () => {
+      const mappings: IOpalFinesFileTypeMapping[] = [
+        { code: 'PDF', display_name: 'PDF', mime_type: 'application/pdf' },
+        { code: 'XML', display_name: 'XML', mime_type: 'application/xml' },
+      ];
+      const received = vi.fn();
+
+      service.getFileTypeMappings().subscribe(received);
+
+      const request = httpMock.expectOne('/opal-fines-service/mappings/file-type');
+      expect(request.request.method).toBe('GET');
+      request.flush(mappings);
+      expect(received).toHaveBeenCalledExactlyOnceWith(mappings);
+    });
+
+    it('preserves an empty mapping response', () => {
+      const received = vi.fn();
+
+      service.getFileTypeMappings().subscribe(received);
+      httpMock.expectOne(OPAL_FINES_PATHS.fileTypeMappings).flush([]);
+
+      expect(received).toHaveBeenCalledExactlyOnceWith([]);
+    });
+
+    it('forwards mapping failures to the caller', () => {
+      const failed = vi.fn();
+      const problem = { detail: 'Unsupported mapping type' };
+
+      service.getFileTypeMappings().subscribe({ error: failed });
+      httpMock.expectOne(OPAL_FINES_PATHS.fileTypeMappings).flush(problem, { status: 400, statusText: 'Bad Request' });
+
+      expect(failed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ status: 400, error: problem }));
+    });
+  });
+
   describe('getSourceMappings', () => {
     it('shares concurrent requests and replays the response to later callers', () => {
       const first = vi.fn();
@@ -842,6 +879,53 @@ describe('OpalFines', () => {
     expect(req.request.params.get('user_id')).toBe('12345678');
     expect(req.request.params.has('report_id')).toBe(false);
     req.flush(mockResponse);
+  });
+
+  describe('getReportInstanceContent', () => {
+    it.each<IOpalFinesFileTypeMapping>([
+      { code: 'PDF', display_name: 'PDF', mime_type: 'application/pdf' },
+      { code: 'XML', display_name: 'XML', mime_type: 'application/vnd.opal+xml' },
+    ])('requests $code using its mapped media type and preserves response bytes and headers', (fileType) => {
+      const bytes = new Blob([new Uint8Array([0, 37, 80, 68, 70, 255])], { type: fileType.mime_type });
+      const received = vi.fn();
+
+      service.getReportInstanceContent('123', fileType).subscribe(received);
+
+      const request = httpMock.expectOne('/opal-fines-service/report-instances/123/content');
+      expect(request.request.method).toBe('GET');
+      expect(request.request.headers.get('Accept')).toBe(fileType.mime_type);
+      expect(request.request.responseType).toBe('blob');
+      expect(request.request.params.keys()).toEqual([]);
+      request.flush(bytes, { headers: { 'Content-Type': fileType.mime_type } });
+
+      expect(received).toHaveBeenCalledTimes(1);
+      const response: HttpResponse<Blob> = received.mock.calls[0][0];
+      expect(response.body).toBe(bytes);
+      expect(response.headers.get('Content-Type')).toBe(fileType.mime_type);
+    });
+
+    it('encodes the report instance identifier as one path segment', () => {
+      const fileType = { code: 'PDF', display_name: 'PDF', mime_type: 'application/pdf' };
+
+      service.getReportInstanceContent('id/with?reserved#characters', fileType).subscribe();
+
+      httpMock
+        .expectOne('/opal-fines-service/report-instances/id%2Fwith%3Freserved%23characters/content')
+        .flush(new Blob());
+    });
+
+    it('forwards download failures without automatically repeating document generation', () => {
+      const fileType = { code: 'PDF', display_name: 'PDF', mime_type: 'application/pdf' };
+      const failed = vi.fn();
+      const problem = new Blob(['Report rendering failed'], { type: 'application/problem+json' });
+      const url = '/opal-fines-service/report-instances/123/content';
+
+      service.getReportInstanceContent('123', fileType).subscribe({ error: failed });
+      httpMock.expectOne(url).flush(problem, { status: 503, statusText: 'Service Unavailable' });
+
+      expect(failed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ status: 503, error: problem }));
+      httpMock.expectNone(url);
+    });
   });
 
   it('should send a GET request to court ref data API', () => {
