@@ -129,7 +129,7 @@ describe('Account Enquiry Payment Terms - Payment card', () => {
 
   it(
     'shows a warning when a payment card has already been requested today',
-    { tags: [...buildTags('@JIRA-STORY:PO-11120')] },
+    { tags: [...buildTags('@JIRA-STORY:PO-11120'), '@JIRA-EPIC:PO-979'] },
     () => {
       const testDate = new Date();
       const today = [
@@ -166,7 +166,10 @@ describe('Account Enquiry Payment Terms - Payment card', () => {
 
       cy.get('#payment-card-requested-today-warning')
         .should('be.visible')
-        .and('contain.text', 'A payment card has already been requested today. You can still request another payment card if needed.');
+        .and(
+          'contain.text',
+          'A payment card has already been requested today. You can still request another payment card if needed.',
+        );
     },
   );
 
