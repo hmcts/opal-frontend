@@ -423,6 +423,7 @@ Feature: Check And Validate
   @JIRA-EPIC:PO-855 @R1A @JIRA-STORY:PO-1804 @JIRA-TEST-KEY:PO-3884
   Scenario: Fixed penalty individual accounts are accessible from In Review drafts
     Given I create a "fixedPenalty" draft account with the following details and set status "In review":
+      | account.originator_id       | 048            |
       | account.defendant.forenames | FakeFixed      |
       | account.defendant.surname   | FAKELAST{uniq} |
 
@@ -433,6 +434,7 @@ Feature: Check And Validate
   @JIRA-EPIC:PO-855 @R1A @JIRA-STORY:PO-1804 @JIRA-TEST-KEY:PO-3885
   Scenario: Fixed penalty company accounts are accessible from In Review drafts
     Given I create a "fixedPenaltyCompany" draft account with the following details and set status "In review":
+      | account.originator_id          | 048                           |
       | account.defendant.company_name | TestFixedPenaltyCompany{uniq} |
 
     When I view the "In Review" tab on the Create and Manage Draft Accounts page

@@ -586,6 +586,28 @@ export function createDraftAndSetStatus(
       .then((base) => {
         requestBody = stripBackendOwnedDraftRequestFields(merge({}, base, sanitizedOverrides), 'POST /draft-accounts');
       })
+      .then(() => {
+        const account = isRecord(requestBody['account']) ? requestBody['account'] : undefined;
+        const fixedPenaltyTypes: DraftPayloadType[] = [
+          'opalE2EFixedPenaltyAdult',
+          'opalE2EFixedPenaltyYouth',
+          'opalE2EFixedPenaltyCompany',
+        ];
+        if (!account || !fixedPenaltyTypes.includes(draftType) || account['originator_id'] !== 34) return;
+
+        return cy.request('/opal-fines-service/prosecutors').then(({ body }) => {
+          const entries = isRecord(body) && Array.isArray(body['ref_data']) ? body['ref_data'] : [];
+          const prosecutor = entries.find(
+            (entry: unknown) => isRecord(entry) && entry['name'] === account['originator_name'],
+          );
+          if (!isRecord(prosecutor)) throw new Error('Fixed penalty issuing authority not found in reference data');
+          const originatorId = prosecutor['prosecutor_id'] ?? prosecutor['prosecutor_code'];
+          if (typeof originatorId !== 'number' && (typeof originatorId !== 'string' || !originatorId.trim())) {
+            throw new Error('Fixed penalty issuing authority has no prosecutor identifier');
+          }
+          account['originator_id'] = originatorId;
+        });
+      })
       .then(() =>
         requestLoggedInUserState().then((userStateBody) => {
           applyCurrentSubmitterToDraftRequest(requestBody, userStateBody);

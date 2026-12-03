@@ -222,6 +222,7 @@ Feature: Check And Validate Draft Accounts
   @JIRA-EPIC:PO-855 @R1A @JIRA-STORY:PO-1804 @JIRA-TEST-KEY:PO-5340
   Scenario: Open a fixed penalty account from the To review tab and return using Back
     Given a "fixedPenalty" draft account exists with:
+      | account.originator_id       | 048            |
       | Account_status              | Submitted      |
       | account.defendant.forenames | FakeFixed      |
       | account.defendant.surname   | FAKELAST{uniq} |
@@ -234,6 +235,7 @@ Feature: Check And Validate Draft Accounts
   @JIRA-EPIC:PO-855 @R1A @JIRA-STORY:PO-1804 @JIRA-TEST-KEY:PO-5341
   Scenario: Open a fixed penalty company account from the To review tab and return using Back
     Given a "fixedPenaltyCompany" draft account exists with:
+      | account.originator_id          | 048                            |
       | Account_status                 | Submitted                      |
       | account.defendant.company_name | TestFixedPenaltyCompany {uniq} |
     And I am logged in with email "opal-test-10@dev.platform.hmcts.net"
@@ -246,6 +248,7 @@ Feature: Check And Validate Draft Accounts
   @JIRA-EPIC:PO-855 @R1A @JIRA-STORY:PO-2463 @JIRA-TEST-KEY:PO-5342
   Scenario: Delete a fixed penalty company draft and return from the Deleted tab
     Given a "fixedPenaltyCompany" draft account exists with:
+      | account.originator_id          | 048                            |
       | Account_status                 | Submitted                      |
       | account.defendant.company_name | TestFixedPenaltyCompany {uniq} |
     And I am logged in with email "opal-test-10@dev.platform.hmcts.net"
@@ -265,6 +268,7 @@ Feature: Check And Validate Draft Accounts
   @JIRA-EPIC:PO-855 @R1A @JIRA-STORY:PO-2463 @JIRA-TEST-KEY:PO-5343
   Scenario: Delete a fixed penalty draft and return from the Deleted tab
     Given a "fixedPenalty" draft account exists with:
+      | account.originator_id       | 048            |
       | Account_status              | Submitted      |
       | account.defendant.forenames | FakeFixed      |
       | account.defendant.surname   | FAKELAST{uniq} |
@@ -284,6 +288,7 @@ Feature: Check And Validate Draft Accounts
   @JIRA-EPIC:PO-855 @R1A @JIRA-STORY:PO-2463 @JIRA-TEST-KEY:PO-5344
   Scenario: Reject a fixed penalty draft and return from the Rejected tab
     Given a "fixedPenalty" draft account exists with:
+      | account.originator_id       | 048            |
       | Account_status              | Submitted      |
       | account.defendant.forenames | FakeFixed      |
       | account.defendant.surname   | FAKELAST{uniq} |
@@ -304,6 +309,7 @@ Feature: Check And Validate Draft Accounts
   @JIRA-EPIC:PO-855 @R1A @JIRA-STORY:PO-2463 @JIRA-TEST-KEY:PO-5345
   Scenario: Reject a fixed penalty company draft and return from the Rejected tab
     Given a "fixedPenaltyCompany" draft account exists with:
+      | account.originator_id          | 048                            |
       | Account_status                 | Submitted                      |
       | account.defendant.company_name | TestFixedPenaltyCompany {uniq} |
     And I am logged in with email "opal-test-10@dev.platform.hmcts.net"

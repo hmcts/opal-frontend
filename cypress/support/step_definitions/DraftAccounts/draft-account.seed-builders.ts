@@ -39,6 +39,7 @@ export const resolveFixedPenaltyOriginator = (
 export interface PublishedNonVehicleFixedPenaltySeedInput {
   businessUnitId: number;
   issuingAuthority: string;
+  issuingAuthorityCode?: string;
   ticketNumber: string;
   fpRegistrationNumber: string | null;
   title: string;
@@ -75,6 +76,7 @@ export function buildPublishedNonVehicleFixedPenaltyOverrides(
   const {
     businessUnitId,
     issuingAuthority,
+    issuingAuthorityCode,
     ticketNumber,
     fpRegistrationNumber,
     title,
@@ -88,7 +90,7 @@ export function buildPublishedNonVehicleFixedPenaltyOverrides(
   return {
     business_unit_id: businessUnitId,
     account: {
-      originator_id,
+      originator_id: issuingAuthorityCode ?? originator_id,
       originator_name,
       prosecutor_case_reference: ticketNumber,
       collection_order_made: false,
