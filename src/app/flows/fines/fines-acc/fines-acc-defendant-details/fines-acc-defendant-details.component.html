@@ -260,11 +260,14 @@
     }
   }
   @case ('history-and-notes') {
-    <app-fines-acc-defendant-details-history-and-notes-tab
-      [accountId]="accountId"
-      [tabData$]="tabHistoryAndNotes$"
-      [style]="tabContentStyles"
-    ></app-fines-acc-defendant-details-history-and-notes-tab>
+    <!-- Scope retained rows and filter controls to the account. -->
+    @for (historyAccountId of [accountId]; track historyAccountId.toString()) {
+      <app-fines-acc-defendant-details-history-and-notes-tab
+        [accountId]="historyAccountId"
+        [tabData$]="tabHistoryAndNotes$"
+        [style]="tabContentStyles"
+      ></app-fines-acc-defendant-details-history-and-notes-tab>
+    }
   }
   @case ('consolidated-accounts') {
     @if (tabConsolidatedAccounts$ | async; as tabData) {
