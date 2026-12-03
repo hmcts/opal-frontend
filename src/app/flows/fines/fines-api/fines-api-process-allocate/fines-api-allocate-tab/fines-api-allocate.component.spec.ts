@@ -117,7 +117,7 @@ describe('FinesApiAllocateComponent', () => {
 
   it('clears selections before requesting refresh', () => {
     render(data());
-    expect((fixture.componentInstance as unknown as { table: () => unknown }).table()).toBeTruthy();
+    expect((fixture.componentInstance as unknown as { table: unknown }).table).toBeTruthy();
     click('fines-api-allocate-select-all');
     const emitted = vi.fn();
     fixture.componentInstance.refreshRequested.subscribe(emitted);
@@ -343,5 +343,10 @@ describe('FinesApiAllocateComponent', () => {
     );
     expect(element().querySelector<HTMLButtonElement>('#fines-api-allocate-refresh')!.disabled).toBe(false);
     expect(TestBed.inject(UtilsService).scrollToTop).toHaveBeenCalledOnce();
+  });
+
+  it('announces the processing total and each business unit for screen readers', () => {
+    render(data([], 3));
+    expect(fixture.componentInstance['processingAnnouncement']()).toContain('BU Alpha (2) BU Beta (1)');
   });
 });
