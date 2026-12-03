@@ -1,5 +1,6 @@
 import { FinesAccEnfActionAddService } from '../fines-acc-enf-action-add/services/fines-acc-enf-action-add.service';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { Router, UrlTree } from '@angular/router';
 import { catchError, EMPTY, filter, map, merge, Observable, of, Subject, switchMap, takeUntil, tap } from 'rxjs';
 // Services
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
@@ -26,6 +27,7 @@ import { AsyncPipe, UpperCasePipe } from '@angular/common';
 import { FINES_PERMISSIONS } from '@constants/fines-permissions.constant';
 import { FINES_ACC_RESTRICTED_ACCOUNT_STATUS_CODES } from '../constants/fines-acc-restricted-account-status-codes.constant';
 import { FINES_ACC_DEFENDANT_ROUTING_PATHS } from '../routing/constants/fines-acc-defendant-routing-paths.constant';
+import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from '../routing/constants/fines-acc-write-off-routing-paths.constant';
 import { FINES_ACC_DEFENDANT_DETAILS_TABS } from './constants/fines-acc-defendant-details-tabs.constant';
 // Interfaces
 import { IOpalFinesAccountDefendantDetailsHeader } from './interfaces/fines-acc-defendant-details-header.interface';
@@ -103,8 +105,11 @@ export class FinesAccDefendantDetailsComponent
   private readonly enforcementActionService = inject(FinesAccEnfActionAddService);
   private readonly payloadService = inject(FinesAccPayloadService);
   private readonly writeOffEntryService = inject(FinesAccWriteOffEntryService);
+  private readonly accountRouter = inject(Router);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly accountChanged$ = new Subject<void>();
+  private readonly headingRefreshStarted$ = new Subject<void>();
+  private headingReadyForWriteOff = false;
 
   public enforcementParameterLabels: ReadonlyMap<string, string> = new Map();
   public accountStore = inject(FinesAccountStore);
@@ -135,6 +140,23 @@ export class FinesAccDefendantDetailsComponent
     return Number(this.activatedRoute.snapshot.paramMap.get('accountId'));
   }
 
+  private getWriteOffDestination(): UrlTree | null {
+    if (
+      !this.headingReadyForWriteOff ||
+      this.accountStore.hasVersionMismatch() ||
+      this.accountData.defendant_account_id !== String(this.routeAccountId)
+    ) {
+      return null;
+    }
+
+    const decision = this.writeOffEntryService.getDecision(this.accountData, FINES_PERMISSIONS['write-off']);
+    if (decision === 'unavailable') return null;
+
+    const { root, selectType, denied } = FINES_ACC_WRITE_OFF_ROUTING_PATHS;
+    const destination = decision === 'allowed' ? selectType : denied;
+    return this.accountRouter.createUrlTree([`../${root}/${destination}`], { relativeTo: this.activatedRoute });
+  }
+
   private fetchTabDataTyped<T extends IOpalFinesVersion>(serviceCall: Observable<T>): Observable<T> {
     return this.fetchTabData(serviceCall.pipe(takeUntil(this.accountChanged$)), (version) =>
       this.accountStore.compareVersion(version),
@@ -151,6 +173,16 @@ export class FinesAccDefendantDetailsComponent
     this.changeDetector.markForCheck();
 
     return this.activeTab;
+  }
+
+  protected get writeOffActions(): ReadonlyArray<{ label: string; destination: UrlTree }> {
+    const destination = this.getWriteOffDestination();
+    return destination ? [{ label: 'Write off', destination }] : [];
+  }
+
+  protected openWriteOff(): void {
+    const destination = this.getWriteOffDestination();
+    if (destination) void this.accountRouter.navigateByUrl(destination);
   }
 
   /** Loads the active tab after a fragment change, a resolved account change or a refresh. */
@@ -268,12 +300,14 @@ export class FinesAccDefendantDetailsComponent
     const headingData = this.activatedRoute.snapshot.data['defendantAccountHeadingData'];
     this.accountData = this.transformHeaderForView(headingData);
     this.transformHeaderForStore(this.accountId, this.accountData);
-    this.writeOffEntryService.setHeadingFromHeader(this.accountId, headingData);
+    this.headingReadyForWriteOff = true;
     this.activeTab = this.activatedRoute.snapshot.fragment || 'at-a-glance';
   }
 
   protected override getHeaderData(accountId: number): Observable<IOpalFinesAccountDefendantDetailsHeader> {
-    return this.writeOffEntryService.refreshHeading(accountId).pipe(takeUntil(this.accountChanged$));
+    return this.opalFinesService
+      .getDefendantAccountHeadingData(accountId)
+      .pipe(takeUntil(merge(this.accountChanged$, this.headingRefreshStarted$)));
   }
 
   protected override transformHeaderForStore(accountId: number, header: IOpalFinesAccountDefendantDetailsHeader): void {
@@ -420,11 +454,15 @@ export class FinesAccDefendantDetailsComponent
 
   /** Refreshes the account heading and active tab after a version mismatch. */
   public override refreshPage(): void {
+    this.headingReadyForWriteOff = false;
+    this.headingRefreshStarted$.next();
     this.accountStore.setHasVersionMismatch(false);
+    this.changeDetector.markForCheck();
 
     super.refreshPage(this.accountId, (header) => {
       this.accountStore.setSuccessMessage(FINES_ACC_BANNER_MESSAGES.latest);
       this.accountData = header;
+      this.headingReadyForWriteOff = true;
       this.changeDetector.markForCheck();
     });
   }
@@ -434,6 +472,7 @@ export class FinesAccDefendantDetailsComponent
     this.accountStore.setHasVersionMismatch(false);
     super.ngOnDestroy();
     this.accountChanged$.complete();
+    this.headingRefreshStarted$.complete();
   }
 
   /**

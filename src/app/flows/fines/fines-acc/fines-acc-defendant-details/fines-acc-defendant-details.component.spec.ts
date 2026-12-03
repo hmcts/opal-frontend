@@ -27,10 +27,7 @@ import { OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_CONSOLIDATED_ACCOUNTS_MOCK } from 
 import { FINES_ACC_DEFENDANT_ACCOUNT_TABS_CACHE_MAP } from './constants/fines-acc-defendant-account-tabs-cache-map.constant';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FINES_ACC_RESTRICTED_ACCOUNT_STATUS_CODES } from '../constants/fines-acc-restricted-account-status-codes.constant';
-import { FinesAccWriteOffEntryService } from '../fines-acc-write-off/fines-acc-write-off-entry.service';
 import { IOpalFinesAccountDefendantDetailsHeader } from './interfaces/fines-acc-defendant-details-header.interface';
-import { FINES_PERMISSIONS } from '@constants/fines-permissions.constant';
-import { RELEASE_1C_WRITE_OFF_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
 import { FinesAccSummaryHeaderComponent } from '../fines-acc-summary-header/fines-acc-summary-header.component';
 
 describe('FinesAccDefendantDetailsComponent', () => {
@@ -479,113 +476,30 @@ describe('FinesAccDefendantDetailsComponent', () => {
     expect(mockOpalFinesService.getDefendantAccountHeadingData).toHaveBeenCalledWith(Number(defendantState.account_id));
   });
 
-  it.each([true, false, undefined])('seeds eligibility from the resolved flag %s', (allow_writeoffs) => {
-    const heading = { ...defendantHeader, allow_writeoffs };
-    activatedRouteStub.snapshot!.data['defendantAccountHeadingData'] = heading;
-
-    component['getHeaderDataFromRoute']();
-
-    expect(component.accountStore.writeOffHeading()).toEqual({
-      accountId: component.accountId,
-      allowWriteOffs: allow_writeoffs === true,
-      statusCode: heading.account_status_reference.account_status_code,
-      accountBalance: heading.payment_state_summary.account_balance,
-      businessUnitId: Number(heading.business_unit_summary.business_unit_id),
-    });
-    expect(mockOpalFinesService.getDefendantAccountHeadingData).not.toHaveBeenCalled();
-  });
-
-  it('ignores superseded eligibility', () => {
+  it('updates the heading and tab only when the current refresh returns', () => {
     const superseded = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
-    const active = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
-    const previousAccount = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
-    mockOpalFinesService.getDefendantAccountHeadingData
-      .mockReturnValueOnce(superseded)
-      .mockReturnValueOnce(active)
-      .mockReturnValueOnce(previousAccount);
-    const heading = { ...defendantHeader, allow_writeoffs: true, version: '"7"' };
-
-    component.refreshPage();
-    expect(component.accountStore.writeOffHeading()).toBeNull();
-    component.refreshPage();
-    active.next(heading);
-    active.complete();
-    superseded.next({ ...heading, allow_writeoffs: false, version: '"6"' });
-    superseded.complete();
-
-    expect(component.accountStore.writeOffHeading()?.allowWriteOffs).toBe(true);
-    expect(component.accountData.version).toBe('"7"');
-
-    component.refreshPage();
-    expect(component.accountStore.writeOffHeading()).toBeNull();
-    const otherAccountId = component.accountId + 1;
-    component.accountStore.setAccountState({ ...defendantState, account_id: otherAccountId });
-    const otherHeading = {
-      accountId: otherAccountId,
-      allowWriteOffs: false,
-      statusCode: 'L',
-      accountBalance: -15,
-      businessUnitId: 77,
-    };
-    component.accountStore.setWriteOffHeading(otherHeading);
-    previousAccount.next(heading);
-    previousAccount.complete();
-
-    expect(component.accountStore.account_id()).toBe(otherAccountId);
-    expect(component.accountStore.writeOffHeading()).toEqual(otherHeading);
-  });
-
-  it('keeps a pending Details refresh effective when route entry is checked', () => {
-    const pendingHeader = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
-    mockOpalFinesService.getDefendantAccountHeadingData.mockReturnValueOnce(pendingHeader);
+    const pending = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
+    mockOpalFinesService.getDefendantAccountHeadingData.mockReturnValueOnce(superseded).mockReturnValueOnce(pending);
     mockOpalFinesService.getDefendantAccountAtAGlance.mockClear();
-    TestBed.inject(GlobalStore).setFeatureFlags({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true });
     mockPayloadService.transformDefendantAccountHeaderForStore.mockReturnValue({
       ...defendantState,
       base_version: '"7"',
     });
-    const onDecision = vi.fn();
 
     component.refreshPage();
-    TestBed.inject(FinesAccWriteOffEntryService)
-      .getDecisionForRoute(component.accountId, FINES_PERMISSIONS['search-and-view-accounts'])
-      .subscribe(onDecision);
-
-    expect(onDecision).toHaveBeenCalledExactlyOnceWith('unavailable');
-    expect(mockOpalFinesService.getDefendantAccountHeadingData).toHaveBeenCalledExactlyOnceWith(component.accountId);
-    expect(component.accountStore.writeOffHeading()).toBeNull();
+    component.refreshPage();
+    expect(superseded.observed).toBe(false);
     expect(mockOpalFinesService.getDefendantAccountAtAGlance).not.toHaveBeenCalled();
 
-    const refreshedHeader = { ...defendantHeader, allow_writeoffs: true, version: '"7"' };
-    pendingHeader.next(refreshedHeader);
-    pendingHeader.complete();
+    const header = { ...defendantHeader, allow_writeoffs: true, version: '"7"' };
+    pending.next(header);
+    pending.complete();
+    superseded.next({ ...header, allow_writeoffs: false, version: '"6"' });
+    superseded.complete();
 
-    expect(component.accountData).toEqual(refreshedHeader);
+    expect(component.accountData).toEqual(header);
     expect(component.accountStore.base_version()).toBe('"7"');
-    expect(component.accountStore.writeOffHeading()?.allowWriteOffs).toBe(true);
     expect(mockOpalFinesService.getDefendantAccountAtAGlance).toHaveBeenCalledExactlyOnceWith(component.accountId);
-  });
-
-  it('ignores a route fallback superseded by a Details refresh', () => {
-    const routeHeader = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
-    const refreshedHeader = { ...defendantHeader, allow_writeoffs: true, version: '"7"' };
-    mockOpalFinesService.getDefendantAccountHeadingData
-      .mockReturnValueOnce(routeHeader)
-      .mockReturnValueOnce(of(refreshedHeader));
-    component.accountStore.setWriteOffHeading(null);
-    TestBed.inject(GlobalStore).setFeatureFlags({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true });
-    const onDecision = vi.fn();
-
-    TestBed.inject(FinesAccWriteOffEntryService)
-      .getDecisionForRoute(component.accountId, FINES_PERMISSIONS['search-and-view-accounts'])
-      .subscribe(onDecision);
-    component.refreshPage();
-    routeHeader.next({ ...refreshedHeader, allow_writeoffs: false, version: '"6"' });
-    routeHeader.complete();
-
-    expect(onDecision).toHaveBeenCalledExactlyOnceWith('unavailable');
-    expect(component.accountData).toEqual(refreshedHeader);
-    expect(component.accountStore.writeOffHeading()?.allowWriteOffs).toBe(true);
   });
 
   it('should navigate to access-denied if user lacks permission for the add account note page', () => {

@@ -2,7 +2,7 @@ import { IOpalFinesDefendantAccountMaster } from './interfaces/opal-fines-defend
 import { IOpalFinesAprPayload } from './interfaces/opal-fines-apr-payload.interface';
 import { IOpalFinesSourceMapping } from './interfaces/opal-fines-source-mapping.interface';
 import { IOpalFinesMapping } from './interfaces/opal-fines-mapping.interface';
-import { HttpClient, HttpContext, HttpParams, HttpResponse } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { OPAL_FINES_PATHS } from '@services/fines/opal-fines-service/constants/opal-fines-paths.constant';
 import { withHttpRetry } from '@hmcts/opal-frontend-common/interceptors/http-retry';
@@ -124,8 +124,8 @@ export class OpalFines {
   private readonly PARAM_COMPLETED_DATE_TO = 'completed_date_to';
   private readonly PARAM_INTERFACE_NAME = 'interface_name';
 
-  private retrySafeReadOptions(context?: HttpContext) {
-    return { context: withHttpRetry(SAFE_READ_RETRY_POLICY, context) };
+  private retrySafeReadOptions() {
+    return { context: withHttpRetry(SAFE_READ_RETRY_POLICY) };
   }
 
   private withRetrySafeReadOptions<TOptions extends object>(
@@ -1265,19 +1265,17 @@ export class OpalFines {
    * This method makes an HTTP GET request to fetch the header summary for the specified defendant account.
    *
    * @param accountId - The unique identifier of the defendant account.
-   * @param context - Optional request context for the caller's HTTP handling.
    * @returns An Observable that emits the defendant account header data.
    */
   public getDefendantAccountHeadingData(
     accountId: number | string,
-    context?: HttpContext,
   ): Observable<IOpalFinesAccountDefendantDetailsHeader> {
     const url = `${OPAL_FINES_PATHS.defendantAccounts}/${accountId}/header-summary`;
     return this.http
-      .get<IOpalFinesAccountDefendantDetailsHeader>(url, {
-        observe: 'response',
-        ...this.retrySafeReadOptions(context),
-      })
+      .get<IOpalFinesAccountDefendantDetailsHeader>(
+        url,
+        this.withRetrySafeReadOptions({ observe: 'response' as const }),
+      )
       .pipe(
         map((response: HttpResponse<IOpalFinesAccountDefendantDetailsHeader>) => {
           const payload = response.body as IOpalFinesAccountDefendantDetailsHeader;
