@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpResponse, provideHttpClient } from '@angular/common/http';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FinesReportsSummaryListComponent } from './fines-reports-summary-list.component';
 import { FINES_REPORTS_SUMMARY_LIST_ROUTING_PATHS } from './routing/constants/fines-reports-summary-list-routing-paths.constant';
 import { FINES_REPORT_SUMMARY_LIST_REPORT_CONFIGURATION } from './constants/fines-reports-summary-list-report-configuration.constant';
@@ -12,6 +13,7 @@ import { AlphagovAccessibleAutocompleteComponent } from '@hmcts/opal-frontend-co
 import { CustomDateFilterComponent } from '@hmcts/opal-frontend-common/components/custom/custom-date-filter';
 import { MojDatePickerComponent } from '@hmcts/opal-frontend-common/components/moj/moj-date-picker';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
+import { FileService } from '@hmcts/opal-frontend-common/services/file-service';
 import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
 import { IOpalFinesReportInstancesResponse } from '@services/fines/opal-fines-service/interfaces/opal-fines-report-instances-response.interface';
 import { IOpalFinesReport } from '@services/fines/opal-fines-service/interfaces/opal-fines-report.interface';
@@ -115,6 +117,10 @@ describe('FinesReportsSummaryListComponent', () => {
       options.useParentRoute === false && !options.omitRouteParams ? { [childParamName]: currentReportId } : {},
     );
     const routeData: Record<string, unknown> = {
+      fileTypes: [
+        { code: 'CSV', display_name: 'CSV', mime_type: 'text/csv' },
+        { code: 'PDF', display_name: 'PDF', mime_type: 'application/pdf' },
+      ],
       reportMetadata:
         currentReportId === yourReportsId
           ? null
@@ -153,12 +159,14 @@ describe('FinesReportsSummaryListComponent', () => {
 
     mockOpalFines = {
       getReportInstances: vi.fn().mockReturnValue(of(reportInstances)),
+      getReportInstanceContent: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
       imports: [FinesReportsSummaryListComponent],
       providers: [
         provideRouter([]),
+        provideHttpClient(),
         {
           provide: ActivatedRoute,
           useValue: activatedRoute,
@@ -189,6 +197,8 @@ describe('FinesReportsSummaryListComponent', () => {
   beforeEach(() => {
     TestBed.resetTestingModule();
   });
+
+  afterEach(() => vi.restoreAllMocks());
 
   it('should create', async () => {
     const { component } = await setup();
@@ -277,8 +287,12 @@ describe('FinesReportsSummaryListComponent', () => {
     expect(text).toContain('London Central & South East');
     expect(text).toContain('opal-test');
     expect(text).toContain('Ready');
-    expect(fixture.nativeElement.querySelector('#reportInstanceAction-0')?.querySelector('a')).toBeNull();
-    expect(fixture.nativeElement.querySelector('#reportInstanceAction-0')?.textContent?.trim()).toBe('CSV');
+    const actionCell: HTMLTableCellElement = fixture.nativeElement.querySelector('#reportInstanceAction-0');
+    expect(actionCell.querySelector('span')?.textContent?.trim()).toBe('CSV');
+    expect(actionCell.querySelector('button')?.firstChild?.textContent?.trim()).toBe('PDF');
+    expect(actionCell.querySelector('button')?.getAttribute('type')).toBe('button');
+    expect(actionCell.querySelectorAll('a')).toHaveLength(0);
+    expect(actionCell.querySelectorAll('button')).toHaveLength(1);
   });
 
   it('should render no reports found when the report list is empty', async () => {
@@ -794,6 +808,64 @@ describe('FinesReportsSummaryListComponent', () => {
 
     expect(fixture.nativeElement.textContent).not.toContain('Loading reports');
     expect(fixture.nativeElement.textContent).toContain('Operational report (by enforcement) - Refreshed');
+  });
+
+  it('should let a pending PDF finish after refreshing and rebuilding the reports table', async () => {
+    const reportInstances: IOpalFinesReportInstancesResponse = {
+      report_instances: [
+        {
+          ...mockReportInstances.report_instances?.[0],
+          instance_id: 1,
+          is_downloadable: true,
+          supported_types: ['CSV', 'PDF'],
+        },
+      ],
+      count: 1,
+    };
+    const refresh$ = new Subject<IOpalFinesReportInstancesResponse>();
+    const download$ = new Subject<HttpResponse<Blob>>();
+    const { fixture } = await setup(reportId, reportInstances);
+    mockOpalFines.getReportInstances.mockReturnValueOnce(refresh$);
+    mockOpalFines.getReportInstanceContent.mockReturnValue(download$);
+    const saveResponse = vi.spyOn(TestBed.inject(FileService), 'saveResponse').mockImplementation(() => undefined);
+    const native: HTMLElement = fixture.nativeElement;
+    const wrapperSelector = 'app-fines-reports-summary-list-table-wrapper';
+    const wrapper = native.querySelector(wrapperSelector);
+    const table = wrapper?.querySelector('table');
+    const saveLink = wrapper?.querySelector('a[hidden]');
+    const pdfButton = native.querySelector<HTMLButtonElement>('#report-download-1-PDF');
+    expect(table).toBeTruthy();
+    pdfButton?.click();
+
+    native.querySelector<HTMLButtonElement>('#refresh-reports-button')?.click();
+    fixture.detectChanges();
+    expect(native.textContent).toContain('Loading reports');
+    expect(native.querySelector(wrapperSelector)).toBe(wrapper);
+    expect(wrapper?.querySelector('table')).toBeNull();
+    expect(wrapper?.querySelector('tr')).toBeNull();
+    expect(native.contains(pdfButton)).toBe(false);
+    expect(wrapper?.querySelector('a[hidden]')).toBe(saveLink);
+
+    refresh$.next(reportInstances);
+    refresh$.complete();
+    fixture.detectChanges();
+    const refreshedButton = native.querySelector<HTMLButtonElement>('#report-download-1-PDF');
+    expect(native.querySelector(wrapperSelector)).toBe(wrapper);
+    expect(wrapper?.querySelector('table')).not.toBe(table);
+    expect(refreshedButton).not.toBe(pdfButton);
+    expect(refreshedButton?.getAttribute('aria-busy')).toBe('true');
+    refreshedButton?.click();
+    expect(mockOpalFines.getReportInstanceContent).toHaveBeenCalledTimes(1);
+
+    const response = new HttpResponse({ body: new Blob(['%PDF-1.4'], { type: 'application/pdf' }) });
+    download$.next(response);
+    download$.complete();
+    fixture.detectChanges();
+    expect(saveResponse).toHaveBeenCalledExactlyOnceWith(response, {
+      link: saveLink,
+      fallbackFilename: 'report-1.pdf',
+    });
+    expect(refreshedButton?.hasAttribute('aria-busy')).toBe(false);
   });
 
   it('should keep handling refreshes after a report instances request error', async () => {

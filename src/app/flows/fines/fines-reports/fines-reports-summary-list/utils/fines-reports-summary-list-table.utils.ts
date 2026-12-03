@@ -233,7 +233,7 @@ export const mapReportInstancesToTableData = (
       instanceId: (instance.instance_id ?? instance.instanceId ?? '').toString(),
       dateTimeDisplay,
       isDownloadable: instance.is_downloadable ?? instance.isDownloadable ?? false,
-      supportsCsv: supportedTypes.some((type) => type.trim().toUpperCase() === 'CSV'),
+      supportedFileTypes: supportedTypes.map((type) => type.trim().toUpperCase()),
     };
   });
 };

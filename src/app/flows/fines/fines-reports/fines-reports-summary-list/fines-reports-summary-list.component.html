@@ -84,11 +84,13 @@
     <p class="govuk-body">Use the filters to reduce the number of results.</p>
   } @else if (tableData().length === 0) {
     <p class="govuk-body">No reports found</p>
-  } @else {
-    <app-fines-reports-summary-list-table-wrapper
-      [tableData]="tableData()"
-      [existingSortState]="tableSort"
-      [paginationPageTitle]="pageHeading"
-    ></app-fines-reports-summary-list-table-wrapper>
   }
+
+  <!-- Keep the download owner mounted while refreshing its rows. -->
+  <app-fines-reports-summary-list-table-wrapper
+    [tableData]="tableData()"
+    [fileTypes]="fileTypes()"
+    [existingSortState]="tableSort"
+    [paginationPageTitle]="pageHeading"
+  ></app-fines-reports-summary-list-table-wrapper>
 </div>

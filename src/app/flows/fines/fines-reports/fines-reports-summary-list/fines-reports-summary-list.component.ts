@@ -9,6 +9,7 @@ import {
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -28,6 +29,7 @@ import { AbstractReportSummaryListDateFilter } from '@hmcts/opal-frontend-common
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { IOpalFinesBusinessUnitRefData } from '@services/fines/opal-fines-service/interfaces/opal-fines-business-unit-ref-data.interface';
 import { IOpalFinesReport } from '@services/fines/opal-fines-service/interfaces/opal-fines-report.interface';
+import { IOpalFinesFileTypeMapping } from '@services/fines/opal-fines-service/interfaces/opal-fines-file-type-mapping.interface';
 import { IOpalFinesReportInstancesResponse } from '@services/fines/opal-fines-service/interfaces/opal-fines-report-instances-response.interface';
 import type { FinesReportsReportInstancesResolverData } from '../routing/resolvers/fines-reports-report-instances/fines-reports-report-instances.resolver';
 import { FINES_REPORTS_SUMMARY_LIST_ALL_BUSINESS_UNITS } from './constants/fines-reports-summary-list-state.constant';
@@ -80,6 +82,7 @@ export class FinesReportsSummaryListComponent
   private readonly store = inject(FinesReportsSummaryListStore);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly reportTable = viewChild(FinesReportsSummaryListTableWrapperComponent);
   private readonly refreshReportInstances$ = new Subject<IFinesReportsSummaryListQueryState>();
   private readonly reportTypeChanges$ = new Subject<void>();
   private readonly routeWithReportId = this.activatedRoute.parent ?? this.activatedRoute;
@@ -121,6 +124,7 @@ export class FinesReportsSummaryListComponent
   };
 
   public readonly tableSort = FINES_REPORTS_SUMMARY_LIST_TABLE_WRAPPER_TABLE_SORT_DEFAULT;
+  public readonly fileTypes = computed<IOpalFinesFileTypeMapping[]>(() => this.routeData()['fileTypes'] ?? []);
   public readonly createReportRoutingPath = `../${FINES_REPORTS_ROUTING_PATHS.children.create}`;
   public readonly loading = signal(false);
   public readonly loadError = signal(this.reportInstancesResponse()?.loadError ?? false);
@@ -160,15 +164,19 @@ export class FinesReportsSummaryListComponent
       },
     ];
   });
-  public readonly tableData = computed<IFinesReportsSummaryListTableData[]>(() =>
-    mapReportInstancesToTableData(
+  public readonly overLimit = computed(() => isReportInstancesOverLimit(this.reportInstancesResponse()));
+  public readonly resultLimit = computed(() => getReportInstancesLimitFromResponse(this.reportInstancesResponse()));
+  public readonly tableData = computed<IFinesReportsSummaryListTableData[]>(() => {
+    if (this.loading() || this.loadError() || this.overLimit()) {
+      return [];
+    }
+
+    return mapReportInstancesToTableData(
       getReportInstancesFromResponse(this.reportInstancesResponse()),
       this.businessUnitRefData(),
       this.dateService,
-    ),
-  );
-  public readonly overLimit = computed(() => isReportInstancesOverLimit(this.reportInstancesResponse()));
-  public readonly resultLimit = computed(() => getReportInstancesLimitFromResponse(this.reportInstancesResponse()));
+    );
+  });
 
   public get pageHeading(): string {
     return (
@@ -196,6 +204,9 @@ export class FinesReportsSummaryListComponent
       )
       .subscribe(() => {
         this.reportTypeChanges$.next();
+        const table = this.reportTable();
+        table?.cancelPendingDownloads();
+        table?.resetResults();
         this.reportInstancesResponse.set(null);
         this.loading.set(false);
         this.loadError.set(false);
@@ -387,6 +398,7 @@ export class FinesReportsSummaryListComponent
     const query = this.getFinesReportQueryFromFilters(filters);
     this.store.setFilters(filters);
     this.store.setAppliedQuery(query);
+    this.reportTable()?.resetResults();
     this.reportInstancesResponse.set(null);
     this.loading.set(true);
     this.loadError.set(false);
