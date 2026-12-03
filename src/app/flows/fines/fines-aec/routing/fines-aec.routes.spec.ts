@@ -15,7 +15,7 @@ import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service
 import { OPAL_FINES_ENFORCEMENT_ACCOUNT_TYPES_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-enforcement-account-types.mock';
 import { IOpalFinesEnforcementAccountTypesResponse } from '@services/fines/opal-fines-service/interfaces/opal-fines-enforcement-account-types-response.interface';
 import { IOpalFinesEnforcementAccountTypeUpdate } from '@services/fines/opal-fines-service/interfaces/opal-fines-enforcement-account-type-update.interface';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RELEASE_1C_ADMINISTRATION_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
 import { finesSectionPermissionsGuard } from '../../routing/guards/fines-section-permissions/fines-section-permissions.guard';
@@ -265,6 +265,44 @@ describe('Auto-enforcement configuration navigation', () => {
     ]);
     expect(harness.routeNativeElement!.querySelector('#aec-high-COL')?.textContent?.trim()).toBe('-');
   });
+
+  it.each([configUrl, '/outside', `${amendUrl}?enforcementAccountTypeId=4`])(
+    'keeps a pending save active when departure to %s is declined through the standard warning',
+    async (destination) => {
+      const result = new Subject<IOpalFinesEnforcementAccountTypesResponse>();
+      opalFines.updateEnforcementAccountTypes.mockReturnValue(result);
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      const originalUrl = `${amendUrl}?enforcementAccountTypeId=2`;
+      const harness = await RouterTestingHarness.create(originalUrl);
+      const getCount = opalFines.getEnforcementAccountTypes.mock.calls.length;
+      enterAmount(harness, 'minimum_balance', '125.00');
+
+      await clickLink(harness, '#aec-amend-save');
+
+      expect(await TestBed.inject(Router).navigateByUrl(destination)).toBe(false);
+      expect(TestBed.inject(Router).url).toBe(originalUrl);
+      expect(result.observed).toBe(true);
+      expect(opalFines.getEnforcementAccountTypes).toHaveBeenCalledTimes(getCount);
+      expect(confirm).toHaveBeenCalledExactlyOnceWith(
+        'WARNING: Are you sure you want to leave this page? Any information you entered will be lost.',
+      );
+      expect(store.successMessage()).toBeNull();
+
+      response.enforcement_account_types.find((record) => record.id === 2)!.minimum_balance = 125;
+      result.next(structuredClone(response));
+      result.complete();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+
+      expect(TestBed.inject(Router).url).toBe(`${configUrl}#account-types`);
+      expect(opalFines.getEnforcementAccountTypes).toHaveBeenCalledTimes(getCount + 1);
+      expect(harness.routeNativeElement!.querySelector('#aec-minimum-COL')?.textContent).toContain('£125.00');
+      expect(harness.routeNativeElement!.querySelector('#aec-account-types-success')?.textContent).toContain(
+        'Enforcement values updated.',
+      );
+      expect(confirm).toHaveBeenCalledOnce();
+    },
+  );
 
   it('guards query changes and resets the reused form to the newly selected account type', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);

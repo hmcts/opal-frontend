@@ -194,7 +194,7 @@ describe('FinesAecAmendValuesFormComponent', () => {
     expect(unsaved).toHaveBeenLastCalledWith(false);
   });
 
-  it('disables both amounts and Save while pending, suppresses submissions and retains Cancel', () => {
+  it('disables amounts and Save and hides Cancel until the pending save settles', () => {
     fixture.componentRef.setInput('initialValues', { minimum_balance: '10.00', high_value: '' });
     fixture.componentRef.setInput('pending', true);
     const saved = vi.spyOn(component.formSubmit, 'emit');
@@ -209,6 +209,10 @@ describe('FinesAecAmendValuesFormComponent', () => {
     expect(fixture.nativeElement.querySelector('#aec-amend-save').matches(':disabled')).toBe(true);
     expect(fixture.nativeElement.querySelector('form').getAttribute('aria-busy')).toBe('true');
     expect(saved).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('opal-lib-govuk-cancel-link')).toBeNull();
+
+    fixture.componentRef.setInput('pending', false);
+    fixture.detectChanges();
 
     fixture.nativeElement.querySelector('opal-lib-govuk-cancel-link a').click();
 

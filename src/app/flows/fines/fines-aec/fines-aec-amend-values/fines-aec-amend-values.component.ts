@@ -63,6 +63,7 @@ export class FinesAecAmendValuesComponent extends AbstractFormParentBaseComponen
 
   /** Cancels editing through the guarded return route without creating a success notification. */
   public handleCancel(): void {
+    if (this.pending()) return;
     this.navigateToAccountTypes();
   }
 
@@ -99,6 +100,7 @@ export class FinesAecAmendValuesComponent extends AbstractFormParentBaseComponen
       return;
     }
 
+    this.stateUnsavedChanges = true;
     this.pending.set(true);
     let saveSucceeded = false;
     this.api

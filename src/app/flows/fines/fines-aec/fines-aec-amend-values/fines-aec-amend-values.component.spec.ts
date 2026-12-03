@@ -1,8 +1,12 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { canDeactivateGuard } from '@hmcts/opal-frontend-common/guards/can-deactivate';
+import { httpErrorInterceptor } from '@hmcts/opal-frontend-common/interceptors/http-error';
+import { AppInsightsService } from '@hmcts/opal-frontend-common/services/app-insights-service';
 import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
 import { IOpalFinesEnforcementAccountTypesResponse } from '@services/fines/opal-fines-service/interfaces/opal-fines-enforcement-account-types-response.interface';
 import { OPAL_FINES_ENFORCEMENT_ACCOUNT_TYPES_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-enforcement-account-types.mock';
@@ -103,6 +107,9 @@ describe('FinesAecAmendValuesComponent', () => {
     utils = { scrollToTop: vi.fn() };
     await TestBed.configureTestingModule({
       providers: [
+        provideHttpClient(withInterceptors([httpErrorInterceptor])),
+        provideHttpClientTesting(),
+        { provide: AppInsightsService, useValue: { logException: vi.fn() } },
         { provide: OpalFines, useValue: api },
         { provide: UtilsService, useValue: utils },
         provideRouter([
@@ -113,6 +120,7 @@ describe('FinesAecAmendValuesComponent', () => {
               {
                 path: 'amend-values',
                 component: FinesAecAmendValuesComponent,
+                canDeactivate: [canDeactivateGuard],
                 runGuardsAndResolvers: 'paramsOrQueryParamsChange',
                 resolve: {
                   enforcementAccountType: (route: ActivatedRouteSnapshot) =>
@@ -122,13 +130,17 @@ describe('FinesAecAmendValuesComponent', () => {
             ],
           },
           { path: 'error', component: ErrorPageComponent },
+          { path: 'error/concurrency-failure', component: ErrorPageComponent },
         ]),
       ],
     }).compileComponents();
     store = TestBed.inject(FinesAecStore);
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    TestBed.inject(HttpTestingController).verify();
+    vi.restoreAllMocks();
+  });
 
   it('shows the resolved account type and prefilled values, clearing an earlier success message', async () => {
     store.setSuccessMessage('Earlier confirmation');
@@ -172,6 +184,7 @@ describe('FinesAecAmendValuesComponent', () => {
     harness.detectChanges();
 
     expect(component.pending()).toBe(true);
+    expect(component.stateUnsavedChanges).toBe(true);
     expect(api.updateEnforcementAccountTypes).toHaveBeenCalledOnce();
     expect(saveButton().disabled).toBe(true);
     expect(harness.routeNativeElement!.querySelector('form')!.getAttribute('aria-busy')).toBe('true');
@@ -226,52 +239,57 @@ describe('FinesAecAmendValuesComponent', () => {
     expect(TestBed.inject(Router).url).toBe(configUrl);
   });
 
-  it('releases the unsaved state after a non-retryable error so an error redirect can proceed', async () => {
+  it('allows the HTTP interceptor to redirect after a non-retryable save error', async () => {
+    const realApi = TestBed.runInInjectionContext(() => new OpalFines());
+    api.updateEnforcementAccountTypes.mockImplementation(realApi.updateEnforcementAccountTypes.bind(realApi));
+    const confirm = vi.spyOn(window, 'confirm');
+    const { harness, component, enter, submit } = await render();
+    enter('minimum_balance', '150');
+    submit();
+    expect(component.pending()).toBe(true);
+
+    TestBed.inject(HttpTestingController)
+      .expectOne('/opal-fines-service/enforcement-accounts-types')
+      .flush({ retriable: false }, { status: 409, statusText: 'Conflict' });
+    await harness.fixture.whenStable();
+
+    expect(component.pending()).toBe(false);
+    expect(component.stateUnsavedChanges).toBe(false);
+    expect(store.successMessage()).toBeNull();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(TestBed.inject(Router).url).toBe('/error/concurrency-failure');
+  });
+
+  it('blocks Cancel during a save and restores dirty Cancel confirmation after a retryable error', async () => {
     const result = new Subject<IOpalFinesEnforcementAccountTypesResponse>();
     api.updateEnforcementAccountTypes.mockReturnValue(result);
-    const { harness, component, input, enter, submit } = await render();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { harness, component, input, enter, submit, cancel } = await render();
     enter('minimum_balance', '150');
     submit();
 
-    result.error(new HttpErrorResponse({ status: 409, error: { retriable: false } }));
+    component.handleCancel();
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe(amendUrl);
+    expect(component.pending()).toBe(true);
+    expect(result.observed).toBe(true);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(store.successMessage()).toBeNull();
+
+    result.error(new HttpErrorResponse({ status: 503, error: { retriable: true } }));
     harness.detectChanges();
 
     expect(input('minimum_balance').value).toBe('150');
     expect(component.pending()).toBe(false);
-    expect(component.stateUnsavedChanges).toBe(false);
-    expect(component['canDeactivate']()).toBe(true);
-    expect(store.successMessage()).toBeNull();
+    expect(component.stateUnsavedChanges).toBe(true);
 
-    await harness.navigateByUrl('/error', ErrorPageComponent);
-    expect(TestBed.inject(Router).url).toBe('/error');
-  });
-
-  it('cancels the previous save and resets the real form when the resolved account context changes', async () => {
-    const result = new Subject<IOpalFinesEnforcementAccountTypesResponse>();
-    api.updateEnforcementAccountTypes.mockReturnValue(result);
-    const { harness, component, input, enter, submit, saveButton } = await render();
-    enter('minimum_balance', '150');
-    submit();
-    expect(result.observed).toBe(true);
-
-    const nextUrl = '/fines/auto-enforcement/amend-values?enforcementAccountTypeId=201';
-    const reusedComponent = await harness.navigateByUrl(nextUrl, FinesAecAmendValuesComponent);
-
-    expect(reusedComponent).toBe(component);
-    expect(result.observed).toBe(false);
-    expect(harness.routeNativeElement!.querySelector('h1')?.textContent).toContain('Youth');
-    expect(input('minimum_balance').value).toBe('100.00');
-    expect(input('high_value').value).toBe('1000.00');
-    expect(component.stateUnsavedChanges).toBe(false);
-    expect(component.pending()).toBe(false);
-    expect(saveButton().disabled).toBe(false);
-
-    result.next(OPAL_FINES_ENFORCEMENT_ACCOUNT_TYPES_MOCK);
-    result.complete();
+    cancel();
     await harness.fixture.whenStable();
 
+    expect(confirm).toHaveBeenCalledOnce();
     expect(store.successMessage()).toBeNull();
-    expect(TestBed.inject(Router).url).toBe(nextUrl);
+    expect(TestBed.inject(Router).url).toBe(configUrl);
   });
 
   it('unsubscribes on destruction so a late save cannot create a message or navigation', async () => {

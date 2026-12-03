@@ -35,7 +35,9 @@
     <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible" />
     <div class="govuk-button-group">
       <button opalLibGovukButton buttonId="aec-amend-save" type="submit" [disabled]="pending">Save</button>
-      <opal-lib-govuk-cancel-link (linkClickEvent)="cancelRequested.emit()" />
+      @if (!pending) {
+        <opal-lib-govuk-cancel-link (linkClickEvent)="cancelRequested.emit()" />
+      }
     </div>
   </form>
 </div>
