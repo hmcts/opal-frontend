@@ -338,6 +338,28 @@ describe('Account Enquiry Impositions actions', () => {
   );
 
   it(
+    'AC2, AC5. should select Write off by pointer after a keyboard-opened menu loses focus without a target',
+    { tags: buildWriteOffTags('@JIRA-LABEL:accessibility') },
+    () => {
+      mountImpositionsActions(3);
+
+      cy.contains('a', 'Impositions tab').focus();
+      cy.press(Cypress.Keyboard.Keys.TAB);
+      cy.get(IMPOSITIONS.actionsMenuToggle).should('be.focused').type('{enter}');
+      cy.contains(IMPOSITIONS.menuItems, WRITE_OFF_LABEL).should('be.visible');
+
+      // Reproduce WebKit's null-target focusout before completing the pointer click.
+      cy.get(IMPOSITIONS.actionsMenuToggle).trigger('focusout', {
+        eventConstructor: 'FocusEvent',
+        relatedTarget: null,
+      });
+      cy.get(IMPOSITIONS.actionsMenuToggle).should('have.attr', 'aria-expanded', 'true');
+      cy.contains(IMPOSITIONS.menuItems, WRITE_OFF_LABEL).click();
+      expectSelectedWriteOffType();
+    },
+  );
+
+  it(
     'AC5. should close the Actions menu when Tab moves focus back to the table',
     { tags: buildWriteOffTags('@JIRA-LABEL:accessibility') },
     () => {

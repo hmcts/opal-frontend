@@ -77,9 +77,10 @@ describe('FinesAccDefendantDetailsImpositionsTabComponent', () => {
     const element: HTMLElement = fixture.nativeElement;
     const toggle = element.querySelector('button[aria-controls="impositions-actions-menu"]') as HTMLButtonElement;
     const firstItem = element.querySelector('#impositions-actions-menu button') as HTMLButtonElement;
+    const outsideActions = element.querySelector('p.govuk-body');
 
     expect(toggle.hasAttribute('aria-haspopup')).toBe(false);
-    toggle.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    toggle.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: outsideActions }));
     fixture.detectChanges();
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
 
@@ -89,6 +90,10 @@ describe('FinesAccDefendantDetailsImpositionsTabComponent', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
 
     firstItem.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    firstItem.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: outsideActions }));
     fixture.detectChanges();
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
