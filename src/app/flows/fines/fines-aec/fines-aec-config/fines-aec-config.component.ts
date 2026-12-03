@@ -1,5 +1,5 @@
 import { AsyncPipe, KeyValuePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
@@ -33,7 +33,7 @@ import { FinesAecTab } from '../types/fines-aec-tab.type';
   templateUrl: './fines-aec-config.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FinesAecConfigComponent implements OnInit {
+export class FinesAecConfigComponent implements OnInit, OnDestroy {
   private readonly activatedRoute = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -84,5 +84,10 @@ export class FinesAecConfigComponent implements OnInit {
     void this.router.navigate(['..', FINES_AEC_ROUTING_PATHS.children.navigation], {
       relativeTo: this.activatedRoute,
     });
+  }
+
+  /** Clears request errors when leaving Configuration for another page in the AEC flow. */
+  public ngOnDestroy(): void {
+    this.globalStore.resetBannerError();
   }
 }

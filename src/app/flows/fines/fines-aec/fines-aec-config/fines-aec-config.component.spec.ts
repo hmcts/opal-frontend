@@ -264,6 +264,30 @@ describe('FinesAecConfigComponent account types cache', () => {
     expect(pendingRequest.cancelled).toBe(true);
   });
 
+  it('clears a failed Account types request banner when Back returns to the navigation placeholder', async () => {
+    const harness = await RouterTestingHarness.create(configUrl);
+    const globalStore = TestBed.inject(GlobalStore);
+    httpMock
+      .expectOne(OPAL_FINES_PATHS.enforcementAccountTypes)
+      .flush(
+        { detail: 'Account types unavailable', retriable: true },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
+    harness.detectChanges();
+    expect(globalStore.bannerError().error).toBe(true);
+
+    harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.govuk-back-link')!.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(TestBed.inject(Router).url).toBe(navigationUrl);
+    expect(harness.routeNativeElement!.querySelector('#aec-placeholder-heading')?.textContent).toBe(
+      FINES_AEC_ROUTING_TITLES.children.navigation,
+    );
+    expect(globalStore.bannerError().error).toBeFalsy();
+    httpMock.expectNone(OPAL_FINES_PATHS.enforcementAccountTypes);
+  });
+
   it('does not retry a failed request when selecting the already active Account types tab', async () => {
     const harness = await RouterTestingHarness.create(configUrl);
     const globalStore = TestBed.inject(GlobalStore);
