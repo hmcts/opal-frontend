@@ -23,11 +23,15 @@ class AccountTypesPageComponent {}
 @Component({ selector: 'app-test-aec-error', template: '<p>Error destination</p>' })
 class ErrorPageComponent {}
 
+@Component({ selector: 'app-test-aec-outside', template: '<p>Outside destination</p>' })
+class OutsidePageComponent {}
+
 describe('FinesAecAmendValuesComponent', () => {
   let api: { updateEnforcementAccountTypes: ReturnType<typeof vi.fn> };
   let utils: { scrollToTop: ReturnType<typeof vi.fn> };
   let store: InstanceType<typeof FinesAecStore>;
   let rows: Map<number, IFinesAecAccountTypeRow>;
+  let destinationReady: Subject<boolean>;
   const amendUrl = '/fines/auto-enforcement/amend-values?enforcementAccountTypeId=101';
   const configUrl = '/fines/auto-enforcement/config#account-types';
 
@@ -105,6 +109,7 @@ describe('FinesAecAmendValuesComponent', () => {
     ]);
     api = { updateEnforcementAccountTypes: vi.fn().mockReturnValue(of(OPAL_FINES_ENFORCEMENT_ACCOUNT_TYPES_MOCK)) };
     utils = { scrollToTop: vi.fn() };
+    destinationReady = new Subject<boolean>();
     await TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([httpErrorInterceptor])),
@@ -129,6 +134,7 @@ describe('FinesAecAmendValuesComponent', () => {
               },
             ],
           },
+          { path: 'outside', component: OutsidePageComponent, resolve: { ready: () => destinationReady } },
           { path: 'error', component: ErrorPageComponent },
           { path: 'error/concurrency-failure', component: ErrorPageComponent },
         ]),
@@ -291,6 +297,52 @@ describe('FinesAecAmendValuesComponent', () => {
     expect(store.successMessage()).toBeNull();
     expect(TestBed.inject(Router).url).toBe(configUrl);
   });
+
+  it.each([
+    {
+      outcome: 'preserves the confirmed destination',
+      activatesDestination: true,
+      expectedUrl: '/outside',
+      expectedText: 'Outside destination',
+    },
+    {
+      outcome: 'returns to Account types after the confirmed destination is cancelled',
+      activatesDestination: false,
+      expectedUrl: configUrl,
+      expectedText: 'Account types destination',
+    },
+  ])(
+    '$outcome when PATCH succeeds while the destination resolver is pending',
+    async ({ activatesDestination, expectedUrl, expectedText }) => {
+      const result = new Subject<IOpalFinesEnforcementAccountTypesResponse>();
+      api.updateEnforcementAccountTypes.mockReturnValue(result);
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const router = TestBed.inject(Router);
+      const { harness, component, enter, submit } = await render();
+      enter('minimum_balance', '150');
+      submit();
+
+      const departure = router.navigateByUrl('/outside');
+      await vi.waitFor(() => expect(destinationReady.observed).toBe(true));
+
+      expect(confirm).toHaveBeenCalledOnce();
+      expect(component.pending()).toBe(true);
+      expect(router.url).toBe(amendUrl);
+
+      result.next(OPAL_FINES_ENFORCEMENT_ACCOUNT_TYPES_MOCK);
+      result.complete();
+      expect(destinationReady.observed).toBe(true);
+      if (activatesDestination) destinationReady.next(true);
+      destinationReady.complete();
+
+      expect(await departure).toBe(activatesDestination);
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+
+      expect(router.url).toBe(expectedUrl);
+      expect(harness.routeNativeElement!.textContent).toContain(expectedText);
+    },
+  );
 
   it('unsubscribes on destruction so a late save cannot create a message or navigation', async () => {
     const result = new Subject<IOpalFinesEnforcementAccountTypesResponse>();

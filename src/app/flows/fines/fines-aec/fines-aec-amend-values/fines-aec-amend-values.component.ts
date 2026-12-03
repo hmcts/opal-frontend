@@ -1,11 +1,31 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import {
+  ActivatedRoute,
+  NavigationCancel,
+  NavigationEnd,
+  NavigationError,
+  NavigationSkipped,
+  Router,
+} from '@angular/router';
 import { AbstractFormParentBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-form-parent-base';
 import { IAbstractFormBaseForm } from '@hmcts/opal-frontend-common/components/abstract/abstract-form-base/interfaces';
 import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
-import { catchError, EMPTY, finalize, Subject, takeUntil } from 'rxjs';
+import {
+  asapScheduler,
+  catchError,
+  EMPTY,
+  filter,
+  finalize,
+  observeOn,
+  of,
+  Subject,
+  switchMap,
+  take,
+  takeUntil,
+  tap,
+} from 'rxjs';
 import { FINES_AEC_SUCCESS_MESSAGES } from '../constants/fines-aec-success-messages.constant';
 import { IFinesAecAccountTypeRow } from '../interfaces/fines-aec-account-type-row.interface';
 import { FINES_AEC_ROUTING_PATHS } from '../routing/constants/fines-aec-routing-paths.constant';
@@ -30,6 +50,19 @@ export class FinesAecAmendValuesComponent extends AbstractFormParentBaseComponen
   private readonly utils = inject(UtilsService);
   private readonly destroy$ = new Subject<void>();
   private readonly contextChanged$ = new Subject<void>();
+  private readonly navigationSettled$ = this.pageRouter.events.pipe(
+    filter(
+      (event) =>
+        event instanceof NavigationEnd ||
+        event instanceof NavigationCancel ||
+        event instanceof NavigationError ||
+        event instanceof NavigationSkipped,
+    ),
+    // The router emits these events before clearing the current navigation or following a redirect.
+    observeOn(asapScheduler),
+    filter(() => this.pageRouter.currentNavigation() === null),
+    take(1),
+  );
 
   public override stateUnsavedChanges = false;
   public readonly accountType = signal<IFinesAecAccountTypeRow | null>(null);
@@ -111,18 +144,21 @@ export class FinesAecAmendValuesComponent extends AbstractFormParentBaseComponen
           this.utils.scrollToTop();
           return EMPTY;
         }),
+        tap(() => {
+          saveSucceeded = true;
+          this.store.setSuccessMessage(FINES_AEC_SUCCESS_MESSAGES.amendValues);
+          this.stateUnsavedChanges = false;
+        }),
+        // A departure can pass the guard before its destination finishes loading.
+        // Wait for the router to settle, allowing destruction or a context change to cancel the return.
+        switchMap(() => (this.pageRouter.currentNavigation() ? this.navigationSettled$ : of(null))),
         takeUntil(this.contextChanged$),
         takeUntil(this.destroy$),
         finalize(() => {
           if (!saveSucceeded) this.pending.set(false);
         }),
       )
-      .subscribe(() => {
-        saveSucceeded = true;
-        this.store.setSuccessMessage(FINES_AEC_SUCCESS_MESSAGES.amendValues);
-        this.stateUnsavedChanges = false;
-        this.navigateToAccountTypes();
-      });
+      .subscribe(() => this.navigateToAccountTypes());
   }
 
   /** Loads the resolved account type and responds to guarded query-parameter changes on the reused route. */
