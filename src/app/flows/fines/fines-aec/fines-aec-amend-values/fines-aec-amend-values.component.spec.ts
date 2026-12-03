@@ -32,6 +32,7 @@ describe('FinesAecAmendValuesComponent', () => {
   let store: InstanceType<typeof FinesAecStore>;
   let rows: Map<number, IFinesAecAccountTypeRow>;
   let destinationReady: Subject<boolean>;
+  let canActivateConfig: ReturnType<typeof vi.fn>;
   const amendUrl = '/fines/auto-enforcement/amend-values?enforcementAccountTypeId=101';
   const configUrl = '/fines/auto-enforcement/config#account-types';
 
@@ -110,6 +111,7 @@ describe('FinesAecAmendValuesComponent', () => {
     api = { updateEnforcementAccountTypes: vi.fn().mockReturnValue(of(OPAL_FINES_ENFORCEMENT_ACCOUNT_TYPES_MOCK)) };
     utils = { scrollToTop: vi.fn() };
     destinationReady = new Subject<boolean>();
+    canActivateConfig = vi.fn(() => true);
     await TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([httpErrorInterceptor])),
@@ -121,7 +123,7 @@ describe('FinesAecAmendValuesComponent', () => {
           {
             path: 'fines/auto-enforcement',
             children: [
-              { path: 'config', component: AccountTypesPageComponent },
+              { path: 'config', component: AccountTypesPageComponent, canActivate: [canActivateConfig] },
               {
                 path: 'amend-values',
                 component: FinesAecAmendValuesComponent,
@@ -195,6 +197,50 @@ describe('FinesAecAmendValuesComponent', () => {
     expect(saveButton().disabled).toBe(true);
     expect(harness.routeNativeElement!.querySelector('form')!.getAttribute('aria-busy')).toBe('true');
   });
+
+  it.each(['cancelled', 'rejected'] as const)(
+    'retries a %s post-save return through Save without sending another PATCH',
+    async (navigationOutcome) => {
+      canActivateConfig.mockImplementationOnce(() => {
+        if (navigationOutcome === 'rejected') throw new Error('Account types destination unavailable');
+        return false;
+      });
+      const row = rows.get(101)!;
+      api.updateEnforcementAccountTypes.mockReturnValueOnce(
+        of({
+          enforcement_account_types: [
+            { ...row.lowValueAccountType, minimum_balance: 150, version: 8 },
+            { ...row.highValueAccountType!, version: 10 },
+          ],
+        }),
+      );
+      const confirm = vi.spyOn(window, 'confirm');
+      const { harness, component, input, enter, submit, saveButton } = await render();
+      enter('minimum_balance', '150');
+
+      submit();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+
+      expect(TestBed.inject(Router).url).toBe(amendUrl);
+      expect(api.updateEnforcementAccountTypes).toHaveBeenCalledOnce();
+      expect(component.pending()).toBe(false);
+      expect(component.stateUnsavedChanges).toBe(false);
+      expect(input('minimum_balance').value).toBe('150.00');
+      expect(saveButton().disabled).toBe(false);
+      expect(harness.routeNativeElement!.querySelector('opal-lib-govuk-cancel-link a')).not.toBeNull();
+
+      submit();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+
+      expect(canActivateConfig).toHaveBeenCalledTimes(2);
+      expect(api.updateEnforcementAccountTypes).toHaveBeenCalledOnce();
+      expect(confirm).not.toHaveBeenCalled();
+      expect(TestBed.inject(Router).url).toBe(configUrl);
+      expect(harness.routeNativeElement!.textContent).toContain('Account types destination');
+    },
+  );
 
   it('returns without PATCH or success feedback when the numeric balances have not changed', async () => {
     const { harness, component, enter, submit } = await render();

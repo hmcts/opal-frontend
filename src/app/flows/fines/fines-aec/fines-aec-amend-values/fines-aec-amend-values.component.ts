@@ -69,6 +69,12 @@ export class FinesAecAmendValuesComponent extends AbstractFormParentBaseComponen
   public readonly initialValues = signal<IFinesAecAmendValuesFormState>({ ...FINES_AEC_AMEND_VALUES_FORM_STATE });
   public readonly pending = signal(false);
 
+  /** Sets the saved values and versions used by the form and subsequent submissions. */
+  private setSavedAccountType(accountType: IFinesAecAccountTypeRow): void {
+    this.accountType.set(accountType);
+    this.initialValues.set(this.payloadService.transformAccountTypeToAmendValuesForm(accountType));
+  }
+
   /**
    * Resets the form and cancels any pending save when the resolved account type changes.
    * @param accountType - The low/high enforcement paths loaded by the route resolver.
@@ -78,26 +84,30 @@ export class FinesAecAmendValuesComponent extends AbstractFormParentBaseComponen
     this.pending.set(false);
     this.stateUnsavedChanges = false;
     this.store.clearSuccessMessage();
-    this.accountType.set(accountType ?? null);
     if (!accountType) {
-      this.navigateToAccountTypes();
+      this.accountType.set(null);
+      void this.navigateToAccountTypes();
       return;
     }
-    this.initialValues.set(this.payloadService.transformAccountTypeToAmendValuesForm(accountType));
+    this.setSavedAccountType(accountType);
   }
 
-  /** Returns to the Account types tab, allowing the shared route guard to protect unsaved edits. */
-  public navigateToAccountTypes(): void {
-    void this.pageRouter.navigate(['..', FINES_AEC_ROUTING_PATHS.children.config], {
-      relativeTo: this.pageRoute,
-      fragment: 'account-types',
-    });
+  /** Tries to return to Account types and allows the form to recover from a router error. */
+  private async navigateToAccountTypes(): Promise<boolean> {
+    try {
+      return await this.pageRouter.navigate(['..', FINES_AEC_ROUTING_PATHS.children.config], {
+        relativeTo: this.pageRoute,
+        fragment: 'account-types',
+      });
+    } catch {
+      return false;
+    }
   }
 
   /** Cancels editing through the guarded return route without creating a success notification. */
   public handleCancel(): void {
     if (this.pending()) return;
-    this.navigateToAccountTypes();
+    void this.navigateToAccountTypes();
   }
 
   /**
@@ -117,7 +127,7 @@ export class FinesAecAmendValuesComponent extends AbstractFormParentBaseComponen
     if (this.pending()) return;
     const accountType = this.accountType();
     if (!accountType?.highValueAccountType) {
-      this.navigateToAccountTypes();
+      void this.navigateToAccountTypes();
       return;
     }
     const payload = this.payloadService.buildAmendValuesPayload(accountType, form.formData);
@@ -129,13 +139,12 @@ export class FinesAecAmendValuesComponent extends AbstractFormParentBaseComponen
     );
     if (payload.every((update) => update.minimum_balance === savedBalances.get(update.id))) {
       this.stateUnsavedChanges = false;
-      this.navigateToAccountTypes();
+      void this.navigateToAccountTypes();
       return;
     }
 
     this.stateUnsavedChanges = true;
     this.pending.set(true);
-    let saveSucceeded = false;
     this.api
       .updateEnforcementAccountTypes(payload)
       .pipe(
@@ -144,21 +153,23 @@ export class FinesAecAmendValuesComponent extends AbstractFormParentBaseComponen
           this.utils.scrollToTop();
           return EMPTY;
         }),
-        tap(() => {
-          saveSucceeded = true;
+        tap((response) => {
+          const savedAccountType = this.payloadService
+            .transformAccountTypesForView(response)
+            .find((row) => row.id === accountType.id);
+          if (savedAccountType?.highValueAccountType) this.setSavedAccountType(savedAccountType);
           this.store.setSuccessMessage(FINES_AEC_SUCCESS_MESSAGES.amendValues);
           this.stateUnsavedChanges = false;
         }),
         // A departure can pass the guard before its destination finishes loading.
         // Wait for the router to settle, allowing destruction or a context change to cancel the return.
         switchMap(() => (this.pageRouter.currentNavigation() ? this.navigationSettled$ : of(null))),
+        switchMap(() => this.navigateToAccountTypes()),
         takeUntil(this.contextChanged$),
         takeUntil(this.destroy$),
-        finalize(() => {
-          if (!saveSucceeded) this.pending.set(false);
-        }),
+        finalize(() => this.pending.set(false)),
       )
-      .subscribe(() => this.navigateToAccountTypes());
+      .subscribe();
   }
 
   /** Loads the resolved account type and responds to guarded query-parameter changes on the reused route. */
