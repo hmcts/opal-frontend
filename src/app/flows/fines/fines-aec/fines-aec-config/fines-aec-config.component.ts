@@ -3,18 +3,18 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
+import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import {
   MojSubNavigationComponent,
   MojSubNavigationItemComponent,
 } from '@hmcts/opal-frontend-common/components/moj/moj-sub-navigation';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
-import { FINES_ROUTING_PATHS } from '@routing/fines/constants/fines-routing-paths.constant';
 import { catchError, distinctUntilChanged, EMPTY, map, Observable } from 'rxjs';
-import { FINES_DASHBOARD_ROUTING_PATHS } from '../../constants/fines-dashboard-routing-paths.constant';
 import { FINES_AEC_TABS } from '../constants/fines-aec-tabs.constant';
 import { FinesAecAccountTypesTabComponent } from './fines-aec-account-types-tab/fines-aec-account-types-tab.component';
 import { FinesAecPlaceholderComponent } from '../fines-aec-placeholder/fines-aec-placeholder.component';
 import { IFinesAecAccountTypeRow } from '../interfaces/fines-aec-account-type-row.interface';
+import { FINES_AEC_ROUTING_PATHS } from '../routing/constants/fines-aec-routing-paths.constant';
 import { FinesAecPayloadService } from '../services/fines-aec-payload.service';
 import { FinesAecStore } from '../stores/fines-aec.store';
 import { FinesAecTab } from '../types/fines-aec-tab.type';
@@ -39,6 +39,7 @@ export class FinesAecConfigComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly opalFines = inject(OpalFines);
   private readonly payloadService = inject(FinesAecPayloadService);
+  private readonly globalStore = inject(GlobalStore);
 
   public readonly store = inject(FinesAecStore);
   public readonly tabs = FINES_AEC_TABS;
@@ -72,17 +73,16 @@ export class FinesAecConfigComponent implements OnInit {
             // The shared HTTP interceptor presents request errors in the global banner.
             catchError(() => EMPTY),
           );
+        } else {
+          this.globalStore.resetBannerError();
         }
       });
   }
 
-  /** Returns to the Administration dashboard where the configuration flow is entered. */
+  /** Returns to the temporary Auto-enforcement navigation page. */
   public navigateBack(): void {
-    void this.router.navigate([
-      '/',
-      FINES_ROUTING_PATHS.root,
-      FINES_DASHBOARD_ROUTING_PATHS.root,
-      FINES_DASHBOARD_ROUTING_PATHS.children.administration,
-    ]);
+    void this.router.navigate(['..', FINES_AEC_ROUTING_PATHS.children.navigation], {
+      relativeTo: this.activatedRoute,
+    });
   }
 }

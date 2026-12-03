@@ -14,7 +14,10 @@ import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service
 import { OPAL_FINES_ENFORCEMENT_ACCOUNT_TYPES_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-enforcement-account-types.mock';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { RELEASE_1C_ADMINISTRATION_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
+import {
+  RELEASE_1C_ADMINISTRATION_FEATURE_FLAG,
+  RELEASE_1D_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG,
+} from '../../constants/release-feature-flags.constant';
 import { finesSectionPermissionsGuard } from '../../routing/guards/fines-section-permissions/fines-section-permissions.guard';
 import { FinesAecComponent } from '../fines-aec.component';
 import { FinesAecStore } from '../stores/fines-aec.store';
@@ -22,7 +25,7 @@ import { FinesAecConfigComponent } from '../fines-aec-config/fines-aec-config.co
 import { FinesAecPlaceholderComponent } from '../fines-aec-placeholder/fines-aec-placeholder.component';
 import { FINES_AEC_ROUTING_PATHS } from './constants/fines-aec-routing-paths.constant';
 import { FINES_AEC_ROUTING_TITLES } from './constants/fines-aec-routing-titles.constant';
-import { routing } from './fines-aec.routes';
+import { release1dAutoEnforcementConfigFeatureFlagGuard, routing } from './fines-aec.routes';
 
 @Component({ selector: 'app-aec-test-access-denied', template: '<h1>Access denied</h1>' })
 class AccessDeniedTestComponent {}
@@ -41,7 +44,11 @@ describe('fines aec routes', () => {
   it('should protect and title the Auto-Enforcement configuration route', () => {
     const configRoute = routing.find((route) => route.path === FINES_AEC_ROUTING_PATHS.children.config);
 
-    expect(configRoute?.canActivate).toEqual([authGuard, routePermissionsGuard]);
+    expect(configRoute?.canActivate).toEqual([
+      authGuard,
+      routePermissionsGuard,
+      release1dAutoEnforcementConfigFeatureFlagGuard,
+    ]);
     expect(configRoute?.data).toEqual({
       routePermissionId: [FINES_PERMISSIONS['auto-enforcement']],
       title: FINES_AEC_ROUTING_TITLES.children.config,
@@ -58,7 +65,11 @@ describe('fines aec routes', () => {
   it.each(['navigation', 'amendValues'] as const)('protects and titles the %s placeholder route', (page) => {
     const route = routing.find((candidate) => candidate.path === FINES_AEC_ROUTING_PATHS.children[page]);
 
-    expect(route?.canActivate).toEqual([authGuard, routePermissionsGuard]);
+    expect(route?.canActivate).toEqual([
+      authGuard,
+      routePermissionsGuard,
+      release1dAutoEnforcementConfigFeatureFlagGuard,
+    ]);
     expect(route?.data).toEqual({
       routePermissionId: [FINES_PERMISSIONS['auto-enforcement']],
       title: FINES_AEC_ROUTING_TITLES.children[page],
@@ -120,7 +131,10 @@ describe('Auto-enforcement configuration navigation', () => {
     }));
     globalStore.setAuthenticated(true);
     globalStore.setUserState(userState);
-    globalStore.setFeatureFlags({ [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: true });
+    globalStore.setFeatureFlags({
+      [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: true,
+      [RELEASE_1D_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG]: true,
+    });
   });
 
   const clickLink = async (harness: RouterTestingHarness, selector: string): Promise<void> => {
@@ -170,6 +184,24 @@ describe('Auto-enforcement configuration navigation', () => {
   it('denies direct access when the Administration release flag is disabled', async () => {
     globalStore.setFeatureFlags({ [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: false });
     const harness = await RouterTestingHarness.create(configUrl);
+
+    expect(TestBed.inject(Router).url).toBe('/access-denied');
+    expect(harness.routeNativeElement!.textContent).toContain('Access denied');
+    expect(opalFines.getEnforcementAccountTypes).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    '/fines/auto-enforcement',
+    configUrl,
+    '/fines/auto-enforcement/navigation',
+    '/fines/auto-enforcement/amend-values?enforcementAccountTypeId=2',
+  ])('denies direct access to %s when Auto-enforcement configuration is disabled', async (url) => {
+    globalStore.setFeatureFlags({
+      [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: true,
+      [RELEASE_1D_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG]: false,
+    });
+
+    const harness = await RouterTestingHarness.create(url);
 
     expect(TestBed.inject(Router).url).toBe('/access-denied');
     expect(harness.routeNativeElement!.textContent).toContain('Access denied');
