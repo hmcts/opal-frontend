@@ -5,6 +5,12 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import {
+  MojAlertComponent,
+  MojAlertContentComponent,
+  MojAlertIconComponent,
+  MojAlertTextComponent,
+} from '@hmcts/opal-frontend-common/components/moj/moj-alert';
+import {
   MojSubNavigationComponent,
   MojSubNavigationItemComponent,
 } from '@hmcts/opal-frontend-common/components/moj/moj-sub-navigation';
@@ -25,6 +31,10 @@ import { FinesAecTab } from '../types/fines-aec-tab.type';
     AsyncPipe,
     KeyValuePipe,
     GovukBackLinkComponent,
+    MojAlertComponent,
+    MojAlertContentComponent,
+    MojAlertIconComponent,
+    MojAlertTextComponent,
     MojSubNavigationComponent,
     MojSubNavigationItemComponent,
     FinesAecAccountTypesTabComponent,
