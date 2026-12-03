@@ -2,17 +2,11 @@ import { patchState, signalStore, withHooks, withState, withMethods, withCompute
 import { computed } from '@angular/core';
 import { FINES_ACC_STORE_STATE } from '../constants/fines-acc-store-state.constant';
 import { IFinesAccountState } from '../interfaces/fines-acc-state-interface';
+import { IFinesAccWriteOffHeading } from '../interfaces/fines-acc-write-off-heading.interface';
 
 export const FinesAccountStore = signalStore(
   { providedIn: 'root' },
   withState(() => ({ ...FINES_ACC_STORE_STATE })),
-  withHooks((store) => {
-    return {
-      onDestroy() {
-        patchState(store, FINES_ACC_STORE_STATE);
-      },
-    };
-  }),
   withComputed((store) => ({
     getAccountNumber: computed(() => {
       return store.account_number() ?? '';
@@ -22,14 +16,42 @@ export const FinesAccountStore = signalStore(
     }),
   })),
   withMethods((store) => {
+    let writeOffHeadingGeneration = 0;
+
+    const resetAccount = () => {
+      writeOffHeadingGeneration++;
+      patchState(store, FINES_ACC_STORE_STATE);
+    };
+
     return {
       setAccountState: (accountState: IFinesAccountState) => {
+        if (store.account_id() === accountState.account_id) {
+          patchState(store, accountState);
+          return;
+        }
+
+        writeOffHeadingGeneration++;
         patchState(store, {
           ...accountState,
-          ...(store.account_id() !== accountState.account_id
-            ? { aprManageReturnUrl: FINES_ACC_STORE_STATE.aprManageReturnUrl }
-            : {}),
+          aprManageReturnUrl: FINES_ACC_STORE_STATE.aprManageReturnUrl,
+          writeOffHeading: null,
         });
+      },
+      setWriteOffHeading: (heading: IFinesAccWriteOffHeading | null): void => {
+        if (heading === null || heading.accountId === store.account_id()) {
+          writeOffHeadingGeneration++;
+          patchState(store, { writeOffHeading: heading });
+        }
+      },
+      // Retire reads even when the active account changes away and back to the same ID.
+      startWriteOffHeadingRead: (accountId: number): (() => boolean) | null => {
+        if (accountId !== store.account_id()) {
+          return null;
+        }
+
+        const generation = ++writeOffHeadingGeneration;
+        patchState(store, { writeOffHeading: null });
+        return () => generation === writeOffHeadingGeneration;
       },
       setAprManageReturnUrl: (url: string) => {
         patchState(store, { aprManageReturnUrl: url });
@@ -58,9 +80,7 @@ export const FinesAccountStore = signalStore(
           originator_type: store.originator_type(),
         };
       },
-      clearAccountState: () => {
-        patchState(store, FINES_ACC_STORE_STATE);
-      },
+      clearAccountState: resetAccount,
       clearSuccessMessage: () => {
         patchState(store, { successMessage: FINES_ACC_STORE_STATE.successMessage });
       },
@@ -69,9 +89,8 @@ export const FinesAccountStore = signalStore(
           patchState(store, { hasVersionMismatch: true });
         }
       },
-      resetStore: () => {
-        patchState(store, FINES_ACC_STORE_STATE);
-      },
+      resetStore: resetAccount,
     };
   }),
+  withHooks((store) => ({ onDestroy: store.resetStore })),
 );

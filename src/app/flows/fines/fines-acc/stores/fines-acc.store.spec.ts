@@ -5,12 +5,20 @@ import { FINES_ACCOUNT_STATE } from '../constants/fines-acc-state.constant';
 import { FINES_ACC_STORE_STATE } from '../constants/fines-acc-store-state.constant';
 import { FinesAccountStoreType } from '../types/fines-account-store.type';
 import { IFinesAccountState } from '../interfaces/fines-acc-state-interface';
+import { IFinesAccWriteOffHeading } from '../interfaces/fines-acc-write-off-heading.interface';
 import { MOCK_FINES_ACCOUNT_STATE } from '../mocks/fines-acc-state.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 describe('FinesAccountStore', () => {
   let store: FinesAccountStoreType;
   let initialState: IFinesAccountState;
+  const heading: IFinesAccWriteOffHeading = {
+    accountId: MOCK_FINES_ACCOUNT_STATE.account_id!,
+    allowWriteOffs: true,
+    statusCode: 'L',
+    accountBalance: -15,
+    businessUnitId: 77,
+  };
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -27,6 +35,48 @@ describe('FinesAccountStore', () => {
   it('initializes all account and UI state with the store defaults', () => {
     expect(getState(store)).toEqual(FINES_ACC_STORE_STATE);
   });
+
+  it('stores a completed heading only for the active account', () => {
+    store.setWriteOffHeading(heading);
+    expect(store.writeOffHeading()).toBeNull();
+
+    store.setAccountState(MOCK_FINES_ACCOUNT_STATE);
+    store.setWriteOffHeading(heading);
+    expect(store.writeOffHeading()).toEqual(heading);
+
+    store.setWriteOffHeading({ ...heading, accountId: heading.accountId + 1 });
+    expect(store.writeOffHeading()).toEqual(heading);
+
+    store.setAccountState({ ...MOCK_FINES_ACCOUNT_STATE, base_version: '"7"' });
+    expect(store.writeOffHeading()).toEqual(heading);
+    expect(store.getAccountState()).not.toHaveProperty('writeOffHeading');
+  });
+
+  it.each(['switch account', 'clear account', 'reset store', 'invalidate heading'])(
+    'clears the completed heading when asked to %s',
+    (action) => {
+      store.setAccountState(MOCK_FINES_ACCOUNT_STATE);
+      store.setWriteOffHeading(heading);
+      expect(store.writeOffHeading()).toEqual(heading);
+
+      switch (action) {
+        case 'switch account':
+          store.setAccountState({ ...MOCK_FINES_ACCOUNT_STATE, account_id: heading.accountId + 1 });
+          break;
+        case 'clear account':
+          store.clearAccountState();
+          break;
+        case 'reset store':
+          store.resetStore();
+          break;
+        case 'invalidate heading':
+          store.setWriteOffHeading(null);
+          break;
+      }
+
+      expect(store.writeOffHeading()).toBeNull();
+    },
+  );
 
   it('setAccountState should set all fields at once', () => {
     const payload: IFinesAccountState = MOCK_FINES_ACCOUNT_STATE;

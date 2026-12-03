@@ -62,6 +62,7 @@ import { FinesAccDefendantDetailsConsolidatedAccountsTabComponent } from './fine
 import { getFinesAccCollectionOrderBannerMessage } from '../utils/fines-acc-collection-order-banner.utils';
 import { CustomAccessibleMonetaryComponent } from '@hmcts/opal-frontend-common/components/custom/custom-accessible-monetary';
 import { RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
+import { FinesAccWriteOffEntryService } from '../fines-acc-write-off/fines-acc-write-off-entry.service';
 
 @Component({
   selector: 'app-fines-acc-defendant-details',
@@ -101,6 +102,7 @@ export class FinesAccDefendantDetailsComponent
   private readonly opalFinesService = inject(OpalFines);
   private readonly enforcementActionService = inject(FinesAccEnfActionAddService);
   private readonly payloadService = inject(FinesAccPayloadService);
+  private readonly writeOffEntryService = inject(FinesAccWriteOffEntryService);
 
   public enforcementParameterLabels: ReadonlyMap<string, string> = new Map();
   public accountStore = inject(FinesAccountStore);
@@ -241,11 +243,12 @@ export class FinesAccDefendantDetailsComponent
     const headingData = this.activatedRoute.snapshot.data['defendantAccountHeadingData'];
     this.accountData = this.transformHeaderForView(headingData);
     this.transformHeaderForStore(this.accountId, this.accountData);
+    this.writeOffEntryService.setHeadingFromHeader(this.accountId, headingData);
     this.activeTab = this.activatedRoute.snapshot.fragment || 'at-a-glance';
   }
 
   protected override getHeaderData(accountId: number): Observable<IOpalFinesAccountDefendantDetailsHeader> {
-    return this.opalFinesService.getDefendantAccountHeadingData(accountId);
+    return this.writeOffEntryService.refreshHeading(accountId);
   }
 
   protected override transformHeaderForStore(accountId: number, header: IOpalFinesAccountDefendantDetailsHeader): void {
