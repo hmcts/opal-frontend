@@ -10,7 +10,7 @@ import { OPAL_FINES_ACCOUNT_DEFENDANT_ACCOUNT_PARTY_MOCK } from '@services/fines
 import { OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-details-impositions.mock';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { of, Subject } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defendantAccountHeadingResolver } from '../routing/resolvers/defendant-account-heading.resolver';
 import { FinesAccountStore } from '../stores/fines-acc.store';
 import { FinesAccDefendantDetailsComponent } from './fines-acc-defendant-details.component';
@@ -48,7 +48,7 @@ describe('Defendant Account Details navigation', () => {
     },
   ];
 
-  it.each(laterAccountTabs)('reuses the route for a new account on $fragment', async ({ fragment, endpoint, body }) => {
+  beforeEach(async () => {
     await TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -63,6 +63,9 @@ describe('Defendant Account Details navigation', () => {
       ],
     }).compileComponents();
     TestBed.inject(GlobalStore).setUserState(OPAL_USER_STATE_MOCK);
+  });
+
+  it.each(laterAccountTabs)('reuses the route for a new account on $fragment', async ({ fragment, endpoint, body }) => {
     const lateRefresh = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
     vi.spyOn(TestBed.inject(OpalFines), 'getDefendantAccountHeadingData')
       .mockReturnValueOnce(of(firstHeading))
@@ -103,6 +106,53 @@ describe('Defendant Account Details navigation', () => {
     expect(store.base_version()).toBe('"8"');
     expect(store.hasVersionMismatch()).toBe(false);
     expect(store.writeOffHeading()).toMatchObject({ accountId: 124, allowWriteOffs: false });
+    http.verify();
+  });
+
+  it('clears History and Notes rows and filter state while the next account loads', async () => {
+    vi.spyOn(TestBed.inject(OpalFines), 'getDefendantAccountHeadingData')
+      .mockReturnValueOnce(of(firstHeading))
+      .mockReturnValueOnce(of(secondHeading));
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    const historyUrl = (id: number) => `${detailsUrl}/${id}/details#history-and-notes`;
+    const history = (noteText: string) => ({
+      history_items: [{ type: 'Note', created_at: '2025-03-12T12:00:00Z', details: { noteText } }],
+    });
+    const firstNote = 'First account history entry';
+    const secondNote = 'Second account history entry';
+    const filterDetails = () =>
+      harness.routeNativeElement!.querySelector<HTMLDetailsElement>(
+        'app-fines-acc-history-and-notes-filter-form details',
+      )!;
+    const notesCheckbox = () =>
+      harness.routeNativeElement!.querySelector<HTMLInputElement>('#history-and-notes-category-notes')!;
+
+    const firstComponent = await harness.navigateByUrl(historyUrl(123), FinesAccDefendantDetailsComponent);
+    http.expectOne(`${accountsUrl}/123/history`).flush(history(firstNote), { headers: { ETag: '"6"' } });
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.textContent).toContain(firstNote);
+
+    filterDetails().open = true;
+    filterDetails().dispatchEvent(new Event('toggle'));
+    notesCheckbox().click();
+    harness.detectChanges();
+    expect(notesCheckbox().checked).toBe(true);
+
+    const secondComponent = await harness.navigateByUrl(historyUrl(124), FinesAccDefendantDetailsComponent);
+    expect(secondComponent).toBe(firstComponent);
+    expect(secondComponent.accountId).toBe(124);
+    const secondRequest = http.expectOne(`${accountsUrl}/124/history`);
+    expect(harness.routeNativeElement?.textContent).not.toContain(firstNote);
+    expect(harness.routeNativeElement?.textContent).not.toContain(secondNote);
+    expect(filterDetails().open).toBe(false);
+    expect(notesCheckbox().checked).toBe(false);
+
+    secondRequest.flush(history(secondNote), { headers: { ETag: '"8"' } });
+    harness.detectChanges();
+
+    expect(harness.routeNativeElement?.textContent).toContain(secondNote);
+    expect(harness.routeNativeElement?.textContent).not.toContain(firstNote);
     http.verify();
   });
 });
