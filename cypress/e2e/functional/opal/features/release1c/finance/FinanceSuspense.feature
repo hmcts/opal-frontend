@@ -21,6 +21,7 @@ Feature: Suspense item search
     Given I am logged in with email "opal-test@dev.platform.hmcts.net"
     When I open the suspense item search page
     Then the suspense search requires a business unit selection
+    And the suspense search offers all and only business units authorised for suspense
     When the suspense summary service provides controlled search records
     And I select suspense search business unit "West London"
     And I search for suspense reference "1234"

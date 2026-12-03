@@ -51,3 +51,7 @@ Then(
 Then('the suspense search retains business unit {string}', (name: string) => {
   suspenseSearchActions.assertRetainedBusinessUnit(name);
 });
+
+Then('the suspense search offers all and only business units authorised for suspense', () => {
+  suspenseSearchActions.assertAuthorisedBusinessUnitOptions();
+});

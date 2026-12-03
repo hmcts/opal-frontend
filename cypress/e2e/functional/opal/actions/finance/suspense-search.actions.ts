@@ -1,5 +1,13 @@
+import { findBusinessUnitUser, requestLoggedInUserState } from '../user-state.actions';
 import { SUSPENSE_SEARCH_SUMMARIES } from '../../mocks/finance/suspense-search.mock';
 import { SuspenseSearchLocators as L } from '../../../../../shared/selectors/suspense-search.locators';
+
+// Permission IDs from the user-state contract, matching View/Manage Suspense Items.
+const SUSPENSE_PERMISSION_IDS = [25, 26];
+
+type BusinessUnitCatalogue = {
+  refData: { business_unit_id: number; business_unit_name: string }[];
+};
 
 /** Search-page interactions only; summary and results screens belong to separate stories. */
 export class SuspenseSearchActions {
@@ -101,6 +109,40 @@ export class SuspenseSearchActions {
     cy.get(L.businessUnit).should('be.visible').and('have.value', '');
     cy.get(L.singleBusinessUnit).should('not.exist');
     cy.get(L.reference).should('be.visible').and('have.value', '');
+  }
+
+  /** Compares the complete live option list with user permissions, including an excluded BU. */
+  public assertAuthorisedBusinessUnitOptions(): void {
+    requestLoggedInUserState().then((userState) => {
+      cy.request<BusinessUnitCatalogue>('/opal-fines-service/business-units').then(({ status, body }) => {
+        expect(status).to.equal(200);
+        expect(body.refData, 'live BU catalogue').to.be.an('array').and.not.be.empty;
+        const permitted = body.refData.filter((unit) => {
+          const permissions = findBusinessUnitUser(userState, unit.business_unit_id)?.['permissions'];
+          return (
+            Array.isArray(permissions) &&
+            permissions.some((permission: { permission_id: number }) =>
+              SUSPENSE_PERMISSION_IDS.includes(permission.permission_id),
+            )
+          );
+        });
+        const permittedNames = permitted.map((unit) => unit.business_unit_name);
+        const excluded = body.refData.find((unit) => !permittedNames.includes(unit.business_unit_name));
+        expect(permittedNames, 'multi-BU user has suspense permissions').to.have.length.greaterThan(1);
+        expect(excluded, 'catalogue includes a BU without suspense permission').to.exist;
+
+        cy.get(L.businessUnit).click();
+        cy.get(L.businessUnitOptions)
+          .find('[role="option"]')
+          .should(($options) => {
+            const names = [...$options].map((option) => option.textContent?.trim());
+            expect(names, 'all and only authorised BUs, without duplicates').to.have.members(permittedNames);
+            expect(names).to.have.length(permittedNames.length);
+            expect(names, 'BU without suspense permission is excluded').not.to.include(excluded?.business_unit_name);
+          });
+        cy.get(L.businessUnit).should('have.value', '');
+      });
+    });
   }
 
   /** Submits the empty search to expose the page's validation state without requiring DB records. */
