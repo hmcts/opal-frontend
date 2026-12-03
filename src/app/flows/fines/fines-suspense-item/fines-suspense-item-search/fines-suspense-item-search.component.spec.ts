@@ -134,7 +134,7 @@ describe('FinesSuspenseItemSearchComponent', () => {
     expect(getSuspenseItemSummary).not.toHaveBeenCalled();
   });
 
-  it.each(['001234', '000999999999999999999'])('passes the normalised child reference %s to the API', (entered) => {
+  it.each(['001234', '0009999999'])('passes the normalised child reference %s to the API', (entered) => {
     fixture.detectChanges();
     const child: FinesSuspenseItemSearchFormComponent = fixture.debugElement.query(
       By.directive(FinesSuspenseItemSearchFormComponent),

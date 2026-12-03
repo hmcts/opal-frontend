@@ -17,7 +17,7 @@ export const FINES_SUSPENSE_ITEM_SEARCH_FIELD_ERRORS: IFinesSuspenseItemSearchFi
       priority: 2,
     },
     maxlength: {
-      message: 'Reference number must be 18 characters or fewer',
+      message: 'Reference number must be 7 characters or fewer',
       priority: 3,
     },
   },

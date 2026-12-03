@@ -29,8 +29,8 @@ Feature: Suspense item search
     When I select suspense search business unit "Camberwell Green"
     And I search for suspense reference "1234"
     Then the suspense lookup uses business unit 77 and reference "1234"
-    When I search for suspense reference "00123456789012345678"
-    Then the suspense lookup uses business unit 77 and reference "123456789012345678"
+    When I search for suspense reference "001234567"
+    Then the suspense lookup uses business unit 77 and reference "1234567"
     And the suspense search retains business unit "Camberwell Green"
 
   Scenario: AC10h - Business unit retrieval failure uses the standard service error page
