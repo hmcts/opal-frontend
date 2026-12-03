@@ -1,7 +1,21 @@
+import { HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
+import { SUPPRESS_HTTP_ERROR_PRESENTATION } from '@app/interceptors/http-error-presentation.interceptor';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
-import { catchError, defaultIfEmpty, defer, EMPTY, filter, map, Observable, of, take, throwError } from 'rxjs';
+import {
+  catchError,
+  defaultIfEmpty,
+  defer,
+  EMPTY,
+  filter,
+  finalize,
+  map,
+  Observable,
+  of,
+  take,
+  throwError,
+} from 'rxjs';
 import { RELEASE_1C_WRITE_OFF_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
 import { FINES_ACC_RESTRICTED_ACCOUNT_STATUS_CODES } from '../constants/fines-acc-restricted-account-status-codes.constant';
 import { IOpalFinesAccountDefendantDetailsHeader } from '../fines-acc-defendant-details/interfaces/fines-acc-defendant-details-header.interface';
@@ -14,6 +28,7 @@ export class FinesAccWriteOffEntryService {
   private readonly accountStore = inject(FinesAccountStore);
   private readonly globalStore = inject(GlobalStore);
   private readonly opalFines = inject(OpalFines);
+  private isDetailsRefreshCurrent: (() => boolean) | null = null;
 
   private isEntryConfigured(permissionId: number | undefined): permissionId is number {
     const flags = this.globalStore.featureFlags() as Record<string, unknown>;
@@ -42,14 +57,29 @@ export class FinesAccWriteOffEntryService {
     );
   }
 
-  private loadHeading(accountId: number): Observable<IOpalFinesAccountDefendantDetailsHeader | null> {
+  private loadHeading(
+    accountId: number,
+    source: 'details' | 'route',
+  ): Observable<IOpalFinesAccountDefendantDetailsHeader | null> {
     return defer(() => {
       const isCurrentRead = this.accountStore.startWriteOffHeadingRead(accountId);
       if (!isCurrentRead) {
         return of(null);
       }
 
-      return this.opalFines.getDefendantAccountHeadingData(accountId).pipe(
+      if (source === 'details') {
+        this.isDetailsRefreshCurrent = isCurrentRead;
+      }
+
+      const heading$ =
+        source === 'details'
+          ? this.opalFines.getDefendantAccountHeadingData(accountId)
+          : this.opalFines.getDefendantAccountHeadingData(
+              accountId,
+              new HttpContext().set(SUPPRESS_HTTP_ERROR_PRESENTATION, true),
+            );
+
+      return heading$.pipe(
         take(1),
         catchError((error: unknown) => (isCurrentRead() ? throwError(() => error) : EMPTY)),
         map((header) => {
@@ -59,6 +89,11 @@ export class FinesAccWriteOffEntryService {
 
           this.setHeadingFromHeader(accountId, header);
           return header;
+        }),
+        finalize(() => {
+          if (this.isDetailsRefreshCurrent === isCurrentRead) {
+            this.isDetailsRefreshCurrent = null;
+          }
         }),
       );
     });
@@ -77,7 +112,7 @@ export class FinesAccWriteOffEntryService {
   }
 
   public refreshHeading(accountId: number): Observable<IOpalFinesAccountDefendantDetailsHeader> {
-    return this.loadHeading(accountId).pipe(filter((header) => header !== null));
+    return this.loadHeading(accountId, 'details').pipe(filter((header) => header !== null));
   }
 
   public getDecision(accountId: number, permissionId: number | undefined): TFinesAccWriteOffEntryDecision {
@@ -115,7 +150,11 @@ export class FinesAccWriteOffEntryService {
         return of(this.getDecision(accountId, permissionId));
       }
 
-      return this.loadHeading(accountId).pipe(
+      if (this.isDetailsRefreshCurrent?.()) {
+        return of('unavailable' as const);
+      }
+
+      return this.loadHeading(accountId, 'route').pipe(
         map(
           (header): TFinesAccWriteOffEntryDecision =>
             header === null ? 'unavailable' : this.getDecision(accountId, permissionId),
