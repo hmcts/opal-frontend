@@ -8,7 +8,7 @@ import { FINES_ACC_PAYMENT_TERMS_AMEND_FRAGMENTS } from '../../fines-acc-payment
 import { provideRouter, Router } from '@angular/router';
 import { DateService } from '@hmcts/opal-frontend-common/services/date-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
-import { APP_MODE_FEATURE_FLAG } from '@app/flows/fines/constants/environment-feature-flags.constant';
+import { IS_LEGACY_MODE_FEATURE_FLAG } from '@app/flows/fines/constants/environment-feature-flags.constant';
 import {
   RELEASE_1B_FEATURE_FLAG,
   RELEASE_1B_1_1_FEATURE_FLAG,
@@ -81,7 +81,7 @@ describe('FinesAccDefendantDetailsPaymentTermsTabComponent', () => {
     TestBed.inject(GlobalStore).setFeatureFlags({
       [RELEASE_1B_FEATURE_FLAG]: false,
       'release-1b-1-1': true,
-      [APP_MODE_FEATURE_FLAG]: 'legacy',
+      'is-legacy-mode': true,
     });
     const dateService = TestBed.inject(DateService);
     component.tabData.payment_card_last_requested = dateService.toFormat(dateService.getDateNow(), 'dd/MM/yyyy');
@@ -97,7 +97,7 @@ describe('FinesAccDefendantDetailsPaymentTermsTabComponent', () => {
   it.each([null, '01/01/2000'])('should not show a warning when the last request date is %s', (date) => {
     TestBed.inject(GlobalStore).setFeatureFlags({
       [RELEASE_1B_1_1_FEATURE_FLAG]: true,
-      [APP_MODE_FEATURE_FLAG]: 'legacy',
+      [IS_LEGACY_MODE_FEATURE_FLAG]: true,
     });
     component.tabData.payment_card_last_requested = date;
 
@@ -107,25 +107,28 @@ describe('FinesAccDefendantDetailsPaymentTermsTabComponent', () => {
   });
 
   it.each([
-    { enabled: false, mode: 'legacy' },
-    { enabled: undefined, mode: 'legacy' },
-    { enabled: true, mode: 'opal' },
-    { enabled: true, mode: undefined },
-    { enabled: true, mode: 'unknown' },
-    { enabled: undefined, mode: undefined },
-  ])('should hide the warning for a request today when R1B 1.1=$enabled and app mode=$mode', ({ enabled, mode }) => {
-    TestBed.inject(GlobalStore).setFeatureFlags({
-      [RELEASE_1B_FEATURE_FLAG]: true,
-      ...(enabled === undefined ? {} : { [RELEASE_1B_1_1_FEATURE_FLAG]: enabled }),
-      ...(mode === undefined ? {} : { [APP_MODE_FEATURE_FLAG]: mode }),
-    });
-    const dateService = TestBed.inject(DateService);
-    component.tabData.payment_card_last_requested = dateService.toFormat(dateService.getDateNow(), 'dd/MM/yyyy');
+    { enabled: false, isLegacyMode: true },
+    { enabled: undefined, isLegacyMode: true },
+    { enabled: true, isLegacyMode: false },
+    { enabled: true, isLegacyMode: undefined },
+    { enabled: true, isLegacyMode: 'true' },
+    { enabled: undefined, isLegacyMode: undefined },
+  ])(
+    'should hide the warning for a request today when R1B 1.1=$enabled and legacy mode=$isLegacyMode',
+    ({ enabled, isLegacyMode }) => {
+      TestBed.inject(GlobalStore).setFeatureFlags({
+        [RELEASE_1B_FEATURE_FLAG]: true,
+        ...(enabled === undefined ? {} : { [RELEASE_1B_1_1_FEATURE_FLAG]: enabled }),
+        ...(isLegacyMode === undefined ? {} : { [IS_LEGACY_MODE_FEATURE_FLAG]: isLegacyMode }),
+      });
+      const dateService = TestBed.inject(DateService);
+      component.tabData.payment_card_last_requested = dateService.toFormat(dateService.getDateNow(), 'dd/MM/yyyy');
 
-    fixture.detectChanges();
+      fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('#payment-card-requested-today-warning')).toBeNull();
-  });
+      expect(fixture.nativeElement.querySelector('#payment-card-requested-today-warning')).toBeNull();
+    },
+  );
 
   it.each([
     { enabled: false, permitted: false },

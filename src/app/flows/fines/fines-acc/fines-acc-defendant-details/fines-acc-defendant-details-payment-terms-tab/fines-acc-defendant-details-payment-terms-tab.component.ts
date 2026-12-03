@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, Input } from '@angular/core';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
-import { APP_MODE_FEATURE_FLAG } from '@app/flows/fines/constants/environment-feature-flags.constant';
+import { IS_LEGACY_MODE_FEATURE_FLAG } from '@app/flows/fines/constants/environment-feature-flags.constant';
 import { RELEASE_1B_1_1_FEATURE_FLAG } from '@app/flows/fines/constants/release-feature-flags.constant';
 import { FINES_MAC_LANGUAGE_PREFERENCES_OPTIONS } from '../../../fines-mac/fines-mac-language-preferences/constants/fines-mac-language-preferences-options';
 import { IFinesAccSummaryTabsContentStyles } from '../interfaces/fines-acc-summary-tabs-content-styles.interface';
@@ -58,7 +58,7 @@ export class FinesAccDefendantDetailsPaymentTermsTabComponent {
    */
   protected readonly paymentCardRequestWarningEnabled = computed(() => {
     const flags = this.globalStore.featureFlags() as Record<string, unknown>;
-    return flags[RELEASE_1B_1_1_FEATURE_FLAG] === true && flags[APP_MODE_FEATURE_FLAG] === 'legacy';
+    return flags[RELEASE_1B_1_1_FEATURE_FLAG] === true && flags[IS_LEGACY_MODE_FEATURE_FLAG] === true;
   });
 
   @Input({ required: true }) tabData!: IOpalFinesAccountDefendantDetailsPaymentTermsLatest;

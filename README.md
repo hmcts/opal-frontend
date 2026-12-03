@@ -237,6 +237,8 @@ yarn dev:ssr
 
 Leave `FEATURE_FLAGS_OVERRIDE` unset or set to `false` in deployed environments so Launch Darkly remains the source of truth.
 
+The same-day payment card warning requires both `is-legacy-mode` and `release-1b-1-1` to be set to boolean `true` in Launch Darkly.
+
 ## Build
 
 Run `yarn build:ssr` to build the project. The build artifacts will be stored in the `dist/opal-frontend` directory. This compiles both the node.js server-side code and angular code.

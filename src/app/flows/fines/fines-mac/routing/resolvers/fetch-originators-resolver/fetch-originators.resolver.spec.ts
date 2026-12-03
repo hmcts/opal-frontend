@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ResolveFn } from '@angular/router';
 import { FINES_ACCOUNT_TYPES } from '@app/flows/fines/constants/fines-account-types.constant';
-import { APP_MODE_FEATURE_FLAG } from '@app/flows/fines/constants/environment-feature-flags.constant';
+import { IS_LEGACY_MODE_FEATURE_FLAG } from '@app/flows/fines/constants/environment-feature-flags.constant';
 import { RELEASE_1A_1_1_FEATURE_FLAG } from '@app/flows/fines/constants/release-feature-flags.constant';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
@@ -88,7 +88,7 @@ describe('fetchOriginatorsResolver', () => {
   });
 
   it('should resolve prosecutors only for a Conditional Caution account when release-1a-1-1 is enabled', async () => {
-    globalStore.setFeatureFlags({ [APP_MODE_FEATURE_FLAG]: 'opal', [RELEASE_1A_1_1_FEATURE_FLAG]: true });
+    globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: false, [RELEASE_1A_1_1_FEATURE_FLAG]: true });
     setAccountType(FINES_ACCOUNT_TYPES['Conditional Caution']);
 
     const result = await firstValueFrom(executeResolver(route, state) as Observable<IFinesMacOriginatorRefData>);
@@ -99,7 +99,7 @@ describe('fetchOriginatorsResolver', () => {
   });
 
   it('should resolve local justice areas for a Conditional Caution account when release-1a-1-1 is disabled', async () => {
-    globalStore.setFeatureFlags({ [APP_MODE_FEATURE_FLAG]: 'opal', [RELEASE_1A_1_1_FEATURE_FLAG]: false });
+    globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: false, [RELEASE_1A_1_1_FEATURE_FLAG]: false });
     setAccountType(FINES_ACCOUNT_TYPES['Conditional Caution']);
 
     const result = await firstValueFrom(executeResolver(route, state) as Observable<IFinesMacOriginatorRefData>);
@@ -112,7 +112,7 @@ describe('fetchOriginatorsResolver', () => {
   });
 
   it('should resolve prosecutors only for a Fixed Penalty account when release-1a-1-1 is enabled', async () => {
-    globalStore.setFeatureFlags({ [APP_MODE_FEATURE_FLAG]: 'opal', [RELEASE_1A_1_1_FEATURE_FLAG]: true });
+    globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: false, [RELEASE_1A_1_1_FEATURE_FLAG]: true });
     setAccountType(FINES_ACCOUNT_TYPES['Fixed Penalty']);
 
     const result = await firstValueFrom(executeResolver(route, state) as Observable<IFinesMacOriginatorRefData>);
@@ -123,7 +123,7 @@ describe('fetchOriginatorsResolver', () => {
   });
 
   it('should combine prosecutors and local justice areas for a Fixed Penalty account when release-1a-1-1 is disabled', async () => {
-    globalStore.setFeatureFlags({ [APP_MODE_FEATURE_FLAG]: 'opal', [RELEASE_1A_1_1_FEATURE_FLAG]: false });
+    globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: false, [RELEASE_1A_1_1_FEATURE_FLAG]: false });
     setAccountType(FINES_ACCOUNT_TYPES['Fixed Penalty']);
 
     const result = await firstValueFrom(executeResolver(route, state) as Observable<IFinesMacOriginatorRefData>);
@@ -148,7 +148,10 @@ describe('fetchOriginatorsResolver', () => {
   it.each([true, false])(
     'should use code-only prosecutors for Fixed Penalty when release-1a-1-1 is %s',
     async (releaseEnabled) => {
-      globalStore.setFeatureFlags({ [APP_MODE_FEATURE_FLAG]: 'opal', [RELEASE_1A_1_1_FEATURE_FLAG]: releaseEnabled });
+      globalStore.setFeatureFlags({
+        [IS_LEGACY_MODE_FEATURE_FLAG]: false,
+        [RELEASE_1A_1_1_FEATURE_FLAG]: releaseEnabled,
+      });
       setAccountType(FINES_ACCOUNT_TYPES['Fixed Penalty']);
       const response: IOpalFinesProsecutorRefData = {
         count: 2,
@@ -174,13 +177,13 @@ describe('fetchOriginatorsResolver', () => {
     },
   );
 
-  it.each(['legacy', 'opal'])(
-    'should use the %s prosecutor contract for Conditional Caution through the shared API integration',
-    async (appMode) => {
-      globalStore.setFeatureFlags({ [APP_MODE_FEATURE_FLAG]: appMode, [RELEASE_1A_1_1_FEATURE_FLAG]: true });
+  it.each([true, false])(
+    'should use the prosecutor contract for Conditional Caution when is-legacy-mode is %s',
+    async (isLegacyMode) => {
+      globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: isLegacyMode, [RELEASE_1A_1_1_FEATURE_FLAG]: true });
       setAccountType(FINES_ACCOUNT_TYPES['Conditional Caution']);
       const prosecutor: IOpalFinesProsecutor = { ...OPAL_FINES_PROSECUTOR_REF_DATA_MOCK.ref_data[0] };
-      if (appMode === 'opal') {
+      if (!isLegacyMode) {
         delete prosecutor.prosecutor_id;
       } else {
         delete prosecutor.prosecutor_code;
@@ -189,20 +192,23 @@ describe('fetchOriginatorsResolver', () => {
 
       const result = await firstValueFrom(executeResolver(route, state) as Observable<IFinesMacOriginatorRefData>);
 
-      expect(result.refData[0].originatorId).toBe(appMode === 'opal' ? '998' : 1865);
+      expect(result.refData[0].originatorId).toBe(isLegacyMode ? 1865 : '998');
       expect(result.refData[0].displayName).toBe(
-        appMode === 'opal' ? 'Central ticket office (998)' : 'Central ticket office (1865)',
+        isLegacyMode ? 'Central ticket office (1865)' : 'Central ticket office (998)',
       );
       expect(mockOpalFinesService.getLocalJusticeAreas).not.toHaveBeenCalled();
     },
   );
 
   it.each(
-    ['legacy', 'opal'].flatMap((appMode) => [true, false].map((releaseEnabled) => ({ appMode, releaseEnabled }))),
+    [true, false].flatMap((isLegacyMode) => [true, false].map((releaseEnabled) => ({ isLegacyMode, releaseEnabled }))),
   )(
-    'should select the $appMode identifier when both fields exist and release-1a-1-1 is $releaseEnabled',
-    async ({ appMode, releaseEnabled }) => {
-      globalStore.setFeatureFlags({ [APP_MODE_FEATURE_FLAG]: appMode, [RELEASE_1A_1_1_FEATURE_FLAG]: releaseEnabled });
+    'should select the identifier for is-legacy-mode $isLegacyMode when both fields exist and release-1a-1-1 is $releaseEnabled',
+    async ({ isLegacyMode, releaseEnabled }) => {
+      globalStore.setFeatureFlags({
+        [IS_LEGACY_MODE_FEATURE_FLAG]: isLegacyMode,
+        [RELEASE_1A_1_1_FEATURE_FLAG]: releaseEnabled,
+      });
       setAccountType(FINES_ACCOUNT_TYPES['Fixed Penalty']);
       mockOpalFinesService.getProsecutors.mockReturnValue(
         of({
@@ -216,7 +222,7 @@ describe('fetchOriginatorsResolver', () => {
       const result = await firstValueFrom(executeResolver(route, state) as Observable<IFinesMacOriginatorRefData>);
 
       expect(result.refData[0]).toEqual({
-        originatorId: appMode === 'opal' ? '0998' : 1865,
+        originatorId: isLegacyMode ? 1865 : '0998',
         name: 'Central ticket office',
         displayName: 'Central ticket office (0998)',
       });
@@ -228,7 +234,10 @@ describe('fetchOriginatorsResolver', () => {
   it.each([true, false])(
     'should use ID-only prosecutors in Legacy mode when release-1a-1-1 is %s',
     async (releaseEnabled) => {
-      globalStore.setFeatureFlags({ [APP_MODE_FEATURE_FLAG]: 'legacy', [RELEASE_1A_1_1_FEATURE_FLAG]: releaseEnabled });
+      globalStore.setFeatureFlags({
+        [IS_LEGACY_MODE_FEATURE_FLAG]: true,
+        [RELEASE_1A_1_1_FEATURE_FLAG]: releaseEnabled,
+      });
       setAccountType(FINES_ACCOUNT_TYPES['Fixed Penalty']);
       const prosecutor: IOpalFinesProsecutor = { ...OPAL_FINES_PROSECUTOR_REF_DATA_MOCK.ref_data[0] };
       delete prosecutor.prosecutor_code;
@@ -245,10 +254,10 @@ describe('fetchOriginatorsResolver', () => {
     },
   );
 
-  it.each([undefined, null, true, false, '', 'unexpected'])(
-    'should use Prosecutor Codes when app-mode is %s',
-    async (appMode) => {
-      globalStore.setFeatureFlags({ [APP_MODE_FEATURE_FLAG]: appMode, [RELEASE_1A_1_1_FEATURE_FLAG]: true });
+  it.each([undefined, null, false, '', 'true', 'false', 'legacy', 'opal', 'unexpected'])(
+    'should use Prosecutor Codes when is-legacy-mode is %s',
+    async (isLegacyMode) => {
+      globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: isLegacyMode, [RELEASE_1A_1_1_FEATURE_FLAG]: true });
       setAccountType(FINES_ACCOUNT_TYPES['Fixed Penalty']);
 
       const result = await firstValueFrom(executeResolver(route, state) as Observable<IFinesMacOriginatorRefData>);
@@ -257,13 +266,13 @@ describe('fetchOriginatorsResolver', () => {
     },
   );
 
-  it.each(['legacy', 'opal'])(
-    'should not fall back to the other identifier when the %s identifier is absent',
-    async (appMode) => {
-      globalStore.setFeatureFlags({ [APP_MODE_FEATURE_FLAG]: appMode, [RELEASE_1A_1_1_FEATURE_FLAG]: true });
+  it.each([true, false])(
+    'should not fall back to the other identifier when is-legacy-mode is %s',
+    async (isLegacyMode) => {
+      globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: isLegacyMode, [RELEASE_1A_1_1_FEATURE_FLAG]: true });
       setAccountType(FINES_ACCOUNT_TYPES['Fixed Penalty']);
       const prosecutor: IOpalFinesProsecutor = { ...OPAL_FINES_PROSECUTOR_REF_DATA_MOCK.ref_data[0] };
-      if (appMode === 'opal') {
+      if (!isLegacyMode) {
         delete prosecutor.prosecutor_code;
       } else {
         delete prosecutor.prosecutor_id;
