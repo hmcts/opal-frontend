@@ -17,7 +17,7 @@ import { FINES_ACCOUNT_TYPES } from '../../../constants/fines-account-types.cons
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { GlobalStoreType } from '@hmcts/opal-frontend-common/stores/global/types';
-import { APP_MODE_FEATURE_FLAG } from '../../../constants/environment-feature-flags.constant';
+import { IS_LEGACY_MODE_FEATURE_FLAG } from '../../../constants/environment-feature-flags.constant';
 import { IOpalFinesProsecutor } from '@services/fines/opal-fines-service/interfaces/opal-fines-prosecutor.interface';
 
 describe('FinesMacReviewAccountCourtDetailsComponent', () => {
@@ -51,7 +51,7 @@ describe('FinesMacReviewAccountCourtDetailsComponent', () => {
     }).compileComponents();
 
     globalStore = TestBed.inject(GlobalStore);
-    globalStore.setFeatureFlags({ [APP_MODE_FEATURE_FLAG]: 'opal' });
+    globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: false });
     fixture = TestBed.createComponent(FinesMacReviewAccountCourtDetailsComponent);
     component = fixture.componentInstance;
 
@@ -147,7 +147,7 @@ describe('FinesMacReviewAccountCourtDetailsComponent', () => {
   )(
     'should review an ID-only Legacy prosecutor for $accountType with ID $originatorId',
     ({ accountType, originatorId }) => {
-      globalStore.setFeatureFlags({ [APP_MODE_FEATURE_FLAG]: 'legacy' });
+      globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: true });
       const prosecutor = { ...component.prosecutorsData.ref_data[0], prosecutor_id: 1865 };
       delete prosecutor.prosecutor_code;
       component.prosecutorsData = { count: 1, ref_data: [prosecutor] };
@@ -168,7 +168,7 @@ describe('FinesMacReviewAccountCourtDetailsComponent', () => {
   )(
     'should select the $appMode identifier when prosecutor IDs and codes conflict for $accountType',
     ({ accountType, appMode }) => {
-      globalStore.setFeatureFlags({ [APP_MODE_FEATURE_FLAG]: appMode });
+      globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: appMode === 'legacy' });
       const prosecutors = [
         { ...component.prosecutorsData.ref_data[0], prosecutor_id: 1865, prosecutor_code: '998' },
         { ...component.prosecutorsData.ref_data[1], prosecutor_id: 998, prosecutor_code: '1865' },
@@ -191,7 +191,7 @@ describe('FinesMacReviewAccountCourtDetailsComponent', () => {
   );
 
   it.each(['legacy', 'opal'])('should not use the other identifier when the %s identifier is absent', (appMode) => {
-    globalStore.setFeatureFlags({ [APP_MODE_FEATURE_FLAG]: appMode });
+    globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: appMode === 'legacy' });
     const prosecutor: IOpalFinesProsecutor = {
       ...component.prosecutorsData.ref_data[0],
       prosecutor_id: 1865,
@@ -209,10 +209,10 @@ describe('FinesMacReviewAccountCourtDetailsComponent', () => {
     expect(mockOpalFinesService.getProsecutorPrettyName).not.toHaveBeenCalled();
   });
 
-  it.each([undefined, null, 'unknown', 'OPAL', false])(
-    'should retain Opal code matching when app mode is %s',
-    (appMode) => {
-      globalStore.setFeatureFlags(appMode === undefined ? {} : { [APP_MODE_FEATURE_FLAG]: appMode });
+  it.each([undefined, null, 'unknown', 'OPAL', false, '', 'true', 'legacy', 'opal'])(
+    'should retain Opal code matching when is-legacy-mode is %s',
+    (isLegacyMode) => {
+      globalStore.setFeatureFlags(isLegacyMode === undefined ? {} : { [IS_LEGACY_MODE_FEATURE_FLAG]: isLegacyMode });
       component.courtDetails.fm_court_details_originator_id = '998';
 
       expect(component['getProsecutor']()).toBe(OPAL_FINES_PROSECUTOR_PRETTY_NAME_MOCK);
@@ -229,7 +229,7 @@ describe('FinesMacReviewAccountCourtDetailsComponent', () => {
   )(
     'should disambiguate $appMode $accountType originators using the stored prosecutor name: $storedProsecutorName',
     ({ accountType, appMode, storedProsecutorName }) => {
-      globalStore.setFeatureFlags({ [APP_MODE_FEATURE_FLAG]: appMode });
+      globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: appMode === 'legacy' });
       const localJusticeArea = component.localJusticeAreasData.refData[0];
       const prosecutor = {
         ...component.prosecutorsData.ref_data[0],

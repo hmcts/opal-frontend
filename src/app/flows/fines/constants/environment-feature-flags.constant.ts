@@ -1,1 +1,1 @@
-export const APP_MODE_FEATURE_FLAG = 'app-mode';
+export const IS_LEGACY_MODE_FEATURE_FLAG = 'is-legacy-mode';

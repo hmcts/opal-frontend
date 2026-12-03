@@ -43,7 +43,7 @@ import { IFinesMacState } from '../interfaces/fines-mac-state.interface';
 import { FINES_MAC_PAYLOAD_FINES_MAC_STATE } from '../services/fines-mac-payload/mocks/fines-mac-payload-fines-mac-state.mock';
 import { FINES_MAC_PAYLOAD_ADD_ACCOUNT_FIXED_PENALTY_MOCK } from '../services/fines-mac-payload/mocks/fines-mac-payload-add-account-fixed-penalty.mock';
 import { FINES_MAC_PAYMENT_TERMS_FORM } from '../fines-mac-payment-terms/constants/fines-mac-payment-terms-form';
-import { APP_MODE_FEATURE_FLAG } from '../../constants/environment-feature-flags.constant';
+import { IS_LEGACY_MODE_FEATURE_FLAG } from '../../constants/environment-feature-flags.constant';
 import { IOpalFinesProsecutor } from '@services/fines/opal-fines-service/interfaces/opal-fines-prosecutor.interface';
 
 const ADD_ACCOUNT_REQUEST: IFinesMacAddAccountRequestPayload = {
@@ -142,7 +142,7 @@ function createTestModule(
   }).compileComponents();
 
   const globalStore = TestBed.inject(GlobalStore);
-  globalStore.setFeatureFlags({ [APP_MODE_FEATURE_FLAG]: options.appMode ?? 'opal' });
+  globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: options.appMode === 'legacy' });
   globalStore.setUserState(OPAL_USER_STATE_MOCK);
   globalStore.setBannerError({
     ...GLOBAL_ERROR_STATE,
