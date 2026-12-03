@@ -1,9 +1,11 @@
 import { OPAL_FINES_CREDITOR_ACCOUNT_TYPES } from '@services/fines/opal-fines-service/constants/opal-fines-creditor-account-types.constant';
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, Input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, Input, input, output, signal } from '@angular/core';
+import { RouterLink, UrlTree } from '@angular/router';
 import { AbstractSortableTablePaginationComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-sortable-table-pagination';
 import { CustomHorizontalScrollPaneComponent } from '@hmcts/opal-frontend-common/components/custom/custom-horizontal-scroll-pane';
+import { GovukButtonDirective } from '@hmcts/opal-frontend-common/directives/govuk-button';
+import { MojButtonMenuComponent } from '@hmcts/opal-frontend-common/components/moj/moj-button-menu';
 import { MojPaginationComponent } from '@hmcts/opal-frontend-common/components/moj/moj-pagination';
 import {
   MojSortableTableComponent,
@@ -31,6 +33,8 @@ import { IAccountEnquiryImpositionTabTableRow } from '../interfaces/account-enqu
     CustomHorizontalScrollPaneComponent,
     DateFormatPipe,
     FinesNotProvidedComponent,
+    GovukButtonDirective,
+    MojButtonMenuComponent,
     MojPaginationComponent,
     MojSortableTableComponent,
     MojSortableTableHeaderComponent,
@@ -42,6 +46,7 @@ import { IAccountEnquiryImpositionTabTableRow } from '../interfaces/account-enqu
     CustomAccessibleMonetaryComponent,
   ],
   templateUrl: './fines-acc-defendant-details-impositions-tab.component.html',
+  styles: [':host ::ng-deep #impositions-actions-menu { inset-inline-end: 0; }'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FinesAccDefendantDetailsImpositionsTabComponent extends AbstractSortableTablePaginationComponent {
@@ -55,6 +60,9 @@ export class FinesAccDefendantDetailsImpositionsTabComponent extends AbstractSor
   }
 
   @Input() style: IFinesAccSummaryTabsContentStyles = FINES_ACC_SUMMARY_TABS_CONTENT_STYLES;
+
+  public readonly actions = input<ReadonlyArray<{ label: string; destination: UrlTree }>>([]);
+  public readonly actionSelected = output<UrlTree>();
 
   public override paginatedTableDataComputed = computed(() => {
     const data = this.sortedTableDataSignal() as IAccountEnquiryImpositionTabTableRow[];
