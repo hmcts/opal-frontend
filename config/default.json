@@ -54,7 +54,7 @@
         "release-1c-printing": true,
         "release-1c-enforcement-operational-reporting": true,
         "release-1c-administration": true,
-        "is-legacy-mode": true
+        "is-legacy-mode": false
       }
     },
     "app-insights": {
