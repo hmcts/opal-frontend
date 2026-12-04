@@ -82,7 +82,7 @@ describe('FinesApiAllocateComponent', () => {
 
   it('clears selections before requesting refresh', () => {
     render(data());
-    expect((fixture.componentInstance as unknown as { table: () => unknown }).table()).toBeTruthy();
+    expect((fixture.componentInstance as unknown as { table: unknown }).table).toBeTruthy();
     click('fines-api-allocate-select-all');
     const emitted = vi.fn();
     fixture.componentInstance.refreshRequested.subscribe(emitted);
@@ -108,5 +108,10 @@ describe('FinesApiAllocateComponent', () => {
     click('fines-api-allocate-submit');
     expect(selectedText()).toBe('0 of 2 tills selected.');
     expect(element().querySelector('.govuk-error-summary')).toBeNull();
+  });
+
+  it('announces the processing total and each business unit for screen readers', () => {
+    render(data([], 3));
+    expect(fixture.componentInstance['processingAnnouncement']()).toContain('BU Alpha (2) BU Beta (1)');
   });
 });

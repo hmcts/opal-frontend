@@ -1,9 +1,15 @@
 import { join } from 'node:path';
 const domino = require('domino-ext');
 const fs = require('fs');
-const path = require('path');
 const distFolder = join(process.cwd(), 'dist/opal-frontend/browser');
-const template = fs.readFileSync(path.join(distFolder, 'index.html')).toString();
+const indexHtmlPath = existsSync(join(distFolder, 'index.original.html'))
+  ? join(distFolder, 'index.original.html')
+  : join(distFolder, 'index.html');
+const indexHtmlDocument = addDynatraceScript(fs.readFileSync(indexHtmlPath).toString(), {
+  enabled: config.has('dynatrace.enabled') && String(config.get('dynatrace.enabled')).toLowerCase() === 'true',
+  scriptUrl: config.has('dynatrace.scriptUrl') ? config.get<string>('dynatrace.scriptUrl') : undefined,
+});
+const template = indexHtmlDocument;
 
 const win = domino.createWindow(template.toString());
 
@@ -22,6 +28,7 @@ import config from 'config';
 import bootstrap from './src/main.server';
 import { renderSsrResponse } from './src/app/server/ssr-response';
 import { getSsrSessionCookie, SSR_SESSION_CONTEXT } from './src/app/server/ssr-session.interceptor';
+import { addDynatraceScript } from '@hmcts/opal-frontend-common-node/dynatrace';
 
 import {
   getRoutesConfig,
@@ -36,10 +43,6 @@ import { SessionConfiguration, SsoConfiguration } from '@hmcts/opal-frontend-com
 import { HealthCheck } from '@hmcts/opal-frontend-common-node/health';
 import { PropertiesVolume } from '@hmcts/opal-frontend-common-node/properties-volume';
 import { Routes } from '@hmcts/opal-frontend-common-node/routes';
-
-const indexHtml = existsSync(join(distFolder, 'index.original.html'))
-  ? join(distFolder, 'index.original.html')
-  : join(distFolder, 'index.html');
 
 const sessionConfiguration: SessionConfiguration = {
   sessionExpiryUrl: '/session/expiry',
@@ -137,7 +140,7 @@ function app(): Express {
         commonEngine,
         {
           bootstrap,
-          documentFilePath: indexHtml,
+          document: indexHtmlDocument,
           url: `${protocol}://${headers.host}${originalUrl}`,
           publicPath: distFolder,
           providers: [
