@@ -116,6 +116,7 @@ export class FinesAccDefendantDetailsComponent
   private readonly accountChanged$ = new Subject<void>();
   private readonly headingRefreshStarted$ = new Subject<void>();
   private readonly headingReadyForWriteOff = signal(false);
+  private awaitingRefreshedTabVersion = false;
 
   public enforcementParameterLabels: ReadonlyMap<string, string> = new Map();
   public accountStore = inject(FinesAccountStore);
@@ -146,21 +147,19 @@ export class FinesAccDefendantDetailsComponent
     return Number(this.activatedRoute.snapshot.paramMap.get('accountId'));
   }
 
-  private fetchTabDataTyped<T extends IOpalFinesVersion>(
-    serviceCall: Observable<T>,
-    tab: string,
-    refreshedHeading: IOpalFinesAccountDefendantDetailsHeader | null,
-  ): Observable<T> {
+  private fetchTabDataTyped<T extends IOpalFinesVersion>(serviceCall: Observable<T>, tab: string): Observable<T> {
+    // Only a tab load started after the heading refresh can confirm that heading.
+    const refreshedHeading = this.awaitingRefreshedTabVersion ? this.accountData : null;
     return this.fetchTabData(serviceCall.pipe(takeUntil(this.accountChanged$)), (version) => {
-      // A response in flight can report a mismatch against the heading that preceded this refresh.
       if (
+        this.awaitingRefreshedTabVersion &&
         refreshedHeading === this.accountData &&
-        this.headingReadyForWriteOff() &&
         this.activeTab === tab &&
         refreshedHeading.defendant_account_id === String(this.routeAccountId) &&
         version !== null &&
         version === refreshedHeading.version
       ) {
+        this.awaitingRefreshedTabVersion = false;
         this.accountStore.setHasVersionMismatch(false);
         return;
       }
@@ -209,18 +208,14 @@ export class FinesAccDefendantDetailsComponent
       }),
     );
 
-    const tab$ = merge(
-      navigationTab$.pipe(map((tab) => ({ tab, refreshedHeading: null }))),
-      this.refreshFragment$.pipe(map((tab) => ({ tab, refreshedHeading: this.accountData }))),
-    );
-    tab$.pipe(takeUntil(this.destroy$)).subscribe(({ tab, refreshedHeading }) => {
+    const tab$ = merge(navigationTab$, this.refreshFragment$);
+    tab$.pipe(takeUntil(this.destroy$)).subscribe((tab) => {
       this.opalFinesService.clearCache(
         FINES_ACC_DEFENDANT_ACCOUNT_TABS_CACHE_MAP[tab as keyof IFinesAccDefendantAccountTabsCacheMap],
       );
       const { defendant_account_party_id, parent_guardian_party_id } = this.accountData;
       const { account_id } = this.accountStore.getAccountState();
-      const loadTabData = <T extends IOpalFinesVersion>(request: Observable<T>) =>
-        this.fetchTabDataTyped(request, tab, refreshedHeading);
+      const loadTabData = <T extends IOpalFinesVersion>(request: Observable<T>) => this.fetchTabDataTyped(request, tab);
 
       switch (tab) {
         case 'at-a-glance':
@@ -302,6 +297,7 @@ export class FinesAccDefendantDetailsComponent
    * Fetches the defendant account heading data and current tab fragment from the route.
    */
   protected override getHeaderDataFromRoute(): void {
+    this.awaitingRefreshedTabVersion = false;
     this.headingReadyForWriteOff.set(false);
     this.accountId = this.routeAccountId;
     const headingData = this.activatedRoute.snapshot.data['defendantAccountHeadingData'];
@@ -461,6 +457,7 @@ export class FinesAccDefendantDetailsComponent
 
   /** Refreshes the account heading and active tab after a version mismatch. */
   public override refreshPage(): void {
+    this.awaitingRefreshedTabVersion = false;
     this.headingReadyForWriteOff.set(false);
     this.headingRefreshStarted$.next();
     this.accountStore.setHasVersionMismatch(false);
@@ -469,6 +466,7 @@ export class FinesAccDefendantDetailsComponent
     super.refreshPage(this.accountId, (header) => {
       this.accountStore.setSuccessMessage(FINES_ACC_BANNER_MESSAGES.latest);
       this.accountData = header;
+      this.awaitingRefreshedTabVersion = true;
       this.headingReadyForWriteOff.set(true);
       this.changeDetector.markForCheck();
     });
