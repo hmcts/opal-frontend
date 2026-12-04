@@ -1,18 +1,18 @@
 <div class="govuk-grid-column-full">
-  @let availableActions = actions();
-  <div class="govuk-!-margin-bottom-2" [class.moj-page-header-actions]="availableActions.length > 0">
+  @let actions = availableActions();
+  <div class="govuk-!-margin-bottom-2" [class.moj-page-header-actions]="actions.length > 0">
     <h2 [class]="style.heading">Impositions</h2>
-    @if (availableActions.length > 0) {
+    @if (actions.length > 0) {
       <div class="moj-page-header-actions__actions">
         <div #actionGroup id="impositions-actions" class="moj-button-group">
-          @if (availableActions.length < 3) {
-            @for (action of availableActions; track action.destination.toString(); let actionIndex = $index) {
+          @if (actions.length < 3) {
+            @for (action of actions; track action.key; let actionIndex = $index) {
               <button
                 opalLibGovukButton
                 [buttonId]="'impositions-action-' + actionIndex"
                 buttonClasses="govuk-button--secondary"
                 type="button"
-                (click)="actionSelected.emit(action.destination)"
+                (click)="action.select()"
               >
                 {{ action.label }}
               </button>
@@ -25,9 +25,9 @@
               (focusout)="closeActionsMenuOnFocusOut($event.relatedTarget, actionsMenu, actionGroup)"
             >
               <!-- The shared menu item is outside the tab order and the toggle does not move focus. -->
-              @for (action of availableActions; track action.destination.toString()) {
+              @for (action of actions; track action.key) {
                 <li>
-                  <button class="moj-button-menu__item" type="button" (click)="actionSelected.emit(action.destination)">
+                  <button class="moj-button-menu__item" type="button" (click)="action.select()">
                     {{ action.label }}
                   </button>
                 </li>
