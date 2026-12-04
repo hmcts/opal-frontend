@@ -203,16 +203,10 @@ export class FinesAccDefendantDetailsComponent
       // A reused route can emit its new fragment before emitting the resolved heading.
       filter(() => this.accountId === this.routeAccountId),
     );
-    const navigationTab$ = this.clearCacheOnTabChange(
-      merge(routeTab$, accountTab$).pipe(
-        tap((tab) => {
-          this.activeTab = tab;
-        }),
-      ),
-      () =>
-        this.opalFinesService.clearCache(
-          FINES_ACC_DEFENDANT_ACCOUNT_TABS_CACHE_MAP[this.activeTab as keyof IFinesAccDefendantAccountTabsCacheMap],
-        ),
+    const navigationTab$ = merge(routeTab$, accountTab$).pipe(
+      tap((tab) => {
+        this.activeTab = tab;
+      }),
     );
 
     const tab$ = merge(
@@ -220,6 +214,9 @@ export class FinesAccDefendantDetailsComponent
       this.refreshFragment$.pipe(map((tab) => ({ tab, refreshedHeading: this.accountData }))),
     );
     tab$.pipe(takeUntil(this.destroy$)).subscribe(({ tab, refreshedHeading }) => {
+      this.opalFinesService.clearCache(
+        FINES_ACC_DEFENDANT_ACCOUNT_TABS_CACHE_MAP[tab as keyof IFinesAccDefendantAccountTabsCacheMap],
+      );
       const { defendant_account_party_id, parent_guardian_party_id } = this.accountData;
       const { account_id } = this.accountStore.getAccountState();
       const loadTabData = <T extends IOpalFinesVersion>(request: Observable<T>) =>
