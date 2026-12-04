@@ -1,3 +1,15 @@
 <div class="govuk-grid-column-two-thirds">
-  <h1 class="govuk-heading-l">Cannot transfer to defendant</h1>
+  @if (searchCriteria(); as criteria) {
+    <opal-lib-govuk-heading-with-caption
+      captionText="{{ criteria.reference }} – {{ criteria.businessUnitName }}"
+      headingText="You cannot transfer to the defendant from this suspense item"
+    />
+
+    <p class="govuk-body">There is no money to transfer.</p>
+
+    <opal-lib-govuk-cancel-link
+      cancelLinkText="Go back"
+      (linkClickEvent)="navigateBackToResults(criteria.reference)"
+    ></opal-lib-govuk-cancel-link>
+  }
 </div>

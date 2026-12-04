@@ -52,6 +52,8 @@ export const routing: Routes = [
   },
   {
     path: FINES_SUSPENSE_ITEM_ROUTING_PATHS.children.actionReject,
+    canActivate: [finesSuspenseItemFlowStateGuard],
+    runGuardsAndResolvers: 'always',
     loadComponent: () =>
       import('../fines-suspense-item-action-reject/fines-suspense-item-action-reject.component').then(
         (c) => c.FinesSuspenseItemActionRejectComponent,
