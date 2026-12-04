@@ -1160,11 +1160,11 @@ __metadata:
   linkType: hard
 
 "@azure/msal-browser@npm:^5.0.0":
-  version: 5.30.0
-  resolution: "@azure/msal-browser@npm:5.30.0"
+  version: 5.31.0
+  resolution: "@azure/msal-browser@npm:5.31.0"
   dependencies:
-    "@azure/msal-common": "npm:16.17.0"
-  checksum: 10/d86a51413dd5241e22d40deeecef9395992ca8f796fcff8b4371bed2c594e8ce4af4c1109d0f47bd988128a8e2ca230a88ef3a94cfae78a6dcab6198ca4ef840
+    "@azure/msal-common": "npm:16.18.0"
+  checksum: 10/7b2dbfc5b13d81b4ee67660d6e2aa79f4b2c0730596f6fce5f39bd1c31f4902afbfccff55dd47e4c5c13422f91dfc9bc9b71819195b96ff85981330393c02c1c
   languageName: node
   linkType: hard
 
@@ -1175,10 +1175,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@azure/msal-common@npm:16.17.0":
-  version: 16.17.0
-  resolution: "@azure/msal-common@npm:16.17.0"
-  checksum: 10/121182da7da2c25617118ba760293ed5ee53fcdd4a4b4f04015c6ec8d671e07bc4b501eaf02538707af9649b66acf3b82410aa7169010cb05990d91fa48e658f
+"@azure/msal-common@npm:16.18.0":
+  version: 16.18.0
+  resolution: "@azure/msal-common@npm:16.18.0"
+  checksum: 10/0087653111231a3f0807fb39388993c4a144c6fae528f0315f2c68acdaabca1ae48a1fcb6b5dcfbfc48cf82b54a65f5277d10f6342578e2644a50b43fa58f21d
   languageName: node
   linkType: hard
 
@@ -3781,7 +3781,7 @@ __metadata:
 
 "@hmcts/opal-frontend-common-node@file:../opal-frontend-common-node-lib/hmcts-opal-frontend-common-node-0.0.48.tgz::locator=opal-frontend%40workspace%3A.":
   version: 0.0.48
-  resolution: "@hmcts/opal-frontend-common-node@file:../opal-frontend-common-node-lib/hmcts-opal-frontend-common-node-0.0.48.tgz#../opal-frontend-common-node-lib/hmcts-opal-frontend-common-node-0.0.48.tgz::hash=0b872d&locator=opal-frontend%40workspace%3A."
+  resolution: "@hmcts/opal-frontend-common-node@file:../opal-frontend-common-node-lib/hmcts-opal-frontend-common-node-0.0.48.tgz#../opal-frontend-common-node-lib/hmcts-opal-frontend-common-node-0.0.48.tgz::hash=c449c8&locator=opal-frontend%40workspace%3A."
   dependencies:
     "@azure/msal-browser": "npm:^5.0.0"
     "@hmcts/info-provider": "npm:^1.1.0"
@@ -3803,7 +3803,7 @@ __metadata:
     redis: "npm:^6.0.0"
     session-file-store: "npm:^1.5.0"
     xml2js: "npm:^0.6.2"
-  checksum: 10/db099bdf36a9691831492e18220d388ea74a78f981b6a3d7f935dda546abd792244f39582344a00784a3578bfea2f70f00c8ebce03178c4159304e72532be60f
+  checksum: 10/c1ea4cc17bf3b4dc56c2a7256581f9727405a065b9f6c2548714b767bc76d3708ffb808975b48d36071a5ad79156eedadccc464699242620b79a9f28e32fbc6d
   languageName: node
   linkType: hard
 
