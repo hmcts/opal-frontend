@@ -1,5 +1,4 @@
 import { Routes } from '@angular/router';
-import { authGuard } from '@hmcts/opal-frontend-common/guards/auth';
 import { canDeactivateGuard } from '@hmcts/opal-frontend-common/guards/can-deactivate';
 import { routePermissionsGuard } from '@hmcts/opal-frontend-common/guards/route-permissions';
 import { TitleResolver } from '@hmcts/opal-frontend-common/resolvers/title';
@@ -29,7 +28,7 @@ export const routing: Routes = [
       import('../fines-mci-create-allocate/fines-mci-create-allocate.component').then(
         (c) => c.FinesMciCreateAllocateComponent,
       ),
-    canActivate: [authGuard, routePermissionsGuard],
+    canActivate: [routePermissionsGuard],
     canDeactivate: [canDeactivateGuard],
     data: {
       routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
@@ -54,7 +53,7 @@ export const routing: Routes = [
               import('../fines-mci-create-till/fines-mci-create-till-select-bu/fines-mci-create-till-select-bu.component').then(
                 (c) => c.FinesMciCreateTillSelectBuComponent,
               ),
-            canActivate: [authGuard, routePermissionsGuard],
+            canActivate: [routePermissionsGuard],
             canDeactivate: [canDeactivateGuard],
             data: {
               permission: 'PROCESS_AND_ALLOCATE_PAYMENTS',
@@ -72,7 +71,7 @@ export const routing: Routes = [
               import('../fines-mci-create-till/fines-mci-create-till-details/fines-mci-create-till-details.component').then(
                 (c) => c.FinesMciCreateTillDetailsComponent,
               ),
-            canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+            canActivate: [routePermissionsGuard, finesMciFlowStateGuard],
             canDeactivate: [canDeactivateGuard],
             data: {
               permission: 'PROCESS_AND_ALLOCATE_PAYMENTS',
@@ -89,7 +88,7 @@ export const routing: Routes = [
               import('../fines-mci-create-till/fines-mci-create-till-payment-category/fines-mci-create-till-payment-category.component').then(
                 (c) => c.FinesMciCreateTillPaymentCategoryComponent,
               ),
-            canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+            canActivate: [routePermissionsGuard, finesMciFlowStateGuard],
             canDeactivate: [canDeactivateGuard],
             data: {
               permission: 'PROCESS_AND_ALLOCATE_PAYMENTS',
@@ -106,7 +105,7 @@ export const routing: Routes = [
               import('../fines-mci-placeholder/fines-mci-placeholder.component').then(
                 (c) => c.FinesMciPlaceholderComponent,
               ),
-            canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+            canActivate: [routePermissionsGuard, finesMciFlowStateGuard],
             canDeactivate: [canDeactivateGuard],
             data: {
               heading: FINES_MCI_ROUTING_TITLES.children.createTillSearchAccount,
@@ -133,7 +132,7 @@ export const routing: Routes = [
                           import('../fines-mci-payment-category-criminal-search/fines-mci-payment-category-criminal-search.component').then(
                             (c) => c.FinesMciPaymentCategoryCriminalSearchComponent,
                           ),
-                        canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+                        canActivate: [routePermissionsGuard, finesMciFlowStateGuard],
                         canDeactivate: [canDeactivateGuard],
                         data: {
                           routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
@@ -149,7 +148,7 @@ export const routing: Routes = [
                           import('../fines-mci-payment-category-criminal-matches/fines-mci-payment-category-criminal-matches.component').then(
                             (c) => c.FinesMciPaymentCategoryCriminalMatchesComponent,
                           ),
-                        canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+                        canActivate: [routePermissionsGuard, finesMciFlowStateGuard],
                         data: {
                           routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
                           title: FINES_MCI_ROUTING_TITLES.children.paymentCategoryCriminalMatches,
@@ -166,7 +165,6 @@ export const routing: Routes = [
                             (c) => c.FinesMciPaymentCategoryCriminalPaymentDetailsComponent,
                           ),
                         canActivate: [
-                          authGuard,
                           routePermissionsGuard,
                           finesMciFlowStateGuard,
                           finesMciCriminalPaymentAccountGuard,
@@ -185,7 +183,7 @@ export const routing: Routes = [
                             (c) => c.FinesMciPaymentCategoryCriminalAccountComponent,
                           ),
                         canMatch: [finesMciCriminalAccountStateGuard],
-                        canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+                        canActivate: [routePermissionsGuard, finesMciFlowStateGuard],
                         data: {
                           routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
                           title: FINES_MCI_ROUTING_TITLES.children.paymentCategoryCriminalAccount,
@@ -204,7 +202,7 @@ export const routing: Routes = [
               import('../fines-mci-create-till/fines-mci-create-till-payer-details/fines-mci-create-till-payer-details.component').then(
                 (c) => c.FinesMciCreateTillPayerDetailsComponent,
               ),
-            canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+            canActivate: [routePermissionsGuard, finesMciFlowStateGuard],
             canDeactivate: [canDeactivateGuard],
             data: {
               permission: 'PROCESS_AND_ALLOCATE_PAYMENTS',
@@ -219,7 +217,7 @@ export const routing: Routes = [
               import('../fines-mci-create-till/fines-mci-create-till-suspense-details/fines-mci-create-till-suspense-details.component').then(
                 (c) => c.FinesMciCreateTillSuspenseDetailsComponent,
               ),
-            canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+            canActivate: [routePermissionsGuard, finesMciFlowStateGuard],
             canDeactivate: [canDeactivateGuard],
             data: {
               heading: FINES_MCI_ROUTING_TITLES.children.createTillSuspenseDetails,
@@ -237,7 +235,7 @@ export const routing: Routes = [
               import('../fines-mci-placeholder/fines-mci-placeholder.component').then(
                 (c) => c.FinesMciPlaceholderComponent,
               ),
-            canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+            canActivate: [routePermissionsGuard, finesMciFlowStateGuard],
             data: {
               heading: FINES_MCI_ROUTING_TITLES.children.createTillCheckPayment,
               permission: 'PROCESS_AND_ALLOCATE_PAYMENTS',
@@ -252,7 +250,7 @@ export const routing: Routes = [
               import('../fines-mci-create-till/fines-mci-create-till-check-suspense-payment/fines-mci-create-till-check-suspense-payment.component').then(
                 (c) => c.FinesMciCreateTillCheckSuspensePaymentComponent,
               ),
-            canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+            canActivate: [routePermissionsGuard, finesMciFlowStateGuard],
             canDeactivate: [canDeactivateGuard],
             data: {
               permission: 'PROCESS_AND_ALLOCATE_PAYMENTS',
@@ -267,7 +265,7 @@ export const routing: Routes = [
               import('../fines-mci-create-till/fines-mci-create-till-court-fee-details/fines-mci-create-till-court-fee-details.component').then(
                 (c) => c.FinesMciCreateTillCourtFeeDetailsComponent,
               ),
-            canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+            canActivate: [routePermissionsGuard, finesMciFlowStateGuard],
             canDeactivate: [canDeactivateGuard],
             data: {
               heading: FINES_MCI_ROUTING_TITLES.children.createTillCourtFeeDetails,
@@ -286,7 +284,7 @@ export const routing: Routes = [
               import('../fines-mci-create-till/fines-mci-create-till-court-fee-payment-details/fines-mci-create-till-court-fee-payment-details.component').then(
                 (c) => c.FinesMciCreateTillCourtFeePaymentDetailsComponent,
               ),
-            canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard, finesMciCourtFeeDraftGuard],
+            canActivate: [routePermissionsGuard, finesMciFlowStateGuard, finesMciCourtFeeDraftGuard],
             canDeactivate: [canDeactivateGuard],
             data: {
               heading: FINES_MCI_ROUTING_TITLES.children.createTillCourtFeePaymentDetails,
@@ -305,7 +303,7 @@ export const routing: Routes = [
               import('../fines-mci-create-till/fines-mci-create-till-court-fee-check/fines-mci-create-till-court-fee-check.component').then(
                 (c) => c.FinesMciCreateTillCourtFeeCheckComponent,
               ),
-            canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard, finesMciCourtFeeCheckGuard],
+            canActivate: [routePermissionsGuard, finesMciFlowStateGuard, finesMciCourtFeeCheckGuard],
             canDeactivate: [canDeactivateGuard],
             data: {
               heading: FINES_MCI_ROUTING_TITLES.children.createTillCheckCourtFee,
@@ -321,7 +319,7 @@ export const routing: Routes = [
               import('../fines-mci-create-till/fines-mci-create-till-over-underpayment-confirmation/fines-mci-create-till-over-underpayment-confirmation.component').then(
                 (c) => c.FinesMciCreateTillOverUnderpaymentConfirmationComponent,
               ),
-            canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+            canActivate: [routePermissionsGuard, finesMciFlowStateGuard],
             canDeactivate: [canDeactivateGuard],
             data: {
               heading: FINES_MCI_ROUTING_TITLES.children.createTillOverUnderpaymentConfirmation,
@@ -340,7 +338,7 @@ export const routing: Routes = [
               import('../fines-mci-placeholder/fines-mci-placeholder.component').then(
                 (c) => c.FinesMciPlaceholderComponent,
               ),
-            canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+            canActivate: [routePermissionsGuard, finesMciFlowStateGuard],
             data: {
               heading: FINES_MCI_ROUTING_TITLES.children.createTillCancel,
               permission: 'PROCESS_AND_ALLOCATE_PAYMENTS',
