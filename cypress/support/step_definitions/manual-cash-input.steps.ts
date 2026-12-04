@@ -201,6 +201,10 @@ Then('I see Check Court Fee', () => {
   manualCashInputFlow().assertCourtFeeCheck();
 });
 
+Then('the court fee review shows an overpayment of {string}', (amount: string) => {
+  manualCashInputFlow().assertCourtFeeReviewOverpayment(amount);
+});
+
 Then('the court fee review field {string} shows {string}', (row: string, value: string) => {
   manualCashInputFlow().assertCourtFeeReviewValue(row, value);
 });

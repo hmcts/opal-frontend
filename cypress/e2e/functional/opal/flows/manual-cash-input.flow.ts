@@ -271,6 +271,11 @@ export class ManualCashInputFlow {
     this.actions.assertCourtFeeCheck();
   }
 
+  /** Verifies the overpayment displayed during review. */
+  public assertCourtFeeReviewOverpayment(amount: string): void {
+    this.actions.assertCourtFeeReviewOverpayment(amount);
+  }
+
   /** Delegates the court fee journey interaction.
    * @param row - Court fee journey value.
    * @param value - Court fee journey value.

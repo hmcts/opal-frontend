@@ -11,10 +11,10 @@ Feature: Manual Cash Input - Check Court Fee
     And I continue
     And I add a payment to the till
     And I continue with payment category "courtFee"
-    And I submit a CF001 court fee payment of "25.00" for "2" items
-    And I complete court fee payment details for company "Example Ltd"
 
   Scenario: AC1, AC2, AC4b, AC6 - save a reviewed payment and update it through Change
+    When I submit a CF001 court fee payment of "25.00" for "2" items
+    And I complete court fee payment details for company "Example Ltd"
     Then the court fee review field "amount" shows "£25.00"
     And the court fee review field "payer-name" shows "Example Ltd"
     When I enter court fee suspense note "Court fee payment"
@@ -33,6 +33,8 @@ Feature: Manual Cash Input - Check Court Fee
     And the court fee suspense note remains "Updated court fee payment"
 
   Scenario: AC7, AC8 - add another payment and handle both cancellation choices
+    When I submit a CF001 court fee payment of "25.00" for "2" items
+    And I complete court fee payment details for company "Example Ltd"
     When I enter court fee suspense note "First payment"
     And I save the court fee payment and "add"
     Then I remain on Payment Category
@@ -58,3 +60,9 @@ Feature: Manual Cash Input - Check Court Fee
     And I save the court fee payment and "review"
     Then the till contains 2 court fee payments including amount "£25.00"
     And the till contains 2 court fee payments including amount "£12.50"
+
+  Scenario: AC3 - review an overpayment
+    When I submit a CF001 court fee payment of "30.00" for "2" items
+    And I confirm the overpayment
+    And I complete court fee payment details for company "Example Ltd"
+    Then the court fee review shows an overpayment of "£5.00"

@@ -82,6 +82,14 @@ export class ManualCashInputActions {
     cy.get(ManualCashInputLocators.courtFeeCheck.row('court-fee')).should('contain.text', 'CF001');
   }
 
+  /** Verifies the overpayment amount on the review screen. */
+  public assertCourtFeeReviewOverpayment(amount: string): void {
+    cy.get(ManualCashInputLocators.courtFeeCheck.page)
+      .find(ManualCashInputLocators.checkCourtFeeOverpaymentBanner)
+      .should('be.visible')
+      .and('contain.text', `This amount contains a ${amount} overpayment.`);
+  }
+
   /** Verifies a value in the review summary.
    * @param row - Summary field identifier.
    * @param value - Expected displayed value.
