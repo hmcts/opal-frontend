@@ -251,6 +251,45 @@ describe('Defendant Account Details navigation', () => {
   });
 
   it.each([
+    { tabETag: '"7"', headingETag: '"7"', writeOffVisible: true },
+    { tabETag: '"8"', headingETag: '"7"', writeOffVisible: false },
+    { tabETag: null, headingETag: null, writeOffVisible: false },
+  ])(
+    'sets Write off visibility to $writeOffVisible after refresh with tab ETag $tabETag and heading ETag $headingETag',
+    async ({ tabETag, headingETag, writeOffVisible }) => {
+      const store = TestBed.inject(FinesAccountStore);
+      const http = TestBed.inject(HttpTestingController);
+      const harness = await RouterTestingHarness.create();
+      const navigation = harness.navigateByUrl(
+        `${detailsUrl}/123/details#impositions`,
+        FinesAccDefendantDetailsComponent,
+      );
+      const headingUrl = `${accountsUrl}/123/header-summary`;
+      const initialHeading = await vi.waitFor(() => http.expectOne(headingUrl));
+      initialHeading.flush(firstHeading, { headers: { ETag: '"6"' } });
+      const component = await navigation;
+      const pendingImpositions = http.expectOne(`${accountsUrl}/123/impositions`);
+
+      component.refreshPage();
+      const refreshedHeading = http.expectOne(headingUrl);
+      pendingImpositions.flush(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK, {
+        headers: tabETag === null ? {} : { ETag: tabETag },
+      });
+      expect(store.hasVersionMismatch()).toBe(true);
+
+      refreshedHeading.flush(firstHeading, { headers: headingETag === null ? {} : { ETag: headingETag } });
+      harness.detectChanges();
+
+      expect(component.accountData.version).toBe(headingETag);
+      expect({
+        hasMismatch: store.hasVersionMismatch(),
+        writeOffVisible: !!writeOffButton(harness),
+      }).toEqual({ hasMismatch: !writeOffVisible, writeOffVisible });
+      http.verify();
+    },
+  );
+
+  it.each([
     { existingAccountId: null, path: selectType },
     { existingAccountId: 124, path: selectImpositions },
   ])(
