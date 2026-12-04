@@ -76,11 +76,11 @@ describe('Defendant Account Details navigation', () => {
     return harness.routeNativeElement?.querySelector<HTMLButtonElement>('#impositions-action-0') ?? null;
   }
 
-  function flushImpositions(http: HttpTestingController, id: number, version: string): void {
+  function flushImpositions(http: HttpTestingController, id: number, version: string | null): void {
     http
-      .expectOne(`${accountsUrl}/${id}/impositions`)
+      .expectOne({ method: 'GET', url: `${accountsUrl}/${id}/impositions` })
       .flush(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK, {
-        headers: { ETag: version },
+        headers: version === null ? {} : { ETag: version },
       });
   }
 
@@ -246,7 +246,46 @@ describe('Defendant Account Details navigation', () => {
 
     refresh.flush(firstHeading, { headers: { ETag: '"6"' } });
     harness.detectChanges();
+    flushImpositions(http, 123, '"6"');
+    harness.detectChanges();
     expect(writeOffButton(harness)).toBeTruthy();
+    http.verify();
+  });
+
+  it('refetches Impositions on Refresh and restores Write off when both responses have ETag V3', async () => {
+    const store = TestBed.inject(FinesAccountStore);
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    const headingUrl = `${accountsUrl}/123/header-summary`;
+    const impositionsUrl = `${accountsUrl}/123/impositions`;
+    const navigation = harness.navigateByUrl(
+      `${detailsUrl}/123/details#impositions`,
+      FinesAccDefendantDetailsComponent,
+    );
+    const initialHeading = await vi.waitFor(() => http.expectOne(headingUrl));
+    initialHeading.flush(firstHeading, { headers: { ETag: '"V1"' } });
+    await navigation;
+    flushImpositions(http, 123, '"V2"');
+    harness.detectChanges();
+    expect(store.hasVersionMismatch()).toBe(true);
+    expect(writeOffButton(harness)).toBeNull();
+
+    const refresh = harness.routeNativeElement?.querySelector<HTMLAnchorElement>('app-fines-acc-banner-messages a');
+    expect(refresh?.textContent?.trim()).toBe('Refresh');
+    refresh?.click();
+    const refreshedHeading = http.expectOne({ method: 'GET', url: headingUrl });
+    http.expectNone({ method: 'GET', url: impositionsUrl });
+    refreshedHeading.flush(firstHeading, { headers: { ETag: '"V3"' } });
+    harness.detectChanges();
+
+    http
+      .expectOne({ method: 'GET', url: impositionsUrl })
+      .flush(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK, { headers: { ETag: '"V3"' } });
+    harness.detectChanges();
+
+    expect(store.base_version()).toBe('"V3"');
+    expect(store.hasVersionMismatch()).toBe(false);
+    expect(writeOffButton(harness)?.textContent?.trim()).toBe('Write off');
     http.verify();
   });
 
@@ -278,6 +317,8 @@ describe('Defendant Account Details navigation', () => {
       expect(store.hasVersionMismatch()).toBe(true);
 
       refreshedHeading.flush(firstHeading, { headers: headingETag === null ? {} : { ETag: headingETag } });
+      harness.detectChanges();
+      flushImpositions(http, 123, tabETag);
       harness.detectChanges();
 
       expect(component.accountData.version).toBe(headingETag);
