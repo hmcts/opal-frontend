@@ -1,6 +1,13 @@
 import { FinesAccEnfActionAddService } from '../fines-acc-enf-action-add/services/fines-acc-enf-action-add.service';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
-import { Router, UrlTree } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { catchError, EMPTY, filter, map, merge, Observable, of, Subject, switchMap, takeUntil, tap } from 'rxjs';
 // Services
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
@@ -27,7 +34,6 @@ import { AsyncPipe, UpperCasePipe } from '@angular/common';
 import { FINES_PERMISSIONS } from '@constants/fines-permissions.constant';
 import { FINES_ACC_RESTRICTED_ACCOUNT_STATUS_CODES } from '../constants/fines-acc-restricted-account-status-codes.constant';
 import { FINES_ACC_DEFENDANT_ROUTING_PATHS } from '../routing/constants/fines-acc-defendant-routing-paths.constant';
-import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from '../routing/constants/fines-acc-write-off-routing-paths.constant';
 import { FINES_ACC_DEFENDANT_DETAILS_TABS } from './constants/fines-acc-defendant-details-tabs.constant';
 // Interfaces
 import { IOpalFinesAccountDefendantDetailsHeader } from './interfaces/fines-acc-defendant-details-header.interface';
@@ -65,6 +71,7 @@ import { getFinesAccCollectionOrderBannerMessage } from '../utils/fines-acc-coll
 import { CustomAccessibleMonetaryComponent } from '@hmcts/opal-frontend-common/components/custom/custom-accessible-monetary';
 import { RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
 import { FinesAccWriteOffEntryService } from '../fines-acc-write-off/fines-acc-write-off-entry.service';
+import { TFinesAccWriteOffEntryDecision } from '../fines-acc-write-off/types/fines-acc-write-off-entry-decision.type';
 
 @Component({
   selector: 'app-fines-acc-defendant-details',
@@ -105,11 +112,10 @@ export class FinesAccDefendantDetailsComponent
   private readonly enforcementActionService = inject(FinesAccEnfActionAddService);
   private readonly payloadService = inject(FinesAccPayloadService);
   private readonly writeOffEntryService = inject(FinesAccWriteOffEntryService);
-  private readonly accountRouter = inject(Router);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly accountChanged$ = new Subject<void>();
   private readonly headingRefreshStarted$ = new Subject<void>();
-  private headingReadyForWriteOff = false;
+  private readonly headingReadyForWriteOff = signal(false);
 
   public enforcementParameterLabels: ReadonlyMap<string, string> = new Map();
   public accountStore = inject(FinesAccountStore);
@@ -140,23 +146,6 @@ export class FinesAccDefendantDetailsComponent
     return Number(this.activatedRoute.snapshot.paramMap.get('accountId'));
   }
 
-  private getWriteOffDestination(): UrlTree | null {
-    if (
-      !this.headingReadyForWriteOff ||
-      this.accountStore.hasVersionMismatch() ||
-      this.accountData.defendant_account_id !== String(this.routeAccountId)
-    ) {
-      return null;
-    }
-
-    const decision = this.writeOffEntryService.getDecision(this.accountData, FINES_PERMISSIONS['write-off']);
-    if (decision === 'unavailable') return null;
-
-    const { root, selectType, denied } = FINES_ACC_WRITE_OFF_ROUTING_PATHS;
-    const destination = decision === 'allowed' ? selectType : denied;
-    return this.accountRouter.createUrlTree([`../${root}/${destination}`], { relativeTo: this.activatedRoute });
-  }
-
   private fetchTabDataTyped<T extends IOpalFinesVersion>(serviceCall: Observable<T>): Observable<T> {
     return this.fetchTabData(serviceCall.pipe(takeUntil(this.accountChanged$)), (version) =>
       this.accountStore.compareVersion(version),
@@ -175,15 +164,17 @@ export class FinesAccDefendantDetailsComponent
     return this.activeTab;
   }
 
-  protected get writeOffActions(): ReadonlyArray<{ label: string; destination: UrlTree }> {
-    const destination = this.getWriteOffDestination();
-    return destination ? [{ label: 'Write off', destination }] : [];
-  }
+  protected readonly getWriteOffDecision = (): TFinesAccWriteOffEntryDecision => {
+    if (
+      !this.headingReadyForWriteOff() ||
+      this.accountStore.hasVersionMismatch() ||
+      this.accountData.defendant_account_id !== String(this.routeAccountId)
+    ) {
+      return 'unavailable';
+    }
 
-  protected openWriteOff(): void {
-    const destination = this.getWriteOffDestination();
-    if (destination) void this.accountRouter.navigateByUrl(destination);
-  }
+    return this.writeOffEntryService.getDecision(this.accountData, FINES_PERMISSIONS['write-off']);
+  };
 
   /** Loads the active tab after a fragment change, a resolved account change or a refresh. */
   protected override setupTabDataStream(): void {
@@ -296,11 +287,12 @@ export class FinesAccDefendantDetailsComponent
    * Fetches the defendant account heading data and current tab fragment from the route.
    */
   protected override getHeaderDataFromRoute(): void {
+    this.headingReadyForWriteOff.set(false);
     this.accountId = this.routeAccountId;
     const headingData = this.activatedRoute.snapshot.data['defendantAccountHeadingData'];
     this.accountData = this.transformHeaderForView(headingData);
     this.transformHeaderForStore(this.accountId, this.accountData);
-    this.headingReadyForWriteOff = true;
+    this.headingReadyForWriteOff.set(true);
     this.activeTab = this.activatedRoute.snapshot.fragment || 'at-a-glance';
   }
 
@@ -454,7 +446,7 @@ export class FinesAccDefendantDetailsComponent
 
   /** Refreshes the account heading and active tab after a version mismatch. */
   public override refreshPage(): void {
-    this.headingReadyForWriteOff = false;
+    this.headingReadyForWriteOff.set(false);
     this.headingRefreshStarted$.next();
     this.accountStore.setHasVersionMismatch(false);
     this.changeDetector.markForCheck();
@@ -462,7 +454,7 @@ export class FinesAccDefendantDetailsComponent
     super.refreshPage(this.accountId, (header) => {
       this.accountStore.setSuccessMessage(FINES_ACC_BANNER_MESSAGES.latest);
       this.accountData = header;
-      this.headingReadyForWriteOff = true;
+      this.headingReadyForWriteOff.set(true);
       this.changeDetector.markForCheck();
     });
   }

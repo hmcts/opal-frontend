@@ -1,10 +1,7 @@
-import { DefaultUrlSerializer, provideRouter, UrlTree } from '@angular/router';
+import { DefaultUrlSerializer, provideRouter, Router } from '@angular/router';
 import { mount } from 'cypress/angular';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-details-impositions.mock';
-import { FINES_ROUTING_PATHS } from '@routing/fines/constants/fines-routing-paths.constant';
 import { FinesAccDefendantDetailsImpositionsTabComponent } from 'src/app/flows/fines/fines-acc/fines-acc-defendant-details/fines-acc-defendant-details-impositions-tab/fines-acc-defendant-details-impositions-tab.component';
-import { FINES_ACC_DEFENDANT_ROUTING_PATHS } from 'src/app/flows/fines/fines-acc/routing/constants/fines-acc-defendant-routing-paths.constant';
-import { FINES_ACC_ROUTING_PATHS } from 'src/app/flows/fines/fines-acc/routing/constants/fines-acc-routing-paths.constant';
 import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from 'src/app/flows/fines/fines-acc/routing/constants/fines-acc-write-off-routing-paths.constant';
 import {
   ACCOUNT_ENQUIRY_IMPOSITIONS_ELEMENTS as IMPOSITIONS,
@@ -53,20 +50,12 @@ const buildWriteOffTags = (...tags: string[]): string[] => [
   '@R1CWriteOff',
 ];
 
-const selectWriteOffTypePath = [
-  '',
-  FINES_ROUTING_PATHS.root,
-  FINES_ACC_ROUTING_PATHS.root,
-  FINES_ACC_DEFENDANT_ROUTING_PATHS.root,
-  componentProperties.accountId,
-  FINES_ACC_WRITE_OFF_ROUTING_PATHS.root,
-  FINES_ACC_WRITE_OFF_ROUTING_PATHS.selectType,
-].join('/');
+const { root: writeOffRoot, selectType } = FINES_ACC_WRITE_OFF_ROUTING_PATHS;
+const selectWriteOffTypePath = `../${writeOffRoot}/${selectType}`;
 const urlSerializer = new DefaultUrlSerializer();
 
 const mountImpositionsActions = (actionCount: 2 | 3) => {
   const actions = [
-    { label: 'Write off', destination: urlSerializer.parse(selectWriteOffTypePath) },
     { label: 'Test action A', destination: urlSerializer.parse('#test-action-a') },
     { label: 'Test action B', destination: urlSerializer.parse('#test-action-b') },
   ];
@@ -81,26 +70,27 @@ const mountImpositionsActions = (actionCount: 2 | 3) => {
         id="impositions"
         [tabData]="tabData"
         [actions]="actions"
-        (actionSelected)="actionSelected($event)"
+        [writeOffDecision]="writeOffDecision"
       />
     </main>`,
     {
       imports: [FinesAccDefendantDetailsImpositionsTabComponent],
       providers: [provideRouter([])],
       componentProperties: {
-        actions: actions.slice(0, actionCount),
+        actions: actions.slice(0, actionCount - 1),
         tabData,
-        actionSelected: cy.stub().as('actionSelected'),
+        writeOffDecision: () => 'allowed',
       },
     },
-  );
+  ).then(({ fixture }) => {
+    cy.stub(fixture.debugElement.injector.get(Router), 'navigate').as('writeOffNavigate').resolves(true);
+  });
 };
 
 const expectSelectedWriteOffType = () => {
-  cy.get<ReturnType<typeof cy.stub>>('@actionSelected').should((actionSelected) => {
-    expect(actionSelected).to.have.been.calledOnce;
-    const destination: UrlTree = actionSelected.firstCall.args[0];
-    expect(urlSerializer.serialize(destination)).to.equal(selectWriteOffTypePath);
+  cy.get<ReturnType<typeof cy.stub>>('@writeOffNavigate').should((navigate) => {
+    expect(navigate).to.have.been.calledOnce;
+    expect(navigate.firstCall.args[0]).to.deep.equal([selectWriteOffTypePath]);
   });
 };
 
@@ -315,7 +305,7 @@ describe('Account Enquiry Impositions actions', () => {
   });
 
   it(
-    'AC2, AC5. should emit the same destination using the keyboard in both presentations',
+    'AC2, AC5. should navigate to the same destination using the keyboard in both presentations',
     { tags: buildWriteOffTags('@JIRA-LABEL:accessibility') },
     () => {
       mountImpositionsActions(2);

@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-details-impositions.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FinesAccDefendantDetailsImpositionsTabComponent } from './fines-acc-defendant-details-impositions-tab.component';
@@ -27,10 +27,9 @@ describe('FinesAccDefendantDetailsImpositionsTabComponent', () => {
     return { component, fixture };
   };
 
-  const buildWriteOffActions = () => {
+  const buildOtherActions = () => {
     const router = TestBed.inject(Router);
     return [
-      { label: 'Write off', destination: router.parseUrl('/fines/account/defendant/77/write-off/denied') },
       { label: 'Test action A', destination: router.parseUrl('#test-action-a') },
       { label: 'Test action B', destination: router.parseUrl('#test-action-b') },
     ];
@@ -42,12 +41,11 @@ describe('FinesAccDefendantDetailsImpositionsTabComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it.each([1, 2, 3])('should emit the supplied destination with %i available actions', (actionCount) => {
-    const { component, fixture } = setupComponent({ version: null, impositions: [] });
-    const actions = buildWriteOffActions();
-    const selected = vi.fn();
-    component.actionSelected.subscribe(selected);
-    fixture.componentRef.setInput('actions', actions.slice(0, actionCount));
+  it.each([1, 2, 3])('should navigate to Write Off Denied with %i available actions', (actionCount) => {
+    const { fixture } = setupComponent({ version: null, impositions: [] });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture.componentRef.setInput('writeOffDecision', () => 'denied');
+    fixture.componentRef.setInput('actions', buildOtherActions().slice(0, actionCount - 1));
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
     const menuToggle = element.querySelector<HTMLButtonElement>('button[aria-controls="impositions-actions-menu"]');
@@ -65,13 +63,30 @@ describe('FinesAccDefendantDetailsImpositionsTabComponent', () => {
     );
     expect(writeOffButton).toBeTruthy();
     writeOffButton?.click();
-    expect(selected).toHaveBeenCalledExactlyOnceWith(actions[0].destination);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(['../write-off/denied'], {
+      relativeTo: TestBed.inject(ActivatedRoute),
+    });
     expect(element.textContent).toContain('There are no impositions for this account.');
+  });
+
+  it('should still emit the destination for another action when Write Off is unavailable', () => {
+    const { component, fixture } = setupComponent({ version: null, impositions: [] });
+    const [action] = buildOtherActions();
+    const selected = vi.fn();
+    component.actionSelected.subscribe(selected);
+    fixture.componentRef.setInput('actions', [action]);
+    fixture.detectChanges();
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('#impositions-action-0');
+
+    expect(button.textContent?.trim()).toBe(action.label);
+    button.click();
+    expect(selected).toHaveBeenCalledExactlyOnceWith(action.destination);
   });
 
   it('should expose disclosure semantics and close only when focus leaves the actions', () => {
     const { fixture } = setupComponent({ version: null, impositions: [] });
-    fixture.componentRef.setInput('actions', buildWriteOffActions());
+    fixture.componentRef.setInput('writeOffDecision', () => 'allowed');
+    fixture.componentRef.setInput('actions', buildOtherActions());
     fixture.detectChanges();
 
     const element: HTMLElement = fixture.nativeElement;
