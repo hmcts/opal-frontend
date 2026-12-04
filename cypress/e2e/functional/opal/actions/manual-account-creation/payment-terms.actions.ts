@@ -30,6 +30,8 @@ export interface ManualPaymentTermsInput {
   addEnforcementAction?: boolean;
   enforcementOption?: EnforcementActionOption;
   enforcementReason?: string;
+  earliestReleaseDate?: string;
+  prisonAndNumber?: string;
 }
 
 export type ManualPaymentTermsExpectations = Omit<
@@ -123,6 +125,14 @@ export class ManualPaymentTermsActions {
 
     if (payload.enforcementReason !== undefined) {
       this.setInputValue(L.enforcement.noenfReason, payload.enforcementReason, 'Reason account is on NOENF');
+    }
+
+    if (payload.earliestReleaseDate !== undefined) {
+      this.setDateField(L.enforcement.earliestReleaseDate, payload.earliestReleaseDate, 'Earliest release date');
+    }
+
+    if (payload.prisonAndNumber !== undefined) {
+      this.setInputValue(L.enforcement.prisonAndNumber, payload.prisonAndNumber, 'Prison and prison number');
     }
   }
 
