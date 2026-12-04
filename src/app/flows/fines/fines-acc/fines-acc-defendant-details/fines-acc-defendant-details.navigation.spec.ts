@@ -204,6 +204,22 @@ describe('Defendant Account Details navigation', () => {
     http.verify();
   });
 
+  it('uses the latest decision when the rendered Write off button is activated', async () => {
+    const router = TestBed.inject(Router);
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    await showImpositions(harness, http);
+    const button = writeOffButton(harness);
+    expect(button?.textContent?.trim()).toBe('Write off');
+
+    setWriteOffGrants(Number(firstHeading.business_unit_summary.business_unit_id) + 1);
+    button?.click();
+
+    await vi.waitFor(() => expect(router.url).toBe(`${detailsUrl}/123/${writeOffRoot}/${denied}`));
+    http.expectNone(`${accountsUrl}/123/header-summary`);
+    http.verify();
+  });
+
   it('blocks a stale button activation and restores eligibility after a successful refresh', async () => {
     const router = TestBed.inject(Router);
     const store = TestBed.inject(FinesAccountStore);
@@ -214,7 +230,7 @@ describe('Defendant Account Details navigation', () => {
     expect(button).toBeTruthy();
 
     store.compareVersion('"7"');
-    const navigation = vi.spyOn(router, 'navigateByUrl');
+    const navigation = vi.spyOn(router, 'navigate');
     button?.click();
     expect(navigation).not.toHaveBeenCalled();
     harness.detectChanges();
