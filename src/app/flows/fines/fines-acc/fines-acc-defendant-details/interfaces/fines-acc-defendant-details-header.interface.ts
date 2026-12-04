@@ -48,4 +48,5 @@ export interface IOpalFinesAccountDefendantDetailsHeader extends IOpalFinesVersi
     } | null;
   };
   has_consolidated_accounts: boolean;
+  allow_writeoffs?: boolean;
 }

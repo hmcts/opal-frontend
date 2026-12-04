@@ -1,5 +1,43 @@
 <div class="govuk-grid-column-full">
-  <h2 [class]="style.heading">Impositions</h2>
+  @let actions = availableActions();
+  <div class="govuk-!-margin-bottom-2" [class.moj-page-header-actions]="actions.length > 0">
+    <h2 [class]="style.heading">Impositions</h2>
+    @if (actions.length > 0) {
+      <div class="moj-page-header-actions__actions">
+        <div #actionGroup id="impositions-actions" class="moj-button-group">
+          @if (actions.length < 3) {
+            @for (action of actions; track action.key; let actionIndex = $index) {
+              <button
+                opalLibGovukButton
+                [buttonId]="'impositions-action-' + actionIndex"
+                buttonClasses="govuk-button--secondary"
+                type="button"
+                (click)="action.select()"
+              >
+                {{ action.label }}
+              </button>
+            }
+          } @else {
+            <opal-lib-moj-button-menu
+              #actionsMenu
+              menuButtonTitle="Actions"
+              menuId="impositions-actions-menu"
+              (focusout)="closeActionsMenuOnFocusOut($event.relatedTarget, actionsMenu, actionGroup)"
+            >
+              <!-- The shared menu item is outside the tab order and the toggle does not move focus. -->
+              @for (action of actions; track action.key) {
+                <li>
+                  <button class="moj-button-menu__item" type="button" (click)="action.select()">
+                    {{ action.label }}
+                  </button>
+                </li>
+              }
+            </opal-lib-moj-button-menu>
+          }
+        </div>
+      </div>
+    }
+  </div>
   <hr [class]="style.hr" />
 
   @if (filteredTableDataSignal().length) {
