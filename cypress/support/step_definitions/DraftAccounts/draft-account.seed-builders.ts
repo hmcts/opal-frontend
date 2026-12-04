@@ -11,7 +11,7 @@ import { isLegacy } from '../../e2e';
 export type DraftAccountSeedOverrides = Record<string, unknown>;
 
 const FIXED_PENALTY_ORIGINATORS = [
-  { legacy_id: 34, prosecutor_code: '048', originator_name: 'City of London Central Ticket Office' },
+  { prosecutor_id: 34, prosecutor_code: '048', originator_name: 'City of London Central Ticket Office' },
 ] as const;
 
 export const DEFAULT_FIXED_PENALTY_ISSUING_AUTHORITY = 'City of London Central Ticket Office';
@@ -33,7 +33,7 @@ export const resolveFixedPenaltyOriginator = (
   }
 
   return {
-    originator_id: isLegacy ? originator.legacy_id : originator.prosecutor_code,
+    originator_id: isLegacy ? originator.prosecutor_id : originator.prosecutor_code,
     originator_name: originator.originator_name,
   };
 };
