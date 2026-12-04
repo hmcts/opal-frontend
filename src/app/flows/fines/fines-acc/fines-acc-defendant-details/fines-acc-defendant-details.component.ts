@@ -146,10 +146,27 @@ export class FinesAccDefendantDetailsComponent
     return Number(this.activatedRoute.snapshot.paramMap.get('accountId'));
   }
 
-  private fetchTabDataTyped<T extends IOpalFinesVersion>(serviceCall: Observable<T>): Observable<T> {
-    return this.fetchTabData(serviceCall.pipe(takeUntil(this.accountChanged$)), (version) =>
-      this.accountStore.compareVersion(version),
-    ) as Observable<T>;
+  private fetchTabDataTyped<T extends IOpalFinesVersion>(
+    serviceCall: Observable<T>,
+    tab: string,
+    refreshedHeading: IOpalFinesAccountDefendantDetailsHeader | null,
+  ): Observable<T> {
+    return this.fetchTabData(serviceCall.pipe(takeUntil(this.accountChanged$)), (version) => {
+      // A response in flight can report a mismatch against the heading that preceded this refresh.
+      if (
+        refreshedHeading === this.accountData &&
+        this.headingReadyForWriteOff() &&
+        this.activeTab === tab &&
+        refreshedHeading.defendant_account_id === String(this.routeAccountId) &&
+        version !== null &&
+        version === refreshedHeading.version
+      ) {
+        this.accountStore.setHasVersionMismatch(false);
+        return;
+      }
+
+      this.accountStore.compareVersion(version);
+    }) as Observable<T>;
   }
 
   private applyResolvedAccountChange(): string {
@@ -198,32 +215,35 @@ export class FinesAccDefendantDetailsComponent
         ),
     );
 
-    const tab$ = merge(navigationTab$, this.refreshFragment$);
-    tab$.pipe(takeUntil(this.destroy$)).subscribe((tab) => {
+    const tab$ = merge(
+      navigationTab$.pipe(map((tab) => ({ tab, refreshedHeading: null }))),
+      this.refreshFragment$.pipe(map((tab) => ({ tab, refreshedHeading: this.accountData }))),
+    );
+    tab$.pipe(takeUntil(this.destroy$)).subscribe(({ tab, refreshedHeading }) => {
       const { defendant_account_party_id, parent_guardian_party_id } = this.accountData;
       const { account_id } = this.accountStore.getAccountState();
+      const loadTabData = <T extends IOpalFinesVersion>(request: Observable<T>) =>
+        this.fetchTabDataTyped(request, tab, refreshedHeading);
 
       switch (tab) {
         case 'at-a-glance':
-          this.tabAtAGlance$ = this.fetchTabDataTyped(this.opalFinesService.getDefendantAccountAtAGlance(account_id));
+          this.tabAtAGlance$ = loadTabData(this.opalFinesService.getDefendantAccountAtAGlance(account_id));
           break;
         case 'defendant':
-          this.tabDefendant$ = this.fetchTabDataTyped(
+          this.tabDefendant$ = loadTabData(
             this.opalFinesService.getDefendantAccountParty(account_id, defendant_account_party_id),
           );
           break;
         case 'parent-or-guardian':
-          this.tabParentOrGuardian$ = this.fetchTabDataTyped(
+          this.tabParentOrGuardian$ = loadTabData(
             this.opalFinesService.getParentOrGuardianAccountParty(account_id, parent_guardian_party_id),
           );
           break;
         case 'fixed-penalty':
-          this.tabFixedPenalty$ = this.fetchTabDataTyped(
-            this.opalFinesService.getDefendantAccountFixedPenalty(account_id),
-          );
+          this.tabFixedPenalty$ = loadTabData(this.opalFinesService.getDefendantAccountFixedPenalty(account_id));
           break;
         case 'payment-terms':
-          this.tabPaymentTerms$ = this.fetchTabDataTyped(
+          this.tabPaymentTerms$ = loadTabData(
             this.opalFinesService.getDefendantAccountPaymentTermsLatest(account_id).pipe(
               switchMap(
                 (data): Observable<IOpalFinesAccountDefendantDetailsPaymentTermsLatest> =>
@@ -241,7 +261,7 @@ export class FinesAccDefendantDetailsComponent
           );
           break;
         case 'enforcement':
-          this.tabEnforcement$ = this.fetchTabDataTyped(
+          this.tabEnforcement$ = loadTabData(
             this.opalFinesService.getDefendantAccountEnforcementStatus(account_id).pipe(
               switchMap((data) => {
                 const action = data.last_enforcement_action;
@@ -265,17 +285,15 @@ export class FinesAccDefendantDetailsComponent
           );
           break;
         case 'impositions':
-          this.tabImpositions$ = this.fetchTabDataTyped(
-            this.opalFinesService.getDefendantAccountImpositionsTabData(account_id),
-          );
+          this.tabImpositions$ = loadTabData(this.opalFinesService.getDefendantAccountImpositionsTabData(account_id));
           break;
         case 'history-and-notes':
-          this.tabHistoryAndNotes$ = this.fetchTabDataTyped(
+          this.tabHistoryAndNotes$ = loadTabData(
             this.opalFinesService.getDefendantAccountHistoryAndNotesTabData(account_id),
           );
           break;
         case 'consolidated-accounts':
-          this.tabConsolidatedAccounts$ = this.fetchTabDataTyped(
+          this.tabConsolidatedAccounts$ = loadTabData(
             this.opalFinesService.getDefendantAccountConsolidatedAccounts(account_id),
           );
           break;
