@@ -45,11 +45,15 @@ describe('FinesSuspenseItemResultsComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('h1')?.textContent).toBe('View suspense item');
     expect(fixture.nativeElement.textContent).not.toContain('This might be because:');
+    expect(fixture.nativeElement.querySelector('#temporarySuspenseActionReject')?.getAttribute('href')).toBe(
+      '/fines/suspense-item/001234/action-reject',
+    );
 
     routeData.next({ summary: null });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('h1')?.textContent).toBe('Suspense item not found');
     expect(fixture.nativeElement.querySelector('app-fines-suspense-item-results-found')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#temporarySuspenseActionReject')).toBeNull();
   });
 
   it('renders the exact not-found content and business-unit caption in the journey content column', () => {
@@ -65,11 +69,6 @@ describe('FinesSuspenseItemResultsComponent', () => {
       'the suspense item does not exist in this business unit',
     ]);
     expect(content.querySelectorAll('h2, h3, h4, h5, h6')).toHaveLength(0);
-  });
-
-  it('shows no item summary, history or management controls in the not-found content', () => {
-    const page: HTMLElement = fixture.nativeElement;
-    const content = page.querySelector('.govuk-grid-column-two-thirds')!;
 
     expect(content.querySelector('table, dl, button, a, select, input')).toBeNull();
     expect(content.textContent).not.toMatch(/History and notes|Transfer|Repay|Reverse|Add suspense note/);
@@ -235,17 +234,26 @@ describe('FinesSuspenseItemResultsComponent', () => {
     expect(navigate).toHaveBeenCalledTimes(2);
   });
 
-  it('updates the input when the existing results page receives another route reference', () => {
+  it('updates the input and temporary link for new resolved references while ignoring unsubmitted edits', () => {
+    routeData.next({ summary: OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK });
+    fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
     const input = page.querySelector<HTMLInputElement>('#fsir_suspense_reference_number')!;
     input.value = 'draft';
     input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(page.querySelector('#temporarySuspenseActionReject')?.getAttribute('href')).toBe(
+      '/fines/suspense-item/001234/action-reject',
+    );
 
     routeParameters.next(convertToParamMap({ suspenseItemId: '005678' }));
     fixture.detectChanges();
 
     expect(input.value).toBe('005678');
     expect(TestBed.inject(FinesSuspenseItemStore).unsavedChanges()).toBe(false);
-    expect(page.querySelector('h1')?.textContent).toBe('Suspense item not found');
+    expect(page.querySelector('h1')?.textContent).toBe('View suspense item');
+    expect(page.querySelector('#temporarySuspenseActionReject')?.getAttribute('href')).toBe(
+      '/fines/suspense-item/005678/action-reject',
+    );
   });
 });

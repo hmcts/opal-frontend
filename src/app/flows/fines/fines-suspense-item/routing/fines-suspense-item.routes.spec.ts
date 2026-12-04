@@ -90,6 +90,46 @@ describe('Suspense item navigation', () => {
     getLoggedInUserState.mockReturnValue(of(user));
   }
 
+  it('opens the rejection shell directly with its own title and heading without requesting item data', async () => {
+    TestBed.inject(FinesSuspenseItemStore).resetStore();
+    const harness = await RouterTestingHarness.create('/fines/suspense-item/1234/action-reject');
+    const content = harness.routeNativeElement!.querySelector('.govuk-grid-column-two-thirds')!;
+
+    expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/1234/action-reject');
+    expect(TestBed.inject(Title).getTitle()).toBe('OPAL - Cannot transfer to defendant');
+    expect(content.querySelector('h1')?.textContent).toBe('Cannot transfer to defendant');
+    expect(harness.routeNativeElement!.querySelectorAll('h1')).toHaveLength(1);
+    expect(getSuspenseItemSummary).not.toHaveBeenCalled();
+    expect(getBusinessUnitsByPermission).not.toHaveBeenCalled();
+  });
+
+  it('opens rejection through the temporary found link and retains the searched business unit and reference', async () => {
+    getSuspenseItemSummary.mockReturnValue(of(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK));
+    const harness = await RouterTestingHarness.create('/fines/suspense-item/search');
+    const store = TestBed.inject(FinesSuspenseItemStore);
+    submitReference(harness, 'fsis_suspense_reference_number', '1234');
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const criteria = store.searchCriteria();
+    const link = harness.routeNativeElement!.querySelector<HTMLAnchorElement>('#temporarySuspenseActionReject')!;
+
+    expect(link.getAttribute('href')).toBe('/fines/suspense-item/1234/action-reject');
+    expect(link.textContent).toContain('Temporary: view suspense action rejection');
+    clearCache.mockClear();
+    link.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/1234/action-reject');
+    expect(harness.routeNativeElement!.querySelector('h1')?.textContent).toBe('Cannot transfer to defendant');
+    expect(store.searchCriteria()).toEqual(criteria);
+    expect(store.selectedBusinessUnitId()).toBe(criteria!.businessUnitId);
+    expect(store.selectedBusinessUnitName()).toBe(criteria!.businessUnitName);
+    expect(clearCache).not.toHaveBeenCalled();
+    expect(getSuspenseItemSummary).toHaveBeenCalledOnce();
+    expect(window.confirm).not.toHaveBeenCalled();
+  });
+
   it('redirects a direct results URL without BU context to search before requesting a summary', async () => {
     TestBed.inject(FinesSuspenseItemStore).resetStore();
     const harness = await RouterTestingHarness.create('/fines/suspense-item/1234/results');

@@ -5,5 +5,6 @@ export const FINES_SUSPENSE_ITEM_ROUTING_PATHS: IFinesSuspenseItemRoutingPaths =
   children: {
     search: 'search',
     results: ':suspenseItemId/results',
+    actionReject: ':suspenseItemId/action-reject',
   },
 };

@@ -50,4 +50,17 @@ export const routing: Routes = [
       summary: finesSuspenseItemSummaryResolver,
     },
   },
+  {
+    path: FINES_SUSPENSE_ITEM_ROUTING_PATHS.children.actionReject,
+    loadComponent: () =>
+      import('../fines-suspense-item-action-reject/fines-suspense-item-action-reject.component').then(
+        (c) => c.FinesSuspenseItemActionRejectComponent,
+      ),
+    data: {
+      title: FINES_SUSPENSE_ITEM_ROUTING_TITLES.children.actionReject,
+    },
+    resolve: {
+      title: TitleResolver,
+    },
+  },
 ];

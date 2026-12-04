@@ -4,5 +4,6 @@ export interface IFinesSuspenseItemRoutingPaths extends IChildRoutingPaths {
   children: {
     search: string;
     results: string;
+    actionReject: string;
   };
 }
