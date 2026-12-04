@@ -289,6 +289,62 @@ describe('Defendant Account Details navigation', () => {
     http.verify();
   });
 
+  it('restores Write off after a tab switch during Refresh when the new tab confirms the heading ETag', async () => {
+    const store = TestBed.inject(FinesAccountStore);
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    const accountDetails = `${detailsUrl}/123/details`;
+    const headingUrl = `${accountsUrl}/123/header-summary`;
+    const atAGlanceUrl = `${accountsUrl}/123/at-a-glance`;
+    const impositionsUrl = `${accountsUrl}/123/impositions`;
+
+    const navigation = harness.navigateByUrl(`${accountDetails}#at-a-glance`, FinesAccDefendantDetailsComponent);
+    const initialHeading = await vi.waitFor(() => http.expectOne(headingUrl));
+    initialHeading.flush(firstHeading, { headers: { ETag: '"V1"' } });
+    await navigation;
+    http.expectOne(atAGlanceUrl).flush(OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK, {
+      headers: { ETag: '"V2"' },
+    });
+    harness.detectChanges();
+
+    await harness.navigateByUrl(`${accountDetails}#impositions`, FinesAccDefendantDetailsComponent);
+    const originalImpositions = http.expectOne(impositionsUrl);
+    const refresh = harness.routeNativeElement?.querySelector<HTMLAnchorElement>('app-fines-acc-banner-messages a');
+    expect(refresh?.textContent?.trim()).toBe('Refresh');
+    refresh?.click();
+
+    originalImpositions.flush(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK, {
+      headers: { ETag: '"V2"' },
+    });
+    expect(store.hasVersionMismatch()).toBe(true);
+    http.expectOne(headingUrl).flush(firstHeading, { headers: { ETag: '"V3"' } });
+    harness.detectChanges();
+    const refreshedImpositions = http.expectOne(impositionsUrl);
+
+    await harness.navigateByUrl(`${accountDetails}#at-a-glance`, FinesAccDefendantDetailsComponent);
+    http.expectOne(atAGlanceUrl).flush(OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK, {
+      headers: { ETag: '"V3"' },
+    });
+    harness.detectChanges();
+    const mismatchAfterTabSwitch = store.hasVersionMismatch();
+    if (!refreshedImpositions.cancelled) {
+      refreshedImpositions.flush(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK, {
+        headers: { ETag: '"V3"' },
+      });
+    }
+
+    await harness.navigateByUrl(`${accountDetails}#impositions`, FinesAccDefendantDetailsComponent);
+    flushImpositions(http, 123, '"V3"');
+    harness.detectChanges();
+
+    expect(store.base_version()).toBe('"V3"');
+    expect({
+      mismatchAfterTabSwitch,
+      writeOffVisible: !!writeOffButton(harness),
+    }).toEqual({ mismatchAfterTabSwitch: false, writeOffVisible: true });
+    http.verify();
+  });
+
   it.each([
     { tabETag: '"7"', headingETag: '"7"', writeOffVisible: true },
     { tabETag: '"8"', headingETag: '"7"', writeOffVisible: false },
