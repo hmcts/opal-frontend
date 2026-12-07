@@ -1,11 +1,13 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { httpErrorInterceptor } from '@hmcts/opal-frontend-common/interceptors/http-error';
+import { httpRetryInterceptor } from '@hmcts/opal-frontend-common/interceptors/http-retry';
 import { AppInsightsService } from '@hmcts/opal-frontend-common/services/app-insights-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
+import { GLOBAL_ERROR_STATE } from '@hmcts/opal-frontend-common/stores/global/constants';
 import { FinesReportsSummaryListTableWrapperComponent } from './fines-reports-summary-list-table-wrapper.component';
 import { FINES_REPORTS_SUMMARY_LIST_TABLE_WRAPPER_TABLE_SORT_DEFAULT } from './constants/fines-reports-summary-list-table-wrapper-table-sort-default.constant';
 import { IFinesReportsSummaryListTableData } from '../interfaces/fines-reports-summary-list-table-data.interface';
@@ -32,13 +34,29 @@ describe('FinesReportsSummaryListTableWrapperComponent', () => {
     downloadButton(instanceId).click();
     return http.expectOne(`/opal-fines-service/report-instances/${instanceId}/content`);
   };
+  const mockFileSaving = () => {
+    const createObjectURL = vi.fn().mockReturnValue('blob:report-download');
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static override createObjectURL = createObjectURL;
+        static override revokeObjectURL = revokeObjectURL;
+      },
+    );
+    const filenames: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      filenames.push(this.download);
+    });
+    return { createObjectURL, revokeObjectURL, filenames };
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [FinesReportsSummaryListTableWrapperComponent],
       providers: [
         provideRouter([]),
-        provideHttpClient(withInterceptors([httpErrorInterceptor])),
+        provideHttpClient(withInterceptors([httpErrorInterceptor, httpRetryInterceptor])),
         provideHttpClientTesting(),
         { provide: AppInsightsService, useValue: { logException: vi.fn() } },
       ],
@@ -135,19 +153,7 @@ describe('FinesReportsSummaryListTableWrapperComponent', () => {
   });
 
   it('should save original PDF bytes with a PDF filename and request the same endpoint on repeat downloads', async () => {
-    const createObjectURL = vi.fn().mockReturnValue('blob:report-download');
-    const revokeObjectURL = vi.fn();
-    vi.stubGlobal(
-      'URL',
-      class extends URL {
-        static override createObjectURL = createObjectURL;
-        static override revokeObjectURL = revokeObjectURL;
-      },
-    );
-    const filenames: string[] = [];
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
-      filenames.push(this.download);
-    });
+    const { createObjectURL, revokeObjectURL, filenames } = mockFileSaving();
     fixture.detectChanges();
     const blob = new Blob(['%PDF-1.4\n%%EOF'], { type: 'application/pdf' });
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -165,7 +171,7 @@ describe('FinesReportsSummaryListTableWrapperComponent', () => {
     await vi.waitFor(() => expect(revokeObjectURL).toHaveBeenCalledTimes(2));
   });
 
-  it('should retain focus, announce a pending PDF and ignore repeated clicks until it can be retried', () => {
+  it('should retain focus, announce a pending PDF and ignore repeated clicks until it can be retried', async () => {
     fixture.detectChanges();
     const button = downloadButton();
     button.focus();
@@ -185,17 +191,116 @@ describe('FinesReportsSummaryListTableWrapperComponent', () => {
       type: 'application/problem+json',
     });
     request.flush(problem, { status: 500, statusText: 'Internal Server Error' });
+    await vi.waitFor(() =>
+      expect(TestBed.inject(GlobalStore).bannerError()).toMatchObject({
+        error: true,
+        title: 'Report unavailable',
+      }),
+    );
     fixture.detectChanges();
-    expect(TestBed.inject(GlobalStore).bannerError()).toMatchObject({
-      error: true,
-      title: 'There was a problem',
-    });
     expect(fixture.nativeElement.querySelector('.govuk-error-summary')).toBeNull();
     expect(button.hasAttribute('aria-disabled')).toBe(false);
     expect(button.hasAttribute('aria-busy')).toBe(false);
 
     const retry = clickDownload();
     retry.error(new ProgressEvent('error'));
+  });
+
+  it('should route a non-retriable JSON Blob permission failure through shared error handling without retrying', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const globalStore = TestBed.inject(GlobalStore);
+    const setBannerError = vi.spyOn(globalStore, 'setBannerError');
+    fixture.detectChanges();
+    const request = clickDownload();
+    fixture.detectChanges();
+    expect(downloadButton().getAttribute('aria-busy')).toBe('true');
+
+    const problem = new Blob(
+      [JSON.stringify({ title: 'Permission denied', status: 403, retriable: false, operation_id: 'report-denied' })],
+      { type: 'application/problem+json' },
+    );
+    request.flush(problem, {
+      status: 403,
+      statusText: 'Forbidden',
+      headers: { 'Content-Type': 'application/problem+json; charset=utf-8' },
+    });
+
+    await vi.waitFor(() => {
+      expect(navigate).toHaveBeenCalledExactlyOnceWith(['/error/permission-denied']);
+      expect(component.pendingPdfDownloads().has('1')).toBe(false);
+    });
+    fixture.detectChanges();
+    expect(globalStore.bannerError()).toEqual(GLOBAL_ERROR_STATE);
+    expect(setBannerError).not.toHaveBeenCalled();
+    expect(downloadButton().hasAttribute('aria-disabled')).toBe(false);
+    expect(downloadButton().hasAttribute('aria-busy')).toBe(false);
+    http.expectNone('/opal-fines-service/report-instances/1/content');
+  });
+
+  it('should preserve one report failure when another download succeeds and clear it after its own successful retry', async () => {
+    const { createObjectURL, revokeObjectURL, filenames } = mockFileSaving();
+    const globalStore = TestBed.inject(GlobalStore);
+    component.tableData = [{ ...row }, { ...row, 'Date and time': 2, instanceId: '2' }];
+    fixture.detectChanges();
+    const firstRequest = clickDownload();
+    const secondRequest = clickDownload('2');
+    fixture.detectChanges();
+    expect(downloadButton().getAttribute('aria-busy')).toBe('true');
+    expect(downloadButton('2').getAttribute('aria-busy')).toBe('true');
+
+    const problem = new Blob(
+      [
+        JSON.stringify({
+          title: 'Report unavailable',
+          detail: 'Try this report again.',
+          status: 503,
+          retriable: true,
+          operation_id: 'report-1-failure',
+        }),
+      ],
+      { type: 'application/problem+json' },
+    );
+    firstRequest.flush(problem, { status: 503, statusText: 'Service Unavailable' });
+    await vi.waitFor(() => {
+      expect(globalStore.bannerError()).toMatchObject({
+        error: true,
+        title: 'Report unavailable',
+        message: 'Try this report again.',
+        operationId: 'report-1-failure',
+      });
+      expect(component.pendingPdfDownloads().has('1')).toBe(false);
+    });
+    const firstReportBanner = globalStore.bannerError();
+    expect(component.pendingPdfDownloads().has('2')).toBe(true);
+    http.expectNone('/opal-fines-service/report-instances/1/content');
+
+    const secondPdf = new Blob(['%PDF-1.4\nreport 2'], { type: 'application/pdf' });
+    secondRequest.flush(secondPdf);
+    fixture.detectChanges();
+    expect(createObjectURL).toHaveBeenCalledExactlyOnceWith(secondPdf);
+    expect(filenames).toEqual(['report-2.pdf']);
+    expect(globalStore.bannerError()).toBe(firstReportBanner);
+    expect(component.pendingPdfDownloads().size).toBe(0);
+    expect(downloadButton().hasAttribute('aria-busy')).toBe(false);
+    expect(downloadButton('2').hasAttribute('aria-busy')).toBe(false);
+
+    const firstRetry = clickDownload();
+    fixture.detectChanges();
+    expect(downloadButton().getAttribute('aria-busy')).toBe('true');
+    expect(globalStore.bannerError()).toBe(firstReportBanner);
+    const firstPdf = new Blob(['%PDF-1.4\nreport 1'], { type: 'application/pdf' });
+    firstRetry.flush(firstPdf);
+    fixture.detectChanges();
+
+    expect(filenames).toEqual(['report-2.pdf', 'report-1.pdf']);
+    expect(createObjectURL.mock.calls[1][0]).toBe(firstPdf);
+    expect(globalStore.bannerError()).toEqual(GLOBAL_ERROR_STATE);
+    expect(component.pendingPdfDownloads().size).toBe(0);
+    expect(downloadButton().hasAttribute('aria-disabled')).toBe(false);
+    expect(downloadButton().hasAttribute('aria-busy')).toBe(false);
+    http.expectNone('/opal-fines-service/report-instances/1/content');
+    http.expectNone('/opal-fines-service/report-instances/2/content');
+    await vi.waitFor(() => expect(revokeObjectURL).toHaveBeenCalledTimes(2));
   });
 
   it('should allow different reports to download independently while suppressing repeats for each report', () => {

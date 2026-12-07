@@ -3,7 +3,7 @@ import { IOpalFinesAprPayload } from './interfaces/opal-fines-apr-payload.interf
 import { IOpalFinesSourceMapping } from './interfaces/opal-fines-source-mapping.interface';
 import { IOpalFinesMapping } from './interfaces/opal-fines-mapping.interface';
 import { IOpalFinesFileTypeMapping } from './interfaces/opal-fines-file-type-mapping.interface';
-import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams, HttpResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { OPAL_FINES_PATHS } from '@services/fines/opal-fines-service/constants/opal-fines-paths.constant';
 import { withHttpRetry } from '@hmcts/opal-frontend-common/interceptors/http-retry';
@@ -525,6 +525,7 @@ export class OpalFines {
 
   /**
    * Requests report bytes using the selected mapping's media type.
+   * Shared download error handling decodes problem bodies and preserves other downloads' failure banners.
    * The first request can render and persist the file, so it is not automatically retried.
    */
   public getReportInstanceContent(
@@ -533,6 +534,7 @@ export class OpalFines {
   ): Observable<HttpResponse<Blob>> {
     return this.http.get(`${OPAL_FINES_PATHS.reportInstances}/${encodeURIComponent(instanceId)}/content`, {
       headers: { Accept: fileType.mime_type },
+      context: new HttpContext().set(HTTP_ERROR_MODE, 'download'),
       observe: 'response',
       responseType: 'blob',
     });
