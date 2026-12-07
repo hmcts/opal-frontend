@@ -90,7 +90,7 @@ String functionalXmlReport = 'cypress/reports/functionalXmlReport.html'
   '@R1CAdministration',
 ]
 @Field String defaultFunctionalTagExpression =
-  "@RUN and not (${defaultFunctionalUatTechExclusions.join(orTagSeparator)}) and not @skip" + andTagSeparator +
+  "not (${defaultFunctionalUatTechExclusions.join(orTagSeparator)}) and not @skip" + andTagSeparator +
   'not (@R1AOff or @R1A1_1Off or @R1A1_2Off or @R1A1_3Off or @R1BOff or @R1CWriteOffOff or ' +
   '@R1CEnforcementOperationalReportingOff or @R1CAdministrationOff or @R1CFinancialMovementsOff or ' +
   '@R1CBankingInterfacesOff)'
