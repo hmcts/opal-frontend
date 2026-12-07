@@ -42,15 +42,15 @@ import { createSsrDocument } from './csp';
 })
 class StyleFixture {}
 
-async function createSecurityMiddleware(): Promise<RequestHandler[]> {
+async function createSecurityMiddleware(strict = true): Promise<RequestHandler[]> {
   const { Helmet } = await import('@hmcts/opal-frontend-common-node/helmet');
   const middleware: RequestHandler[] = [];
   const app = { use: (handler: RequestHandler) => middleware.push(handler) } as unknown as Express;
-  new Helmet(false).enableFor(app, true);
+  new Helmet(false).enableFor(app, true, strict);
   return middleware;
 }
 
-function createSecurityResponse(middleware: RequestHandler[]): { nonce: string; policy: string } {
+function createSecurityResponse(middleware: RequestHandler[]): { nonce: string | undefined; policy: string } {
   const headers = new Map<string, string>();
   const response = {
     locals: {},
@@ -62,48 +62,60 @@ function createSecurityResponse(middleware: RequestHandler[]): { nonce: string; 
   }
   const policy = headers.get('content-security-policy');
   assert.ok(policy);
-  return { nonce: response.locals['cspNonce'] as string, policy };
+  return { nonce: response.locals['cspNonce'] as string | undefined, policy };
 }
 
-test('renders Angular and configurable dimensions with the matching response nonce before hydration', async () => {
-  const middleware = await createSecurityMiddleware();
-  const engine = new CommonEngine({ allowedHosts: ['localhost'] });
-  let previousNonce: string | undefined;
+for (const strict of [false, true]) {
+  test(`renders Angular and configurable dimensions under the ${strict ? 'strict' : 'legacy'} CSP before hydration`, async () => {
+    const middleware = await createSecurityMiddleware(strict);
+    const engine = new CommonEngine({ allowedHosts: ['localhost'] });
+    let previousNonce: string | undefined;
 
-  for (let request = 0; request < 2; request++) {
-    const { nonce, policy } = createSecurityResponse(middleware);
-    assert.notEqual(nonce, previousNonce);
-    previousNonce = nonce;
-    assert.ok(policy.includes(`style-src 'self' 'nonce-${nonce}'`));
+    for (let request = 0; request < 2; request++) {
+      const { nonce, policy } = createSecurityResponse(middleware);
+      if (strict) {
+        assert.ok(nonce);
+        assert.notEqual(nonce, previousNonce);
+        previousNonce = nonce;
+        assert.ok(policy.includes(`style-src 'self' 'nonce-${nonce}'`));
+      } else {
+        assert.equal(nonce, undefined);
+        assert.ok(policy.includes("style-src 'self' 'unsafe-inline'"));
+      }
 
-    const html = await engine.render({
-      document: createSsrDocument('<html><head></head><body><app-root></app-root></body></html>', nonce),
-      url: 'http://localhost/',
-      inlineCriticalCss: false,
-      bootstrap: (context) =>
-        bootstrapApplication(
-          StyleFixture,
-          {
-            providers: [
-              provideServerRendering(),
-              provideClientHydration(withNoHttpTransferCache()),
-              { provide: CSP_NONCE, useValue: nonce },
-            ],
-          },
-          context,
-        ),
-    });
+      const html = await engine.render({
+        document: createSsrDocument('<html><head></head><body><app-root></app-root></body></html>', nonce),
+        url: 'http://localhost/',
+        inlineCriticalCss: false,
+        bootstrap: (context) =>
+          bootstrapApplication(
+            StyleFixture,
+            {
+              providers: [
+                provideServerRendering(),
+                provideClientHydration(withNoHttpTransferCache()),
+                { provide: CSP_NONCE, useValue: nonce ?? null },
+              ],
+            },
+            context,
+          ),
+      });
 
-    assert.ok(html.includes(`ngcspnonce="${nonce}"`) || html.includes(`ngCspNonce="${nonce}"`));
-    assert.doesNotMatch(html, /\sstyle\s*=/i);
-    const styles = html.match(/<style\b[^>]*>/g) ?? [];
-    assert.ok(styles.length >= 5);
-    assert.ok(styles.every((style) => style.includes(`nonce="${nonce}"`)));
-    for (const dimension of ['height: 123px', 'max-height: 234px', 'max-height: 345px', 'height: 456px']) {
-      assert.ok(html.includes(dimension), dimension);
+      if (strict) {
+        assert.ok(html.includes(`ngcspnonce="${nonce}"`) || html.includes(`ngCspNonce="${nonce}"`));
+      } else {
+        assert.doesNotMatch(html, /ngcspnonce=/i);
+      }
+      assert.doesNotMatch(html, /\sstyle\s*=/i);
+      const styles = html.match(/<style\b[^>]*>/g) ?? [];
+      assert.ok(styles.length >= 5);
+      assert.ok(styles.every((style) => (strict ? style.includes(`nonce="${nonce}"`) : !style.includes('nonce='))));
+      for (const dimension of ['height: 123px', 'max-height: 234px', 'max-height: 345px', 'height: 456px']) {
+        assert.ok(html.includes(dimension), dimension);
+      }
     }
-  }
-});
+  });
+}
 
 @Component({
   selector: 'app-root',
@@ -120,6 +132,7 @@ test('keeps response nonces scoped to styles when rendering Angular-generated sc
 
   for (let request = 0; request < 2; request++) {
     const { nonce, policy } = createSecurityResponse(middleware);
+    assert.ok(nonce);
     const html = await engine.render({
       document: createSsrDocument(
         '<html><head></head><body><script id="ng-event-dispatch-contract" src="/event-dispatch.js"></script><app-root></app-root></body></html>',

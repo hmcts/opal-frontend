@@ -202,6 +202,23 @@ export FEATURES_LAUNCH_DARKLY_STREAM=true
 
 ```
 
+#### Server-side CSP release flag
+
+The Express server evaluates `release-1a-1-3` (`RELEASE_1A_1_3_FEATURE_FLAG`) for each response. Enabled selects the
+strict CSP; disabled selects the previous CSP through the shared Node library's `strict` parameter.
+
+Live evaluation requires the server SDK key for the same LaunchDarkly environment as the browser client ID.
+Provision `launch-darkly-sdk-key` in the Opal Key Vault, or set `LAUNCH_DARKLY_SDK_KEY` for local development.
+The server key stays on the server and is never included in Angular's transferred configuration.
+
+One server SDK client streams updates independently of `FEATURES_LAUNCH_DARKLY_STREAM`, which controls the browser
+client. Initialization waits at most five seconds. Missing credentials, disabled LaunchDarkly, or an unavailable flag
+use the previous CSP; after a temporary initialization failure the client can still receive later updates.
+
+CSP uses a fixed anonymous context with key `opal-frontend-csp`; use environment-wide on/off variations for this release
+switch. Changes affect subsequent document responses; an already-open page retains its original CSP until reloaded.
+When `FEATURE_FLAGS_OVERRIDE=true`, `RELEASE_1A_1_3_ENABLED` selects the policy instead of LaunchDarkly.
+
 #### 8. Local feature flag overrides
 
 Feature flag defaults are configured in `config/default.json` under `features.feature-flags`.

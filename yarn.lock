@@ -3781,7 +3781,7 @@ __metadata:
 
 "@hmcts/opal-frontend-common-node@file:../opal-frontend-common-node-lib/hmcts-opal-frontend-common-node-0.0.48.tgz::locator=opal-frontend%40workspace%3A.":
   version: 0.0.48
-  resolution: "@hmcts/opal-frontend-common-node@file:../opal-frontend-common-node-lib/hmcts-opal-frontend-common-node-0.0.48.tgz#../opal-frontend-common-node-lib/hmcts-opal-frontend-common-node-0.0.48.tgz::hash=c449c8&locator=opal-frontend%40workspace%3A."
+  resolution: "@hmcts/opal-frontend-common-node@file:../opal-frontend-common-node-lib/hmcts-opal-frontend-common-node-0.0.48.tgz#../opal-frontend-common-node-lib/hmcts-opal-frontend-common-node-0.0.48.tgz::hash=df516e&locator=opal-frontend%40workspace%3A."
   dependencies:
     "@azure/msal-browser": "npm:^5.0.0"
     "@hmcts/info-provider": "npm:^1.1.0"
@@ -3803,7 +3803,7 @@ __metadata:
     redis: "npm:^6.0.0"
     session-file-store: "npm:^1.5.0"
     xml2js: "npm:^0.6.2"
-  checksum: 10/c1ea4cc17bf3b4dc56c2a7256581f9727405a065b9f6c2548714b767bc76d3708ffb808975b48d36071a5ad79156eedadccc464699242620b79a9f28e32fbc6d
+  checksum: 10/d2469a1df0cfa52dbe54b7d48a4f8508eafe07344f1b3439c0189373602a1ae6fb9c6581186347608518b045347cf43bc77477e5afd5a570825d182582db2e26
   languageName: node
   linkType: hard
 
@@ -4612,6 +4612,41 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@launchdarkly/eventsource@npm:0.2.6":
+  version: 0.2.6
+  resolution: "@launchdarkly/eventsource@npm:0.2.6"
+  checksum: 10/8dced7234c11ba192051ef331bdd47e7b8d2b24c9d87d56c4021fc438d86ab0e07ec95c5d582b3b22abf2577d222ac67282200ca972c83508ef0c32798af6796
+  languageName: node
+  linkType: hard
+
+"@launchdarkly/js-sdk-common@npm:2.32.4":
+  version: 2.32.4
+  resolution: "@launchdarkly/js-sdk-common@npm:2.32.4"
+  checksum: 10/b36e36dc780abd5993205dddfd3015fc31e741797a0153e02f5855438265aa77e4fc5feace0586077f4cf37cf168ba6809a9fda8acec51528ae24ecef7c57fea
+  languageName: node
+  linkType: hard
+
+"@launchdarkly/js-server-sdk-common@npm:2.27.0":
+  version: 2.27.0
+  resolution: "@launchdarkly/js-server-sdk-common@npm:2.27.0"
+  dependencies:
+    "@launchdarkly/js-sdk-common": "npm:2.32.4"
+    semver: "npm:7.5.4"
+  checksum: 10/58725465bbf9d4b7042fc773c68e26801af81380296601d27f89ed23c5bb63050f245217f8bcea13861c40b6d40433b589a22caeccfd5d5081515af01665f70f
+  languageName: node
+  linkType: hard
+
+"@launchdarkly/node-server-sdk@npm:^9.17.2":
+  version: 9.17.2
+  resolution: "@launchdarkly/node-server-sdk@npm:9.17.2"
+  dependencies:
+    "@launchdarkly/eventsource": "npm:0.2.6"
+    "@launchdarkly/js-server-sdk-common": "npm:2.27.0"
+    https-proxy-agent: "npm:^7.0.6"
+  checksum: 10/fb3fd33ada1a1f51e6cb999c551f290d63712f0abf579bc97340c441b0a1187f4c26d4e01babaf38ddb390ccc6c114265934c1ebb6efe1f37b24867578803dfe
+  languageName: node
+  linkType: hard
+
 "@leichtgewicht/ip-codec@npm:^2.0.1":
   version: 2.0.5
   resolution: "@leichtgewicht/ip-codec@npm:2.0.5"
@@ -4830,12 +4865,12 @@ __metadata:
   linkType: hard
 
 "@ministryofjustice/frontend@npm:^12.0.0":
-  version: 12.0.1
-  resolution: "@ministryofjustice/frontend@npm:12.0.1"
+  version: 12.0.2
+  resolution: "@ministryofjustice/frontend@npm:12.0.2"
   peerDependencies:
     govuk-frontend: ^6.2.0
     moment: ^2.31.0
-  checksum: 10/8035af5294858bb53bcb704c2332dbf9f283e1b4d38e1f659b0d036c6c65cbc859b00791605afc3793304ac8d4497fbe449e52dd1cff460f6125982c25273580
+  checksum: 10/7229e40e11f164ee51ebabc880aee99575f35ca7bdca2e249ab75e999749e6947cfe28371fb2ab57aee2ee80013bc09a1a9be6ddd187aac0d4e7db54eca1c118
   languageName: node
   linkType: hard
 
@@ -8200,14 +8235,13 @@ __metadata:
   linkType: hard
 
 "axios@npm:^1.6.2":
-  version: 1.21.1
-  resolution: "axios@npm:1.21.1"
+  version: 1.22.0
+  resolution: "axios@npm:1.22.0"
   dependencies:
     follow-redirects: "npm:^1.16.2"
     form-data: "npm:^4.0.6"
     https-proxy-agent: "npm:^5.0.1"
-    proxy-from-env: "npm:^2.1.0"
-  checksum: 10/9018790ab5f07a48a73979e5ca420140873b50ea470cf1fdeaabc662533518f3f313ff1bb3107b7fd3f062b0bffffad6600ecb9096e9577182ed4db8fbc2575b
+  checksum: 10/c846a0246114ee16f2c118e744fbfb4392023f9d9d8a22005ccc8bddfeb5fe319c3f26d42b6f10cd4a91d1eb74e6daa22ecedd1e972b59ffc2e1173a96250c6e
   languageName: node
   linkType: hard
 
@@ -12460,7 +12494,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"https-proxy-agent@npm:7.0.6":
+"https-proxy-agent@npm:7.0.6, https-proxy-agent@npm:^7.0.6":
   version: 7.0.6
   resolution: "https-proxy-agent@npm:7.0.6"
   dependencies:
@@ -14260,6 +14294,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"lru-cache@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "lru-cache@npm:6.0.0"
+  dependencies:
+    yallist: "npm:^4.0.0"
+  checksum: 10/fc1fe2ee205f7c8855fa0f34c1ab0bcf14b6229e35579ec1fd1079f31d6fc8ef8eb6fd17f2f4d99788d7e339f50e047555551ebd5e434dda503696e7c6591825
+  languageName: node
+  linkType: hard
+
 "lru-cache@npm:^7.14.1":
   version: 7.18.3
   resolution: "lru-cache@npm:7.18.3"
@@ -15613,6 +15656,7 @@ __metadata:
     "@hmcts/opal-frontend-common-node": "file:../opal-frontend-common-node-lib/hmcts-opal-frontend-common-node-0.0.48.tgz"
     "@hmcts/properties-volume": "npm:^1.1.0"
     "@hmcts/zephyr-automation-nodejs": "npm:0.0.8"
+    "@launchdarkly/node-server-sdk": "npm:^9.17.2"
     "@microsoft/applicationinsights-web": "npm:^3.3.5"
     "@ministryofjustice/frontend": "npm:^10.0.0"
     "@ngrx/signals": "npm:^21.0.0"
@@ -17657,6 +17701,17 @@ __metadata:
     "@peculiar/x509": "npm:^1.14.2"
     pkijs: "npm:^3.3.3"
   checksum: 10/fe9be2647507c3ee21dcaf5cab20e1ae4b8b84eac83d2fe4d82f9a3b6c70636f9aaeeba0089e3343dcb13fbb31ef70c2e72c41f2e2dcf38368040b49830c670e
+  languageName: node
+  linkType: hard
+
+"semver@npm:7.5.4":
+  version: 7.5.4
+  resolution: "semver@npm:7.5.4"
+  dependencies:
+    lru-cache: "npm:^6.0.0"
+  bin:
+    semver: bin/semver.js
+  checksum: 10/985dec0d372370229a262c737063860fabd4a1c730662c1ea3200a2f649117761a42184c96df62a0e885e76fbd5dace41087d6c1ac0351b13c0df5d6bcb1b5ac
   languageName: node
   linkType: hard
 

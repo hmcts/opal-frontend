@@ -1,6 +1,5 @@
 import type { Express } from 'express';
 import config from 'config';
-import { Helmet } from '@hmcts/opal-frontend-common-node/helmet';
 import { CSRFToken } from '@hmcts/opal-frontend-common-node/csrf-token';
 import SessionStorage from '@hmcts/opal-frontend-common-node/session/session-storage';
 import OpalApiProxy from '@hmcts/opal-frontend-common-node/proxy/opal-api-proxy';
@@ -16,6 +15,9 @@ import {
 } from '@hmcts/opal-frontend-common-node/interfaces';
 import { DEFAULT_PROXY_CONFIG } from '@hmcts/opal-frontend-common-node/constants';
 import { type ITransferStateServerState } from '@hmcts/opal-frontend-common/services/transfer-state-service/interfaces';
+import { RELEASE_1A_1_3_FEATURE_FLAG } from './src/app/flows/fines/constants/release-feature-flags.constant';
+import { createCspMiddleware } from './server/security/csp-middleware';
+import { createCspFeatureFlag } from './server/security/csp-feature-flag';
 
 const env = process.env['NODE_ENV'] || 'development';
 const developmentMode = env === 'development';
@@ -143,8 +145,28 @@ export function configureCsrf(server: Express): void {
   );
 }
 
-export function configureSecurityHeaders(server: Express): void {
-  new Helmet(developmentMode).enableFor(server, config.get('features.helmet.enabled'));
+export async function configureSecurityHeaders(server: Express): Promise<() => void> {
+  if (!config.get<boolean>('features.helmet.enabled')) {
+    return () => {};
+  }
+
+  const flag = createCspFeatureFlag({
+    enabled: config.get<boolean>('features.launch-darkly.enabled'),
+    sdkKey: config.has('secrets.opal.launch-darkly-sdk-key')
+      ? config.get<string>('secrets.opal.launch-darkly-sdk-key')
+      : undefined,
+    overrideValue: config.get<boolean>('features.feature-flags.override')
+      ? config.get<boolean>(`features.feature-flags.releases.${RELEASE_1A_1_3_FEATURE_FLAG}`)
+      : undefined,
+  });
+  try {
+    await flag.ready;
+    server.use(await createCspMiddleware(developmentMode, true, () => flag.isStrictEnabled()));
+  } catch (error) {
+    flag.close();
+    throw error;
+  }
+  return () => flag.close();
 }
 
 export function configureMonitoring(): ITransferStateServerState {

@@ -57,7 +57,7 @@ const ssoConfiguration: SsoConfiguration = {
 const serverLogger = Logger.getLogger('server');
 const ssrLogger = Logger.getLogger('SSR');
 
-function app(): Express {
+async function app(): Promise<{ server: Express; closeSecurityHeaders: () => void }> {
   const server = express();
 
   const commonEngine = new CommonEngine({
@@ -85,7 +85,7 @@ function app(): Express {
   new PropertiesVolume().enableFor(server, config);
   configureSession(server);
   configureCsrf(server);
-  configureSecurityHeaders(server);
+  const closeSecurityHeaders = await configureSecurityHeaders(server);
   new HealthCheck().enableFor(server, 'opal-frontend');
 
   const {
@@ -171,18 +171,19 @@ function app(): Express {
     res.status(500).send('Internal Server Error');
   });
 
-  return server;
+  return { server, closeSecurityHeaders };
 }
 
-function run(): void {
+async function run(): Promise<void> {
   const port = process.env['PORT'] || 4000;
 
   // Start up the Node server
-  const server = app();
+  const { server, closeSecurityHeaders } = await app();
 
-  server.listen(port, () => {
+  const listener = server.listen(port, () => {
     serverLogger.info(`Server listening on http://localhost:${port}`);
   });
+  listener.once('close', closeSecurityHeaders);
 }
 
 // Webpack will replace 'require' with '__webpack_require__'
@@ -192,5 +193,5 @@ declare const __non_webpack_require__: NodeRequire;
 const mainModule = __non_webpack_require__.main;
 const moduleFilename = (mainModule && mainModule.filename) || '';
 if (moduleFilename === __filename || moduleFilename.includes('iisnode')) {
-  run();
+  void run();
 }
