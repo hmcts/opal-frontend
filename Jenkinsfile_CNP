@@ -748,28 +748,8 @@ boolean extendedTestsEnabled = isPR && cachedPrLabels.contains('extendedTests')
 env.EXCLUDE_EXTENDED_TESTS = extendedTestsEnabled ? stringFalse : stringTrue
 echo "Extended tests enabled: ${extendedTestsEnabled}"
 
-// Temporary bypass: set to false to restore unit tests and Sonar.
-boolean skipUnitTestsAndSonar = true
-def testCallbacksRunner
-if (skipUnitTestsAndSonar) {
-    // Override only this library invocation's parallel dispatcher; retain all other branches.
-    withPipeline.sectionBuildAndTest.parallel = { Map branches ->
-        if (branches.containsKey('Unit tests and Sonar scan')) {
-            branches['Unit tests and Sonar scan'] = {
-                // Preserve the existing component-test and reporting callbacks attached to 'test'.
-                testCallbacksRunner.callAround(stageTest) {
-                    echo 'Temporarily skipping unit tests and Sonar; container build remains enabled.'
-                }
-            }
-        }
-        parallel(branches)
-    }
-}
-
 // Primary pipeline definition and lifecycle hooks
 withPipeline(type, product, component) {
-    testCallbacksRunner = new uk.gov.hmcts.contino.PipelineCallbacksRunner(callbacks)
-
     // Inject KeyVault secrets required for login/setup
     loadVaultSecrets(secrets)
 
