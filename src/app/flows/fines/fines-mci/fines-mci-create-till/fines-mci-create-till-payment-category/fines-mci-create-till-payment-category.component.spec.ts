@@ -97,6 +97,7 @@ describe('FinesMciCreateTillPaymentCategoryComponent', () => {
 
   it('does not add another payment when changing category after returning from an unfinished journey', () => {
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    finesMciStore.setDraftJourney('criminal');
 
     fixture.componentInstance.handleSubmit({
       formData: { paymentCategory: 'criminal' },
@@ -241,5 +242,14 @@ describe('FinesMciCreateTillPaymentCategoryComponent', () => {
     expect(component['canDeactivate']()).toBe(false);
     expect(window.dispatchEvent(beforeUnloadEvent)).toBe(false);
     expect(beforeUnloadEvent.defaultPrevented).toBe(true);
+  });
+
+  it('ignores duplicate Continue submissions while navigation is pending', () => {
+    vi.spyOn(router, 'navigate').mockReturnValue(new Promise<boolean>(() => {}));
+    const submission = { formData: { paymentCategory: 'criminal' as const }, nestedFlow: false };
+    fixture.componentInstance.handleSubmit(submission);
+    fixture.componentInstance.handleSubmit(submission);
+    expect(router.navigate).toHaveBeenCalledOnce();
+    expect(finesMciStore.draftJourney()).toBe('criminal');
   });
 });
