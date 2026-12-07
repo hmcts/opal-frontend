@@ -11,10 +11,22 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { EMPTY, Observable, Subject, catchError, distinctUntilChanged, map, switchMap, takeUntil } from 'rxjs';
+import {
+  EMPTY,
+  Observable,
+  Subject,
+  catchError,
+  distinctUntilChanged,
+  filter,
+  map,
+  of,
+  switchMap,
+  take,
+  takeUntil,
+} from 'rxjs';
 import { GovukErrorSummaryComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-error-summary';
 import { CustomDateFilterComponent } from '@hmcts/opal-frontend-common/components/custom/custom-date-filter';
 import { clearInactiveCustomDateFilterFields } from '@hmcts/opal-frontend-common/components/custom/custom-date-filter/utils';
@@ -124,7 +136,6 @@ export class FinesReportsSummaryListComponent
   };
 
   public readonly tableSort = FINES_REPORTS_SUMMARY_LIST_TABLE_WRAPPER_TABLE_SORT_DEFAULT;
-  public readonly fileTypes = computed<IOpalFinesFileTypeMapping[]>(() => this.routeData()['fileTypes'] ?? []);
   public readonly createReportRoutingPath = `../${FINES_REPORTS_ROUTING_PATHS.children.create}`;
   public readonly loading = signal(false);
   public readonly loadError = signal(this.reportInstancesResponse()?.loadError ?? false);
@@ -177,6 +188,16 @@ export class FinesReportsSummaryListComponent
       this.dateService,
     );
   });
+  // Load optional metadata once PDF is available, without delaying the list or filtering.
+  public readonly fileTypes = toSignal(
+    toObservable(this.tableData).pipe(
+      filter((rows) => rows.some((row) => row.isDownloadable && row.supportedFileTypes.includes('PDF'))),
+      take(1),
+      switchMap(() => this.opalFinesService.getFileTypeMappings()),
+      catchError(() => of<IOpalFinesFileTypeMapping[]>([])),
+    ),
+    { initialValue: [] },
+  );
 
   public get pageHeading(): string {
     return (

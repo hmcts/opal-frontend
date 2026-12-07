@@ -3247,23 +3247,25 @@ describe('OpalFines', () => {
   });
 });
 
-describe('APR removal with standard global HTTP error handling', () => {
+describe('OpalFines with shared HTTP interceptors', () => {
   let service: OpalFines;
   let http: HttpTestingController;
   let router: { navigate: ReturnType<typeof vi.fn> };
   let globalStore: { setBannerError: ReturnType<typeof vi.fn>; resetBannerError: ReturnType<typeof vi.fn> };
+  let logException: ReturnType<typeof vi.fn>;
   const url = '/opal-fines-service/defendant-accounts/141/alternate-payment-references/11';
 
   beforeEach(() => {
     router = { navigate: vi.fn().mockResolvedValue(true) };
     globalStore = { setBannerError: vi.fn(), resetBannerError: vi.fn() };
+    logException = vi.fn();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([httpErrorInterceptor, httpRetryInterceptor])),
         provideHttpClientTesting(),
         { provide: Router, useValue: router },
         { provide: GlobalStore, useValue: globalStore },
-        { provide: AppInsightsService, useValue: { logException: vi.fn() } },
+        { provide: AppInsightsService, useValue: { logException } },
       ],
     });
     service = TestBed.inject(OpalFines);
@@ -3271,6 +3273,61 @@ describe('APR removal with standard global HTTP error handling', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('leaves Reports available when the optional file-type endpoint is disabled', () => {
+    const error = vi.fn();
+    const problem = { status: 404, title: 'Not found', retriable: false };
+    service.getFileTypeMappings().subscribe({ error });
+
+    http.expectOne(OPAL_FINES_PATHS.fileTypeMappings).flush(problem, { status: 404, statusText: 'Not Found' });
+
+    expect(error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ status: 404, error: problem }));
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(globalStore.setBannerError).not.toHaveBeenCalled();
+    expect(logException).not.toHaveBeenCalled();
+    http.expectNone(OPAL_FINES_PATHS.fileTypeMappings);
+  });
+
+  it('retries a transient file-type failure once and lets the caller handle the final failure', () => {
+    const error = vi.fn();
+    const problem = { status: 503, title: 'Unavailable', retriable: true };
+    service.getFileTypeMappings().subscribe({ error });
+
+    http
+      .expectOne(OPAL_FINES_PATHS.fileTypeMappings)
+      .flush(problem, { status: 503, statusText: 'Service Unavailable' });
+    expect(error).not.toHaveBeenCalled();
+
+    http
+      .expectOne(OPAL_FINES_PATHS.fileTypeMappings)
+      .flush(problem, { status: 503, statusText: 'Service Unavailable' });
+
+    expect(error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ status: 503, error: problem }));
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(globalStore.setBannerError).not.toHaveBeenCalled();
+    expect(logException).not.toHaveBeenCalled();
+    http.expectNone(OPAL_FINES_PATHS.fileTypeMappings);
+  });
+
+  it('recovers from a transient file-type failure without changing an unrelated error banner', () => {
+    const received = vi.fn();
+    const error = vi.fn();
+    const mappings = [{ code: 'PDF', display_name: 'PDF', mime_type: 'application/pdf' }];
+    service.getFileTypeMappings().subscribe({ next: received, error });
+
+    http
+      .expectOne(OPAL_FINES_PATHS.fileTypeMappings)
+      .flush({ status: 503, retriable: true }, { status: 503, statusText: 'Service Unavailable' });
+    http.expectOne(OPAL_FINES_PATHS.fileTypeMappings).flush(mappings);
+
+    expect(received).toHaveBeenCalledExactlyOnceWith(mappings);
+    expect(error).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(globalStore.setBannerError).not.toHaveBeenCalled();
+    expect(globalStore.resetBannerError).not.toHaveBeenCalled();
+    expect(logException).not.toHaveBeenCalled();
+    http.expectNone(OPAL_FINES_PATHS.fileTypeMappings);
+  });
 
   it('retains the standard concurrency error redirect for a stale account version', () => {
     const next = vi.fn();
