@@ -71,7 +71,6 @@ const finesAccountBusinessUnitResolverProvider = {
 export const release1cBankingInterfacesFeatureFlagGuard = featureFlagRedirectGuard(
   RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
 );
-
 const release1cWriteOffFeatureFlagGuard = featureFlagRedirectGuard(RELEASE_1C_WRITE_OFF_FEATURE_FLAG);
 
 /** Loads the entry destinations until their dedicated screens are available. */
@@ -472,10 +471,12 @@ export const routing: Routes = [
           },
           {
             path: `${FINES_ACC_WRITE_OFF_ROUTING_PATHS.root}/${FINES_ACC_WRITE_OFF_ROUTING_PATHS.denied}`,
-            loadComponent: loadWriteOffEntryPlaceholder,
+            loadComponent: () =>
+              import('../fines-acc-write-off-denied/fines-acc-write-off-denied.component').then(
+                (c) => c.FinesAccWriteOffDeniedComponent,
+              ),
             canActivate: [finesAccStateGuard, release1cWriteOffFeatureFlagGuard],
             title: `OPAL - ${FINES_ACC_WRITE_OFF_ROUTING_TITLES.children.denied}`,
-            data: { title: FINES_ACC_WRITE_OFF_ROUTING_TITLES.children.denied },
             resolve: { writeOffEligibility: finesAccWriteOffEligibilityResolver('denied') },
           },
           {
