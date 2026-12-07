@@ -446,6 +446,12 @@ export class OpalFines {
     return this.http.get<IOpalFinesMapping[]>(OPAL_FINES_PATHS.methodOfPaymentMappings, this.retrySafeReadOptions());
   }
 
+  /**
+   * Retrieves the labels and media types used for report downloads.
+   * Eligible transient failures receive one automatic retry through the safe-read policy.
+   *
+   * @returns The file-type mappings supplied by the backend.
+   */
   public getFileTypeMappings(): Observable<IOpalFinesFileTypeMapping[]> {
     return this.http.get<IOpalFinesFileTypeMapping[]>(OPAL_FINES_PATHS.fileTypeMappings, this.retrySafeReadOptions());
   }

@@ -71,6 +71,10 @@ export class FinesReportsSummaryListTableWrapperComponent extends AbstractReport
     this.abstractExistingSortState = existingSortState;
   }
 
+  /**
+   * Returns to page one in newest-first order and clears the pagination announcement
+   * when the parent refreshes results or changes report type.
+   */
   public resetResults(): void {
     this.onSortChange({
       key: 'Date and time',
@@ -79,6 +83,10 @@ export class FinesReportsSummaryListTableWrapperComponent extends AbstractReport
     this.pageChangeAnnouncement.set('');
   }
 
+  /**
+   * Cancels in-flight PDF downloads when the report type changes.
+   * Each cancelled download clears its busy state so the reused table can start later downloads.
+   */
   public cancelPendingDownloads(): void {
     this.cancelPendingDownloads$.next();
   }
