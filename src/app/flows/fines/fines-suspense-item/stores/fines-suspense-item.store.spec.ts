@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { FINES_SUSPENSE_ITEM_ACTIONS } from '../constants/fines-suspense-item-actions.constant';
 import { FinesSuspenseItemStore } from './fines-suspense-item.store';
 
 describe('FinesSuspenseItemStore', () => {
@@ -14,6 +15,7 @@ describe('FinesSuspenseItemStore', () => {
     expect(store.selectedBusinessUnitId()).toBeNull();
     expect(store.selectedBusinessUnitName()).toBeNull();
     expect(store.searchCriteria()).toBeNull();
+    expect(store.selectedAction()).toBeNull();
     expect(store.unsavedChanges()).toBe(false);
   });
 
@@ -52,14 +54,34 @@ describe('FinesSuspenseItemStore', () => {
     expect(store.selectedBusinessUnitName()).toBe('Amended BU');
   });
 
+  it('retains the chosen action through draft edits and clears it on each submitted search', () => {
+    const criteria = { businessUnitId: 22, businessUnitName: 'Test business unit', reference: '1234' };
+    store.setSearchCriteria(criteria);
+    store.setSelectedAction(FINES_SUSPENSE_ITEM_ACTIONS.repayToThirdParty);
+    store.setSelectedBusinessUnit(35, 'West London');
+    store.setUnsavedChanges(true);
+    expect(store.selectedAction()).toBe(FINES_SUSPENSE_ITEM_ACTIONS.repayToThirdParty);
+    expect(store.searchCriteria()).toEqual(criteria);
+
+    // A retry of the same search must clear the old action too.
+    store.setSearchCriteria(criteria);
+    expect(store.selectedAction()).toBeNull();
+    store.setSelectedAction(FINES_SUSPENSE_ITEM_ACTIONS.reverse);
+    store.setSearchCriteria({ ...criteria, reference: '5678' });
+    expect(store.selectedAction()).toBeNull();
+    expect(store.searchCriteria()?.reference).toBe('5678');
+  });
+
   it('clears the selected BU and unsaved changes when the journey is reset', () => {
     store.setSelectedBusinessUnit(22, 'Test business unit');
     store.setSearchCriteria({ businessUnitId: 22, businessUnitName: 'Test business unit', reference: '1234' });
     store.setUnsavedChanges(true);
+    store.setSelectedAction(FINES_SUSPENSE_ITEM_ACTIONS.reverse);
     store.resetStore();
     expect(store.selectedBusinessUnitId()).toBeNull();
     expect(store.selectedBusinessUnitName()).toBeNull();
     expect(store.searchCriteria()).toBeNull();
+    expect(store.selectedAction()).toBeNull();
     expect(store.unsavedChanges()).toBe(false);
   });
 });

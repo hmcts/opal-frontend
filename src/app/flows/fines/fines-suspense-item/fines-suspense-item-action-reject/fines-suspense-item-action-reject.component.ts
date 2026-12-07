@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { GovukHeadingWithCaptionComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-heading-with-caption';
 import { GovukCancelLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-cancel-link';
@@ -6,8 +6,6 @@ import { FINES_ROUTING_PATHS } from '@app/flows/fines/routing/constants/fines-ro
 import { FINES_SUSPENSE_ITEM_ROUTING_PATHS } from '../routing/constants/fines-suspense-item-routing-paths.constant';
 import { FinesSuspenseItemStore } from '../stores/fines-suspense-item.store';
 import { FINES_SUSPENSE_ITEM_ACTION_REJECT_MESSAGES } from './constants/fines-suspense-item-action-reject-messages.constant';
-import { FINES_SUSPENSE_ITEM_ACTIONS } from '../constants/fines-suspense-item-actions.constant';
-import { TFinesSuspenseItemAction } from '../types/fines-suspense-item-action.type';
 
 @Component({
   selector: 'app-fines-suspense-item-action-reject',
@@ -18,10 +16,13 @@ import { TFinesSuspenseItemAction } from '../types/fines-suspense-item-action.ty
 export class FinesSuspenseItemActionRejectComponent {
   private readonly router = inject(Router);
 
-  public readonly searchCriteria = inject(FinesSuspenseItemStore).searchCriteria;
+  private readonly suspenseItemStore = inject(FinesSuspenseItemStore);
 
-  public readonly action = signal<TFinesSuspenseItemAction>(FINES_SUSPENSE_ITEM_ACTIONS.transferToDefendant);
-  public readonly message = computed(() => FINES_SUSPENSE_ITEM_ACTION_REJECT_MESSAGES[this.action()]);
+  public readonly searchCriteria = this.suspenseItemStore.searchCriteria;
+  public readonly message = computed(() => {
+    const action = this.suspenseItemStore.selectedAction();
+    return action === null ? null : FINES_SUSPENSE_ITEM_ACTION_REJECT_MESSAGES[action];
+  });
 
   public navigateBackToResults(reference: string): void {
     void this.router.navigate([

@@ -1,8 +1,55 @@
 <h1 class="govuk-heading-l">View suspense item</h1>
 
-<!-- Temporary PO-9766 entry: remove when PO-9765 is available in master and wire its real action controls. -->
-<p class="govuk-body">
-  <a id="temporarySuspenseActionReject" class="govuk-link" [routerLink]="rejectionLink()">
-    Temporary: view suspense action rejection
-  </a>
-</p>
+<!-- Temporary PO-9766 entries: remove when PO-9765 is available in master and wire its real action controls. -->
+<ul class="govuk-list">
+  <li>
+    <a
+      id="temporarySuspenseActionReject-transferToDefendant"
+      class="govuk-link"
+      [routerLink]="rejectionLink()"
+      (click)="actionSelected.emit(actions.transferToDefendant)"
+    >
+      Temporary: transfer to defendant
+    </a>
+  </li>
+  <li>
+    <a
+      id="temporarySuspenseActionReject-transferToHmctsOrOther"
+      class="govuk-link"
+      [routerLink]="rejectionLink()"
+      (click)="actionSelected.emit(actions.transferToHmctsOrOther)"
+    >
+      Temporary: transfer to HMCTS/Other
+    </a>
+  </li>
+  <li>
+    <a
+      id="temporarySuspenseActionReject-repayToDefendant"
+      class="govuk-link"
+      [routerLink]="rejectionLink()"
+      (click)="actionSelected.emit(actions.repayToDefendant)"
+    >
+      Temporary: repay to defendant
+    </a>
+  </li>
+  <li>
+    <a
+      id="temporarySuspenseActionReject-repayToThirdParty"
+      class="govuk-link"
+      [routerLink]="rejectionLink()"
+      (click)="actionSelected.emit(actions.repayToThirdParty)"
+    >
+      Temporary: repay to third party
+    </a>
+  </li>
+  <li>
+    <a
+      id="temporarySuspenseActionReject-reverse"
+      class="govuk-link"
+      [routerLink]="rejectionLink()"
+      (click)="actionSelected.emit(actions.reverse)"
+    >
+      Temporary: reverse
+    </a>
+  </li>
+</ul>

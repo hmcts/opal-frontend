@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { FINES_SUSPENSE_ITEM_ACTIONS } from '../../constants/fines-suspense-item-actions.constant';
+import { TFinesSuspenseItemAction } from '../../types/fines-suspense-item-action.type';
 import { RouterLink } from '@angular/router';
 import { FINES_ROUTING_PATHS } from '@app/flows/fines/routing/constants/fines-routing-paths.constant';
 import { FINES_SUSPENSE_ITEM_ROUTING_PATHS } from '../../routing/constants/fines-suspense-item-routing-paths.constant';
@@ -11,6 +13,8 @@ import { FINES_SUSPENSE_ITEM_ROUTING_PATHS } from '../../routing/constants/fines
 })
 export class FinesSuspenseItemResultsFoundComponent {
   public readonly reference = input.required<string>();
+  public readonly actionSelected = output<TFinesSuspenseItemAction>();
+  public readonly actions = FINES_SUSPENSE_ITEM_ACTIONS;
 
   public readonly rejectionLink = computed(() => this.buildRejectionLink(this.reference()));
 

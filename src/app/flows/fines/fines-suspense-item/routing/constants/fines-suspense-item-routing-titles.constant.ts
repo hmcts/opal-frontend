@@ -5,6 +5,6 @@ export const FINES_SUSPENSE_ITEM_ROUTING_TITLES: IFinesSuspenseItemRoutingPaths 
   children: {
     search: 'Search for suspense item',
     results: 'Suspense item results',
-    actionReject: 'Cannot transfer to defendant',
+    actionReject: 'Cannot transfer, repay or reverse',
   },
 };

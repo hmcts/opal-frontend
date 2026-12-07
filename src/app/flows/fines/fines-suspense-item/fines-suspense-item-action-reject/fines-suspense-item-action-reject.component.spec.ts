@@ -45,6 +45,7 @@ describe('FinesSuspenseItemActionRejectComponent', () => {
   it('uses the complete submitted search for display and return, independently of draft BU changes', () => {
     const store = TestBed.inject(FinesSuspenseItemStore);
     store.setSearchCriteria({ businessUnitId: 73, businessUnitName: 'West London', reference: '001234' });
+    store.setSelectedAction(FINES_SUSPENSE_ITEM_ACTIONS.transferToDefendant);
     store.setSelectedBusinessUnit(77, 'Camberwell Green');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(FinesSuspenseItemActionRejectComponent);
@@ -58,6 +59,7 @@ describe('FinesSuspenseItemActionRejectComponent', () => {
     expect(page.querySelector('p')?.textContent).toBe('There is no money to transfer.');
 
     store.setSearchCriteria({ businessUnitId: 77, businessUnitName: 'Camberwell Green', reference: '005678' });
+    store.setSelectedAction(FINES_SUSPENSE_ITEM_ACTIONS.transferToDefendant);
     store.setSelectedBusinessUnit(73, 'West London');
     fixture.detectChanges();
 
@@ -79,7 +81,7 @@ describe('FinesSuspenseItemActionRejectComponent', () => {
       const fixture = TestBed.createComponent(FinesSuspenseItemActionRejectComponent);
       fixture.detectChanges();
 
-      fixture.componentInstance.action.set(action);
+      TestBed.inject(FinesSuspenseItemStore).setSelectedAction(action);
       fixture.detectChanges();
 
       const page: HTMLElement = fixture.nativeElement;
@@ -97,9 +99,27 @@ describe('FinesSuspenseItemActionRejectComponent', () => {
     },
   );
 
+  it('shows no action content without a selection and removes stale content on a new search', () => {
+    const store = TestBed.inject(FinesSuspenseItemStore);
+    const criteria = { businessUnitId: 73, businessUnitName: 'West London', reference: '1234' };
+    store.setSearchCriteria(criteria);
+    const fixture = TestBed.createComponent(FinesSuspenseItemActionRejectComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('h1, p, a')).toBeNull();
+
+    store.setSelectedAction(FINES_SUSPENSE_ITEM_ACTIONS.reverse);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('You cannot reverse this suspense item');
+
+    store.setSearchCriteria(criteria);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('h1, p, a')).toBeNull();
+  });
+
   it('clears the rejection content if the submitted search is removed', () => {
     const store = TestBed.inject(FinesSuspenseItemStore);
     store.setSearchCriteria({ businessUnitId: 73, businessUnitName: null, reference: '1234' });
+    store.setSelectedAction(FINES_SUSPENSE_ITEM_ACTIONS.reverse);
     const fixture = TestBed.createComponent(FinesSuspenseItemActionRejectComponent);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.govuk-caption-l').textContent).toBe('1234 – ');

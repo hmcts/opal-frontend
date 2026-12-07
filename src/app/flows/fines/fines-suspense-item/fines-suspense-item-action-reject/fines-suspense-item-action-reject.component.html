@@ -1,15 +1,17 @@
 <div class="govuk-grid-column-two-thirds">
   @if (searchCriteria(); as criteria) {
-    <opal-lib-govuk-heading-with-caption
-      captionText="{{ criteria.reference }} – {{ criteria.businessUnitName }}"
-      [headingText]="message().heading"
-    />
+    @if (message(); as rejectionMessage) {
+      <opal-lib-govuk-heading-with-caption
+        captionText="{{ criteria.reference }} – {{ criteria.businessUnitName }}"
+        [headingText]="rejectionMessage.heading"
+      />
 
-    <p class="govuk-body">{{ message().reason }}</p>
+      <p class="govuk-body">{{ rejectionMessage.reason }}</p>
 
-    <opal-lib-govuk-cancel-link
-      cancelLinkText="Go back"
-      (linkClickEvent)="navigateBackToResults(criteria.reference)"
-    ></opal-lib-govuk-cancel-link>
+      <opal-lib-govuk-cancel-link
+        cancelLinkText="Go back"
+        (linkClickEvent)="navigateBackToResults(criteria.reference)"
+      ></opal-lib-govuk-cancel-link>
+    }
   }
 </div>

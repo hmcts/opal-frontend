@@ -22,6 +22,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FinesSuspenseItemSearchComponent } from '../fines-suspense-item-search/fines-suspense-item-search.component';
 import { FinesSuspenseItemResultsComponent } from '../fines-suspense-item-results/fines-suspense-item-results.component';
+import { FINES_SUSPENSE_ITEM_ACTIONS } from '../constants/fines-suspense-item-actions.constant';
 import { routing } from './fines-suspense-item.routes';
 
 @Component({ template: '<h1>Finance</h1>' })
@@ -98,10 +99,12 @@ describe('Suspense item navigation', () => {
     await harness.fixture.whenStable();
     harness.detectChanges();
     const criteria = store.searchCriteria();
-    const link = harness.routeNativeElement!.querySelector<HTMLAnchorElement>('#temporarySuspenseActionReject')!;
+    const link = harness.routeNativeElement!.querySelector<HTMLAnchorElement>(
+      '#temporarySuspenseActionReject-transferToDefendant',
+    )!;
 
     expect(link.getAttribute('href')).toBe('/fines/suspense-item/1234/action-reject');
-    expect(link.textContent).toContain('Temporary: view suspense action rejection');
+    expect(link.textContent).toContain('Temporary: transfer to defendant');
     clearCache.mockClear();
     getBusinessUnitsByPermission.mockClear();
     link.click();
@@ -109,7 +112,7 @@ describe('Suspense item navigation', () => {
     harness.detectChanges();
 
     expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/1234/action-reject');
-    expect(TestBed.inject(Title).getTitle()).toBe('OPAL - Cannot transfer to defendant');
+    expect(TestBed.inject(Title).getTitle()).toBe('OPAL - Cannot transfer, repay or reverse');
     expect(harness.routeNativeElement!.querySelectorAll('h1')).toHaveLength(1);
     expect(harness.routeNativeElement!.querySelector('h1')?.textContent).toContain(
       'You cannot transfer to the defendant from this suspense item',
@@ -138,6 +141,96 @@ describe('Suspense item navigation', () => {
     expect(getSuspenseItemSummary).toHaveBeenLastCalledWith(criteria!.businessUnitId, '1234');
     expect(clearCache).toHaveBeenCalledExactlyOnceWith('suspenseItemSummaryCache$');
     expect(window.confirm).not.toHaveBeenCalled();
+  });
+
+  it.each(['0.00', '125.50'])(
+    'opens all five temporary actions and returns to the same item with balance %s',
+    async (balance) => {
+      getSuspenseItemSummary.mockReturnValue(of({ ...OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK, balance }));
+      const harness = await RouterTestingHarness.create('/fines/suspense-item/1234/results');
+      const store = TestBed.inject(FinesSuspenseItemStore);
+      const criteria = store.searchCriteria();
+      const router = TestBed.inject(Router);
+      const scenarios = [
+        {
+          action: FINES_SUSPENSE_ITEM_ACTIONS.transferToDefendant,
+          label: 'transfer to defendant',
+          heading: 'You cannot transfer to the defendant from this suspense item',
+          reason: 'There is no money to transfer.',
+        },
+        {
+          action: FINES_SUSPENSE_ITEM_ACTIONS.transferToHmctsOrOther,
+          label: 'transfer to HMCTS/Other',
+          heading: 'You cannot transfer to HMCTS/Other from this suspense item',
+          reason: 'There is no money to transfer.',
+        },
+        {
+          action: FINES_SUSPENSE_ITEM_ACTIONS.repayToDefendant,
+          label: 'repay to defendant',
+          heading: 'You cannot repay to the defendant from this suspense item',
+          reason: 'There is no money to repay.',
+        },
+        {
+          action: FINES_SUSPENSE_ITEM_ACTIONS.repayToThirdParty,
+          label: 'repay to third party',
+          heading: 'You cannot repay to a third party from this suspense item',
+          reason: 'There is no money to repay.',
+        },
+        {
+          action: FINES_SUSPENSE_ITEM_ACTIONS.reverse,
+          label: 'reverse',
+          heading: 'You cannot reverse this suspense item',
+          reason: 'There is no money to reverse.',
+        },
+      ];
+      for (const [index, { action, label, heading, reason }] of scenarios.entries()) {
+        const links = harness.routeNativeElement!.querySelectorAll('app-fines-suspense-item-results-found a');
+        expect(links).toHaveLength(5);
+        const link = harness.routeNativeElement!.querySelector<HTMLAnchorElement>(
+          `#temporarySuspenseActionReject-${action}`,
+        )!;
+        expect(link.getAttribute('href')).toBe('/fines/suspense-item/1234/action-reject');
+        expect(link.textContent?.trim()).toBe(`Temporary: ${label}`);
+        link.click();
+        // The store is updated synchronously, before Angular activates the destination.
+        expect(store.selectedAction()).toBe(action);
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        expect(router.url).toBe('/fines/suspense-item/1234/action-reject');
+        expect(TestBed.inject(Title).getTitle()).toBe('OPAL - Cannot transfer, repay or reverse');
+        const page = harness.routeNativeElement!;
+        expect(page.querySelectorAll('h1')).toHaveLength(1);
+        expect(page.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+          `1234 – ${criteria!.businessUnitName} ${heading}`,
+        );
+        expect(page.querySelector('p')?.textContent).toBe(reason);
+        expect(getSuspenseItemSummary).toHaveBeenCalledTimes(index + 1);
+        expect(store.searchCriteria()).toEqual(criteria);
+        expect(store.selectedBusinessUnitId()).toBe(criteria!.businessUnitId);
+        expect(store.selectedBusinessUnitName()).toBe(criteria!.businessUnitName);
+        page.querySelector<HTMLAnchorElement>('opal-lib-govuk-cancel-link a')!.click();
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        expect(router.url).toBe('/fines/suspense-item/1234/results');
+        expect(store.selectedAction()).toBe(action);
+        expect(store.searchCriteria()).toEqual(criteria);
+      }
+      expect(window.confirm).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { page: 'search', fieldId: 'fsis_suspense_reference_number', reference: '5678' },
+    { page: '1234/results', fieldId: 'fsir_suspense_reference_number', reference: '1234' },
+  ])('clears the previous action on a submitted search from $page', async ({ page, fieldId, reference }) => {
+    const harness = await RouterTestingHarness.create(`/fines/suspense-item/${page}`);
+    const store = TestBed.inject(FinesSuspenseItemStore);
+    store.setSelectedAction(FINES_SUSPENSE_ITEM_ACTIONS.reverse);
+    submitReference(harness, fieldId, reference);
+    expect(store.selectedAction()).toBeNull();
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe(`/fines/suspense-item/${reference}/results`);
+    expect(store.selectedAction()).toBeNull();
   });
 
   it.each(['results', 'action-reject'])('redirects a direct %s URL without context to Search', async (page) => {
@@ -202,7 +295,9 @@ describe('Suspense item navigation', () => {
       await harness.fixture.whenStable();
       harness.detectChanges();
       if (rejection) {
-        harness.routeNativeElement!.querySelector<HTMLAnchorElement>('#temporarySuspenseActionReject')!.click();
+        harness
+          .routeNativeElement!.querySelector<HTMLAnchorElement>('#temporarySuspenseActionReject-transferToDefendant')!
+          .click();
         await harness.fixture.whenStable();
         harness.detectChanges();
         expect(router.url).toBe('/fines/suspense-item/1234/action-reject');
@@ -231,9 +326,15 @@ describe('Suspense item navigation', () => {
       if (sameReference) {
         expect(router.url).toBe(`/fines/suspense-item/1234/${page}`);
         expect(getSuspenseItemSummary).toHaveBeenCalledTimes(rejection ? 2 : 3);
-        expect(harness.routeNativeElement?.querySelector('.govuk-caption-l')?.textContent).toBe(
-          rejection ? `1234 – ${secondUnit.business_unit_name}` : secondUnit.business_unit_name,
-        );
+        if (rejection) {
+          // A new submission clears the old action, even for the same reference in another BU.
+          expect(store.selectedAction()).toBeNull();
+          expect(harness.routeNativeElement?.querySelector('h1, p, a')).toBeNull();
+        } else {
+          expect(harness.routeNativeElement?.querySelector('.govuk-caption-l')?.textContent).toBe(
+            secondUnit.business_unit_name,
+          );
+        }
       } else {
         expect(router.url).toBe('/fines/suspense-item/search');
         expect(getSuspenseItemSummary).toHaveBeenCalledTimes(2);

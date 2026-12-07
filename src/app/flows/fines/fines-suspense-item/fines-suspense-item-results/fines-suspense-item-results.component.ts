@@ -12,6 +12,7 @@ import { FINES_SUSPENSE_ITEM_ROUTING_PATHS } from '../routing/constants/fines-su
 import { IAbstractFormBaseForm } from '@hmcts/opal-frontend-common/components/abstract/abstract-form-base/interfaces';
 import { IFinesSuspenseItemResultsSearchFormState } from './fines-suspense-item-results-search-form/interfaces/fines-suspense-item-results-search-form-state.interface';
 
+import { TFinesSuspenseItemAction } from '../types/fines-suspense-item-action.type';
 import { navigateToSuspenseItemResults } from '../utils/fines-suspense-item-navigate-to-results.utils';
 
 @Component({
@@ -38,6 +39,10 @@ export class FinesSuspenseItemResultsComponent extends AbstractFormParentBaseCom
   public readonly businessUnitName = computed(() => this.suspenseItemStore.selectedBusinessUnitName() ?? '');
   public readonly initialReference = computed(() => this.routeParameters().get('suspenseItemId') ?? '');
   public override stateUnsavedChanges = false;
+
+  public selectAction(action: TFinesSuspenseItemAction): void {
+    this.suspenseItemStore.setSelectedAction(action);
+  }
 
   /**
    * Searches within the stored business unit and restores the leave warning if navigation fails or is cancelled.

@@ -45,15 +45,15 @@ describe('FinesSuspenseItemResultsComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('h1')?.textContent).toBe('View suspense item');
     expect(fixture.nativeElement.textContent).not.toContain('This might be because:');
-    expect(fixture.nativeElement.querySelector('#temporarySuspenseActionReject')?.getAttribute('href')).toBe(
-      '/fines/suspense-item/001234/action-reject',
-    );
+    expect(
+      fixture.nativeElement.querySelector('#temporarySuspenseActionReject-transferToDefendant')?.getAttribute('href'),
+    ).toBe('/fines/suspense-item/001234/action-reject');
 
     routeData.next({ summary: null });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('h1')?.textContent).toBe('Suspense item not found');
     expect(fixture.nativeElement.querySelector('app-fines-suspense-item-results-found')).toBeNull();
-    expect(fixture.nativeElement.querySelector('#temporarySuspenseActionReject')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#temporarySuspenseActionReject-transferToDefendant')).toBeNull();
   });
 
   it('renders the exact not-found content and business-unit caption in the journey content column', () => {
@@ -242,7 +242,7 @@ describe('FinesSuspenseItemResultsComponent', () => {
     input.value = 'draft';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
-    expect(page.querySelector('#temporarySuspenseActionReject')?.getAttribute('href')).toBe(
+    expect(page.querySelector('#temporarySuspenseActionReject-transferToDefendant')?.getAttribute('href')).toBe(
       '/fines/suspense-item/001234/action-reject',
     );
 
@@ -252,7 +252,7 @@ describe('FinesSuspenseItemResultsComponent', () => {
     expect(input.value).toBe('005678');
     expect(TestBed.inject(FinesSuspenseItemStore).unsavedChanges()).toBe(false);
     expect(page.querySelector('h1')?.textContent).toBe('View suspense item');
-    expect(page.querySelector('#temporarySuspenseActionReject')?.getAttribute('href')).toBe(
+    expect(page.querySelector('#temporarySuspenseActionReject-transferToDefendant')?.getAttribute('href')).toBe(
       '/fines/suspense-item/005678/action-reject',
     );
   });
