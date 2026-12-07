@@ -45,6 +45,8 @@ opal-fines-service:
       opal:
         secrets:
           - name: app-insights-connection-string
+            alias: REDIS_CONNECTION_STRING
+          - name: app-insights-connection-string
             alias: app-insights-connection-string
           - name: AzureADTenantId
             alias: AAD_TENANT_ID
@@ -80,7 +82,6 @@ opal-fines-service:
       SERVICEBUS_LOGGING_PDPL_QUEUE_NAME: "{{ .Release.Name}}-servicebus-logging-pdpl"
       SERVICEBUS_LOGGING_PDPL_PROTOCOL: amqps
       OPAL_REDIS_ENABLED: false
-      REDIS_CONNECTION_STRING: redis://${SERVICE_NAME}-hmcts-redis-master:6379
 postgresql:
   enabled: ${DEV_ENABLE_OPAL_FINES_SERVICE}
   image:
