@@ -1,4 +1,4 @@
-@JIRA-LABEL:global-api-interceptor
+@JIRA-LABEL:global-api-interceptor @RUN
 Feature: Global Api Interceptor R1b
 
   Background:
