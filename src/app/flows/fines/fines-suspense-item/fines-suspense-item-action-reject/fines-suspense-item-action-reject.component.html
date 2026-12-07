@@ -2,10 +2,10 @@
   @if (searchCriteria(); as criteria) {
     <opal-lib-govuk-heading-with-caption
       captionText="{{ criteria.reference }} – {{ criteria.businessUnitName }}"
-      headingText="You cannot transfer to the defendant from this suspense item"
+      [headingText]="message().heading"
     />
 
-    <p class="govuk-body">There is no money to transfer.</p>
+    <p class="govuk-body">{{ message().reason }}</p>
 
     <opal-lib-govuk-cancel-link
       cancelLinkText="Go back"
