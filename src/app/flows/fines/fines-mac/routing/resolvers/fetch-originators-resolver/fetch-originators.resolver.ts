@@ -33,10 +33,7 @@ export const fetchOriginatorsResolver: ResolveFn<IFinesMacOriginatorRefData> = (
         const flags = globalStore.featureFlags() as Record<string, unknown>;
         const isLegacyMode = flags[IS_LEGACY_MODE_FEATURE_FLAG] === true;
         const refData = prosecutors.ref_data.flatMap((prosecutor) => {
-          // Preserve the API identifier when frontend and fines service mode settings differ.
-          const originatorId = isLegacyMode
-            ? (prosecutor.prosecutor_id ?? prosecutor.prosecutor_code)
-            : (prosecutor.prosecutor_code ?? prosecutor.prosecutor_id);
+          const originatorId = isLegacyMode ? prosecutor.prosecutor_id : prosecutor.prosecutor_code;
 
           return originatorId === undefined
             ? []

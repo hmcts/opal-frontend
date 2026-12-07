@@ -267,7 +267,7 @@ describe('fetchOriginatorsResolver', () => {
   );
 
   it.each([true, false])(
-    'should use the identifier supplied by the API when is-legacy-mode is %s and the preferred identifier is absent',
+    'should not fall back to the other identifier when is-legacy-mode is %s',
     async (isLegacyMode) => {
       globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: isLegacyMode, [RELEASE_1A_1_1_FEATURE_FLAG]: true });
       setAccountType(FINES_ACCOUNT_TYPES['Fixed Penalty']);
@@ -281,32 +281,10 @@ describe('fetchOriginatorsResolver', () => {
 
       const result = await firstValueFrom(executeResolver(route, state) as Observable<IFinesMacOriginatorRefData>);
 
-      expect(result).toEqual({
-        count: 1,
-        refData: [
-          {
-            originatorId: isLegacyMode ? '998' : 1865,
-            name: 'Central ticket office',
-            displayName: isLegacyMode ? 'Central ticket office (998)' : 'Central ticket office (1865)',
-          },
-        ],
-      });
+      expect(result).toEqual({ count: 0, refData: [] });
+      expect(mockOpalFinesService.getProsecutorPrettyName).not.toHaveBeenCalled();
     },
   );
-
-  it('should omit prosecutors that have neither identifier', async () => {
-    globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: true, [RELEASE_1A_1_1_FEATURE_FLAG]: true });
-    setAccountType(FINES_ACCOUNT_TYPES['Fixed Penalty']);
-    const prosecutor: IOpalFinesProsecutor = { ...OPAL_FINES_PROSECUTOR_REF_DATA_MOCK.ref_data[0] };
-    delete prosecutor.prosecutor_id;
-    delete prosecutor.prosecutor_code;
-    mockOpalFinesService.getProsecutors.mockReturnValue(of({ count: 1, ref_data: [prosecutor] }));
-
-    const result = await firstValueFrom(executeResolver(route, state) as Observable<IFinesMacOriginatorRefData>);
-
-    expect(result).toEqual({ count: 0, refData: [] });
-    expect(mockOpalFinesService.getProsecutorPrettyName).not.toHaveBeenCalled();
-  });
 
   it('should resolve local justice areas without filters when the originator type is not set', async () => {
     const originatorTypeForm = structuredClone(FINES_MAC_ORIGINATOR_TYPE_FORM);
