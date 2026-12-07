@@ -44,7 +44,7 @@ opal-fines-service:
     keyVaults:
       opal:
         secrets:
-          - name: app-insights-connection-string
+          - name: managed-redis-connection-string
             alias: REDIS_CONNECTION_STRING
           - name: app-insights-connection-string
             alias: app-insights-connection-string
