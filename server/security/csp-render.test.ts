@@ -154,7 +154,7 @@ test('keeps response nonces scoped to styles when rendering Angular-generated sc
         ),
     });
 
-    const replayScript = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].find((script) =>
+    const replayScript = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)].find((script) =>
       script[2].startsWith('window.__jsaction_bootstrap('),
     );
     assert.ok(replayScript, 'Angular must generate the event-replay initialization script');
