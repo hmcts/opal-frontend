@@ -61,6 +61,7 @@ import { finesAccAprAddChangeTitleResolver } from './resolvers/fines-acc-apr/fin
 import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from './constants/fines-acc-write-off-routing-paths.constant';
 import { FINES_ACC_WRITE_OFF_ROUTING_TITLES } from './constants/fines-acc-write-off-routing-titles.constant';
 import { finesAccWriteOffEligibilityResolver } from './resolvers/fines-acc-write-off-eligibility.resolver';
+import { finesAccWriteOffEntryResolver } from './resolvers/fines-acc-write-off-entry.resolver';
 
 const accRootPermissionIds = FINES_PERMISSIONS;
 const finesAccountBusinessUnitResolverProvider = {
@@ -72,12 +73,6 @@ export const release1cBankingInterfacesFeatureFlagGuard = featureFlagRedirectGua
   RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
 );
 const release1cWriteOffFeatureFlagGuard = featureFlagRedirectGuard(RELEASE_1C_WRITE_OFF_FEATURE_FLAG);
-
-/** Loads the entry destinations until their dedicated screens are available. */
-const loadWriteOffEntryPlaceholder = () =>
-  import('../fines-acc-write-off/fines-acc-write-off-entry-placeholder/fines-acc-write-off-entry-placeholder.component').then(
-    (c) => c.FinesAccWriteOffEntryPlaceholderComponent,
-  );
 
 export const routing: Routes = [
   {
@@ -463,11 +458,18 @@ export const routing: Routes = [
           },
           {
             path: `${FINES_ACC_WRITE_OFF_ROUTING_PATHS.root}/${FINES_ACC_WRITE_OFF_ROUTING_PATHS.selectType}`,
-            loadComponent: loadWriteOffEntryPlaceholder,
+            loadComponent: () =>
+              import('../fines-acc-write-off/fines-acc-write-off-select-type/fines-acc-write-off-select-type.component').then(
+                (c) => c.FinesAccWriteOffSelectTypeComponent,
+              ),
             canActivate: [finesAccStateGuard, release1cWriteOffFeatureFlagGuard],
-            title: `OPAL - ${FINES_ACC_WRITE_OFF_ROUTING_TITLES.children.selectType}`,
-            data: { title: FINES_ACC_WRITE_OFF_ROUTING_TITLES.children.selectType },
-            resolve: { writeOffEligibility: finesAccWriteOffEligibilityResolver('allowed') },
+            data: {
+              title: 'Select Write Off Type',
+            },
+            resolve: {
+              writeOffEntry: finesAccWriteOffEntryResolver,
+              title: TitleResolver,
+            },
           },
           {
             path: `${FINES_ACC_WRITE_OFF_ROUTING_PATHS.root}/${FINES_ACC_WRITE_OFF_ROUTING_PATHS.denied}`,

@@ -364,6 +364,8 @@ describe('Defendant Account Details navigation', () => {
     const http = TestBed.inject(HttpTestingController);
     const harness = await RouterTestingHarness.create();
     await showImpositions(harness, http);
+    const accountStore = TestBed.inject(FinesAccountStore);
+    accountStore.setWriteOffType('partial');
 
     const button = writeOffButton(harness);
     expect(button?.textContent?.trim()).toBe('Write off');
@@ -376,9 +378,12 @@ describe('Defendant Account Details navigation', () => {
     harness.detectChanges();
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain(title);
     expect(TestBed.inject(Title).getTitle()).toBe(`OPAL - ${title}`);
-    expect(harness.routeNativeElement?.querySelector('a')?.getAttribute('href')).toBe(
-      `${detailsUrl}/123/details#impositions`,
-    );
+    if (target === denied) {
+      expect(harness.routeNativeElement?.querySelector('a')?.getAttribute('href')).toBe(
+        `${detailsUrl}/123/details#impositions`,
+      );
+    }
+    expect(accountStore.writeOffType()).toBe(target === selectType ? null : 'partial');
     http.verify();
   });
 

@@ -7,4 +7,7 @@ export const FINES_ACC_STORE_STATE: IFinesAccStoreState = {
   hasPaymentHold: false,
   successMessage: null,
   aprManageReturnUrl: null,
+  writeOffAccountId: null,
+  writeOffHeading: null,
+  writeOffType: null,
 };
