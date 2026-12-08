@@ -7,7 +7,7 @@ Feature: Fixed Penalty
       When I start a fixed penalty account for business unit "West London", defendant type "Adult or youth only" and originator type "New"
       And I complete fixed penalty details:
         | Section          | Field                  | Value                                     |
-        | Court details    | Issuing Authority      | Cumbria Central Ticket Office (undefined) |
+        | Court details    | Issuing Authority      | Cumbria Central Ticket Office (003)       |
         | Court details    | Enforcement court      | Aram Court (123)                          |
         | Personal details | Title                  | Mr                                        |
         | Personal details | First names            | John                                      |
@@ -31,7 +31,7 @@ Feature: Fixed Penalty
     Scenario: Review shows fixed penalty details for adult or youth
       Then the fixed penalty review "Court details" summary is:
         | Label             | Value                                     |
-        | Issuing Authority | Cumbria Central Ticket Office (undefined) |
+        | Issuing Authority | Cumbria Central Ticket Office (003)       |
         | Enforcement court | Aram Court (123)                          |
       And the fixed penalty review "Personal details" summary is:
         | Label         | Value           |
@@ -125,7 +125,7 @@ Feature: Fixed Penalty
       When I start a fixed penalty account for business unit "West London", defendant type "Adult or youth only" and originator type "New"
       And I complete fixed penalty details:
         | Section          | Field                  | Value                                     |
-        | Court details    | Issuing Authority      | Cumbria Central Ticket Office (undefined) |
+        | Court details    | Issuing Authority      | Cumbria Central Ticket Office (003)       |
         | Court details    | Enforcement court      | Aram Court (123)                          |
         | Personal details | Title                  | Mr                                        |
         | Personal details | First names            | John                                      |
@@ -153,7 +153,7 @@ Feature: Fixed Penalty
       When I start a fixed penalty account for business unit "West London", defendant type "Adult or youth only" and originator type "New"
       And I complete fixed penalty details:
         | Section          | Field                  | Value                                     |
-        | Court details    | Issuing Authority      | Cumbria Central Ticket Office (undefined) |
+        | Court details    | Issuing Authority      | Cumbria Central Ticket Office (003)       |
         | Court details    | Enforcement court      | Aram Court (123)                          |
         | Personal details | Title                  | Mr                                        |
         | Personal details | First names            | John                                      |
@@ -208,7 +208,7 @@ Feature: Fixed Penalty
       When I start a fixed penalty account for business unit "West London", defendant type "Company" and originator type "New"
       And I complete fixed penalty details:
         | Section         | Field                  | Value                                     |
-        | Court details   | Issuing Authority      | Cumbria Central Ticket Office (undefined) |
+        | Court details   | Issuing Authority      | Cumbria Central Ticket Office (003)       |
         | Court details   | Enforcement court      | Johns Maintenance Court (249)             |
         | Company details | Company name           | Example Corp Ltd {uniq}                   |
         | Company details | Address line 1         | 123 Business Park                         |
@@ -231,7 +231,7 @@ Feature: Fixed Penalty
       When I start a fixed penalty account for business unit "West London", defendant type "Company" and originator type "New"
       And I complete fixed penalty details:
         | Section         | Field                  | Value                                     |
-        | Court details   | Issuing Authority      | Cumbria Central Ticket Office (undefined) |
+        | Court details   | Issuing Authority      | Cumbria Central Ticket Office (003)       |
         | Court details   | Enforcement court      | Johns Maintenance Court (249)             |
         | Company details | Company name           | Example Corp Ltd {uniq}                   |
         | Company details | Address line 1         | 123 Business Park                         |
@@ -253,7 +253,7 @@ Feature: Fixed Penalty
     Scenario: Review shows fixed penalty details for company
       Then the fixed penalty review "Court details" summary is:
         | Label             | Value                                     |
-        | Issuing Authority | Cumbria Central Ticket Office (undefined) |
+        | Issuing Authority | Cumbria Central Ticket Office (003)       |
         | Enforcement court | Johns Maintenance Court (249)             |
       And the fixed penalty review "Company details" summary is:
         | Label        | Value                   |
