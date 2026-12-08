@@ -5,6 +5,7 @@ import { FinesApiStore } from 'src/app/flows/fines/fines-api/stores/fines-api.st
 import { AppComponent } from 'src/app/app.component';
 import { SSO_ENDPOINTS } from '@hmcts/opal-frontend-common/services/auth-service/constants';
 import { AutomaticCashInputLocators } from '../../../shared/selectors/automatic-cash-input.locators';
+import { CommonLocators } from '../../../shared/selectors/common.locators';
 import { FinanceLocators } from '../../../shared/selectors/finance.locators';
 import { LoginLocators } from '../../../shared/selectors/login.locators';
 import { setupFinancePageComponent } from './setup/SetupComponent';
@@ -12,6 +13,8 @@ import { PROCESS_INTERFACE_JOBS_SUMMARY_MOCK } from './mocks/interface-jobs-summ
 
 const AUTOMATIC_CASH_INPUT_JIRA_LABEL = '@JIRA-LABEL:auto-payments-processing-files';
 const AUTOMATIC_CASH_INPUT_JIRA_EPIC = '@JIRA-EPIC:PO-2468';
+const ALLOCATE_TILLS_JIRA_EPIC = '@JIRA-EPIC:PO-2116';
+const ALLOCATE_TILLS_JIRA_STORY = '@JIRA-STORY:PO-3443';
 const AUTOMATIC_CASH_INPUT_RELEASE_TAG = '@R1CFinancialMovements';
 const UNSAVED_CHANGES_MESSAGE =
   'WARNING: Are you sure you want to leave this page? Any information you entered will be lost.';
@@ -23,6 +26,351 @@ const assertTrimmedText = (selector: string, expectedText: string): void => {
 };
 
 describe('Automatic Cash Input - Process files and allocate tills', () => {
+  it(
+    '(PO-3443 AC1, AC1a, AC1b) remains on the same screen and displays the selection error when no till is selected',
+    {
+      tags: [
+        ALLOCATE_TILLS_JIRA_STORY,
+        ALLOCATE_TILLS_JIRA_EPIC,
+        AUTOMATIC_CASH_INPUT_JIRA_LABEL,
+        AUTOMATIC_CASH_INPUT_RELEASE_TAG,
+      ],
+    },
+    () => {
+      cy.intercept('GET', '/opal-fines-service/interface-jobs/summary*', { interface_jobs: [] }).as(
+        'getInterfaceJobsSummary',
+      );
+      cy.intercept('GET', '/opal-fines-service/tills*', {
+        tills: [
+          {
+            till_id: 123,
+            till_number: 456,
+            business_unit_id: 77,
+            errors: 0,
+            file_name: 'payments.xml',
+            source: 'ALLPAY',
+            amount: '125.50',
+            business_unit_name: 'Camden and Islington',
+            processed_by: 'Alex.Smith',
+            date_processed: '2026-01-10T13:30:00.000Z',
+          },
+        ],
+      }).as('getTills');
+      cy.intercept('POST', '/opal-fines-service/tills/allocate').as('allocateTills');
+      setupFinancePageComponent({ dashboardType: FINES_DASHBOARD_ROUTING_PATHS.children.finance });
+
+      cy.get(FinanceLocators.automaticCashInputLink).click();
+      cy.get(AutomaticCashInputLocators.businessUnitCheckbox(77)).check({ force: true });
+      cy.get(AutomaticCashInputLocators.continueButton).click();
+      cy.wait('@getInterfaceJobsSummary');
+      cy.get(AutomaticCashInputLocators.allocateTabLink).click();
+      cy.wait('@getInterfaceJobsSummary');
+      cy.wait('@getTills');
+      cy.get(AutomaticCashInputLocators.allocateSubmitButton).click();
+
+      // AC1a: Submitting without a selection keeps the user on the Allocate screen.
+      cy.get(AutomaticCashInputLocators.allocateTabLink).should('have.attr', 'aria-current', 'page');
+      // AC1b: Show the specified selection error in the summary and beside the table.
+      cy.get(AutomaticCashInputLocators.allocateErrorSummary).should(
+        'contain.text',
+        'Select at least 1 till to allocate.',
+      );
+      cy.get(AutomaticCashInputLocators.allocateSelectionError).should(
+        'contain.text',
+        'Select at least 1 till to allocate.',
+      );
+      cy.get(AutomaticCashInputLocators.allocateErrorSummary)
+        .contains('a', 'Select at least 1 till to allocate.')
+        .click();
+      cy.focused().should('have.id', 'fines-api-allocate-select-all');
+      cy.get(AutomaticCashInputLocators.allocateTillCheckbox(123)).should('not.be.checked');
+      cy.get('@allocateTills.all').should('have.length', 0);
+    },
+  );
+
+  it(
+    '(PO-3443 AC2, AC2a, AC3, AC3a, AC3b) sends selected till and business unit IDs, shows the count and report link, and removes allocated rows',
+    {
+      tags: [
+        ALLOCATE_TILLS_JIRA_STORY,
+        ALLOCATE_TILLS_JIRA_EPIC,
+        AUTOMATIC_CASH_INPUT_JIRA_LABEL,
+        AUTOMATIC_CASH_INPUT_RELEASE_TAG,
+      ],
+    },
+    () => {
+      cy.intercept('GET', '/opal-fines-service/interface-jobs/summary*', { interface_jobs: [] }).as(
+        'getInterfaceJobsSummary',
+      );
+      cy.intercept('GET', '/opal-fines-service/tills*', {
+        tills: [
+          {
+            till_id: 123,
+            till_number: 456,
+            business_unit_id: 77,
+            errors: 0,
+            file_name: 'camden.xml',
+            source: 'ALLPAY',
+            amount: '125.50',
+            business_unit_name: 'Camden and Islington',
+            processed_by: 'Alex.Smith',
+            date_processed: '2026-01-10T13:30:00.000Z',
+          },
+          {
+            till_id: 124,
+            till_number: 457,
+            business_unit_id: 65,
+            errors: 0,
+            file_name: 'camberwell.xml',
+            source: 'NATWEST',
+            amount: '80.00',
+            business_unit_name: 'Camberwell Green',
+            processed_by: 'Jamie.Jones',
+            date_processed: '2026-01-09T13:30:00.000Z',
+          },
+          {
+            till_id: 125,
+            till_number: 458,
+            business_unit_id: 77,
+            errors: 0,
+            file_name: 'unselected.xml',
+            source: 'DWP',
+            amount: '60.00',
+            business_unit_name: 'Camden and Islington',
+            processed_by: 'Alex.Smith',
+            date_processed: '2026-01-08T13:30:00.000Z',
+          },
+        ],
+      }).as('getTills');
+      cy.intercept('POST', '/opal-fines-service/tills/allocate', { statusCode: 204 }).as('allocateTills');
+      setupFinancePageComponent({
+        dashboardType: FINES_DASHBOARD_ROUTING_PATHS.children.finance,
+        paymentPermissionBusinessUnitIds: [77, 65],
+      });
+
+      cy.get(FinanceLocators.automaticCashInputLink).click();
+      cy.get(AutomaticCashInputLocators.businessUnitCheckbox(77)).check({ force: true });
+      cy.get(AutomaticCashInputLocators.businessUnitCheckbox(65)).check({ force: true });
+      cy.get(AutomaticCashInputLocators.continueButton).click();
+      cy.wait('@getInterfaceJobsSummary');
+      cy.get(AutomaticCashInputLocators.allocateTabLink).click();
+      cy.wait('@getInterfaceJobsSummary');
+      cy.wait('@getTills');
+      cy.get(AutomaticCashInputLocators.allocateTillCheckbox(123)).check({ force: true });
+      cy.get(AutomaticCashInputLocators.allocateTillCheckbox(124)).check({ force: true });
+      cy.get(AutomaticCashInputLocators.allocateSubmitButton).click();
+
+      // AC2a: Send each selected till ID with its associated business unit ID.
+      cy.wait('@allocateTills')
+        .its('request.body')
+        .should('deep.equal', {
+          tills: [
+            { till_id: 123, business_unit_id: 77 },
+            { till_id: 124, business_unit_id: 65 },
+          ],
+        });
+      // AC3a: Show success feedback with the selected count and a Cash List report link.
+      cy.get(AutomaticCashInputLocators.allocateSuccessBanner)
+        .should('have.attr', 'type', 'success')
+        .and('contain.text', '2 tills are being allocated. View the cash list report.');
+      cy.get(AutomaticCashInputLocators.allocateCashListReportLink)
+        .should('have.text', 'cash list report')
+        .and('have.attr', 'href')
+        .and('eq', '/fines/reports/cash_list/summary-list');
+      // AC3b: Remove the submitted tills while keeping the unselected till.
+      cy.get(AutomaticCashInputLocators.allocateTillCheckbox(123)).should('not.exist');
+      cy.get(AutomaticCashInputLocators.allocateTillCheckbox(124)).should('not.exist');
+      cy.get(AutomaticCashInputLocators.allocateTillCheckbox(125)).should('exist').and('not.be.checked');
+      assertTrimmedText(AutomaticCashInputLocators.allocateSelectedCount, '0 of 1 tills selected.');
+    },
+  );
+
+  it(
+    '(PO-3443 AC2a, AC3a, AC3b, AC3bi) allocates all selected tills together and displays the empty state',
+    {
+      tags: [
+        ALLOCATE_TILLS_JIRA_STORY,
+        ALLOCATE_TILLS_JIRA_EPIC,
+        AUTOMATIC_CASH_INPUT_JIRA_LABEL,
+        AUTOMATIC_CASH_INPUT_RELEASE_TAG,
+      ],
+    },
+    () => {
+      cy.intercept('GET', '/opal-fines-service/interface-jobs/summary*', { interface_jobs: [] }).as(
+        'getInterfaceJobsSummary',
+      );
+      cy.intercept('GET', '/opal-fines-service/tills*', {
+        tills: [123, 124, 125].map((id) => ({
+          till_id: id,
+          till_number: id + 300,
+          business_unit_id: 77,
+          errors: 0,
+          file_name: `payments-${id}.xml`,
+          source: 'ALLPAY',
+          amount: '125.50',
+          business_unit_name: 'Camden and Islington',
+          processed_by: 'Alex.Smith',
+          date_processed: '2026-01-10T13:30:00.000Z',
+        })),
+      }).as('getTills');
+      cy.intercept('POST', '/opal-fines-service/tills/allocate', { statusCode: 204 }).as('allocateTills');
+      setupFinancePageComponent({ dashboardType: FINES_DASHBOARD_ROUTING_PATHS.children.finance });
+
+      cy.get(FinanceLocators.automaticCashInputLink).click();
+      cy.get(AutomaticCashInputLocators.businessUnitCheckbox(77)).check({ force: true });
+      cy.get(AutomaticCashInputLocators.continueButton).click();
+      cy.wait('@getInterfaceJobsSummary');
+      cy.get(AutomaticCashInputLocators.allocateTabLink).click();
+      cy.wait('@getInterfaceJobsSummary');
+      cy.wait('@getTills');
+      cy.get(AutomaticCashInputLocators.allocateSelectAllCheckbox).check({ force: true });
+      assertTrimmedText(AutomaticCashInputLocators.allocateSelectedCount, '3 of 3 tills selected.');
+      cy.get(AutomaticCashInputLocators.allocateSubmitButton).click();
+
+      // AC2a: Selecting all sends every till in a single allocation request.
+      cy.wait('@allocateTills').then(({ request }) => {
+        expect(request.body.tills).to.have.deep.members([
+          { till_id: 123, business_unit_id: 77 },
+          { till_id: 124, business_unit_id: 77 },
+          { till_id: 125, business_unit_id: 77 },
+        ]);
+        expect(request.body.tills).to.have.length(3);
+      });
+      cy.get('@allocateTills.all').should('have.length', 1);
+      // AC3a: The success banner reports the full number and includes the report link.
+      cy.get(AutomaticCashInputLocators.allocateSuccessBanner)
+        .should('be.visible')
+        .and('contain.text', '3 tills are being allocated. View the cash list report.');
+      cy.get(AutomaticCashInputLocators.allocateCashListReportLink).should('be.visible');
+      // AC3b and AC3bi: With all tills removed, replace the table with the empty message.
+      cy.get(AutomaticCashInputLocators.allocateEmptyState).should('have.text', 'There are no tills ready to allocate');
+      cy.get(AutomaticCashInputLocators.allocateTable).should('not.exist');
+      cy.get(AutomaticCashInputLocators.allocateSubmitButton).should('not.exist');
+    },
+  );
+
+  it(
+    '(PO-3443 AC2, AC2a, AC3, AC3a, AC3b, AC3bi) allocates one till and displays the empty state when no tills remain',
+    {
+      tags: [
+        ALLOCATE_TILLS_JIRA_STORY,
+        ALLOCATE_TILLS_JIRA_EPIC,
+        AUTOMATIC_CASH_INPUT_JIRA_LABEL,
+        AUTOMATIC_CASH_INPUT_RELEASE_TAG,
+      ],
+    },
+    () => {
+      cy.intercept('GET', '/opal-fines-service/interface-jobs/summary*', { interface_jobs: [] }).as(
+        'getInterfaceJobsSummary',
+      );
+      cy.intercept('GET', '/opal-fines-service/tills*', {
+        tills: [
+          {
+            till_id: 123,
+            till_number: 456,
+            business_unit_id: 77,
+            errors: 0,
+            file_name: 'payments.xml',
+            source: 'ALLPAY',
+            amount: '125.50',
+            business_unit_name: 'Camden and Islington',
+            processed_by: 'Alex.Smith',
+            date_processed: '2026-01-10T13:30:00.000Z',
+          },
+        ],
+      }).as('getTills');
+      cy.intercept('POST', '/opal-fines-service/tills/allocate', { statusCode: 204 }).as('allocateTills');
+      setupFinancePageComponent({ dashboardType: FINES_DASHBOARD_ROUTING_PATHS.children.finance });
+
+      cy.get(FinanceLocators.automaticCashInputLink).click();
+      cy.get(AutomaticCashInputLocators.businessUnitCheckbox(77)).check({ force: true });
+      cy.get(AutomaticCashInputLocators.continueButton).click();
+      cy.wait('@getInterfaceJobsSummary');
+      cy.get(AutomaticCashInputLocators.allocateTabLink).click();
+      cy.wait('@getInterfaceJobsSummary');
+      cy.wait('@getTills');
+      cy.get(AutomaticCashInputLocators.allocateTillCheckbox(123)).check({ force: true });
+      cy.get(AutomaticCashInputLocators.allocateSubmitButton).click();
+
+      // AC2a: A single selected till is sent with its business unit.
+      cy.wait('@allocateTills')
+        .its('request.body')
+        .should('deep.equal', {
+          tills: [{ till_id: 123, business_unit_id: 77 }],
+        });
+      // AC3a: The banner uses a singular count and includes the report link.
+      cy.get(AutomaticCashInputLocators.allocateSuccessBanner).should(
+        'contain.text',
+        '1 till is being allocated. View the cash list report.',
+      );
+      // AC3bi: Allocating the last till replaces the table with the specified message.
+      cy.get(AutomaticCashInputLocators.allocateEmptyState).should('have.text', 'There are no tills ready to allocate');
+      cy.get(AutomaticCashInputLocators.allocateTable).should('not.exist');
+      cy.get(AutomaticCashInputLocators.allocateSubmitButton).should('not.exist');
+    },
+  );
+
+  it(
+    '(PO-3443 error state) keeps the selected till available and displays the global error banner when allocation fails',
+    {
+      tags: [
+        ALLOCATE_TILLS_JIRA_STORY,
+        ALLOCATE_TILLS_JIRA_EPIC,
+        AUTOMATIC_CASH_INPUT_JIRA_LABEL,
+        AUTOMATIC_CASH_INPUT_RELEASE_TAG,
+      ],
+    },
+    () => {
+      cy.intercept('GET', '/opal-fines-service/interface-jobs/summary*', { interface_jobs: [] }).as(
+        'getInterfaceJobsSummary',
+      );
+      cy.intercept('GET', '/opal-fines-service/tills*', {
+        tills: [
+          {
+            till_id: 123,
+            till_number: 456,
+            business_unit_id: 77,
+            errors: 0,
+            file_name: 'payments.xml',
+            source: 'ALLPAY',
+            amount: '125.50',
+            business_unit_name: 'Camden and Islington',
+            processed_by: 'Alex.Smith',
+            date_processed: '2026-01-10T13:30:00.000Z',
+          },
+        ],
+      }).as('getTills');
+      cy.intercept('POST', '/opal-fines-service/tills/allocate', {
+        statusCode: 500,
+        body: {
+          retriable: true,
+          title: 'Temporary System Issue',
+          detail: 'Please try again later or contact the help desk.',
+          operation_id: 'OP12345',
+        },
+      }).as('allocateTills');
+      setupFinancePageComponent({ dashboardType: FINES_DASHBOARD_ROUTING_PATHS.children.finance });
+
+      cy.get(FinanceLocators.automaticCashInputLink).click();
+      cy.get(AutomaticCashInputLocators.businessUnitCheckbox(77)).check({ force: true });
+      cy.get(AutomaticCashInputLocators.continueButton).click();
+      cy.wait('@getInterfaceJobsSummary');
+      cy.get(AutomaticCashInputLocators.allocateTabLink).click();
+      cy.wait('@getInterfaceJobsSummary');
+      cy.wait('@getTills');
+      cy.get(AutomaticCashInputLocators.allocateTillCheckbox(123)).check({ force: true });
+      cy.get(AutomaticCashInputLocators.allocateSubmitButton).click();
+
+      // Ticket scope: An allocation failure shows the red error banner and retains the selection.
+      cy.wait('@allocateTills').its('response.statusCode').should('eq', 500);
+      cy.get(CommonLocators.globalErrorBanner).should('be.visible');
+      cy.get(CommonLocators.globalErrorBannerHeading).should('have.text', 'Temporary System Issue');
+      cy.get(AutomaticCashInputLocators.allocateSuccessBanner).should('not.exist');
+      cy.get(AutomaticCashInputLocators.allocateTillCheckbox(123)).should('be.checked');
+      cy.get(AutomaticCashInputLocators.allocateSubmitButton).should('not.be.disabled');
+    },
+  );
+
   it(
     '(AC1a, AC3b, AC3bi) opens Allocate and shows the empty state when no tills are available',
     {
@@ -51,10 +399,7 @@ describe('Automatic Cash Input - Process files and allocate tills', () => {
 
       cy.get(AutomaticCashInputLocators.allocateTabLink).should('have.attr', 'aria-current', 'page');
       cy.get(AutomaticCashInputLocators.allocateProcessingSummary).should('not.exist');
-      cy.get(AutomaticCashInputLocators.allocateEmptyState).should(
-        'have.text',
-        'There are no outstanding tills to allocate',
-      );
+      cy.get(AutomaticCashInputLocators.allocateEmptyState).should('have.text', 'There are no tills ready to allocate');
       cy.get(AutomaticCashInputLocators.allocateSubmitButton).should('not.exist');
     },
   );
