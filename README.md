@@ -306,6 +306,10 @@ Run `yarn test` to execute the unit tests via [Vitest](https://vitest.dev/).
 
 Run `yarn test:watch` to execute unit tests in watch mode.
 
+Run `yarn test:server:security` to execute the server CSP and SSR regression tests against the installed shared-library
+packages. Jenkins runs this suite before its `test` stage on PR and master builds, independently of Cypress test
+selection and skip labels. Test failures block the build.
+
 To check code coverage, run `yarn test:coverage`.
 Code coverage can then be found in the `coverage` folder of the repository locally.
 
