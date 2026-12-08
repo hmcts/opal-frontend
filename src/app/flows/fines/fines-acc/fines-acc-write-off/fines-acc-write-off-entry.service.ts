@@ -2,15 +2,15 @@ import { inject, Injectable } from '@angular/core';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { RELEASE_1C_WRITE_OFF_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
 import { FINES_ACC_RESTRICTED_ACCOUNT_STATUS_CODES } from '../constants/fines-acc-restricted-account-status-codes.constant';
-import { IOpalFinesAccountDefendantDetailsHeader } from '../fines-acc-defendant-details/interfaces/fines-acc-defendant-details-header.interface';
 import { TFinesAccWriteOffEntryDecision } from './types/fines-acc-write-off-entry-decision.type';
+import { TFinesAccWriteOffHeading } from './types/fines-acc-write-off-heading.type';
 
 @Injectable({ providedIn: 'root' })
 export class FinesAccWriteOffEntryService {
   private readonly globalStore = inject(GlobalStore);
 
   public getDecision(
-    heading: IOpalFinesAccountDefendantDetailsHeader,
+    heading: TFinesAccWriteOffHeading,
     permissionId: number | undefined,
   ): TFinesAccWriteOffEntryDecision {
     const flags = this.globalStore.featureFlags() as Record<string, unknown>;

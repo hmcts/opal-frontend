@@ -1,0 +1,43 @@
+<div class="govuk-grid-column-full">
+  <opal-lib-govuk-error-summary
+    [errors]="formErrorSummaryMessage"
+    (errorClick)="scrollTo($event)"
+  ></opal-lib-govuk-error-summary>
+
+  <opal-lib-govuk-heading-with-caption
+    [captionText]="caption()"
+    headingText="What type of write-off do you want to do?"
+    headingClasses="govuk-heading-l govuk-!-margin-bottom-6"
+  />
+
+  <form [formGroup]="form" (ngSubmit)="handleFormSubmit($event)" class="govuk-form">
+    <opal-lib-govuk-radio
+      fieldSetId="writeOffType"
+      legendText="Write-off type"
+      legendClasses="govuk-visually-hidden"
+      [errors]="formControlErrorMessages['writeOffType']"
+    >
+      <div
+        opal-lib-govuk-radios-item
+        labelText="Full write-off (this will close the account)"
+        inputId="writeOffType-full"
+        inputName="writeOffType"
+        inputValue="full"
+        [control]="form.controls.writeOffType"
+      ></div>
+      <div
+        opal-lib-govuk-radios-item
+        labelText="Partial write-off"
+        inputId="writeOffType-partial"
+        inputName="writeOffType"
+        inputValue="partial"
+        [control]="form.controls.writeOffType"
+      ></div>
+    </opal-lib-govuk-radio>
+
+    <div class="govuk-button-group">
+      <button opalLibGovukButton buttonId="write-off-type-continue" type="submit">Continue</button>
+      <opal-lib-govuk-cancel-link cancelLinkText="Cancel" (linkClickEvent)="cancel()" />
+    </div>
+  </form>
+</div>

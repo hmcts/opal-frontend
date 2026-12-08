@@ -35,6 +35,7 @@ import { FINES_ACC_SUMMARY_TABS_CONTENT_STYLES } from '../../constants/fines-acc
 import { FinesNotProvidedComponent } from '../../../components/fines-not-provided/fines-not-provided.component';
 import { FINES_ACC_ROUTING_PATHS } from '../../routing/constants/fines-acc-routing-paths.constant';
 import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from '../../routing/constants/fines-acc-write-off-routing-paths.constant';
+import { FinesAccountStore } from '../../stores/fines-acc.store';
 import { TFinesAccWriteOffEntryDecision } from '../../fines-acc-write-off/types/fines-acc-write-off-entry-decision.type';
 import { FINES_ACC_MINOR_CREDITOR_ROUTING_PATHS } from '../../routing/constants/fines-acc-minor-creditor-routing-paths.constant';
 import { FINES_ACC_MAJOR_CREDITOR_ROUTING_PATHS } from '../../routing/constants/fines-acc-major-creditor-routing-paths.constant';
@@ -67,6 +68,7 @@ export class FinesAccDefendantDetailsImpositionsTabComponent extends AbstractSor
   private readonly renderer = inject(Renderer2);
   private readonly router = inject(Router);
   private readonly activatedRoute = inject(ActivatedRoute);
+  private readonly accountStore = inject(FinesAccountStore);
   private readonly writeOffAction = {
     key: 'write-off',
     label: 'Write off',
@@ -201,6 +203,9 @@ export class FinesAccDefendantDetailsImpositionsTabComponent extends AbstractSor
     if (decision === 'unavailable') return;
 
     const { root, selectType, denied } = FINES_ACC_WRITE_OFF_ROUTING_PATHS;
+    if (decision === 'allowed') {
+      this.accountStore.setWriteOffType(null);
+    }
     const destination = decision === 'allowed' ? selectType : denied;
     void this.router.navigate([`../${root}/${destination}`], { relativeTo: this.activatedRoute });
   }
