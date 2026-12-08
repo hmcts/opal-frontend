@@ -47,6 +47,8 @@ import { IOpalFinesAccountDefendantDetailsHeader } from '@app/flows/fines/fines-
 import { IOpalFinesResultsRefData } from '@services/fines/opal-fines-service/interfaces/opal-fines-results-ref-data.interface';
 import { OPAL_FINES_NEXT_PERMITTED_ENFORCEMENT_ACTIONS_MOCK } from 'cypress/component/CommonIntercepts/referenceData/results/NextPermittedEnforcementActionsIntercept.mocks';
 import { INACTIVE_ENFORCEMENT_ACTIONS_MOCK } from './mocks/inactive_enforcement_actions.mock';
+import { FINES_PAYMENT_TERMS_OPTIONS } from '@app/flows/fines/constants/fines-payment-terms-options.constant';
+import { FINES_PAYMENT_TERMS_FREQUENCY_OPTIONS } from '@app/flows/fines/constants/fines-payment-terms-frequency-options.constant';
 
 type EnforcementMock = typeof OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK;
 type EnforcementTabRouteData = {
@@ -221,6 +223,43 @@ function setupAddEnforcementActionDetailsRoute(
         ...accountStateOverrides,
       }),
   });
+}
+
+function setupCollectionOrderDetails(): void {
+  const headerMock = structuredClone(createDefendantHeaderMockWithName('Robert', 'Thomson'));
+  headerMock.debtor_type = 'Defendant';
+  headerMock.account_status_reference.account_status_code = 'L';
+
+  const enforcementMock = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
+  enforcementMock.last_enforcement_action!.enforcement_action.result_id = 'COLLO';
+  enforcementMock.last_enforcement_action!.enforcement_action.result_title = 'Collection order';
+  enforcementMock.next_enforcement_action_data = 'COLLO';
+
+  const accountId = headerMock.defendant_account_party_id;
+
+  interceptAuthenticatedUser();
+  interceptUserState(USER_STATE_MOCK_PERMISSION_BU77);
+  interceptDefendantHeader(accountId, headerMock, '123');
+  interceptEnforcementStatus(accountId, enforcementMock, '123');
+  interceptEnforcers();
+
+  cy.intercept(
+    {
+      method: 'GET',
+      pathname: '/opal-fines-service/results/COLLO',
+    },
+    {
+      statusCode: 200,
+      body: FINES_ACC_ENF_ACTION_ADD_RESULT_MOCK,
+    },
+  ).as('getCollectionOrderResult');
+
+  setupAddEnforcementActionDetailsRoute(
+    accountId,
+    `/fines/account/defendant/${accountId}/enforcement/action/add?resultId=COLLO`,
+  );
+
+  cy.wait('@getCollectionOrderResult');
 }
 
 function reachAddAnotherEnforcementActionPrompt(
@@ -1215,40 +1254,7 @@ describe(
       'AC2d, AC2di. COLLO add enforcement action details screen displays payment terms section and days in default fields',
       { tags: ['@JIRA-STORY:PO-1782', '@JIRA-EPIC:PO-2630', '@R1B'] },
       () => {
-        let headerMock = structuredClone(createDefendantHeaderMockWithName('Robert', 'Thomson'));
-        headerMock.debtor_type = 'Defendant';
-        headerMock.account_status_reference.account_status_code = 'L';
-
-        let enforcementMock = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
-        enforcementMock.last_enforcement_action!.enforcement_action.result_id = 'COLLO';
-        enforcementMock.last_enforcement_action!.enforcement_action.result_title = 'Collection order';
-        enforcementMock.next_enforcement_action_data = 'COLLO';
-
-        const accountId = headerMock.defendant_account_party_id;
-
-        interceptAuthenticatedUser();
-        interceptUserState(USER_STATE_MOCK_PERMISSION_BU77);
-        interceptDefendantHeader(accountId, headerMock, '123');
-        interceptEnforcementStatus(accountId, enforcementMock, '123');
-        interceptEnforcers();
-
-        cy.intercept(
-          {
-            method: 'GET',
-            pathname: '/opal-fines-service/results/COLLO',
-          },
-          {
-            statusCode: 200,
-            body: FINES_ACC_ENF_ACTION_ADD_RESULT_MOCK,
-          },
-        ).as('getCollectionOrderResult');
-
-        setupAddEnforcementActionDetailsRoute(
-          accountId,
-          `/fines/account/defendant/${accountId}/enforcement/action/add?resultId=COLLO`,
-        );
-
-        cy.wait('@getCollectionOrderResult');
+        setupCollectionOrderDetails();
 
         cy.contains(
           ENF_ACTION_ADD.changeExistingPaymentTermsLegend,
@@ -1265,6 +1271,42 @@ describe(
         cy.get(ENF_ACTION_ADD.daysInDefaultInput).should('exist');
       },
     );
+
+    const instalmentPaymentTerms = ['instalmentsOnly', 'lumpSumPlusInstalments'] as const;
+
+    instalmentPaymentTerms.forEach((paymentTerm, index) => {
+      it(
+        `AC1. shows the selected Collection Order frequency for ${FINES_PAYMENT_TERMS_OPTIONS[paymentTerm]}`,
+        { tags: ['@JIRA-DEFECT:PO-11814', '@JIRA-EPIC:PO-11478', '@R1B'] },
+        () => {
+          setupCollectionOrderDetails();
+          cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsYesRadio).check({ force: true });
+          cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel(paymentTerm)).click();
+
+          Object.keys(FINES_PAYMENT_TERMS_FREQUENCY_OPTIONS).forEach((frequency) => {
+            const radioId = ENF_ACTION_ADD.frequencyRadioId(paymentTerm, frequency);
+            const radioLabel = `label[for="${radioId}"]`;
+            cy.get(radioLabel).click();
+            cy.get(`#${radioId}`).should('be.checked').and('be.focused');
+            cy.get(radioLabel).should(($label) => {
+              const window = $label[0].ownerDocument.defaultView!;
+              expect(window.getComputedStyle($label[0], '::after').opacity, 'filled centre dot').to.equal('1');
+            });
+          });
+
+          cy.press(Cypress.Keyboard.Keys.UP);
+          cy.get(`#${ENF_ACTION_ADD.frequencyRadioId(paymentTerm, 'F')}`)
+            .should('be.checked')
+            .and('be.focused');
+
+          const otherPaymentTerm = instalmentPaymentTerms[1 - index];
+          cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel(otherPaymentTerm)).click();
+          const carriedFrequencyId = ENF_ACTION_ADD.frequencyRadioId(otherPaymentTerm, 'F');
+          cy.get(`label[for="${carriedFrequencyId}"]`).should('be.visible');
+          cy.get(`#${carriedFrequencyId}`).should('be.checked');
+        },
+      );
+    });
 
     it(
       'AC2c. Add enforcement action details screen renders hint text, menu option copy and required versus optional behaviour from result parameters',

@@ -347,7 +347,7 @@
         opal-lib-govuk-radios-item
         [labelText]="frequency.value"
         [inputId]="inputName(formControlNames.instalmentPeriod) + '-' + selectedFrequency + '-' + frequency.key"
-        [inputName]="inputName(formControlNames.instalmentPeriod)"
+        [inputName]="inputName(formControlNames.instalmentPeriod) + '-' + selectedFrequency"
         [inputValue]="frequency.key"
         [control]="form.get(formControlNames.instalmentPeriod)"
       ></div>

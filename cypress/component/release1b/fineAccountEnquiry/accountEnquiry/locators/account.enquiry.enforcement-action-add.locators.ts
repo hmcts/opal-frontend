@@ -41,6 +41,10 @@ export const DOM_ELEMENTS = {
   changeExistingPaymentTermsNoRadio: '#fines-acc-enf-action-add_add_payment_terms-no',
 
   selectPaymentTermsLegend: 'legend',
+  paymentTermsOptionLabel: (paymentTerm: string) =>
+    `label[for="fines-acc-enf-action-add_payment_terms-${paymentTerm}"]`,
+  frequencyRadioId: (paymentTerm: string, frequency: string) =>
+    `fines-acc-enf-action-add_instalment_period-${paymentTerm}-${frequency}`,
   daysInDefaultLabel: 'label[for="fines-acc-enf-action-add_days_in_default"]',
   daysInDefaultInput: '#fines-acc-enf-action-add_days_in_default',
   dateDaysInDefaultImposedLabel: 'label',
