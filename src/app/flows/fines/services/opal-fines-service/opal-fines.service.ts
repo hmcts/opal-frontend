@@ -16,6 +16,8 @@ import { IOpalFinesCourtRefData } from '@services/fines/opal-fines-service/inter
 import { IOpalFinesCourtFeesResponse } from '@services/fines/opal-fines-service/interfaces/opal-fines-court-fees.interface';
 import { IOpalFinesProsecutor } from '@services/fines/opal-fines-service/interfaces/opal-fines-prosecutor.interface';
 import { IOpalFinesProsecutorRefData } from '@services/fines/opal-fines-service/interfaces/opal-fines-prosecutor-ref-data.interface';
+import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
+import { IS_LEGACY_MODE_FEATURE_FLAG } from '@app/flows/fines/constants/environment-feature-flags.constant';
 import { IOpalFinesLocalJusticeArea } from '@services/fines/opal-fines-service/interfaces/opal-fines-local-justice-area.interface';
 import { IOpalFinesLocalJusticeAreaRefData } from '@services/fines/opal-fines-service/interfaces/opal-fines-local-justice-area-ref-data.interface';
 
@@ -80,6 +82,7 @@ import { IOpalFinesAccountDefendantDetailsConsolidatedAccounts } from './interfa
 import { IOpalFinesReport } from './interfaces/opal-fines-report.interface';
 import { IOpalFinesReportInstancesParams } from './interfaces/opal-fines-report-instances-params.interface';
 import { IOpalFinesReportInstancesResponse } from './interfaces/opal-fines-report-instances-response.interface';
+import { IOpalFinesAllocateTillsRequest } from './interfaces/opal-fines-allocate-tills-request.interface';
 import { IOpalFinesTillsParams } from './interfaces/opal-fines-tills-params.interface';
 import { IOpalFinesTillsResponse } from './interfaces/opal-fines-tills-response.interface';
 import { IOpalFinesInterfaceJobsSummaryParams } from './interfaces/opal-fines-interface-jobs-summary-params.interface';
@@ -99,6 +102,7 @@ const SAFE_READ_RETRY_POLICY = {
 })
 export class OpalFines {
   private readonly http = inject(HttpClient);
+  private readonly globalStore = inject(GlobalStore);
 
   private cache = structuredClone(OPAL_FINES_CACHE_DEFAULTS);
 
@@ -356,7 +360,7 @@ export class OpalFines {
    * @returns The pretty name of the prosecutor.
    */
   public getProsecutorPrettyName(prosecutor: IOpalFinesProsecutor): string {
-    return `${prosecutor.name} (${prosecutor.prosecutor_code})`;
+    return `${prosecutor.name} (${prosecutor.prosecutor_code ?? prosecutor.prosecutor_id})`;
   }
 
   /**
@@ -897,14 +901,18 @@ export class OpalFines {
   }
 
   /**
-   * Retrieves the prosecutor data for a specific business unit.
-   * If the prosecutor data is not already cached, it makes an HTTP request to fetch the data and caches it for future use.
+   * Retrieves prosecutor data for a business unit, caching separately for each app mode.
+   * This prevents reusing ID-based records after switching to prosecutor codes, or vice versa.
    * @param business_unit - The business unit for which to retrieve the prosecutor data.
    * @returns An Observable that emits the prosecutor data for the specified business unit.
    */
   public getProsecutors(business_unit: number): Observable<IOpalFinesProsecutorRefData> {
-    if (!this.cache.prosecutorDataCache$[business_unit]) {
-      this.cache.prosecutorDataCache$[business_unit] = this.http
+    const flags = this.globalStore.featureFlags() as Record<string, unknown>;
+    const appMode = flags[IS_LEGACY_MODE_FEATURE_FLAG] === true ? 'legacy' : 'opal';
+    const cacheKey = `${appMode}:${business_unit}`;
+
+    if (!this.cache.prosecutorDataCache$[cacheKey]) {
+      this.cache.prosecutorDataCache$[cacheKey] = this.http
         .get<IOpalFinesProsecutorRefData>(
           OPAL_FINES_PATHS.prosecutorRefData,
           this.withRetrySafeReadOptions({ params: { business_unit } }),
@@ -912,7 +920,7 @@ export class OpalFines {
         .pipe(shareReplay(1));
     }
 
-    return this.cache.prosecutorDataCache$[business_unit];
+    return this.cache.prosecutorDataCache$[cacheKey];
   }
 
   /**
@@ -1927,5 +1935,10 @@ export class OpalFines {
       OPAL_FINES_PATHS.tills,
       this.withRetrySafeReadOptions({ params: httpParams }),
     );
+  }
+
+  /** Submits a batch for asynchronous allocation without automatically retrying the mutation. */
+  public allocateTills(payload: IOpalFinesAllocateTillsRequest): Observable<void> {
+    return this.http.post<void>(OPAL_FINES_PATHS.allocateTills, payload);
   }
 }
