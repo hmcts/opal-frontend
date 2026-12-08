@@ -122,23 +122,28 @@ describe('FinesSuspenseItemSearchComponent', () => {
     expect(store.selectedBusinessUnitName()).toBe('Test business unit');
   });
 
-  it('opens temporary results with the normalised reference and matching BU without requesting a summary', () => {
-    fixture.detectChanges();
-    const child: FinesSuspenseItemSearchFormComponent = fixture.debugElement.query(
-      By.directive(FinesSuspenseItemSearchFormComponent),
-    ).componentInstance;
-    child.form.setValue({ fsis_business_unit_id: 22, fsis_suspense_reference_number: '001234' });
-    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  it.each(['001234', '0009999999'])(
+    'opens temporary results with the normalised reference %s and matching BU without requesting a summary',
+    (reference) => {
+      fixture.detectChanges();
+      const child: FinesSuspenseItemSearchFormComponent = fixture.debugElement.query(
+        By.directive(FinesSuspenseItemSearchFormComponent),
+      ).componentInstance;
+      child.form.setValue({ fsis_business_unit_id: 22, fsis_suspense_reference_number: reference });
+      fixture.nativeElement
+        .querySelector('form')
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
-    expect(TestBed.inject(Router).navigate).toHaveBeenCalledExactlyOnceWith(
-      ['/', 'fines', 'suspense-item', '1234', 'results'],
-      { onSameUrlNavigation: 'reload' },
-    );
-    expect(TestBed.inject(FinesSuspenseItemStore).selectedBusinessUnitId()).toBe(22);
-    expect(TestBed.inject(FinesSuspenseItemStore).selectedBusinessUnitName()).toBe('Test business unit');
-    expect(getSuspenseItemSummary).not.toHaveBeenCalled();
-    expect(clearCache).not.toHaveBeenCalled();
-  });
+      expect(TestBed.inject(Router).navigate).toHaveBeenCalledExactlyOnceWith(
+        ['/', 'fines', 'suspense-item', reference.replace(/^0+/, ''), 'results'],
+        { onSameUrlNavigation: 'reload' },
+      );
+      expect(TestBed.inject(FinesSuspenseItemStore).selectedBusinessUnitId()).toBe(22);
+      expect(TestBed.inject(FinesSuspenseItemStore).selectedBusinessUnitName()).toBe('Test business unit');
+      expect(getSuspenseItemSummary).not.toHaveBeenCalled();
+      expect(clearCache).not.toHaveBeenCalled();
+    },
+  );
 
   it('does not navigate when submitted criteria have no BU', () => {
     fixture.detectChanges();
