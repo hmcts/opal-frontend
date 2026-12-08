@@ -6,7 +6,7 @@ export interface IFinesApiSummaryReport {
   title: string;
   fileDetails: IFinesApiSummaryField[];
   records: IFinesApiSummaryField[];
-  breakdown: { label: string; number: number; value: string }[];
+  breakdown: { label: string; number: number | null; value: string | null }[];
   sections: IFinesApiSummarySection[];
   errors: { court: IFinesApiSummaryField[]; defendant: IFinesApiSummaryField[] }[];
   errorSuspenseTotal: string;

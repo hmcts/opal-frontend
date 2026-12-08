@@ -88,7 +88,8 @@ export const mapSummaryReport = (
   ];
   const breakdown = summaryRows.map(([label, key]) => {
     const messages = rows(key);
-    if (messages.length !== 1) throw new Error('Missing or duplicate record totals in processing summary');
+    if (messages.length === 0) return { label, number: null, value: null };
+    if (messages.length > 1) throw new Error('Duplicate record totals in processing summary');
     return { label, number: count(messages[0]['number']), value: money(messages[0]['value']) };
   });
   const section = (

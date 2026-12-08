@@ -21,3 +21,19 @@ export const summaryResponse = (): IOpalFinesProcessedFileSummaryResponse => ({
     })),
   ],
 });
+
+export const ignoredSummaryResponse = (
+  file: Pick<IOpalFinesProcessedFileSummaryResponse, 'file_name' | 'business_unit_name'>,
+): IOpalFinesProcessedFileSummaryResponse => ({
+  ...file,
+  source: 'NATWEST',
+  total_amount: 50,
+  total_records: 2,
+  total_errors: 1,
+  interface_messages: [
+    {
+      message_text: 'records_ignored',
+      messages: [{ interface_messages_id: 1, message_type: 'Exception', message_data: { count: 2 } }],
+    },
+  ],
+});

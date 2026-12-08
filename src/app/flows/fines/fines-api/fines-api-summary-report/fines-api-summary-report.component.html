@@ -49,8 +49,8 @@
             @for (row of summary.breakdown; track row.label) {
               <tr class="govuk-table__row">
                 <th scope="row" class="govuk-table__header govuk-!-font-weight-regular">{{ row.label }}</th>
-                <td class="govuk-table__cell">{{ row.number }}</td>
-                <td class="govuk-table__cell">{{ row.value }}</td>
+                <td class="govuk-table__cell">{{ row.number ?? 'Unavailable' }}</td>
+                <td class="govuk-table__cell">{{ row.value ?? 'Unavailable' }}</td>
               </tr>
             }
           </tbody>

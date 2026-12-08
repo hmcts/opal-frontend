@@ -100,10 +100,28 @@ describe('processed summary mapping', () => {
     expect(report.ignoredTotal).toBe('£0.00');
   });
 
-  it('fails on missing totals instead of displaying a successful empty report', () => {
+  it('preserves file totals when no breakdown messages are supplied', () => {
     const response = summaryResponse();
     response.interface_messages = [];
-    expect(() => mapSummaryReport(response, new Map(), TestBed.inject(UtilsService))).toThrow('Missing or duplicate');
+    const report = mapSummaryReport(response, new Map(), TestBed.inject(UtilsService));
+    expect(report.records.map(({ value }) => value)).toEqual(['£60.00', '6', '4']);
+    expect(report.breakdown).toHaveLength(4);
+    expect(report.breakdown.every(({ number, value }) => number === null && value === null)).toBe(true);
+  });
+
+  it('preserves explicit zero totals and populated breakdowns alongside missing groups', () => {
+    const response = summaryResponse();
+    response.interface_messages = response.interface_messages.filter(({ message_text }) =>
+      ['records_read', 'records_suspense'].includes(message_text),
+    );
+    response.interface_messages[1].messages[0].message_data = { number: 0, value: 0 };
+    const report = mapSummaryReport(response, new Map(), TestBed.inject(UtilsService));
+    expect(report.breakdown).toEqual([
+      { label: 'Records read', number: 6, value: '£60.00' },
+      { label: 'Records accepted', number: null, value: null },
+      { label: 'Records in suspense', number: 0, value: '£0.00' },
+      { label: 'Records ignored', number: null, value: null },
+    ]);
   });
 });
 
@@ -148,7 +166,7 @@ describe('summary response validation and grouping', () => {
   it('rejects duplicate summary totals', () => {
     const response = summaryResponse();
     response.interface_messages.push(response.interface_messages[0]);
-    expect(() => map(response)).toThrow('Missing or duplicate record totals');
+    expect(() => map(response)).toThrow('Duplicate record totals');
   });
   it('maps all court and defendant fields, including the optional account type', () => {
     const response = summaryResponse();

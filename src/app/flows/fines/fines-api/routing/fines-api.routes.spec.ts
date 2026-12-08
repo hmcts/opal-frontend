@@ -1,15 +1,17 @@
 import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
 import { inject } from '@angular/core';
 import { finesApiSummaryReportResolver } from './resolvers/fines-api-summary-report.resolver';
-import { summaryResponse } from '../fines-api-summary-report/mocks/summary-response.mock';
+import { ignoredSummaryResponse, summaryResponse } from '../fines-api-summary-report/mocks/summary-response.mock';
 import { mapSummaryReport } from '../services/utils/fines-api-payload-map-summary-report.utils';
 import { fetchSourceMappingsResolver } from '../../routing/resolvers/fetch-source-mappings-resolver/fetch-source-mappings.resolver';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { of } from 'rxjs';
 import { FinesApiSummaryReportComponent } from '../fines-api-summary-report/fines-api-summary-report.component';
 import { describe, expect, it } from 'vitest';
 import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
+import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { authGuard } from '@hmcts/opal-frontend-common/guards/auth';
 import { canDeactivateGuard } from '@hmcts/opal-frontend-common/guards/can-deactivate';
 import { routePermissionsGuard } from '@hmcts/opal-frontend-common/guards/route-permissions';
@@ -138,5 +140,55 @@ describe('fines API routes', () => {
       expect(harness.routeNativeElement!.querySelector('h1')!.textContent).toContain('42');
       expect(harness.routeNativeElement!.textContent).toContain('synthetic.dat');
     });
+  });
+
+  it('opens an ignored-file summary when the response only contains records_ignored', async () => {
+    const fileSummaryPath = FINES_API_ROUTING_PATHS.children.fileSummary;
+    const summaryRoute = routing.find((route) => route.path === `${fileSummaryPath}/:interfaceJobId`)!;
+    const response = ignoredSummaryResponse({
+      file_name: 'ignored-summary.dat',
+      business_unit_name: 'Test unit',
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: summaryRoute.path,
+            loadComponent: summaryRoute.loadComponent,
+            resolve: { report: summaryRoute.resolve!['report'] },
+          },
+        ]),
+        {
+          provide: OpalFines,
+          useValue: {
+            getInterfaceJobProcessedFileSummary: () => of(response),
+            getSourceMappings: () => of([{ code: 'NATWEST', display_name: 'NatWest' }]),
+          },
+        },
+      ],
+    });
+
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(`/${fileSummaryPath}/2001`, FinesApiSummaryReportComponent);
+    const page = harness.routeNativeElement!;
+    expect(page.querySelector('h1')?.textContent).toContain('ignored-summary.dat');
+    expect(Array.from(page.querySelectorAll('dd'), (cell) => cell.textContent?.trim())).toEqual([
+      'ignored-summary.dat',
+      'NatWest',
+      'Test unit',
+      '£50.00',
+      '2',
+      '1',
+    ]);
+    expect(
+      Array.from(page.querySelectorAll('#fines-api-summary-breakdown tbody tr'), (row) =>
+        Array.from(row.children, (cell) => cell.textContent?.trim()),
+      ),
+    ).toEqual([
+      ['Records read', 'Unavailable', 'Unavailable'],
+      ['Records accepted', 'Unavailable', 'Unavailable'],
+      ['Records in suspense', 'Unavailable', 'Unavailable'],
+      ['Records ignored', 'Unavailable', 'Unavailable'],
+    ]);
   });
 });
