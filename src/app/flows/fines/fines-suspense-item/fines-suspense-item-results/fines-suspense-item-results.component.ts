@@ -40,6 +40,10 @@ export class FinesSuspenseItemResultsComponent extends AbstractFormParentBaseCom
   public readonly initialReference = computed(() => this.routeParameters().get('suspenseItemId') ?? '');
   public override stateUnsavedChanges = false;
 
+  /**
+   * Retains the attempted action so the rejection page can choose its heading and reason.
+   * @param action - The management action selected for the displayed suspense item.
+   */
   public selectAction(action: TFinesSuspenseItemAction): void {
     this.suspenseItemStore.setSelectedAction(action);
   }

@@ -24,6 +24,10 @@ export class FinesSuspenseItemActionRejectComponent {
     return action === null ? null : FINES_SUSPENSE_ITEM_ACTION_REJECT_MESSAGES[action];
   });
 
+  /**
+   * Starts navigation back to the submitted item's results, retaining the journey's business unit.
+   * @param reference - The submitted suspense reference displayed on the rejection page.
+   */
   public navigateBackToResults(reference: string): void {
     void this.router.navigate([
       '/',

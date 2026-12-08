@@ -37,11 +37,8 @@ describe('Suspense item navigation', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(false);
     clearCache.mockReset();
     getSuspenseItemSummary.mockReset().mockReturnValue(of(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_EMPTY_MOCK));
-    const user = structuredClone(OPAL_USER_STATE_MOCK);
-    user.business_unit_users[0].permissions = [
-      { permission_id: FINES_PERMISSIONS['view-suspense-items'], permission_name: 'View suspense items' },
-    ];
-    getLoggedInUserState.mockReset().mockReturnValue(of(user));
+    getLoggedInUserState.mockReset();
+    setUserPermissions([FINES_PERMISSIONS['view-suspense-items'], FINES_PERMISSIONS['manage-suspense-items']]);
     getBusinessUnitsByPermission.mockReset().mockReturnValue(of(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK));
     TestBed.configureTestingModule({
       providers: [
@@ -82,12 +79,14 @@ describe('Suspense item navigation', () => {
 
   function setUserPermissions(permissionIds: number[]): void {
     const user = structuredClone(OPAL_USER_STATE_MOCK);
-    user.business_unit_users.forEach((unit) => {
-      unit.permissions = permissionIds.map((permissionId) => ({
+    user.business_unit_users = OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData.map((unit) => ({
+      business_unit_id: unit.business_unit_id,
+      business_unit_user_id: `test-${unit.business_unit_id}`,
+      permissions: permissionIds.map((permissionId) => ({
         permission_id: permissionId,
         permission_name: 'Test permission',
-      }));
-    });
+      })),
+    }));
     getLoggedInUserState.mockReturnValue(of(user));
   }
 
@@ -323,18 +322,12 @@ describe('Suspense item navigation', () => {
       expect(router.url).toBe('/fines/suspense-item/search');
       await navigateHistory('back');
 
-      if (sameReference) {
+      if (sameReference && !rejection) {
         expect(router.url).toBe(`/fines/suspense-item/1234/${page}`);
         expect(getSuspenseItemSummary).toHaveBeenCalledTimes(rejection ? 2 : 3);
-        if (rejection) {
-          // A new submission clears the old action, even for the same reference in another BU.
-          expect(store.selectedAction()).toBeNull();
-          expect(harness.routeNativeElement?.querySelector('h1, p, a')).toBeNull();
-        } else {
-          expect(harness.routeNativeElement?.querySelector('.govuk-caption-l')?.textContent).toBe(
-            secondUnit.business_unit_name,
-          );
-        }
+        expect(harness.routeNativeElement?.querySelector('.govuk-caption-l')?.textContent).toBe(
+          secondUnit.business_unit_name,
+        );
       } else {
         expect(router.url).toBe('/fines/suspense-item/search');
         expect(getSuspenseItemSummary).toHaveBeenCalledTimes(2);
@@ -855,6 +848,118 @@ describe('Suspense item navigation', () => {
 
     expect(TestBed.inject(Router).url).toBe('/access-denied');
     expect(getSuspenseItemSummary).toHaveBeenCalledOnce();
+  });
+
+  it('returns to Search when rejection has a submitted search but no selected action', async () => {
+    const harness = await RouterTestingHarness.create('/fines/suspense-item/1234/action-reject');
+    expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/search');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Search for suspense item');
+    expect(getSuspenseItemSummary).not.toHaveBeenCalled();
+  });
+
+  it('returns to Search when the rejection reference differs from the submitted search', async () => {
+    TestBed.inject(FinesSuspenseItemStore).setSelectedAction(FINES_SUSPENSE_ITEM_ACTIONS.reverse);
+    const harness = await RouterTestingHarness.create('/fines/suspense-item/9999/action-reject');
+    expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/search');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Search for suspense item');
+    expect(getSuspenseItemSummary).not.toHaveBeenCalled();
+  });
+
+  it.each(['missing', 'different'])('uses the submitted BU when the draft BU is %s', async (draft) => {
+    const store = TestBed.inject(FinesSuspenseItemStore);
+    const criteria = store.searchCriteria()!;
+    store.setSelectedAction(FINES_SUSPENSE_ITEM_ACTIONS.reverse);
+    store.setSelectedBusinessUnit(draft === 'missing' ? null : 9999, draft === 'missing' ? null : 'Other');
+    const harness = await RouterTestingHarness.create('/fines/suspense-item/1234/action-reject');
+    expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/1234/action-reject');
+    expect(harness.routeNativeElement?.querySelector('.govuk-caption-l')?.textContent).toBe(
+      `${criteria.reference} – ${criteria.businessUnitName}`,
+    );
+    expect(harness.routeNativeElement?.textContent).toContain('You cannot reverse this suspense item');
+    expect(getSuspenseItemSummary).not.toHaveBeenCalled();
+  });
+
+  it.each([0, -1, Number.NaN])('denies rejection when the submitted BU ID is invalid (%s)', async (businessUnitId) => {
+    const store = TestBed.inject(FinesSuspenseItemStore);
+    store.setSearchCriteria({ ...store.searchCriteria()!, businessUnitId });
+    store.setSelectedAction(FINES_SUSPENSE_ITEM_ACTIONS.reverse);
+    const user = structuredClone(OPAL_USER_STATE_MOCK);
+    user.business_unit_users = [
+      {
+        business_unit_user_id: 'invalid-bu',
+        business_unit_id: businessUnitId,
+        permissions: [
+          { permission_id: FINES_PERMISSIONS['manage-suspense-items'], permission_name: 'Manage suspense items' },
+        ],
+      },
+    ];
+    getLoggedInUserState.mockReturnValue(of(user));
+    const harness = await RouterTestingHarness.create('/fines/suspense-item/1234/action-reject');
+    expect(TestBed.inject(Router).url).toBe('/access-denied');
+    expect(harness.routeNativeElement?.textContent).not.toContain('You cannot reverse');
+    expect(getSuspenseItemSummary).not.toHaveBeenCalled();
+  });
+
+  it('uses the rejection route provider to check Manage permission in the submitted BU', async () => {
+    setUserPermissions([FINES_PERMISSIONS['manage-suspense-items']]);
+    TestBed.inject(FinesSuspenseItemStore).setSelectedAction(FINES_SUSPENSE_ITEM_ACTIONS.reverse);
+    const harness = await RouterTestingHarness.create('/fines/suspense-item/1234/action-reject');
+    expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/1234/action-reject');
+    expect(harness.routeNativeElement?.textContent).toContain('You cannot reverse this suspense item');
+    expect(getSuspenseItemSummary).not.toHaveBeenCalled();
+  });
+
+  it.each(['view only', 'manage in another BU', 'no roles'])('denies rejection with %s', async (scenario) => {
+    const user = structuredClone(OPAL_USER_STATE_MOCK);
+    const businessUnitId = TestBed.inject(FinesSuspenseItemStore).searchCriteria()!.businessUnitId;
+    user.business_unit_users = [
+      {
+        business_unit_user_id: 'selected-bu',
+        business_unit_id: businessUnitId,
+        permissions: [
+          { permission_id: FINES_PERMISSIONS['view-suspense-items'], permission_name: 'View suspense items' },
+        ],
+      },
+    ];
+    if (scenario === 'manage in another BU') {
+      user.business_unit_users.push({
+        business_unit_user_id: 'other-bu',
+        business_unit_id: businessUnitId + 1000,
+        permissions: [
+          { permission_id: FINES_PERMISSIONS['manage-suspense-items'], permission_name: 'Manage suspense items' },
+        ],
+      });
+    }
+    getLoggedInUserState.mockReturnValue(of(user));
+    getSuspenseItemSummary.mockReturnValue(of(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK));
+    const harness = await RouterTestingHarness.create('/fines/suspense-item/1234/results');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('View suspense item');
+    const actionLink = harness.routeNativeElement!.querySelector<HTMLAnchorElement>(
+      '#temporarySuspenseActionReject-reverse',
+    )!;
+    expect(actionLink).not.toBeNull();
+    if (scenario === 'no roles') {
+      user.business_unit_users = [];
+      getLoggedInUserState.mockReturnValue(of(user));
+    }
+    actionLink.click();
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/access-denied');
+    expect(harness.routeNativeElement?.textContent).not.toContain('You cannot reverse');
+    expect(getSuspenseItemSummary).toHaveBeenCalledOnce();
+  });
+
+  it('rechecks permissions if Manage access is lost after the links render', async () => {
+    getSuspenseItemSummary.mockReturnValue(of(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK));
+    const harness = await RouterTestingHarness.create('/fines/suspense-item/1234/results');
+    const link = harness.routeNativeElement!.querySelector<HTMLAnchorElement>(
+      '#temporarySuspenseActionReject-reverse',
+    )!;
+    expect(link).not.toBeNull();
+    setUserPermissions([FINES_PERMISSIONS['view-suspense-items']]);
+    link.click();
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/access-denied');
   });
 
   it('redirects the suspense root to the search screen', async () => {

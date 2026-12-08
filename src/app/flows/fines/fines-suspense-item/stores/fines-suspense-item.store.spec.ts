@@ -15,12 +15,14 @@ describe('FinesSuspenseItemStore', () => {
     expect(store.selectedBusinessUnitId()).toBeNull();
     expect(store.selectedBusinessUnitName()).toBeNull();
     expect(store.searchCriteria()).toBeNull();
+    expect(store.resolveBusinessUnitId()).toBeNull();
     expect(store.selectedAction()).toBeNull();
     expect(store.unsavedChanges()).toBe(false);
   });
 
   it('retains the selected BU and allows it to be cleared', () => {
     store.setSelectedBusinessUnit(22, 'Test business unit');
+    expect(store.resolveBusinessUnitId()).toBeNull();
     expect(store.selectedBusinessUnitId()).toBe(22);
     expect(store.selectedBusinessUnitName()).toBe('Test business unit');
     store.setSelectedBusinessUnit(35, 'West London');
@@ -48,8 +50,10 @@ describe('FinesSuspenseItemStore', () => {
     store.setSelectedBusinessUnit(35, 'Amended BU');
 
     expect(store.searchCriteria()).toEqual({ businessUnitId: 22, businessUnitName: 'Submitted BU', reference: '1234' });
+    expect(store.resolveBusinessUnitId()).toBe(22);
     store.setSearchCriteria({ businessUnitId: 35, businessUnitName: 'Amended BU', reference: '5678' });
     expect(store.searchCriteria()).toEqual({ businessUnitId: 35, businessUnitName: 'Amended BU', reference: '5678' });
+    expect(store.resolveBusinessUnitId()).toBe(35);
     expect(store.selectedBusinessUnitId()).toBe(35);
     expect(store.selectedBusinessUnitName()).toBe('Amended BU');
   });
@@ -81,6 +85,7 @@ describe('FinesSuspenseItemStore', () => {
     expect(store.selectedBusinessUnitId()).toBeNull();
     expect(store.selectedBusinessUnitName()).toBeNull();
     expect(store.searchCriteria()).toBeNull();
+    expect(store.resolveBusinessUnitId()).toBeNull();
     expect(store.selectedAction()).toBeNull();
     expect(store.unsavedChanges()).toBe(false);
   });
