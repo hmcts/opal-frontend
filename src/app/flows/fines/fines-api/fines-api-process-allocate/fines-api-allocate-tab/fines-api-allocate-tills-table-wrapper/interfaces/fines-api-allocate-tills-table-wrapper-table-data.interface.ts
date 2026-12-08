@@ -4,6 +4,7 @@ import { SortableValuesType } from '@hmcts/opal-frontend-common/components/abstr
 export interface IFinesApiAllocateTillsTableWrapperTableData extends IAbstractTableData<SortableValuesType> {
   interfaceJobId: string | null;
   tillId: string;
+  businessUnitId: number;
   'Till number': number;
   Errors: number;
   Filename: string;

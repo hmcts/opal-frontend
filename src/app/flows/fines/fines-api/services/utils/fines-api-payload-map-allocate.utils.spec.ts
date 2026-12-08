@@ -9,6 +9,7 @@ const sourceLabels = new Map(OPAL_FINES_SOURCE_MAPPINGS_MOCK.map(({ code, displa
 
 const buildTill = (overrides: Partial<IOpalFinesTill> = {}): IOpalFinesTill => ({
   till_id: 101,
+  business_unit_id: 77,
   till_number: 7,
   errors: 0,
   file_name: 'payments.dat',
@@ -62,7 +63,7 @@ describe('mapAllocateData', () => {
   it('keeps till selection IDs distinct from summary job IDs', () => {
     const row = map([buildTill({ interface_job_id: '9007199254740993' })]).tills[0];
     expect(row.tillId).toBe('101');
-    expect(row.interfaceJobId).toBe('9007199254740993');
+    expect(row['interfaceJobId']).toBe('9007199254740993');
   });
 
   it('maps successful empty responses to the empty display state', () => {
@@ -85,6 +86,7 @@ describe('mapAllocateData', () => {
     expect(map([buildTill()]).tills[0]).toEqual({
       tillId: '101',
       interfaceJobId: null,
+      businessUnitId: 77,
       'Till number': 7,
       Errors: 0,
       Filename: 'payments.dat',
