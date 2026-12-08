@@ -337,13 +337,12 @@ export class FinesAccEnfActionAddFormComponent extends AbstractFormBaseComponent
       startDateControl.addValidators(Validators.required);
     }
 
-    [
-      payByDateControl,
-      instalmentAmountControl,
-      instalmentPeriodControl,
-      startDateControl,
-      lumpSumAmountControl,
-    ].forEach((control) => control.updateValueAndValidity());
+    [payByDateControl, instalmentAmountControl, startDateControl, lumpSumAmountControl].forEach((control) =>
+      control.updateValueAndValidity(),
+    );
+
+    // Refresh both radio groups so the newly visible group reflects the shared frequency.
+    instalmentPeriodControl.setValue(instalmentPeriodControl.value);
   }
 
   /**
