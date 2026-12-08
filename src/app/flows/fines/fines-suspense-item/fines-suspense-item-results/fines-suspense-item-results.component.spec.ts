@@ -170,6 +170,8 @@ describe('FinesSuspenseItemResultsComponent', () => {
   it.each(['cancelled', 'rejected'])(
     'restores the parent warning after %s navigation and allows a retry',
     async (outcome) => {
+      const store = TestBed.inject(FinesSuspenseItemStore);
+      const previousCriteria = store.searchCriteria();
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
       if (outcome === 'cancelled') {
         navigate.mockResolvedValueOnce(false);
@@ -188,6 +190,7 @@ describe('FinesSuspenseItemResultsComponent', () => {
       expect(fixture.componentInstance['canDeactivate']()).toBe(false);
       expect(TestBed.inject(FinesSuspenseItemStore).unsavedChanges()).toBe(true);
       expect(input.value).toBe('5678');
+      expect(store.searchCriteria()).toEqual(previousCriteria);
 
       navigate.mockResolvedValueOnce(true);
       submit();
@@ -196,6 +199,7 @@ describe('FinesSuspenseItemResultsComponent', () => {
       expect(TestBed.inject(FinesSuspenseItemStore).unsavedChanges()).toBe(false);
       expect(fixture.componentInstance['canDeactivate']()).toBe(true);
       expect(navigate).toHaveBeenCalledTimes(2);
+      expect(store.searchCriteria()).toEqual({ ...previousCriteria, reference: '5678' });
     },
   );
 
@@ -210,10 +214,13 @@ describe('FinesSuspenseItemResultsComponent', () => {
       formData: { fsir_suspense_reference_number: '005678' },
       nestedFlow: false,
     });
+    const store = TestBed.inject(FinesSuspenseItemStore);
+    const submittedCriteria = store.searchCriteria();
     fixture.destroy();
     failNavigation(new Error('Navigation failed after leaving'));
     await Promise.resolve();
-    expect(TestBed.inject(FinesSuspenseItemStore).unsavedChanges()).toBe(false);
+    expect(store.unsavedChanges()).toBe(false);
+    expect(store.searchCriteria()).toEqual(submittedCriteria);
   });
 
   it('ignores a second parent submission until the first navigation finishes', async () => {

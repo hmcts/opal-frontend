@@ -49,8 +49,8 @@ export class FinesSuspenseItemResultsComponent extends AbstractFormParentBaseCom
   }
 
   /**
-   * Searches within the stored business unit and restores the leave warning if navigation fails or is cancelled.
-   * Results navigation runs asynchronously.
+   * Searches within the stored business unit. If navigation fails or is cancelled, restores the previous
+   * criteria and leave warning. Results navigation runs asynchronously.
    * @param form - Validated values emitted by the results search form.
    */
   public handleFormSubmit(form: IAbstractFormBaseForm<IFinesSuspenseItemResultsSearchFormState>): void {
@@ -60,11 +60,15 @@ export class FinesSuspenseItemResultsComponent extends AbstractFormParentBaseCom
       return;
     }
 
+    // If the new request fails or navigation is cancelled, the current item stays on screen.
+    // Keep its criteria so its action links and the rejection guard still use the same reference.
+    const previousCriteria = this.suspenseItemStore.searchCriteria()!;
     const reference = form.formData.fsir_suspense_reference_number;
-    this.suspenseItemStore.setSearchCriteria({ ...this.suspenseItemStore.searchCriteria()!, reference });
+    this.suspenseItemStore.setSearchCriteria({ ...previousCriteria, reference });
     this.isSearching.set(true);
     void navigateToSuspenseItemResults(this.navigationRouter, reference, () => {
       if (!this.destroyRef.destroyed) {
+        this.suspenseItemStore.setSearchCriteria(previousCriteria);
         this.handleUnsavedChanges(true);
       }
     }).finally(() => {

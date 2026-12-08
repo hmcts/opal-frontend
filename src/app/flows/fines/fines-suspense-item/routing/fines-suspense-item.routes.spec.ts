@@ -655,6 +655,8 @@ describe('Suspense item navigation', () => {
     harness.detectChanges();
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Suspense item not found');
     expect(harness.routeNativeElement?.querySelector('app-fines-suspense-item-results-found')).toBeNull();
+    expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/5678/results');
+    expect(TestBed.inject(FinesSuspenseItemStore).searchCriteria()?.reference).toBe('5678');
 
     getSuspenseItemSummary.mockReturnValueOnce(of(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK));
     submitReference(harness, 'fsir_suspense_reference_number', '9999');
@@ -688,6 +690,51 @@ describe('Suspense item navigation', () => {
     expect(TestBed.inject(FinesSuspenseItemStore).unsavedChanges()).toBe(false);
     expect(window.confirm).toHaveBeenCalledOnce();
   });
+
+  it.each([0, 500])(
+    'opens rejection for the displayed item after a retry request fails with status %s',
+    async (status) => {
+      getSuspenseItemSummary.mockReturnValue(of(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK));
+      const harness = await RouterTestingHarness.create('/fines/suspense-item/1234/results');
+      const store = TestBed.inject(FinesSuspenseItemStore);
+      const previousCriteria = store.searchCriteria()!;
+      getSuspenseItemSummary.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status })));
+
+      submitReference(harness, 'fsir_suspense_reference_number', '5678');
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+
+      expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/1234/results');
+      expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('View suspense item');
+      expect(
+        harness.routeNativeElement!.querySelector<HTMLInputElement>('#fsir_suspense_reference_number')!.value,
+      ).toBe('5678');
+      expect(store.unsavedChanges()).toBe(true);
+
+      vi.mocked(window.confirm).mockReturnValue(true);
+      harness.routeNativeElement!.querySelector<HTMLAnchorElement>('#temporarySuspenseActionReject-reverse')!.click();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+
+      expect(window.confirm).toHaveBeenCalledOnce();
+      expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/1234/action-reject');
+      expect(harness.routeNativeElement?.textContent).toContain('You cannot reverse this suspense item');
+      expect(harness.routeNativeElement?.querySelector('.govuk-caption-l')?.textContent).toBe(
+        `1234 – ${previousCriteria.businessUnitName}`,
+      );
+      expect(store.searchCriteria()).toEqual(previousCriteria);
+      expect(getSuspenseItemSummary).toHaveBeenCalledTimes(2);
+
+      harness.routeNativeElement!.querySelector<HTMLAnchorElement>('opal-lib-govuk-cancel-link a')!.click();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+
+      expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/1234/results');
+      expect(getSuspenseItemSummary).toHaveBeenLastCalledWith(previousCriteria.businessUnitId, '1234');
+      expect(store.searchCriteria()).toEqual(previousCriteria);
+      expect(store.unsavedChanges()).toBe(false);
+    },
+  );
 
   it('restores the leave warning after a failed search on results and allows another attempt', async () => {
     const harness = await RouterTestingHarness.create('/fines/suspense-item/1234/results');
