@@ -911,9 +911,11 @@ describe('OpalFines', () => {
 
       service.getReportInstanceContent('id/with?reserved#characters', fileType).subscribe();
 
-      httpMock
-        .expectOne('/opal-fines-service/report-instances/id%2Fwith%3Freserved%23characters/content')
-        .flush(new Blob());
+      const request = httpMock.expectOne({ method: 'GET' });
+      expect(request.request.urlWithParams).toBe(
+        '/opal-fines-service/report-instances/id%2Fwith%3Freserved%23characters/content',
+      );
+      request.flush(new Blob());
     });
 
     it('forwards download failures without automatically repeating document generation', () => {
