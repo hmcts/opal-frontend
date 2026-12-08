@@ -17,12 +17,10 @@ describe('summaryPence', () => {
   ])('converts %s pounds into exact pence', (amount, expected) => {
     expect(summaryPence(amount)).toBe(expected);
   });
+  it.each([null, undefined, true, {}, []])('throws a TypeError for an unsupported amount type %s', (amount) => {
+    expect(() => summaryPence(amount)).toThrow(TypeError);
+  });
   it.each([
-    null,
-    undefined,
-    true,
-    {},
-    [],
     '',
     'abc',
     '1.001',

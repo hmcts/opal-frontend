@@ -6,7 +6,7 @@ import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service
  */
 export const summaryPence = (value: unknown): bigint => {
   if (typeof value !== 'number' && typeof value !== 'string') {
-    throw new Error('Invalid monetary value in processing summary');
+    throw new TypeError('Invalid monetary value in processing summary');
   }
   const match = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(String(value));
   if (!match || (typeof value === 'number' && Math.abs(value) > Number.MAX_SAFE_INTEGER / 100)) {
