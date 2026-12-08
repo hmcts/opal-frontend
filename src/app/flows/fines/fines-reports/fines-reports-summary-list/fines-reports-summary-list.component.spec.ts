@@ -21,6 +21,10 @@ import { IOpalFinesReport } from '@services/fines/opal-fines-service/interfaces/
 import { FinesReportsSummaryListStore } from './stores/fines-reports-summary-list.store';
 import { IOpalFinesBusinessUnitRefData } from '@services/fines/opal-fines-service/interfaces/opal-fines-business-unit-ref-data.interface';
 import type { FinesReportsReportInstancesResolverData } from '../routing/resolvers/fines-reports-report-instances/fines-reports-report-instances.resolver';
+import {
+  RELEASE_1B_FEATURE_FLAG,
+  RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG,
+} from '../../constants/release-feature-flags.constant';
 
 type MockActivatedRoute = {
   snapshot: {
@@ -107,6 +111,7 @@ describe('FinesReportsSummaryListComponent', () => {
       omitBusinessUnits?: boolean;
       omitReportInstances?: boolean;
       fileTypeMappings$?: Observable<IOpalFinesFileTypeMapping[]>;
+      featureFlags?: Record<string, unknown>;
     } = {},
   ): Promise<{
     component: FinesReportsSummaryListComponent;
@@ -184,6 +189,7 @@ describe('FinesReportsSummaryListComponent', () => {
           provide: GlobalStore,
           useValue: {
             userState: () => OPAL_USER_STATE_MOCK,
+            featureFlags: () => options.featureFlags ?? { [RELEASE_1B_FEATURE_FLAG]: true },
           },
         },
       ],
@@ -834,6 +840,36 @@ describe('FinesReportsSummaryListComponent', () => {
     expect(component.fileTypes()).toEqual([]);
   });
 
+  it.each([
+    { description: 'disabled', flags: { [RELEASE_1B_FEATURE_FLAG]: false } },
+    { description: 'missing', flags: {} },
+  ])('should keep the report list and filters available when release-1b is $description', async ({ flags }) => {
+    const reportInstances: IOpalFinesReportInstancesResponse = {
+      report_instances: [{ ...mockReportInstances.report_instances?.[0], supported_types: ['CSV', 'PDF'] }],
+      count: 1,
+    };
+    const { component, fixture } = await setup(reportId, reportInstances, undefined, undefined, {
+      featureFlags: { [RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG]: true, ...flags },
+    });
+    const native: HTMLElement = fixture.nativeElement;
+
+    expect(mockOpalFines.getFileTypeMappings).not.toHaveBeenCalled();
+    expect(native.querySelector('#reportInstanceDateTime-0 a')).toBeTruthy();
+    expect(native.querySelector('#reportInstanceAction-0')?.textContent).toContain('CSV');
+    expect(native.querySelector('#report-download-1-PDF')).toBeNull();
+
+    component.filtersForm.controls.businessUnit.setValue('67');
+    native.querySelector<HTMLButtonElement>('#refresh-reports-button')?.click();
+    fixture.detectChanges();
+
+    expect(mockOpalFines.getReportInstances).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ business_units: ['67'] }),
+    );
+    expect(native.querySelector('#reportInstanceDateTime-0 a')).toBeTruthy();
+    expect(native.querySelector('#report-download-1-PDF')).toBeNull();
+    expect(mockOpalFines.getFileTypeMappings).not.toHaveBeenCalled();
+  });
+
   it('should load mappings once when a refresh first introduces a downloadable PDF', async () => {
     const { component, fixture } = await setup();
     const reportInstances: IOpalFinesReportInstancesResponse = {
@@ -892,18 +928,16 @@ describe('FinesReportsSummaryListComponent', () => {
   it.each([reportId, paymentsReportId, yourReportsId])(
     'should retain rows, navigation and working filters for %s after a file-type lookup failure',
     async (currentReportId) => {
-      const fileTypeMappings$ = new Subject<IOpalFinesFileTypeMapping[]>();
       const reportInstances: IOpalFinesReportInstancesResponse = {
         report_instances: [{ ...mockReportInstances.report_instances?.[0], supported_types: ['CSV', 'PDF'] }],
         count: 1,
       };
       const { component, fixture } = await setup(currentReportId, reportInstances, undefined, undefined, {
-        fileTypeMappings$,
+        fileTypeMappings$: throwError(() => new Error('File-type mappings are unavailable')),
       });
-      fileTypeMappings$.error(new Error('File-type mappings are disabled'));
-      fixture.detectChanges();
       const native: HTMLElement = fixture.nativeElement;
 
+      expect(mockOpalFines.getFileTypeMappings).toHaveBeenCalledOnce();
       expect(native.querySelector('table')).toBeTruthy();
       expect(native.querySelector('#reportInstanceDateTime-0 a')).toBeTruthy();
       expect(native.querySelector('#reportInstanceAction-0')?.textContent).toContain('CSV');
@@ -926,9 +960,41 @@ describe('FinesReportsSummaryListComponent', () => {
       );
       expect(native.textContent).toContain('Operational report (by enforcement) - CLAMPO - Detailed');
       expect(native.querySelector('#report-download-1-PDF')).toBeNull();
+      expect(mockOpalFines.getFileTypeMappings).toHaveBeenCalledTimes(2);
       expect(mockOpalFines.getReportInstanceContent).not.toHaveBeenCalled();
     },
   );
+
+  it('should retry a failed mapping lookup on Refresh and reuse the recovered mappings', async () => {
+    const reportInstances: IOpalFinesReportInstancesResponse = {
+      report_instances: [{ ...mockReportInstances.report_instances?.[0], supported_types: ['PDF'] }],
+      count: 1,
+    };
+    const { fixture } = await setup(reportId, reportInstances, undefined, undefined, {
+      fileTypeMappings$: throwError(() => new Error('File-type mappings are unavailable')),
+    });
+    const native: HTMLElement = fixture.nativeElement;
+    const refreshButton = native.querySelector<HTMLButtonElement>('#refresh-reports-button');
+
+    expect(mockOpalFines.getFileTypeMappings).toHaveBeenCalledOnce();
+    expect(native.querySelector('#report-download-1-PDF')).toBeNull();
+
+    mockOpalFines.getFileTypeMappings.mockReturnValue(
+      of([{ code: 'PDF', display_name: 'PDF document', mime_type: 'application/pdf' }]),
+    );
+    refreshButton?.click();
+    fixture.detectChanges();
+
+    expect(mockOpalFines.getFileTypeMappings).toHaveBeenCalledTimes(2);
+    expect(native.querySelector('#report-download-1-PDF')?.textContent).toContain('PDF document');
+
+    refreshButton?.click();
+    fixture.detectChanges();
+
+    expect(mockOpalFines.getReportInstances).toHaveBeenCalledTimes(2);
+    expect(mockOpalFines.getFileTypeMappings).toHaveBeenCalledTimes(2);
+    expect(native.querySelector('#report-download-1-PDF')?.textContent).toContain('PDF document');
+  });
 
   it('should cancel a pending file-type lookup when the summary list is destroyed', async () => {
     const unsubscribe = vi.fn();

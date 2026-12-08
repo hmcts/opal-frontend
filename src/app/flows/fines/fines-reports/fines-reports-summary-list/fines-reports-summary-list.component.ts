@@ -20,9 +20,9 @@ import {
   Subject,
   catchError,
   distinctUntilChanged,
+  exhaustMap,
   filter,
   map,
-  of,
   switchMap,
   take,
   takeUntil,
@@ -41,8 +41,9 @@ import { AbstractReportSummaryListDateFilter } from '@hmcts/opal-frontend-common
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { IOpalFinesBusinessUnitRefData } from '@services/fines/opal-fines-service/interfaces/opal-fines-business-unit-ref-data.interface';
 import { IOpalFinesReport } from '@services/fines/opal-fines-service/interfaces/opal-fines-report.interface';
-import { IOpalFinesFileTypeMapping } from '@services/fines/opal-fines-service/interfaces/opal-fines-file-type-mapping.interface';
 import { IOpalFinesReportInstancesResponse } from '@services/fines/opal-fines-service/interfaces/opal-fines-report-instances-response.interface';
+import { RELEASE_1B_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
+import { getFeatureFlagReleaseState } from '../../utils/fines-section-permissions.utils';
 import type { FinesReportsReportInstancesResolverData } from '../routing/resolvers/fines-reports-report-instances/fines-reports-report-instances.resolver';
 import { FINES_REPORTS_SUMMARY_LIST_ALL_BUSINESS_UNITS } from './constants/fines-reports-summary-list-state.constant';
 import { FINES_REPORT_SUMMARY_LIST_REPORT_CONFIGURATION } from './constants/fines-reports-summary-list-report-configuration.constant';
@@ -188,13 +189,21 @@ export class FinesReportsSummaryListComponent
       this.dateService,
     );
   });
-  // Load optional metadata once PDF is available, without delaying the list or filtering.
+  // File-type mappings use the backend's release-1b flag. Refreshed rows can retry a failed lookup.
   public readonly fileTypes = toSignal(
-    toObservable(this.tableData).pipe(
-      filter((rows) => rows.some((row) => row.isDownloadable && row.supportedFileTypes.includes('PDF'))),
+    toObservable(
+      computed(() => {
+        const rows = this.tableData();
+        const hasDownloadablePdf = rows.some((row) => row.isDownloadable && row.supportedFileTypes.includes('PDF'));
+        const canLoadMappings =
+          hasDownloadablePdf &&
+          getFeatureFlagReleaseState(this.globalStore.featureFlags())[RELEASE_1B_FEATURE_FLAG] === true;
+        return canLoadMappings ? rows : null;
+      }),
+    ).pipe(
+      filter((rows) => rows !== null),
+      exhaustMap(() => this.opalFinesService.getFileTypeMappings().pipe(catchError(() => EMPTY))),
       take(1),
-      switchMap(() => this.opalFinesService.getFileTypeMappings()),
-      catchError(() => of<IOpalFinesFileTypeMapping[]>([])),
     ),
     { initialValue: [] },
   );
