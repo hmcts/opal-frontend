@@ -254,6 +254,8 @@ yarn dev:ssr
 
 Leave `FEATURE_FLAGS_OVERRIDE` unset or set to `false` in deployed environments so Launch Darkly remains the source of truth.
 
+The same-day payment card warning requires both `is-legacy-mode` and `release-1b-1-1` to be set to boolean `true` in Launch Darkly.
+
 ## Build
 
 Run `yarn build:ssr` to build the project. The build artifacts will be stored in the `dist/opal-frontend` directory. This compiles both the node.js server-side code and angular code.
@@ -477,6 +479,8 @@ For release-scoped PR runs, use one of the `run_release:*` labels listed above i
 `run_release` skips smoke tests automatically. It also scopes component execution to the matching current-release package where supported, so an `r1a` run does not execute `R1B` or `R1C` component coverage. Off-state release selectors run the functional off-state coverage only. Do not combine `run_release` with `run_tag` or `enable_legacy_mode`.
 
 When legacy mode is enabled in CI, you must also provide a `run_tag:<expression>` label, for example `run_tag:@UAT-Technical`, `run_tag:@R1BDrop1UatTechJCDE`, or `run_tag:@R1BDrop2UatTechJCDE`, to scope the suite. The pipeline always appends `not @skip`.
+
+For JCDE PR builds, `enable_legacy_mode` passes `IS_LEGACY_MODE=true` to both the frontend and fines service and enables `FEATURE_FLAGS_OVERRIDE`. The frontend maps `IS_LEGACY_MODE` to the boolean `is-legacy-mode` feature flag, whose configured default is `false`. For local legacy mode, set both `FEATURE_FLAGS_OVERRIDE=true` and `IS_LEGACY_MODE=true`. When feature flag overrides are disabled, Launch Darkly controls `is-legacy-mode`.
 
 The `test_*` routing labels only affect the normal CNP path. If `run_release:<suite>` is present, the release suite decides both the tags and the spec selection.
 
