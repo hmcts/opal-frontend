@@ -821,6 +821,24 @@ describe('FinesMacPersonalDetailsFormComponent', () => {
     expect(nationalInsuranceNumberControl?.hasError('nationalInsuranceNumberPattern')).toBe(true);
   });
 
+  it('should show the spaced NI number format hint when R1A-1-3 is enabled', () => {
+    globalStore.setFeatureFlags({ [RELEASE_1A_1_3_FEATURE_FLAG]: true });
+    fixture.detectChanges();
+
+    const hint: HTMLElement | null = fixture.nativeElement.querySelector(
+      '#fm_personal_details_national_insurance_number-hint',
+    );
+
+    expect(hint?.textContent?.trim()).toBe(component.nationalInsuranceNumberHintText);
+  });
+
+  it('should hide the spaced NI number format hint when R1A-1-3 is disabled', () => {
+    globalStore.setFeatureFlags({ [RELEASE_1A_1_3_FEATURE_FLAG]: false });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#fm_personal_details_national_insurance_number-hint')).toBeNull();
+  });
+
   it('should remove NI number spaces before emitting the form when R1A-1-3 is enabled', () => {
     globalStore.setFeatureFlags({ [RELEASE_1A_1_3_FEATURE_FLAG]: true });
     component['initialPersonalDetailsSetup']();

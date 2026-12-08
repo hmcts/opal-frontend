@@ -124,6 +124,8 @@ export class FinesMacPersonalDetailsFormComponent
   );
 
   public readonly titleOptions: IGovUkSelectOptions[] = FINES_MAC_TITLE_DROPDOWN_OPTIONS;
+  public readonly nationalInsuranceNumberHintText =
+    "Enter a National Insurance number that is 2 letters, 6 numbers, then A, B, C or D, for example 'QQ 12 34 56 C’";
   public yesterday!: string;
   public age!: number;
   public ageLabel!: string;

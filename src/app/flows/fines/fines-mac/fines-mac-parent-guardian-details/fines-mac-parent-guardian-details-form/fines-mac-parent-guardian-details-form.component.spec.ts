@@ -2,7 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FinesMacParentGuardianDetailsFormComponent } from './fines-mac-parent-guardian-details-form.component';
 import { FormArray } from '@angular/forms';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
-import { RELEASE_1A_1_2_FEATURE_FLAG } from '../../../constants/release-feature-flags.constant';
+import {
+  RELEASE_1A_1_2_FEATURE_FLAG,
+  RELEASE_1A_1_3_FEATURE_FLAG,
+} from '../../../constants/release-feature-flags.constant';
 import { IFinesMacParentGuardianDetailsForm } from '../interfaces/fines-mac-parent-guardian-details-form.interface';
 import { FINES_MAC_STATE_MOCK } from '../../mocks/fines-mac-state.mock';
 import { FINES_MAC_PARENT_GUARDIAN_DETAILS_FORM_MOCK } from '../mocks/fines-mac-parent-guardian-details-form.mock';
@@ -78,6 +81,89 @@ describe('FinesMacParentGuardianDetailsFormComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('should show the spaced NI number format hint when R1A-1-3 is enabled', () => {
+    globalStore.setFeatureFlags({ [RELEASE_1A_1_3_FEATURE_FLAG]: true });
+    fixture.detectChanges();
+
+    const hint: HTMLElement | null = fixture.nativeElement.querySelector(
+      '#fm_parent_guardian_details_national_insurance_number-hint',
+    );
+
+    expect(hint?.textContent?.trim()).toBe(component.nationalInsuranceNumberHintText);
+  });
+
+  it('should hide the spaced NI number format hint when R1A-1-3 is disabled', () => {
+    globalStore.setFeatureFlags({ [RELEASE_1A_1_3_FEATURE_FLAG]: false });
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('#fm_parent_guardian_details_national_insurance_number-hint'),
+    ).toBeNull();
+  });
+
+  it('should validate spaced NI numbers only when R1A-1-3 is enabled', () => {
+    fixture.destroy();
+    globalStore.setFeatureFlags({ [RELEASE_1A_1_3_FEATURE_FLAG]: true });
+    fixture = TestBed.createComponent(FinesMacParentGuardianDetailsFormComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    const nationalInsuranceNumberControl = component.form.get('fm_parent_guardian_details_national_insurance_number');
+    nationalInsuranceNumberControl?.setValue('QQ 12 34 56 C');
+
+    expect(nationalInsuranceNumberControl?.valid).toBe(true);
+
+    fixture.destroy();
+    globalStore.setFeatureFlags({ [RELEASE_1A_1_3_FEATURE_FLAG]: false });
+    fixture = TestBed.createComponent(FinesMacParentGuardianDetailsFormComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    const legacyNationalInsuranceNumberControl = component.form.get(
+      'fm_parent_guardian_details_national_insurance_number',
+    );
+    legacyNationalInsuranceNumberControl?.setValue('QQ 12 34 56 C');
+
+    expect(legacyNationalInsuranceNumberControl?.hasError('nationalInsuranceNumberPattern')).toBe(true);
+  });
+
+  it('should remove NI number spaces before emitting the form when R1A-1-3 is enabled', () => {
+    globalStore.setFeatureFlags({ [RELEASE_1A_1_3_FEATURE_FLAG]: true });
+    component['rePopulateForm'](formSubmit.formData);
+
+    const nationalInsuranceNumberControl = component.form.get('fm_parent_guardian_details_national_insurance_number');
+    nationalInsuranceNumberControl?.setValue('QQ 12 34 56 C');
+    const emitSpy = vi.spyOn(component['formSubmit'], 'emit');
+
+    component.handleFormSubmit({} as SubmitEvent);
+
+    expect(emitSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        formData: expect.objectContaining({
+          fm_parent_guardian_details_national_insurance_number: 'QQ123456C',
+        }),
+      }),
+    );
+  });
+
+  it('should use the spaced NI number error message only when R1A-1-3 is enabled', () => {
+    globalStore.setFeatureFlags({ [RELEASE_1A_1_3_FEATURE_FLAG]: true });
+    component['setNationalInsuranceNumberErrorMessage']();
+
+    const errorMessage = () =>
+      component['fieldErrors']['fm_parent_guardian_details_national_insurance_number']['nationalInsuranceNumberPattern']
+        .message;
+
+    expect(errorMessage()).toBe(
+      "Enter a National Insurance number that is 2 letters, 6 numbers, then A, B, C or D, for example 'QQ 12 34 56 C'",
+    );
+
+    globalStore.setFeatureFlags({ [RELEASE_1A_1_3_FEATURE_FLAG]: false });
+    component['setNationalInsuranceNumberErrorMessage']();
+
+    expect(errorMessage()).toBe('Enter a National Insurance number in the format AANNNNNNA');
   });
 
   it('should use the existing vehicle registration limit when release-1a-1-2 is disabled', () => {
