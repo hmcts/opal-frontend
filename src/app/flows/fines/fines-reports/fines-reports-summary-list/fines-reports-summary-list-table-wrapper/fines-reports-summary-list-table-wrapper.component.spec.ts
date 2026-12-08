@@ -237,7 +237,7 @@ describe('FinesReportsSummaryListTableWrapperComponent', () => {
     http.expectNone('/opal-fines-service/report-instances/1/content');
   });
 
-  it('should preserve one report failure when another download succeeds and clear it after its own successful retry', async () => {
+  it('should finish another report download independently and allow a failed report to be retried', async () => {
     const { createObjectURL, revokeObjectURL, filenames } = mockFileSaving();
     const globalStore = TestBed.inject(GlobalStore);
     component.tableData = [{ ...row }, { ...row, 'Date and time': 2, instanceId: '2' }];
@@ -270,7 +270,6 @@ describe('FinesReportsSummaryListTableWrapperComponent', () => {
       });
       expect(component.pendingPdfDownloads().has('1')).toBe(false);
     });
-    const firstReportBanner = globalStore.bannerError();
     expect(component.pendingPdfDownloads().has('2')).toBe(true);
     http.expectNone('/opal-fines-service/report-instances/1/content');
 
@@ -279,7 +278,6 @@ describe('FinesReportsSummaryListTableWrapperComponent', () => {
     fixture.detectChanges();
     expect(createObjectURL).toHaveBeenCalledExactlyOnceWith(secondPdf);
     expect(filenames).toEqual(['report-2.pdf']);
-    expect(globalStore.bannerError()).toBe(firstReportBanner);
     expect(component.pendingPdfDownloads().size).toBe(0);
     expect(downloadButton().hasAttribute('aria-busy')).toBe(false);
     expect(downloadButton('2').hasAttribute('aria-busy')).toBe(false);
@@ -287,14 +285,13 @@ describe('FinesReportsSummaryListTableWrapperComponent', () => {
     const firstRetry = clickDownload();
     fixture.detectChanges();
     expect(downloadButton().getAttribute('aria-busy')).toBe('true');
-    expect(globalStore.bannerError()).toBe(firstReportBanner);
+    expect(downloadButton('2').hasAttribute('aria-busy')).toBe(false);
     const firstPdf = new Blob(['%PDF-1.4\nreport 1'], { type: 'application/pdf' });
     firstRetry.flush(firstPdf);
     fixture.detectChanges();
 
     expect(filenames).toEqual(['report-2.pdf', 'report-1.pdf']);
     expect(createObjectURL.mock.calls[1][0]).toBe(firstPdf);
-    expect(globalStore.bannerError()).toEqual(GLOBAL_ERROR_STATE);
     expect(component.pendingPdfDownloads().size).toBe(0);
     expect(downloadButton().hasAttribute('aria-disabled')).toBe(false);
     expect(downloadButton().hasAttribute('aria-busy')).toBe(false);

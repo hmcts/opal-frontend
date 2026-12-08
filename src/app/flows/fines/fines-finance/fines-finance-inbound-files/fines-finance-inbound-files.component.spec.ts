@@ -862,10 +862,12 @@ describe('FinesFinanceInboundFilesComponent', () => {
           status,
           statusText: 'Download failed',
         });
-      fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('.govuk-error-summary').textContent).toContain(
-        'The file could not be downloaded. Try again.',
-      );
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.govuk-error-summary')?.textContent).toContain(
+          'The file could not be downloaded. Try again.',
+        );
+      });
       expect(component.tableData()).toBe(rows);
       expect(fixture.nativeElement.querySelector('tbody').textContent).toContain('allpay_1001.xml');
       expect(createObjectURL).toHaveBeenCalledTimes(2);

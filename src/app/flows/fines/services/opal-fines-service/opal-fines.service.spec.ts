@@ -3274,21 +3274,23 @@ describe('OpalFines with shared HTTP interceptors', () => {
 
   afterEach(() => http.verify());
 
-  it('leaves Reports available when the optional file-type endpoint is disabled', () => {
+  it('uses the shared technical error redirect when file-type mappings are unavailable', () => {
     const error = vi.fn();
-    const problem = { status: 404, title: 'Not found', retriable: false };
+    const problem = { status: 400, title: 'Unsupported mapping type', retriable: false, operation_id: 'mapping-error' };
     service.getFileTypeMappings().subscribe({ error });
 
-    http.expectOne(OPAL_FINES_PATHS.fileTypeMappings).flush(problem, { status: 404, statusText: 'Not Found' });
+    http.expectOne(OPAL_FINES_PATHS.fileTypeMappings).flush(problem, { status: 400, statusText: 'Bad Request' });
 
-    expect(error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ status: 404, error: problem }));
-    expect(router.navigate).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ status: 400, error: problem }));
+    expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/error/internal-server'], {
+      state: { operationId: 'mapping-error' },
+    });
     expect(globalStore.setBannerError).not.toHaveBeenCalled();
-    expect(logException).not.toHaveBeenCalled();
+    expect(logException).toHaveBeenCalledOnce();
     http.expectNone(OPAL_FINES_PATHS.fileTypeMappings);
   });
 
-  it('retries a transient file-type failure once and lets the caller handle the final failure', () => {
+  it('retries a transient file-type failure once and displays the shared banner if it still fails', () => {
     const error = vi.fn();
     const problem = { status: 503, title: 'Unavailable', retriable: true };
     service.getFileTypeMappings().subscribe({ error });
@@ -3304,12 +3306,14 @@ describe('OpalFines with shared HTTP interceptors', () => {
 
     expect(error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ status: 503, error: problem }));
     expect(router.navigate).not.toHaveBeenCalled();
-    expect(globalStore.setBannerError).not.toHaveBeenCalled();
-    expect(logException).not.toHaveBeenCalled();
+    expect(globalStore.setBannerError).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ error: true, title: 'Unavailable' }),
+    );
+    expect(logException).toHaveBeenCalledOnce();
     http.expectNone(OPAL_FINES_PATHS.fileTypeMappings);
   });
 
-  it('recovers from a transient file-type failure without changing an unrelated error banner', () => {
+  it('recovers from a transient file-type failure and applies the shared success behaviour', () => {
     const received = vi.fn();
     const error = vi.fn();
     const mappings = [{ code: 'PDF', display_name: 'PDF', mime_type: 'application/pdf' }];
@@ -3318,13 +3322,14 @@ describe('OpalFines with shared HTTP interceptors', () => {
     http
       .expectOne(OPAL_FINES_PATHS.fileTypeMappings)
       .flush({ status: 503, retriable: true }, { status: 503, statusText: 'Service Unavailable' });
+    globalStore.resetBannerError.mockClear();
     http.expectOne(OPAL_FINES_PATHS.fileTypeMappings).flush(mappings);
 
     expect(received).toHaveBeenCalledExactlyOnceWith(mappings);
     expect(error).not.toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();
     expect(globalStore.setBannerError).not.toHaveBeenCalled();
-    expect(globalStore.resetBannerError).not.toHaveBeenCalled();
+    expect(globalStore.resetBannerError).toHaveBeenCalledOnce();
     expect(logException).not.toHaveBeenCalled();
     http.expectNone(OPAL_FINES_PATHS.fileTypeMappings);
   });

@@ -3,11 +3,10 @@ import { IOpalFinesAprPayload } from './interfaces/opal-fines-apr-payload.interf
 import { IOpalFinesSourceMapping } from './interfaces/opal-fines-source-mapping.interface';
 import { IOpalFinesMapping } from './interfaces/opal-fines-mapping.interface';
 import { IOpalFinesFileTypeMapping } from './interfaces/opal-fines-file-type-mapping.interface';
-import { HttpClient, HttpContext, HttpParams, HttpResponse } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { OPAL_FINES_PATHS } from '@services/fines/opal-fines-service/constants/opal-fines-paths.constant';
 import { withHttpRetry } from '@hmcts/opal-frontend-common/interceptors/http-retry';
-import { HTTP_ERROR_MODE } from '@hmcts/opal-frontend-common/interceptors/http-error';
 
 import { IOpalFinesBusinessUnit } from '@services/fines/opal-fines-service/interfaces/opal-fines-business-unit.interface';
 import { IOpalFinesBusinessUnitNonSnakeCase } from '@services/fines/opal-fines-service/interfaces/opal-fines-business-unit-non-snake-case.interface';
@@ -450,14 +449,10 @@ export class OpalFines {
   /**
    * Retrieves the labels and media types used for report downloads.
    * Eligible transient failures receive one automatic retry through the safe-read policy.
-   * The caller handles failures so this optional lookup cannot redirect away from the Reports list.
-   *
    * @returns The file-type mappings supplied by the backend.
    */
   public getFileTypeMappings(): Observable<IOpalFinesFileTypeMapping[]> {
-    return this.http.get<IOpalFinesFileTypeMapping[]>(OPAL_FINES_PATHS.fileTypeMappings, {
-      context: this.retrySafeReadOptions().context.set(HTTP_ERROR_MODE, 'local'),
-    });
+    return this.http.get<IOpalFinesFileTypeMapping[]>(OPAL_FINES_PATHS.fileTypeMappings, this.retrySafeReadOptions());
   }
 
   /**
@@ -525,7 +520,7 @@ export class OpalFines {
 
   /**
    * Requests report bytes using the selected mapping's media type.
-   * Shared download error handling decodes problem bodies and preserves other downloads' failure banners.
+   * The shared HTTP error handler decodes JSON problem responses.
    * The first request can render and persist the file, so it is not automatically retried.
    */
   public getReportInstanceContent(
@@ -534,7 +529,6 @@ export class OpalFines {
   ): Observable<HttpResponse<Blob>> {
     return this.http.get(`${OPAL_FINES_PATHS.reportInstances}/${encodeURIComponent(instanceId)}/content`, {
       headers: { Accept: fileType.mime_type },
-      context: new HttpContext().set(HTTP_ERROR_MODE, 'download'),
       observe: 'response',
       responseType: 'blob',
     });
