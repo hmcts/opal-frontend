@@ -59,6 +59,32 @@ describe('FinesFinanceInboundFilesComponent', () => {
       return input!;
     });
 
+  const downloadProblem = (status: number, title: string, retriable: boolean) => {
+    const operationId = '0123456789abcdef0123456789abcdef';
+    const detail = 'The interface file content could not be retrieved.';
+    const contentType = 'application/problem+json';
+    const body = new Blob(
+      [
+        JSON.stringify({
+          type: 'https://hmcts.gov.uk/problems/response-status',
+          title,
+          status,
+          detail,
+          instance: `https://hmcts.gov.uk/problems/instance/${operationId}`,
+          operation_id: operationId,
+          retriable,
+        }),
+      ],
+      { type: contentType },
+    );
+    return {
+      body,
+      detail,
+      operationId,
+      response: { status, statusText: title, headers: { 'Content-Type': contentType } },
+    };
+  };
+
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-20T12:00:00Z'));
@@ -821,57 +847,97 @@ describe('FinesFinanceInboundFilesComponent', () => {
     expect(request.cancelled).toBe(true);
   });
 
-  it.each([404, 422, 500])(
-    'uses the existing interceptors for original file bytes and retains rows after a %s failure',
-    async (status) => {
-      const { createObjectURL, revokeObjectURL, filenames } = mockFileSave();
-      fixture.detectChanges();
-      httpMock
-        .expectOne((req) => req.url === '/opal-file-handling-service/interface-files')
-        .flush(FINES_FINANCE_INBOUND_FILES_RESPONSE_MOCK);
-      fixture.detectChanges();
-      const rows = component.tableData();
-      const xmlLink = fixture.nativeElement.querySelector('#interface-file-download-1001') as HTMLAnchorElement;
-      expect(xmlLink.closest('tr')?.textContent).toContain('Camberwell Green');
-      expect(xmlLink.getAttribute('href')).toBe('/opal-file-handling-service/interface-files/1001/content');
-      expect(xmlLink.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))).toBe(false);
-      const xmlRequest = httpMock.expectOne('/opal-file-handling-service/interface-files/1001/content');
-      expect(xmlRequest.request.method).toBe('GET');
-      expect(xmlRequest.request.headers.get('Accept')).toBe('application/octet-stream');
-      expect(xmlRequest.request.responseType).toBe('blob');
-      expect(xmlRequest.request.headers.get('Want-Content-Digest')).toBe('sha-512');
-      const xml = new Blob(['<interfaceFile />'], { type: 'application/octet-stream' });
-      xmlRequest.flush(xml, { headers: { 'Content-Type': 'application/octet-stream' } });
+  it('uses the existing interceptors to download original XML and XLSX bytes', async () => {
+    const { createObjectURL, revokeObjectURL, filenames } = mockFileSave();
+    fixture.detectChanges();
+    httpMock
+      .expectOne((req) => req.url === '/opal-file-handling-service/interface-files')
+      .flush(FINES_FINANCE_INBOUND_FILES_RESPONSE_MOCK);
+    fixture.detectChanges();
 
-      const xlsxLink = fixture.nativeElement.querySelector('#interface-file-download-1004') as HTMLAnchorElement;
-      xlsxLink.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-      const binary = new Blob([new Uint8Array([0x50, 0x4b, 0x03, 0x04])], { type: 'application/octet-stream' });
-      httpMock.expectOne('/opal-file-handling-service/interface-files/1004/content').flush(binary);
-      expect(filenames).toEqual(['allpay_1001.xml', 'allpay_dd_1004.xlsx']);
-      expect(createObjectURL.mock.calls[0][0]).toBe(xml);
-      expect(createObjectURL.mock.calls[1][0]).toBe(binary);
-      await vi.waitFor(() => expect(revokeObjectURL).toHaveBeenCalledTimes(2));
+    const xmlLink = fixture.nativeElement.querySelector('#interface-file-download-1001') as HTMLAnchorElement;
+    expect(xmlLink.closest('tr')?.textContent).toContain('Camberwell Green');
+    expect(xmlLink.getAttribute('href')).toBe('/opal-file-handling-service/interface-files/1001/content');
+    expect(xmlLink.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))).toBe(false);
+    const xmlRequest = httpMock.expectOne('/opal-file-handling-service/interface-files/1001/content');
+    expect(xmlRequest.request.method).toBe('GET');
+    expect(xmlRequest.request.headers.get('Accept')).toBe('application/octet-stream');
+    expect(xmlRequest.request.responseType).toBe('blob');
+    expect(xmlRequest.request.headers.get('Want-Content-Digest')).toBe('sha-512');
+    const xml = new Blob(['<interfaceFile />'], { type: 'application/octet-stream' });
+    xmlRequest.flush(xml, { headers: { 'Content-Type': 'application/octet-stream' } });
 
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
-      (fixture.nativeElement.querySelector('#interface-file-download-1002') as HTMLAnchorElement).dispatchEvent(
-        new MouseEvent('click', { bubbles: true, cancelable: true }),
-      );
-      httpMock
-        .expectOne('/opal-file-handling-service/interface-files/1002/content')
-        .flush(new Blob([JSON.stringify({ status })], { type: 'application/problem+json' }), {
-          status,
-          statusText: 'Download failed',
-        });
-      fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('.govuk-error-summary').textContent).toContain(
-        'The file could not be downloaded. Try again.',
-      );
-      expect(component.tableData()).toBe(rows);
-      expect(fixture.nativeElement.querySelector('tbody').textContent).toContain('allpay_1001.xml');
-      expect(createObjectURL).toHaveBeenCalledTimes(2);
-      expect(navigate).not.toHaveBeenCalled();
-      expect(TestBed.inject(GlobalStore).setBannerError).toHaveBeenCalled();
-      expect(TestBed.inject(AppInsightsService).logException).toHaveBeenCalled();
-    },
-  );
+    const xlsxLink = fixture.nativeElement.querySelector('#interface-file-download-1004') as HTMLAnchorElement;
+    xlsxLink.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    const binary = new Blob([new Uint8Array([0x50, 0x4b, 0x03, 0x04])], { type: 'application/octet-stream' });
+    httpMock.expectOne('/opal-file-handling-service/interface-files/1004/content').flush(binary);
+    expect(filenames).toEqual(['allpay_1001.xml', 'allpay_dd_1004.xlsx']);
+    expect(createObjectURL.mock.calls[0][0]).toBe(xml);
+    expect(createObjectURL.mock.calls[1][0]).toBe(binary);
+    await vi.waitFor(() => expect(revokeObjectURL).toHaveBeenCalledTimes(2));
+  });
+
+  it.each([
+    [404, 'Not Found'],
+    [422, 'Unprocessable Entity'],
+    [500, 'Internal Server Error'],
+  ])('redirects to the shared error page after a non-retriable %s download failure', async (status, title) => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const { createObjectURL } = mockFileSave();
+    fixture.detectChanges();
+    httpMock
+      .expectOne((req) => req.url === '/opal-file-handling-service/interface-files')
+      .flush(FINES_FINANCE_INBOUND_FILES_RESPONSE_MOCK);
+    fixture.detectChanges();
+
+    const download = fixture.nativeElement.querySelector('#interface-file-download-1002') as HTMLAnchorElement;
+    download.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    const { body, operationId, response } = downloadProblem(status, title, false);
+    httpMock.expectOne('/opal-file-handling-service/interface-files/1002/content').flush(body, response);
+
+    await vi.waitFor(() =>
+      expect(navigate).toHaveBeenCalledExactlyOnceWith(['/error/internal-server'], { state: { operationId } }),
+    );
+    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(TestBed.inject(GlobalStore).setBannerError).not.toHaveBeenCalled();
+    expect(TestBed.inject(AppInsightsService).logException).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the inbound route and rows and shows the inline error after a retriable download failure', async () => {
+    const router = TestBed.inject(Router);
+    const route = router.url;
+    const navigate = vi.spyOn(router, 'navigate');
+    const { createObjectURL } = mockFileSave();
+    fixture.detectChanges();
+    httpMock
+      .expectOne((req) => req.url === '/opal-file-handling-service/interface-files')
+      .flush(FINES_FINANCE_INBOUND_FILES_RESPONSE_MOCK);
+    fixture.detectChanges();
+    const rows = component.tableData();
+
+    const download = fixture.nativeElement.querySelector('#interface-file-download-1002') as HTMLAnchorElement;
+    download.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    const title = 'Service Unavailable';
+    const { body, detail, operationId, response } = downloadProblem(503, title, true);
+    httpMock.expectOne('/opal-file-handling-service/interface-files/1002/content').flush(body, response);
+
+    await vi.waitFor(() =>
+      expect(TestBed.inject(GlobalStore).setBannerError).toHaveBeenCalledExactlyOnceWith({
+        error: true,
+        title,
+        message: detail,
+        operationId,
+      }),
+    );
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.govuk-error-summary')?.textContent).toContain(
+      'The file could not be downloaded. Try again.',
+    );
+    expect(component.tableData()).toBe(rows);
+    expect(fixture.nativeElement.querySelector('tbody').textContent).toContain('allpay_1001.xml');
+    expect(router.url).toBe(route);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(TestBed.inject(AppInsightsService).logException).toHaveBeenCalledTimes(1);
+  });
 });

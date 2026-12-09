@@ -3807,9 +3807,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@hmcts/opal-frontend-common@npm:^0.0.125":
-  version: 0.0.125
-  resolution: "@hmcts/opal-frontend-common@npm:0.0.125"
+"@hmcts/opal-frontend-common@npm:^0.0.127":
+  version: 0.0.127
+  resolution: "@hmcts/opal-frontend-common@npm:0.0.127"
   dependencies:
     "@microsoft/applicationinsights-web": "npm:^3.3.6"
     "@ministryofjustice/frontend": "npm:^12.0.0"
@@ -3831,7 +3831,7 @@ __metadata:
   peerDependenciesMeta:
     "@ngrx/signals":
       optional: true
-  checksum: 10/965a225fe1560a648e64c5c0520c566011d21aec8d67dac9742e30d85918391bd32aebba7272e91fcda811390908ef2b028ccac46f939007083ada4582132f63
+  checksum: 10/930a2824b75061bcd348a41730c7649bf383c0069ebb08e756ecc6b20d32feb5006eda4fe880a77f1cbef93224a034c0caf33fe0e772684522002e08b9c4acfe
   languageName: node
   linkType: hard
 
@@ -4821,12 +4821,12 @@ __metadata:
   linkType: hard
 
 "@ministryofjustice/frontend@npm:^12.0.0":
-  version: 12.0.1
-  resolution: "@ministryofjustice/frontend@npm:12.0.1"
+  version: 12.0.2
+  resolution: "@ministryofjustice/frontend@npm:12.0.2"
   peerDependencies:
     govuk-frontend: ^6.2.0
     moment: ^2.31.0
-  checksum: 10/8035af5294858bb53bcb704c2332dbf9f283e1b4d38e1f659b0d036c6c65cbc859b00791605afc3793304ac8d4497fbe449e52dd1cff460f6125982c25273580
+  checksum: 10/7229e40e11f164ee51ebabc880aee99575f35ca7bdca2e249ab75e999749e6947cfe28371fb2ab57aee2ee80013bc09a1a9be6ddd187aac0d4e7db54eca1c118
   languageName: node
   linkType: hard
 
@@ -15548,7 +15548,7 @@ __metadata:
     "@hmcts/info-provider": "npm:^1.1.0"
     "@hmcts/nodejs-healthcheck": "npm:^1.8.5"
     "@hmcts/nodejs-logging": "npm:^4.0.4"
-    "@hmcts/opal-frontend-common": "npm:^0.0.125"
+    "@hmcts/opal-frontend-common": "npm:^0.0.127"
     "@hmcts/opal-frontend-common-cypress": "npm:0.0.5"
     "@hmcts/opal-frontend-common-node": "npm:^0.0.48"
     "@hmcts/properties-volume": "npm:^1.1.0"

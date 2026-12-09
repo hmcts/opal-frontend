@@ -2,6 +2,7 @@ import { IOpalFinesDefendantAccountMaster } from './interfaces/opal-fines-defend
 import { IOpalFinesAprPayload } from './interfaces/opal-fines-apr-payload.interface';
 import { IOpalFinesSourceMapping } from './interfaces/opal-fines-source-mapping.interface';
 import { IOpalFinesMapping } from './interfaces/opal-fines-mapping.interface';
+import { IOpalFinesFileTypeMapping } from './interfaces/opal-fines-file-type-mapping.interface';
 import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { OPAL_FINES_PATHS } from '@services/fines/opal-fines-service/constants/opal-fines-paths.constant';
@@ -450,6 +451,15 @@ export class OpalFines {
   }
 
   /**
+   * Retrieves the labels and media types used for report downloads.
+   * Eligible transient failures receive one automatic retry through the safe-read policy.
+   * @returns The file-type mappings supplied by the backend.
+   */
+  public getFileTypeMappings(): Observable<IOpalFinesFileTypeMapping[]> {
+    return this.http.get<IOpalFinesFileTypeMapping[]>(OPAL_FINES_PATHS.fileTypeMappings, this.retrySafeReadOptions());
+  }
+
+  /**
    * Retrieves source display names, sharing one request and caching a successful response for the session.
    * Eligible transient failures receive one automatic retry through the safe-read policy.
    * Failed requests can be retried by a later subscriber. Clearing reference caches resets this response.
@@ -509,6 +519,22 @@ export class OpalFines {
   ): Observable<IOpalFinesReportInstancesResponse> {
     return this.http.get<IOpalFinesReportInstancesResponse>(OPAL_FINES_PATHS.reportInstances, {
       params: this.getReportInstancesParams(params),
+    });
+  }
+
+  /**
+   * Requests report bytes using the selected mapping's media type.
+   * The shared HTTP error handler decodes JSON problem responses.
+   * The first request can render and persist the file, so it is not automatically retried.
+   */
+  public getReportInstanceContent(
+    instanceId: string,
+    fileType: IOpalFinesFileTypeMapping,
+  ): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${OPAL_FINES_PATHS.reportInstances}/${encodeURIComponent(instanceId)}/content`, {
+      headers: { Accept: fileType.mime_type },
+      observe: 'response',
+      responseType: 'blob',
     });
   }
 

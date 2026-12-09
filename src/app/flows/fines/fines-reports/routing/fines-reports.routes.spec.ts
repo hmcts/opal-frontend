@@ -64,5 +64,6 @@ describe('finesReports routes', () => {
     );
 
     expect(summaryListRoute?.resolve?.['businessUnits']).toBe(finesReportsBusinessUnitsResolver);
+    expect(summaryListRoute?.resolve).not.toHaveProperty('fileTypes');
   });
 });

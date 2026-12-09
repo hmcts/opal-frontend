@@ -51,6 +51,7 @@ export const OPAL_FINES_PATHS: IOpalFinesPaths = {
   allocateTills: `${baseUrl}${tills}/allocate`,
   sourceMappings: `${baseUrl}mappings/source`,
   methodOfPaymentMappings: `${baseUrl}mappings/method-of-payment`,
+  fileTypeMappings: `${baseUrl}mappings/file-type`,
   processInterfaceJobs: `${baseUrl}${processInterfaceJobs}`,
   defendantAccountParties,
   centralFunds: `${baseUrl}${centralFunds}`,

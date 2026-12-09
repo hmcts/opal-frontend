@@ -1,0 +1,24 @@
+@use 'govuk-frontend/dist/govuk/helpers/colour' as govuk;
+
+.report-download-actions {
+  white-space: nowrap;
+}
+
+.report-download-button {
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+
+  &:not(:focus) {
+    background-color: transparent;
+  }
+
+  &:not(:focus, :hover, :active) {
+    color: govuk.govuk-functional-colour(link);
+  }
+
+  &[aria-busy='true'] {
+    cursor: progress;
+  }
+}
