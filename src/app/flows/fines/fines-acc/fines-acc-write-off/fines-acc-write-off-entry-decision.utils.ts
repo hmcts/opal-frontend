@@ -1,7 +1,7 @@
 import { type IOpalUserBusinessUnitUser } from '@hmcts/opal-frontend-common/services/opal-user-service/interfaces';
 import { FINES_ACC_RESTRICTED_ACCOUNT_STATUS_CODES } from '../constants/fines-acc-restricted-account-status-codes.constant';
+import { type IOpalFinesAccountDefendantDetailsHeader } from '../fines-acc-defendant-details/interfaces/fines-acc-defendant-details-header.interface';
 import { type TFinesAccWriteOffEntryDecision } from './types/fines-acc-write-off-entry-decision.type';
-import { type TFinesAccWriteOffHeading } from './types/fines-acc-write-off-heading.type';
 
 /** Gives a grant in the owning business unit precedence over grants elsewhere. */
 export function getWriteOffEntryDecision({
@@ -10,7 +10,7 @@ export function getWriteOffEntryDecision({
   releaseEnabled,
   businessUnits,
 }: {
-  heading: TFinesAccWriteOffHeading;
+  heading: IOpalFinesAccountDefendantDetailsHeader;
   permissionId: number | undefined;
   releaseEnabled: boolean;
   businessUnits: readonly IOpalUserBusinessUnitUser[] | undefined;

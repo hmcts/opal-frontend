@@ -351,10 +351,7 @@ export class FinesAccDefendantDetailsComponent
   }
 
   protected override transformHeaderForStore(accountId: number, header: IOpalFinesAccountDefendantDetailsHeader): void {
-    this.accountStore.setAccountState(
-      this.payloadService.transformDefendantAccountHeaderForStore(accountId, header),
-      header,
-    );
+    this.accountStore.setAccountState(this.payloadService.transformDefendantAccountHeaderForStore(accountId, header));
   }
 
   protected override transformHeaderForView(
@@ -500,7 +497,6 @@ export class FinesAccDefendantDetailsComponent
     this.refreshStage = 'heading';
     this.impositionsVersionConfirmed.set(false);
     this.headingRefreshStarted$.next();
-    this.accountStore.clearWriteOffHeading();
     this.accountStore.clearSuccessMessage();
     this.changeDetector.markForCheck();
 
