@@ -91,7 +91,7 @@ export class FinesAccEnfActionAddFormComponent extends AbstractFormBaseComponent
   private readonly addService = inject(FinesAccEnfActionAddService);
   private readonly dateService = inject(DateService);
 
-  @ViewChild('paymentTermsSection') private paymentTermsSection?: ElementRef<HTMLElement>;
+  @ViewChild('paymentTermsSection') private readonly paymentTermsSection?: ElementRef<HTMLElement>;
 
   protected override fieldErrors: IAbstractFormBaseFieldErrors = {};
   protected override formSubmit = new EventEmitter<IAbstractFormBaseForm<IFinesAccEnfActionAddFormState>>();
