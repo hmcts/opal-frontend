@@ -2,11 +2,13 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   EventEmitter,
   Input,
   OnDestroy,
   OnInit,
   Output,
+  ViewChild,
   inject,
 } from '@angular/core';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
@@ -21,7 +23,6 @@ import { GovukErrorSummaryComponent } from '@hmcts/opal-frontend-common/componen
 import { GovukHeadingWithCaptionComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-heading-with-caption';
 import {
   GovukRadioComponent,
-  GovukRadiosConditionalComponent,
   GovukRadiosItemComponent,
 } from '@hmcts/opal-frontend-common/components/govuk/govuk-radio';
 import { GovukTextInputComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-text-input';
@@ -71,7 +72,6 @@ const SINGLE_ASCII_CHARACTERS_PATTERN_VALIDATOR = patternValidator(SINGLE_ASCII_
     GovukErrorSummaryComponent,
     GovukHeadingWithCaptionComponent,
     GovukRadioComponent,
-    GovukRadiosConditionalComponent,
     GovukRadiosItemComponent,
     GovukTextInputComponent,
     GovukTextInputPrefixSuffixComponent,
@@ -90,6 +90,8 @@ const SINGLE_ASCII_CHARACTERS_PATTERN_VALIDATOR = patternValidator(SINGLE_ASCII_
 export class FinesAccEnfActionAddFormComponent extends AbstractFormBaseComponent implements OnInit, OnDestroy {
   private readonly addService = inject(FinesAccEnfActionAddService);
   private readonly dateService = inject(DateService);
+
+  @ViewChild('paymentTermsSection') private paymentTermsSection?: ElementRef<HTMLElement>;
 
   protected override fieldErrors: IAbstractFormBaseFieldErrors = {};
   protected override formSubmit = new EventEmitter<IAbstractFormBaseForm<IFinesAccEnfActionAddFormState>>();
@@ -306,6 +308,11 @@ export class FinesAccEnfActionAddFormComponent extends AbstractFormBaseComponent
     FINES_ACC_ENF_ACTION_ADD_CLEAR_PAYMENT_TERMS_CONTROL_NAMES.forEach((controlName) =>
       this.form.get(controlName)?.setValue(null),
     );
+
+    // MoJ updates the toggle label on calendar selection, but does not reset it when the input is cleared.
+    this.paymentTermsSection?.nativeElement
+      .querySelectorAll('.moj-datepicker__toggle .govuk-visually-hidden')
+      .forEach((label) => (label.textContent = 'Choose date'));
   }
 
   /**
@@ -337,12 +344,13 @@ export class FinesAccEnfActionAddFormComponent extends AbstractFormBaseComponent
       startDateControl.addValidators(Validators.required);
     }
 
-    [payByDateControl, instalmentAmountControl, startDateControl, lumpSumAmountControl].forEach((control) =>
-      control.updateValueAndValidity(),
-    );
-
-    // Refresh both radio groups so the newly visible group reflects the shared frequency.
-    instalmentPeriodControl.setValue(instalmentPeriodControl.value);
+    [
+      payByDateControl,
+      instalmentAmountControl,
+      instalmentPeriodControl,
+      startDateControl,
+      lumpSumAmountControl,
+    ].forEach((control) => control.updateValueAndValidity());
   }
 
   /**

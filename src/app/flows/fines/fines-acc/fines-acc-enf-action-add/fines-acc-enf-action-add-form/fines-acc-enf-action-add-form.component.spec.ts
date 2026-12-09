@@ -67,7 +67,8 @@ describe('FinesAccEnfActionAddFormComponent', () => {
     createComponent();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('#fines-acc-enf-action-add_payment_terms')).toBeNull();
+    const paymentTermsFieldset = element.querySelector('#fines-acc-enf-action-add_payment_terms')!;
+    expect(paymentTermsFieldset.closest('[hidden]')).not.toBeNull();
     expect(
       element
         .querySelector('#fines-acc-enf-action-add_add_payment_terms .govuk-radios')
@@ -89,9 +90,7 @@ describe('FinesAccEnfActionAddFormComponent', () => {
     ).toBe(true);
 
     const noRadio = element.querySelector('#fines-acc-enf-action-add_add_payment_terms-no')!;
-    const paymentTermsFieldset = element.querySelector('#fines-acc-enf-action-add_payment_terms')!;
-
-    expect(paymentTermsFieldset).toBeTruthy();
+    expect(paymentTermsFieldset.closest('[hidden]')).toBeNull();
     expect(noRadio.compareDocumentPosition(paymentTermsFieldset) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
