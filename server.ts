@@ -20,12 +20,14 @@ global['self'] = win;
 
 import 'zone.js/node';
 import { APP_BASE_HREF } from '@angular/common';
+import { CSP_NONCE } from '@angular/core';
 import { CommonEngine } from '@angular/ssr/node';
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import { existsSync } from 'node:fs';
 import { Logger } from '@hmcts/nodejs-logging';
 import config from 'config';
 import bootstrap from './src/main.server';
+import { createSsrDocument, isHtmlDocumentPath } from './server/security/csp';
 import { addDynatraceScript } from '@hmcts/opal-frontend-common-node/dynatrace';
 
 import {
@@ -57,7 +59,7 @@ const ssoConfiguration: SsoConfiguration = {
 const serverLogger = Logger.getLogger('server');
 const ssrLogger = Logger.getLogger('SSR');
 
-function app(): Express {
+async function app(): Promise<{ server: Express; closeSecurityHeaders: () => void }> {
   const server = express();
 
   const commonEngine = new CommonEngine({
@@ -85,7 +87,7 @@ function app(): Express {
   new PropertiesVolume().enableFor(server, config);
   configureSession(server);
   configureCsrf(server);
-  configureSecurityHeaders(server);
+  const closeSecurityHeaders = await configureSecurityHeaders(server);
   new HealthCheck().enableFor(server, 'opal-frontend');
 
   const {
@@ -118,25 +120,34 @@ function app(): Express {
 
   // Serve static files from /browser. Using middleware instead of wildcard route
   // avoids path-to-regexp wildcard errors introduced in Express 5.
-  server.use(
-    express.static(distFolder, {
-      maxAge: '1y',
-      index: false,
-    }),
-  );
+  const serveStaticAssets = express.static(distFolder, {
+    maxAge: '1y',
+    index: false,
+  });
+  server.use((req: Request, res: Response, next: NextFunction) => {
+    // HTML needs a fresh nonce and must go through SSR, including direct index.html requests.
+    if (isHtmlDocumentPath(req.path)) {
+      return next();
+    }
+    return serveStaticAssets(req, res, next);
+  });
 
   // All regular routes use the Angular engine
   server.get(/.*/, async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { protocol, originalUrl, baseUrl, headers } = req;
+      const nonce: string | undefined = res.locals['cspNonce'];
 
       const html = await commonEngine.render({
         bootstrap,
-        document: indexHtmlDocument,
+        document: createSsrDocument(indexHtmlDocument, nonce),
         url: `${protocol}://${headers.host}${originalUrl}`,
         publicPath: distFolder,
+        // Critical CSS inlining generates an onload handler blocked by script-src-attr 'none'.
+        inlineCriticalCss: false,
         providers: [
           { provide: APP_BASE_HREF, useValue: baseUrl },
+          { provide: CSP_NONCE, useValue: nonce ?? null },
           {
             provide: 'serverTransferState',
             useValue: serverTransferState,
@@ -144,6 +155,7 @@ function app(): Express {
         ],
       });
 
+      res.setHeader('Cache-Control', 'no-store');
       res.send(html);
     } catch (err) {
       ssrLogger.error('SSR render failed', err);
@@ -161,18 +173,19 @@ function app(): Express {
     res.status(500).send('Internal Server Error');
   });
 
-  return server;
+  return { server, closeSecurityHeaders };
 }
 
-function run(): void {
+async function run(): Promise<void> {
   const port = process.env['PORT'] || 4000;
 
   // Start up the Node server
-  const server = app();
+  const { server, closeSecurityHeaders } = await app();
 
-  server.listen(port, () => {
+  const listener = server.listen(port, () => {
     serverLogger.info(`Server listening on http://localhost:${port}`);
   });
+  listener.once('close', closeSecurityHeaders);
 }
 
 // Webpack will replace 'require' with '__webpack_require__'
@@ -182,5 +195,5 @@ declare const __non_webpack_require__: NodeRequire;
 const mainModule = __non_webpack_require__.main;
 const moduleFilename = (mainModule && mainModule.filename) || '';
 if (moduleFilename === __filename || moduleFilename.includes('iisnode')) {
-  run();
+  void run();
 }

@@ -829,6 +829,11 @@ withPipeline(type, product, component) {
         }
     }
 
+    // Gate CI on SSR and CSP regressions independently of optional Cypress selections.
+    before(stageTest) {
+        yarnBuilder.yarn('test:server:security')
+    }
+
     // Persist updated component weights after component test stage
     afterSuccess(stageTest) {
         script {

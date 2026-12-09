@@ -158,6 +158,7 @@
       "app-insights-connection-string": "APP_INSIGHTS_CONNECTION_STRING",
       "managed-redis-connection-string": "REDIS_CONNECTION_STRING",
       "launch-darkly-client-id": "LAUNCH_DARKLY_CLIENT_ID",
+      "launch-darkly-sdk-key": "LAUNCH_DARKLY_SDK_KEY",
       "opal-frontend-session-secret": "FRONTEND_SESSION_SECRET",
       "opal-frontend-cookie-secret": "FRONTEND_COOKIE_SECRET",
       "AzureADClientId": "AZURE_AD_CLIENT_ID",
