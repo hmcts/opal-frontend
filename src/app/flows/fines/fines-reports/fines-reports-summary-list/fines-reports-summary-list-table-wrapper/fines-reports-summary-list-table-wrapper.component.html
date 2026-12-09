@@ -70,7 +70,21 @@
           </td>
           <td opal-lib-moj-sortable-table-row-data id="reportInstanceStatus-{{ rowIndex }}">{{ row.Status }}</td>
           <td opal-lib-moj-sortable-table-row-data id="reportInstanceAction-{{ rowIndex }}">
-            @if (row.isDownloadable && row.supportsCsv) {
+            @if (isCashReport() && row.Status === 'Ready' && row.isDownloadable) {
+              <a
+                class="govuk-link govuk-link--no-visited-state"
+                [href]="getCsvHref(row)"
+                (click)="downloadCsv($event, row)"
+                >CSV</a
+              >
+              <button
+                type="button"
+                class="govuk-link govuk-link--no-visited-state"
+                aria-label="PDF download is not available yet"
+              >
+                PDF
+              </button>
+            } @else if (row.isDownloadable && row.supportsCsv && !isCashReport()) {
               <!-- Placeholder value. CSV download actions will become a link in a future ticket, PO-2309. -->
               <span>CSV</span>
             }
@@ -87,6 +101,9 @@
     </ng-container>
   </opal-lib-moj-sortable-table>
 </opal-lib-custom-horizontal-scroll-pane>
+@if (downloadError()) {
+  <p class="govuk-error-message" role="alert">The CSV report could not be downloaded. Try again.</p>
+}
 
 @if (sortedTableDataSignal().length > itemsPerPageSignal()) {
   <opal-lib-moj-pagination

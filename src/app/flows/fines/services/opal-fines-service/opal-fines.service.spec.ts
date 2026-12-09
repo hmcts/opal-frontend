@@ -739,6 +739,34 @@ describe('OpalFines', () => {
     });
   });
 
+  it('submits selected till IDs and business units for allocation', () => {
+    const payload = { tills: [{ till_id: '99000000010005', business_unit_id: 65 }] };
+    service.allocateTills(payload).subscribe();
+
+    const request = httpMock.expectOne(`${OPAL_FINES_PATHS.tills}/allocate`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual(payload);
+    request.flush(null);
+  });
+
+  it('retrieves report details, JSON content and CSV content using the report instance endpoints', () => {
+    service.getReportInstance(123).subscribe();
+    const details = httpMock.expectOne(`${OPAL_FINES_PATHS.reportInstances}/123`);
+    expect(details.request.method).toBe('GET');
+    details.flush({ instance_id: 123, name: 'Cash list report' });
+
+    service.getReportInstanceContent(123).subscribe();
+    const json = httpMock.expectOne(`${OPAL_FINES_PATHS.reportInstances}/123/content`);
+    expect(json.request.headers.get('Accept')).toBe('application/json');
+    json.flush({ total: 25 });
+
+    service.getReportInstanceCsv(123).subscribe();
+    const csv = httpMock.expectOne(`${OPAL_FINES_PATHS.reportInstances}/123/content`);
+    expect(csv.request.headers.get('Accept')).toBe('application/csv');
+    expect(csv.request.responseType).toBe('blob');
+    csv.flush(new Blob(['Report'], { type: 'application/csv' }));
+  });
+
   describe('getInterfaceJobsSummary', () => {
     it('should send a GET request with comma-separated list filters and optional query parameters', () => {
       service

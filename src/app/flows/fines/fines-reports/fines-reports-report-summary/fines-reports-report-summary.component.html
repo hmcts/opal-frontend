@@ -1,5 +1,70 @@
 <div class="govuk-grid-column-two-thirds">
-  <h1 class="govuk-heading-l">Report summary</h1>
-  <p class="govuk-body">This page is not available yet.</p>
   <a class="govuk-back-link" routerLink="../../summary-list">Back to reports</a>
+  @if (!isCashList && !isCashTill) {
+    <h1 class="govuk-heading-l">Report summary</h1>
+    <p class="govuk-body">This page is not available yet.</p>
+  } @else {
+    @if (overview$ | async; as overview) {
+      @switch (overview.status) {
+        @case ('loading') {
+          <p class="govuk-body">Loading report</p>
+        }
+        @case ('error') {
+          <h1 class="govuk-heading-l">Report summary</h1>
+          <p class="govuk-error-message" role="alert">The report could not be loaded. Try again.</p>
+        }
+        @case ('ready') {
+          <h1 class="govuk-heading-l">{{ overview.instance.name ?? overview.instance.report_name }}</h1>
+          <h2 class="govuk-heading-m">General</h2>
+          <dl class="govuk-summary-list">
+            <div class="govuk-summary-list__row">
+              <dt class="govuk-summary-list__key">Date and time</dt>
+              <dd class="govuk-summary-list__value">
+                {{ overview.instance.requested_at | date: "dd MMM yyyy 'at' HH:mm" }}
+              </dd>
+            </div>
+            <div class="govuk-summary-list__row">
+              <dt class="govuk-summary-list__key">Business unit</dt>
+              <dd class="govuk-summary-list__value">{{ getBusinessUnits(overview.instance) }}</dd>
+            </div>
+            <div class="govuk-summary-list__row">
+              <dt class="govuk-summary-list__key">Created by</dt>
+              <dd class="govuk-summary-list__value">{{ overview.instance.requested_by?.name }}</dd>
+            </div>
+            <div class="govuk-summary-list__row">
+              <dt class="govuk-summary-list__key">Status</dt>
+              <dd class="govuk-summary-list__value">{{ getStatus(overview.instance) }}</dd>
+            </div>
+            <div class="govuk-summary-list__row">
+              <dt class="govuk-summary-list__key">No of records</dt>
+              <dd class="govuk-summary-list__value">{{ overview.instance.number_of_records ?? 0 }}</dd>
+            </div>
+          </dl>
+          @if (isCashList || isCashTill) {
+            <h2 class="govuk-heading-m">Report criteria</h2>
+            <dl class="govuk-summary-list">
+              @if (isCashTill) {
+                <div class="govuk-summary-list__row">
+                  <dt class="govuk-summary-list__key">Type</dt>
+                  <dd class="govuk-summary-list__value">Allocated</dd>
+                </div>
+                <div class="govuk-summary-list__row">
+                  <dt class="govuk-summary-list__key">Till number</dt>
+                  <dd class="govuk-summary-list__value">{{ getTillNumber(overview.content) }}</dd>
+                </div>
+                <div class="govuk-summary-list__row">
+                  <dt class="govuk-summary-list__key">Source</dt>
+                  <dd class="govuk-summary-list__value">{{ getSource(overview.content, overview.instance) }}</dd>
+                </div>
+              }
+              <div class="govuk-summary-list__row">
+                <dt class="govuk-summary-list__key">Amount</dt>
+                <dd class="govuk-summary-list__value">{{ getAmount(overview.content) | currency: 'GBP' }}</dd>
+              </div>
+            </dl>
+          }
+        }
+      }
+    }
+  }
 </div>

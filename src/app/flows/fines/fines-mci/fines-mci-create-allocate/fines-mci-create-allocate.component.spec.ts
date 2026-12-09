@@ -12,6 +12,7 @@ describe('FinesMciCreateAllocateComponent', () => {
   let fixture: ComponentFixture<FinesMciCreateAllocateComponent>;
   const opalFinesServiceMock = {
     getTills: vi.fn(),
+    allocateTills: vi.fn(),
   };
 
   const tillsResponse: IOpalFinesTillsResponse = {
@@ -19,6 +20,7 @@ describe('FinesMciCreateAllocateComponent', () => {
       {
         till_id: 99000000010005,
         till_number: 9005,
+        business_unit_id: 65,
         errors: 0,
         amount: '125.50',
         business_unit_name: 'Westminster - North (Wells Street)',
@@ -29,7 +31,9 @@ describe('FinesMciCreateAllocateComponent', () => {
   };
 
   beforeEach(async () => {
+    vi.clearAllMocks();
     opalFinesServiceMock.getTills.mockReturnValue(of(tillsResponse));
+    opalFinesServiceMock.allocateTills.mockReturnValue(of(undefined));
 
     await TestBed.configureTestingModule({
       imports: [FinesMciCreateAllocateComponent],
@@ -197,7 +201,7 @@ describe('FinesMciCreateAllocateComponent', () => {
     fixture = TestBed.createComponent(FinesMciCreateAllocateComponent);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('There are no outstanding tills to allocate.');
+    expect(fixture.nativeElement.textContent).toContain('There are no tills ready to allocate');
   });
 
   it('should show an error when loading tills fails', () => {
@@ -206,5 +210,78 @@ describe('FinesMciCreateAllocateComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('There was a problem loading tills. Try again later.');
+  });
+
+  it('requires a selected till before calling the allocation API', () => {
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('#allocate-till-button')!.click();
+    fixture.detectChanges();
+
+    expect(opalFinesServiceMock.allocateTills).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Select at least 1 till to allocate.');
+  });
+
+  it('allocates selected till IDs with their business units, refreshes the table and links to Cash List', () => {
+    opalFinesServiceMock.getTills.mockReturnValueOnce(of(tillsResponse)).mockReturnValueOnce(of({ tills: [] }));
+    fixture = TestBed.createComponent(FinesMciCreateAllocateComponent);
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    const checkbox = page.querySelector<HTMLInputElement>('#fines-mci-create-allocate-99000000010005')!;
+    checkbox.click();
+    fixture.detectChanges();
+    page.querySelector<HTMLButtonElement>('#allocate-till-button')!.click();
+    fixture.detectChanges();
+
+    expect(opalFinesServiceMock.allocateTills).toHaveBeenCalledWith({
+      tills: [{ till_id: '99000000010005', business_unit_id: 65 }],
+    });
+    expect(opalFinesServiceMock.getTills).toHaveBeenCalledTimes(2);
+    expect(page.textContent).toContain('1 till triggered for allocation.');
+    expect(page.querySelector<HTMLAnchorElement>('a[href="/fines/reports/cash_list/summary-list"]')).toBeTruthy();
+    expect(page.textContent).toContain('There are no tills ready to allocate');
+    expect(component.canDeactivate()).toBe(true);
+  });
+
+  it('keeps the selected till and shows an error if allocation fails', () => {
+    opalFinesServiceMock.allocateTills.mockReturnValueOnce(throwError(() => new Error('Request failed')));
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLInputElement>('#fines-mci-create-allocate-99000000010005')!.click();
+    fixture.detectChanges();
+    page.querySelector<HTMLButtonElement>('#allocate-till-button')!.click();
+    fixture.detectChanges();
+
+    expect(page.textContent).toContain('There was a problem allocating tills. Try again.');
+    expect(page.querySelector<HTMLInputElement>('#fines-mci-create-allocate-99000000010005')?.checked).toBe(true);
+    expect(opalFinesServiceMock.getTills).toHaveBeenCalledTimes(1);
+  });
+
+  it('submits each selected till with its own business unit', () => {
+    opalFinesServiceMock.getTills
+      .mockReturnValueOnce(
+        of({
+          tills: [
+            tillsResponse.tills[0],
+            { ...tillsResponse.tills[0], till_id: 99000000010006, till_number: 9006, business_unit_id: 66 },
+          ],
+        }),
+      )
+      .mockReturnValueOnce(of({ tills: [] }));
+    fixture = TestBed.createComponent(FinesMciCreateAllocateComponent);
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLInputElement>('#fines-mci-create-allocate-99000000010005')!.click();
+    page.querySelector<HTMLInputElement>('#fines-mci-create-allocate-99000000010006')!.click();
+    fixture.detectChanges();
+    page.querySelector<HTMLButtonElement>('#allocate-till-button')!.click();
+    fixture.detectChanges();
+
+    expect(opalFinesServiceMock.allocateTills).toHaveBeenCalledWith({
+      tills: [
+        { till_id: '99000000010005', business_unit_id: 65 },
+        { till_id: '99000000010006', business_unit_id: 66 },
+      ],
+    });
+    expect(page.textContent).toContain('2 tills triggered for allocation.');
   });
 });

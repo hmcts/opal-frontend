@@ -80,9 +80,11 @@ import { IOpalFinesAccountDefendantDetailsConsolidatedAccounts } from './interfa
 import { IOpalFinesReport } from './interfaces/opal-fines-report.interface';
 import { IOpalFinesReportInstancesParams } from './interfaces/opal-fines-report-instances-params.interface';
 import { IOpalFinesReportInstancesResponse } from './interfaces/opal-fines-report-instances-response.interface';
+import { IOpalFinesReportInstance } from './interfaces/opal-fines-report-instance.interface';
 import { IOpalFinesTillsParams } from './interfaces/opal-fines-tills-params.interface';
 import { IOpalFinesTillsResponse } from './interfaces/opal-fines-tills-response.interface';
 import { IOpalFinesCreateTillRequest } from './interfaces/opal-fines-create-till.interface';
+import { IOpalFinesAllocateTillsRequest } from './interfaces/opal-fines-allocate-tills-request.interface';
 import { IOpalFinesInterfaceJobsSummaryParams } from './interfaces/opal-fines-interface-jobs-summary-params.interface';
 import { IOpalFinesInterfaceJobsSummaryResponse } from './interfaces/opal-fines-interface-jobs-summary-response.interface';
 import { IOpalFinesProcessInterfaceJobsPayload } from './interfaces/opal-fines-process-interface-jobs-payload.interface';
@@ -506,6 +508,26 @@ export class OpalFines {
   ): Observable<IOpalFinesReportInstancesResponse> {
     return this.http.get<IOpalFinesReportInstancesResponse>(OPAL_FINES_PATHS.reportInstances, {
       params: this.getReportInstancesParams(params),
+    });
+  }
+
+  /** Retrieves one report instance for its overview page. */
+  public getReportInstance(instanceId: string | number): Observable<IOpalFinesReportInstance> {
+    return this.http.get<IOpalFinesReportInstance>(`${OPAL_FINES_PATHS.reportInstances}/${instanceId}`);
+  }
+
+  /** Retrieves the generated report data used in an overview. */
+  public getReportInstanceContent(instanceId: string | number): Observable<Record<string, unknown>> {
+    return this.http.get<Record<string, unknown>>(`${OPAL_FINES_PATHS.reportInstances}/${instanceId}/content`, {
+      headers: { Accept: 'application/json' },
+    });
+  }
+
+  /** Downloads a ready report as CSV. */
+  public getReportInstanceCsv(instanceId: string | number): Observable<Blob> {
+    return this.http.get(`${OPAL_FINES_PATHS.reportInstances}/${instanceId}/content`, {
+      headers: { Accept: 'application/csv' },
+      responseType: 'blob',
     });
   }
 
@@ -1928,6 +1950,11 @@ export class OpalFines {
       OPAL_FINES_PATHS.tills,
       this.withRetrySafeReadOptions({ params: httpParams }),
     );
+  }
+
+  /** Submits selected tills for asynchronous allocation and report generation. */
+  public allocateTills(payload: IOpalFinesAllocateTillsRequest): Observable<void> {
+    return this.http.post<void>(`${OPAL_FINES_PATHS.tills}/allocate`, payload);
   }
 
   /** Persists a manual till with exact decimal JSON numbers for payment amounts. */

@@ -83,17 +83,6 @@ export class FinesReportsSummaryListComponent
   private readonly refreshReportInstances$ = new Subject<IFinesReportsSummaryListQueryState>();
   private readonly reportTypeChanges$ = new Subject<void>();
   private readonly routeWithReportId = this.activatedRoute.parent ?? this.activatedRoute;
-  private readonly reportId = toSignal(
-    this.routeWithReportId.paramMap.pipe(
-      map((paramMap) => paramMap.get('reportTypeId') ?? paramMap.get('reportId') ?? ''),
-    ),
-    {
-      initialValue:
-        this.routeWithReportId.snapshot.paramMap.get('reportTypeId') ??
-        this.routeWithReportId.snapshot.paramMap.get('reportId') ??
-        '',
-    },
-  );
   private readonly routeData = toSignal(this.activatedRoute.data, {
     initialValue: this.activatedRoute.snapshot.data,
   });
@@ -119,6 +108,18 @@ export class FinesReportsSummaryListComponent
     futureDate: 'Date cannot be in the future',
     dateFromAfterDateTo: 'The Date from cannot be after the Date to',
   };
+
+  public readonly reportId = toSignal(
+    this.routeWithReportId.paramMap.pipe(
+      map((paramMap) => paramMap.get('reportTypeId') ?? paramMap.get('reportId') ?? ''),
+    ),
+    {
+      initialValue:
+        this.routeWithReportId.snapshot.paramMap.get('reportTypeId') ??
+        this.routeWithReportId.snapshot.paramMap.get('reportId') ??
+        '',
+    },
+  );
 
   public readonly tableSort = FINES_REPORTS_SUMMARY_LIST_TABLE_WRAPPER_TABLE_SORT_DEFAULT;
   public readonly createReportRoutingPath = `../${FINES_REPORTS_ROUTING_PATHS.children.create}`;

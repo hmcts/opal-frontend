@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { of, throwError } from 'rxjs';
+import { OpalFines } from '../../../services/opal-fines-service/opal-fines.service';
 import { FinesReportsSummaryListTableWrapperComponent } from './fines-reports-summary-list-table-wrapper.component';
 import { FINES_REPORTS_SUMMARY_LIST_TABLE_WRAPPER_TABLE_SORT_DEFAULT } from './constants/fines-reports-summary-list-table-wrapper-table-sort-default.constant';
 import { IFinesReportsSummaryListTableData } from '../interfaces/fines-reports-summary-list-table-data.interface';
@@ -8,11 +10,12 @@ import { IFinesReportsSummaryListTableData } from '../interfaces/fines-reports-s
 describe('FinesReportsSummaryListTableWrapperComponent', () => {
   let component: FinesReportsSummaryListTableWrapperComponent;
   let fixture: ComponentFixture<FinesReportsSummaryListTableWrapperComponent>;
+  const opalFines = { getReportInstanceCsv: vi.fn() };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [FinesReportsSummaryListTableWrapperComponent],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), { provide: OpalFines, useValue: opalFines }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(FinesReportsSummaryListTableWrapperComponent);
@@ -122,5 +125,63 @@ describe('FinesReportsSummaryListTableWrapperComponent', () => {
 
     expect(actionCell?.querySelector('a')).toBeNull();
     expect(actionCell?.textContent?.trim()).toBe('');
+  });
+
+  it('shows CSV and PDF actions only for a ready Cash List report', () => {
+    fixture.componentRef.setInput('reportTypeId', 'cash_list');
+    fixture.detectChanges();
+    const action = fixture.nativeElement.querySelector('#reportInstanceAction-0') as HTMLElement;
+    expect(Array.from(action.querySelectorAll('a, button')).map((element) => element.textContent?.trim())).toEqual([
+      'CSV',
+      'PDF',
+    ]);
+    expect(action.querySelector('a')?.getAttribute('href')).toBe('/opal-fines-service/report-instances/1/content');
+
+    for (const status of ['In progress', 'Error']) {
+      component.tableData = [
+        { ...(component.sortedTableDataSignal()[0] as IFinesReportsSummaryListTableData), Status: status },
+      ];
+      fixture.detectChanges();
+      expect(action.querySelector('a, button')).toBeNull();
+    }
+  });
+
+  it('requests a Cash List CSV and reports download failures', () => {
+    opalFines.getReportInstanceCsv.mockReturnValue(throwError(() => new Error('Download failed')));
+    fixture.componentRef.setInput('reportTypeId', 'cash_list');
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('#reportInstanceAction-0 a')!.click();
+    fixture.detectChanges();
+
+    expect(opalFines.getReportInstanceCsv).toHaveBeenCalledWith('1');
+    expect(fixture.nativeElement.textContent).toContain('The CSV report could not be downloaded. Try again.');
+  });
+
+  it('downloads a ready Cash Till CSV with a safe filename', () => {
+    const createObjectURL = vi.fn(() => 'blob:report');
+    const revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
+    vi.useFakeTimers();
+    opalFines.getReportInstanceCsv.mockReturnValue(of(new Blob(['report'], { type: 'application/csv' })));
+
+    try {
+      fixture.componentRef.setInput('reportTypeId', 'cash_till');
+      fixture.detectChanges();
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLAnchorElement>('#reportInstanceAction-0 a')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+
+      expect(opalFines.getReportInstanceCsv).toHaveBeenCalledWith('1');
+      expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob));
+      expect(click).toHaveBeenCalled();
+      expect((click.mock.instances[0] as HTMLAnchorElement).download).toBe('cash_till-1.csv');
+      vi.runAllTimers();
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:report');
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      click.mockRestore();
+    }
   });
 });

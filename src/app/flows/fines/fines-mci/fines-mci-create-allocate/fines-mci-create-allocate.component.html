@@ -14,6 +14,25 @@
       </opal-lib-moj-alert-content>
     </div>
   }
+  @if (allocatedCount(); as count) {
+    <div opal-lib-moj-alert type="success" [ariaLabel]="count + ' tills triggered for allocation'">
+      <opal-lib-moj-alert-icon icon type="success"></opal-lib-moj-alert-icon>
+      <opal-lib-moj-alert-content content>
+        <opal-lib-moj-alert-content-text>
+          {{ count }} till{{ count === 1 ? '' : 's' }} triggered for allocation.
+          <a class="govuk-link" [routerLink]="cashListReportRoute">Cash list report</a>
+        </opal-lib-moj-alert-content-text>
+      </opal-lib-moj-alert-content>
+    </div>
+  }
+  @if (allocationError(); as error) {
+    <div opal-lib-moj-alert type="error" [ariaLabel]="error" role="alert">
+      <opal-lib-moj-alert-icon icon type="error"></opal-lib-moj-alert-icon>
+      <opal-lib-moj-alert-content content>
+        <opal-lib-moj-alert-content-text>{{ error }}</opal-lib-moj-alert-content-text>
+      </opal-lib-moj-alert-content>
+    </div>
+  }
   <h1 class="govuk-heading-l">Manual cash input</h1>
   <a id="create-till-button" class="govuk-button" [routerLink]="createTillSelectBusinessUnitRoute">Create till</a>
   <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible govuk-!-margin-top-0" />
@@ -29,14 +48,22 @@
       @case ('success') {
         @if (state.tills.length > 0) {
           <p class="govuk-hint">Select the tills you want to allocate</p>
-          <button buttonId="allocate-till-button" opalLibGovukButton>Allocate</button>
+          <button
+            buttonId="allocate-till-button"
+            opalLibGovukButton
+            type="button"
+            [disabled]="allocating()"
+            (click)="allocateSelectedTills()"
+          >
+            Allocate
+          </button>
           <app-fines-mci-create-allocate-table
             [tableData]="state.tills"
             [existingSortState]="tableSort"
             (selectedTillsCountChange)="handleSelectedTillsCountChange($event)"
           ></app-fines-mci-create-allocate-table>
         } @else {
-          <p class="govuk-body">There are no outstanding tills to allocate.</p>
+          <p class="govuk-body">There are no tills ready to allocate</p>
         }
       }
     }

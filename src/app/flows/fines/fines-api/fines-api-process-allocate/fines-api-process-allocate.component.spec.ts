@@ -413,6 +413,7 @@ describe('FinesApiProcessAllocateComponent', () => {
       tills: [
         {
           till_id: 123,
+          business_unit_id: 65,
           till_number: 7,
           amount: '12.50',
           errors: 0,

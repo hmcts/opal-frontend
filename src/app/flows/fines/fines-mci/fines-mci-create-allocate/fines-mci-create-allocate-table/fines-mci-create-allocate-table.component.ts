@@ -88,6 +88,14 @@ export class FinesMciCreateAllocateTableComponent extends AbstractSortableTableC
     this.selectedTillsCountChange.emit(this.selectedTillsCountComputed());
   }
 
+  public getSelectedRows(): IFinesMciCreateAllocateTableData[] {
+    return this.fullTableDataComputed().filter((row) => this.selectedRowIdsSignal().has(row.tillId));
+  }
+
+  public clearSelection(): void {
+    this.updateSelection(new Set<string>());
+  }
+
   /**
    * Returns the stable identifier used for row selection.
    */

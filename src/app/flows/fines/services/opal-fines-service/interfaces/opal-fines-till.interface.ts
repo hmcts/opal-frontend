@@ -1,6 +1,7 @@
 export interface IOpalFinesTill {
   till_id: number | string;
   till_number: number;
+  business_unit_id: number;
   errors: number;
   file_name?: string;
   source?: string;

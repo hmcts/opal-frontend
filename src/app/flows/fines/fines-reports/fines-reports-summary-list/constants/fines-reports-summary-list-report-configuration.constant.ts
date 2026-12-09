@@ -5,6 +5,22 @@ import { IFinesReportSummaryListReportConfiguration } from '../interfaces/fines-
 
 export const FINES_REPORT_SUMMARY_LIST_REPORT_CONFIGURATION: IFinesReportSummaryListReportConfiguration[] = [
   {
+    id: 'cash_list',
+    reportTypeId: 'cash_list',
+    heading: 'Cash list report',
+    title: 'Cash list report',
+    permissionIds: [FINES_PERMISSIONS['process-and-allocate-payments']],
+    canCreate: false,
+  },
+  {
+    id: 'cash_till',
+    reportTypeId: 'cash_till',
+    heading: 'Cash till report',
+    title: 'Cash till report',
+    permissionIds: [FINES_PERMISSIONS['process-and-allocate-payments']],
+    canCreate: false,
+  },
+  {
     id: FINES_REPORTS_SUMMARY_LIST_ROUTING_PATHS.children.yourReports,
     reportTypeId: FINES_REPORTS_SUMMARY_LIST_ROUTING_PATHS.children.yourReports,
     heading: FINES_REPORTS_SUMMARY_LIST_ROUTING_TITLES.children.yourReports,

@@ -8,6 +8,7 @@ import { mapAllocateData } from './fines-api-payload-map-allocate.utils';
 const sourceLabels = new Map(OPAL_FINES_SOURCE_MAPPINGS_MOCK.map(({ code, display_name }) => [code, display_name]));
 
 const buildTill = (overrides: Partial<IOpalFinesTill> = {}): IOpalFinesTill => ({
+  business_unit_id: 65,
   till_id: 101,
   till_number: 7,
   errors: 0,

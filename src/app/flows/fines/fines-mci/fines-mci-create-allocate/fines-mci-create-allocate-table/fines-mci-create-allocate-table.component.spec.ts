@@ -11,6 +11,7 @@ import { IFinesMciCreateAllocateTableSort } from './interfaces/fines-mci-create-
 const TABLE_ROWS: IFinesMciCreateAllocateTableData[] = [
   {
     tillId: '99000000010005',
+    businessUnitId: 65,
     'Till number': 9005,
     Payments: 3,
     Amount: 1234.56,
@@ -21,6 +22,7 @@ const TABLE_ROWS: IFinesMciCreateAllocateTableData[] = [
   },
   {
     tillId: '99000000010006',
+    businessUnitId: 66,
     'Till number': 9006,
     Payments: 1,
     Amount: 25,

@@ -7,11 +7,14 @@ export interface IOpalFinesReportInstance {
   report_id?: string | number;
   reportId?: string | number;
   report_type_id?: string | number;
+  report?: { id: string; supported_file_types?: OpalFinesReportSupportedFileType[] };
+  report_parameters?: Record<string, unknown>;
   report_permissions?: string[];
   created_at?: string;
   created_timestamp?: string;
   generatedAt?: string;
   requested_at?: string;
+  generated_at?: string;
   requestedAt?: string;
   created_by?: string;
   requested_by_name?: string;
