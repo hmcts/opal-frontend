@@ -3807,12 +3807,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@hmcts/opal-frontend-common@npm:^0.0.126":
-  version: 0.0.126
-  resolution: "@hmcts/opal-frontend-common@npm:0.0.126"
+"@hmcts/opal-frontend-common@npm:^0.0.127":
+  version: 0.0.127
+  resolution: "@hmcts/opal-frontend-common@npm:0.0.127"
   dependencies:
     "@microsoft/applicationinsights-web": "npm:^3.3.6"
-    "@ministryofjustice/frontend": "npm:^13.0.0"
+    "@ministryofjustice/frontend": "npm:^12.0.0"
     accessible-autocomplete: "npm:^3.0.1"
     fast-sort: "npm:^3.4.1"
     govuk-frontend: "npm:^6.0.0"
@@ -3831,7 +3831,7 @@ __metadata:
   peerDependenciesMeta:
     "@ngrx/signals":
       optional: true
-  checksum: 10/2e20a8fcd56631360869ad1263c09409da2309274588cf92b46b800a2d98dff6f08f310240e2004ea123220420745229d33cf4de65a285dc2f0b46313c35e313
+  checksum: 10/930a2824b75061bcd348a41730c7649bf383c0069ebb08e756ecc6b20d32feb5006eda4fe880a77f1cbef93224a034c0caf33fe0e772684522002e08b9c4acfe
   languageName: node
   linkType: hard
 
@@ -4820,13 +4820,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@ministryofjustice/frontend@npm:^13.0.0":
-  version: 13.0.0
-  resolution: "@ministryofjustice/frontend@npm:13.0.0"
+"@ministryofjustice/frontend@npm:^12.0.0":
+  version: 12.0.2
+  resolution: "@ministryofjustice/frontend@npm:12.0.2"
   peerDependencies:
     govuk-frontend: ^6.2.0
     moment: ^2.31.0
-  checksum: 10/316100a163a8932c2d9047c64a8a1cf9a28604214eb5505bcb388d172a49a20be0ecde6861877cb6de4c2fc73c3d6980d6a01ef1eb512891eb4489b2faa8860b
+  checksum: 10/7229e40e11f164ee51ebabc880aee99575f35ca7bdca2e249ab75e999749e6947cfe28371fb2ab57aee2ee80013bc09a1a9be6ddd187aac0d4e7db54eca1c118
   languageName: node
   linkType: hard
 
@@ -15548,7 +15548,7 @@ __metadata:
     "@hmcts/info-provider": "npm:^1.1.0"
     "@hmcts/nodejs-healthcheck": "npm:^1.8.5"
     "@hmcts/nodejs-logging": "npm:^4.0.4"
-    "@hmcts/opal-frontend-common": "npm:^0.0.126"
+    "@hmcts/opal-frontend-common": "npm:^0.0.127"
     "@hmcts/opal-frontend-common-cypress": "npm:0.0.5"
     "@hmcts/opal-frontend-common-node": "npm:^0.0.48"
     "@hmcts/properties-volume": "npm:^1.1.0"
