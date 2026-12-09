@@ -129,7 +129,7 @@ describe('Court fee payment details navigation', () => {
     const originalId = store.tills()[0].payments[0].paymentId;
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const harness = await RouterTestingHarness.create(`${root}/details`);
-    harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.govuk-summary-list__actions a')!.click();
+    harness.routeNativeElement!.querySelector<HTMLAnchorElement>('#fines-mci-payments tbody a')!.click();
     await harness.fixture.whenStable();
     harness.detectChanges();
     (harness.routeDebugElement!.componentInstance as FinesMciCreateTillCourtFeeCheckComponent).handleChange(
@@ -480,7 +480,7 @@ describe('Court fee payment details navigation', () => {
       const paymentId = store.tills()[0].payments[0].paymentId;
       const confirm = vi.spyOn(window, 'confirm');
       const harness = await RouterTestingHarness.create('/fines/manual-cash-input/create/till/details');
-      harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.govuk-summary-list__actions a')!.click();
+      harness.routeNativeElement!.querySelector<HTMLAnchorElement>('#fines-mci-payments tbody a')!.click();
       await harness.fixture.whenStable();
       harness.detectChanges();
       expect(router.url).toBe('/fines/manual-cash-input/create/till/check-court-fee');

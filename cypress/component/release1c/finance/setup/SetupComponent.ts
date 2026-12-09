@@ -36,8 +36,12 @@ import { FinesMciCreateTillCourtFeePaymentDetailsComponent } from 'src/app/flows
 import { FinesMciCreateTillCourtFeeCheckComponent } from 'src/app/flows/fines/fines-mci/fines-mci-create-till/fines-mci-create-till-court-fee-check/fines-mci-create-till-court-fee-check.component';
 import { FinesMciCreateTillOverUnderpaymentConfirmationComponent } from 'src/app/flows/fines/fines-mci/fines-mci-create-till/fines-mci-create-till-over-underpayment-confirmation/fines-mci-create-till-over-underpayment-confirmation.component';
 import { FinesMciCreateTillSuspenseDetailsComponent } from 'src/app/flows/fines/fines-mci/fines-mci-create-till/fines-mci-create-till-suspense-details/fines-mci-create-till-suspense-details.component';
+import { FinesMciCreateTillCheckSuspensePaymentComponent } from 'src/app/flows/fines/fines-mci/fines-mci-create-till/fines-mci-create-till-check-suspense-payment/fines-mci-create-till-check-suspense-payment.component';
+import { FinesMciCreateTillPayerDetailsComponent } from 'src/app/flows/fines/fines-mci/fines-mci-create-till/fines-mci-create-till-payer-details/fines-mci-create-till-payer-details.component';
 import { FinesMciPaymentCategoryCriminalSearchComponent } from 'src/app/flows/fines/fines-mci/fines-mci-payment-category-criminal-search/fines-mci-payment-category-criminal-search.component';
+import { FinesMciPaymentCategoryCriminalAccountComponent } from 'src/app/flows/fines/fines-mci/fines-mci-payment-category-criminal-account/fines-mci-payment-category-criminal-account.component';
 import { FinesMciPaymentCategoryCriminalMatchesComponent } from 'src/app/flows/fines/fines-mci/fines-mci-payment-category-criminal-matches/fines-mci-payment-category-criminal-matches.component';
+import { FinesMciPaymentCategoryCriminalPaymentDetailsComponent } from 'src/app/flows/fines/fines-mci/fines-mci-payment-category-criminal-payment-details/fines-mci-payment-category-criminal-payment-details.component';
 import { finesMciCriminalAccountsResolver } from 'src/app/flows/fines/fines-mci/routing/resolvers/fines-mci-criminal-accounts/fines-mci-criminal-accounts.resolver';
 import { FinesMciPlaceholderComponent } from 'src/app/flows/fines/fines-mci/fines-mci-placeholder/fines-mci-placeholder.component';
 import { FinesMciStore } from 'src/app/flows/fines/fines-mci/stores/fines-mci.store';
@@ -156,6 +160,15 @@ const FINANCE_COMPONENT_ROUTES: Routes = [
         },
       },
       {
+        path: [
+          FINES_MCI_ROUTING_PATHS.children.create,
+          FINES_MCI_ROUTING_PATHS.children.till,
+          FINES_MCI_ROUTING_PATHS.children.checkPayment,
+        ].join('/'),
+        component: FinesMciPlaceholderComponent,
+        data: { heading: 'Check payment' },
+      },
+      {
         // These forms navigate relative to their Till parent, matching the application routes.
         path: [FINES_MCI_ROUTING_PATHS.children.create, FINES_MCI_ROUTING_PATHS.children.till].join('/'),
         children: [
@@ -169,14 +182,11 @@ const FINANCE_COMPONENT_ROUTES: Routes = [
             component: FinesMciCreateTillSuspenseDetailsComponent,
             canDeactivate: [canDeactivateGuard],
           },
-          ...[
-            [FINES_MCI_ROUTING_PATHS.children.checkSuspensePayment, 'Check suspense payment'],
-            [FINES_MCI_ROUTING_PATHS.children.payerDetails, 'Payer details'],
-          ].map(([path, heading]) => ({
-            path,
-            component: FinesMciPlaceholderComponent,
-            data: { heading },
-          })),
+          {
+            path: FINES_MCI_ROUTING_PATHS.children.payerDetails,
+            component: FinesMciCreateTillPayerDetailsComponent,
+            canDeactivate: [canDeactivateGuard],
+          },
           {
             path: FINES_MCI_ROUTING_PATHS.children.details,
             component: FinesMciCreateTillDetailsComponent,
@@ -195,7 +205,7 @@ const FINANCE_COMPONENT_ROUTES: Routes = [
             data: { paymentMappings: COURT_FEE_PAYMENT_MAPPINGS },
           },
           {
-            path: 'check-court-fee',
+            path: FINES_MCI_ROUTING_PATHS.children.checkCourtFee,
             component: FinesMciCreateTillCourtFeeCheckComponent,
             canDeactivate: [canDeactivateGuard],
             data: {
@@ -208,6 +218,11 @@ const FINANCE_COMPONENT_ROUTES: Routes = [
             component: FinesMciCreateTillOverUnderpaymentConfirmationComponent,
             canDeactivate: [canDeactivateGuard],
             resolve: { courtFees: finesMciCourtFeesResolver },
+          },
+          {
+            path: FINES_MCI_ROUTING_PATHS.children.checkSuspensePayment,
+            component: FinesMciCreateTillCheckSuspensePaymentComponent,
+            canDeactivate: [canDeactivateGuard],
           },
         ],
       },
@@ -229,6 +244,15 @@ const FINANCE_COMPONENT_ROUTES: Routes = [
             path: FINES_MCI_ROUTING_PATHS.children.matches,
             component: FinesMciPaymentCategoryCriminalMatchesComponent,
             resolve: { criminalAccounts: finesMciCriminalAccountsResolver },
+          },
+          {
+            path: `${FINES_MCI_ROUTING_PATHS.children.account}/:accountId/:type`,
+            component: FinesMciPaymentCategoryCriminalAccountComponent,
+          },
+          {
+            path: `${FINES_MCI_ROUTING_PATHS.children.paymentDetails}/:accountId`,
+            component: FinesMciPaymentCategoryCriminalPaymentDetailsComponent,
+            canDeactivate: [canDeactivateGuard],
           },
         ],
       },

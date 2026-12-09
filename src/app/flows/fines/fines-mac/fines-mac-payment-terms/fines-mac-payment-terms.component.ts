@@ -80,9 +80,8 @@ export class FinesMacPaymentTermsComponent extends AbstractFormParentBaseCompone
     form.formData.fm_payment_terms_instalment_amount = fm_payment_terms_instalment_amount
       ? Number(fm_payment_terms_instalment_amount)
       : null;
-    form.formData.fm_payment_terms_default_days_in_jail = fm_payment_terms_default_days_in_jail
-      ? Number(fm_payment_terms_default_days_in_jail)
-      : null;
+    const defaultDays = fm_payment_terms_default_days_in_jail?.toString().trim();
+    form.formData.fm_payment_terms_default_days_in_jail = defaultDays ? Number(defaultDays) : null;
 
     this.finesMacStore.setPaymentTerms(form);
 

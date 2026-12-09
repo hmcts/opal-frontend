@@ -9,9 +9,10 @@ This is an [Angular SSR](https://angular.dev/guide/ssr) application. There are t
 ## Contents
 
 - [Getting Started](#getting-started)
-- [Shared Codex Skills](#shared-codex-skills)
+- [Engineering and Agent Guidance](#engineering-and-agent-guidance)
 - [Local Development Strategy](#local-development-strategy)
 - [Production Server](#5-production-server)
+- [Dynatrace runtime configuration](#dynatrace-runtime-configuration)
 - [Running Unit Tests](#running-unit-tests)
 - [Running End-to-End Tests](#running-end-to-end-tests)
 - [Running Tests Against JCDE Payloads](#running-tests-against-jcde-payloads)
@@ -26,9 +27,9 @@ This is an [Angular SSR](https://angular.dev/guide/ssr) application. There are t
 
 Running the application requires the following tools to be installed in your environment:
 
-- [Node.js](https://nodejs.org/) `^20.19.0` or `^22.12.0` or `>=24.0.0` (use `.nvmrc`, currently `24.13.0`).
+- [Node.js](https://nodejs.org/) at the version declared in `.nvmrc`.
 
-- [yarn](https://yarnpkg.com/) v4
+- [Yarn](https://yarnpkg.com/) through Corepack, using the version declared by `package.json#packageManager`.
 
 - [Docker](https://www.docker.com)
 
@@ -42,16 +43,18 @@ yarn
 
 ```
 
-### Shared Codex Skills
+### Engineering and Agent Guidance
 
-Shared Codex skills for Opal frontend work live in the sibling `opal-dev-agent-skills` repository. After cloning or updating this repository, run:
+Start with [AGENTS.md](AGENTS.md). The required workflows are self-contained in this repository; no additional skill
+installation or sibling instruction repository is required.
 
-```bash
-cd ../opal-dev-agent-skills
-./scripts/frontend/sync-codex-skills.sh
-```
-
-This pulls the latest shared skills and installs Codex-only symlinks for the shared `frontend` and `general` skill folders into `.codex/skills/` for both `opal-frontend` and `opal-rm-frontend`, including `opal-frontend-vitest-guard` for Angular/Vitest unit-test work. The `.codex/skills/` directory is gitignored so developers can also keep local-only skills without pushing them to GitHub.
+- [Implementation standards](docs/REPO_GUIDELINES.md)
+- [Contribution and review workflow](docs/CONTRIBUTING.md)
+- [Code review guidelines](docs/CODE_REVIEW_GUIDELINES.md)
+- [Component testing](docs/CYPRESS_COMPONENT_TESTING.md)
+- [E2E and accessibility testing](docs/CYPRESS_E2E_TESTING.md)
+- [Sonar quality requirements](docs/SONAR.md)
+- [Frontend Definition of Done](docs/FRONTEND_DEFINITION_OF_DONE.md)
 
 ### Local Development Strategy
 
@@ -234,6 +237,8 @@ yarn dev:ssr
 
 Leave `FEATURE_FLAGS_OVERRIDE` unset or set to `false` in deployed environments so Launch Darkly remains the source of truth.
 
+The same-day payment card warning requires both `is-legacy-mode` and `release-1b-1-1` to be set to boolean `true` in Launch Darkly.
+
 ## Build
 
 Run `yarn build:ssr` to build the project. The build artifacts will be stored in the `dist/opal-frontend` directory. This compiles both the node.js server-side code and angular code.
@@ -306,6 +311,9 @@ Run `yarn test:smoke` to execute the end-to-end smoke tests in Opal mode.
 yarn test:smoke
 
 ```
+
+See [Cypress release selection](docs/CYPRESS_RELEASE_SELECTION.md) for release folders, tags, and run commands, and
+[Extended test runs](docs/EXTENDED_TEST_RUNS.md) for the shared `@extendedTest` policy.
 
 Run `yarn test:functional` to execute the end-to-end functional tests in Opal mode.
 
@@ -454,6 +462,8 @@ For release-scoped PR runs, use one of the `run_release:*` labels listed above i
 `run_release` skips smoke tests automatically. It also scopes component execution to the matching current-release package where supported, so an `r1a` run does not execute `R1B` or `R1C` component coverage. Off-state release selectors run the functional off-state coverage only. Do not combine `run_release` with `run_tag` or `enable_legacy_mode`.
 
 When legacy mode is enabled in CI, you must also provide a `run_tag:<expression>` label, for example `run_tag:@UAT-Technical`, `run_tag:@R1BDrop1UatTechJCDE`, or `run_tag:@R1BDrop2UatTechJCDE`, to scope the suite. The pipeline always appends `not @skip`.
+
+For JCDE PR builds, `enable_legacy_mode` passes `IS_LEGACY_MODE=true` to both the frontend and fines service and enables `FEATURE_FLAGS_OVERRIDE`. The frontend maps `IS_LEGACY_MODE` to the boolean `is-legacy-mode` feature flag, whose configured default is `false`. For local legacy mode, set both `FEATURE_FLAGS_OVERRIDE=true` and `IS_LEGACY_MODE=true`. When feature flag overrides are disabled, Launch Darkly controls `is-legacy-mode`.
 
 The `test_*` routing labels only affect the normal CNP path. If `run_release:<suite>` is present, the release suite decides both the tags and the spec selection.
 
@@ -670,6 +680,14 @@ Run the production server and once running you can run the smoke or functional t
 
 > See [opal-frontend-common-ui-lib](https://github.com/hmcts/opal-frontend-common-ui-lib), [opal-frontend-common-node-lib](https://github.com/hmcts/opal-frontend-common-node-lib), and [opal-frontend-common-cypress-lib](https://github.com/hmcts/opal-frontend-common-cypress-lib) for usage and build instructions.
 
+## Dynatrace runtime configuration
+
+The SSR server reads `DYNATRACE_ENABLED` and `DYNATRACE_SCRIPT_URL` at startup. Both are optional; monitoring is off by default. Set `DYNATRACE_ENABLED=true` and provide the complete HTTPS JavaScript URL supplied for that deployment environment to include the script in the rendered `<head>`. The URL must use a `dynatrace.com` subdomain, which is already allowed by the shared CSP. An absent or invalid URL leaves the page unchanged. The script uses `async` so a failed download does not block application scripts.
+
+The base Helm values disable Dynatrace and contain no URL. Supply the flag and environment-specific URL through deployment values; the development and staging templates accept `DYNATRACE_ENABLED` and `DYNATRACE_SCRIPT_URL`. Before enabling an environment, confirm its script URL, ingestion endpoints, and automatic-start setting with the Dynatrace team, then verify telemetry in that environment. The SSR integration only inserts the script and does not call `dtrum.enable()`.
+
+Consent controls and persistence are outside PO-10538. Before adding them, agree whether the script may download before acceptance. That decision determines whether SSR loading can remain or must move behind consent.
+
 ## Switching Between Local and Published Common Libraries
 
 This project supports switching between local and published versions of the `opal-frontend-common`, `opal-frontend-common-node`, and `opal-frontend-common-cypress` libraries using the following scripts:
@@ -749,127 +767,6 @@ The Cypress helper commands in `opal-frontend` now come from the shared package 
 Run `yarn ng generate component component-name` to generate a new component. You can also use `yarn ng generate directive|pipe|service|class|guard|interface|enum|module`.
 
 Note the requirement for prefixing the `ng` commands with `yarn`
-
-## Angular code LLM prompts
-
-https://angular.dev/ai/develop-with-ai
-
-Paste the following prompt into your AI assistant of choice.
-
-```markdown
-You are an expert in TypeScript, Angular, and scalable web application development. You write maintainable, performant, and accessible code following Angular and TypeScript best practices.
-
-## TypeScript Best Practices
-
-- Use strict type checking
-- Prefer type inference when the type is obvious
-- Avoid the `any` type; use `unknown` when type is uncertain
-
-## Angular Best Practices
-
-- Always use standalone components over NgModules
-- Do NOT set `standalone: true` inside the `@Component`, `@Directive` and `@Pipe` decorators
-- Use signals for state management
-- Implement lazy loading for feature routes
-- Use `NgOptimizedImage` for all static images.
-- Do NOT use the `@HostBinding` and `@HostListener` decorators. Put host bindings inside the `host` object of the `@Component` or `@Directive` decorator instead
-
-## Components
-
-- Keep components small and focused on a single responsibility
-- Use `input()` and `output()` functions instead of decorators
-- Use `computed()` for derived state
-- Set `changeDetection: ChangeDetectionStrategy.OnPush` in `@Component` decorator
-- Prefer inline templates for small components
-- Prefer Reactive forms instead of Template-driven ones
-- Do NOT use `ngClass`, use `class` bindings instead
-- DO NOT use `ngStyle`, use `style` bindings instead
-
-## State Management
-
-- Use signals for local component state
-- Use `computed()` for derived state
-- Keep state transformations pure and predictable
-- Do NOT use `mutate` on signals, use `update` or `set` instead
-
-## Templates
-
-- Keep templates simple and avoid complex logic
-- Use native control flow (`@if`, `@for`, `@switch`) instead of `*ngIf`, `*ngFor`, `*ngSwitch`
-- Use the async pipe to handle observables
-
-## Services
-
-- Design services around a single responsibility
-- Use the `providedIn: 'root'` option for singleton services
-- Use the `inject()` function instead of constructor injection
-```
-
-## 💡 Copilot Prompt Examples for Angular MCP
-
-### 📘 1. Ask for Documentation Help
-
-**Prompt:**
-
-> “How do Angular signals work?”
-
-**What Copilot does:**  
-Calls `search_documentation("signals")` and returns official Angular documentation context.
-
----
-
-### 🧱 2. Generate Code
-
-**Prompt:**
-
-> “Generate a service for user authentication”
-
-**What Copilot does:**  
-Runs `ng generate service user-auth` through the MCP server — adds the file in the correct directory.
-
----
-
-### 📚 3. Get Project File Structure
-
-**Prompt:**
-
-> “List all Angular modules in this project”
-
-**What Copilot does:**  
-Uses `list_projects` and `get_file_tree` to find and display modules across the workspace.
-
----
-
-### 🧭 4. Navigate Routing Setup
-
-**Prompt:**
-
-> “What routes are defined in this app?”
-
-**What Copilot does:**  
-Parses routing modules and shows route paths, guards, and lazy-loaded modules.
-
----
-
-### 🧹 5. Refactor with AI Help
-
-**Prompt:**
-
-> “Convert this component to use the standalone API”
-
-**What Copilot does:**  
-Updates component metadata with `standalone: true`, refactors imports, and removes old NgModule references.
-
----
-
-### 🛠️ 6. Add Angular Libraries
-
-**Prompt:**
-
-> “Add Angular Material”
-
-**What Copilot does:**  
-Triggers `ng add @angular/material` to install the package and configure animations + theming.
 
 # Zephyr Automation
 
