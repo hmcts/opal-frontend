@@ -263,7 +263,10 @@
     "@angular-devkit/build-angular/http-proxy-middleware": "3.0.11",
     "@angular-devkit/build-angular/terser": "5.51.4",
     "@azure/monitor-opentelemetry@npm:1.21.0/@opentelemetry/instrumentation-http": "0.222.0",
+    "@azure/monitor-opentelemetry@npm:1.21.0/@opentelemetry/sdk-node": "0.223.2",
+    "@typescript-eslint/typescript-estree@npm:7.18.0/minimatch": "11.0.11",
     "engine.io-client/ws": "8.23.1",
+    "mocha@npm:11.7.6/minimatch": "11.0.11",
     "mocha/serialize-javascript": "7.1.5",
     "sockjs/websocket-driver": "0.8.3"
   }
