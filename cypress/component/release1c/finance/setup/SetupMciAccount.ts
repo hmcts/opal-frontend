@@ -48,6 +48,7 @@ type MciAccountOptions = {
   master?: IOpalFinesAccountDefendantAtAGlance;
   otherAccounts?: IOpalFinesAccountDefendantAtAGlance[];
   configureService?: (service: OpalFines) => void;
+  realCriminalCheckPayment?: boolean;
 };
 
 /** Uses the existing finance shell and service-stub/store-alias pattern. */
@@ -58,10 +59,14 @@ export const openMciAccount = (
     master,
     otherAccounts = [],
     configureService,
+    realCriminalCheckPayment = false,
   }: MciAccountOptions = {},
 ): void => {
   const accounts = [details, ...otherAccounts];
-  setupFinancePageComponent({ dashboardType: FINES_DASHBOARD_ROUTING_PATHS.children.finance });
+  setupFinancePageComponent({
+    dashboardType: FINES_DASHBOARD_ROUTING_PATHS.children.finance,
+    realCriminalCheckPayment,
+  });
   cy.get('@opalFines').then((service) => {
     const opalFines = service as OpalFines;
     cy.wrap(
