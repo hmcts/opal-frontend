@@ -463,6 +463,8 @@ For release-scoped PR runs, use one of the `run_release:*` labels listed above i
 
 When legacy mode is enabled in CI, you must also provide a `run_tag:<expression>` label, for example `run_tag:@UAT-Technical`, `run_tag:@R1BDrop1UatTechJCDE`, or `run_tag:@R1BDrop2UatTechJCDE`, to scope the suite. The pipeline always appends `not @skip`.
 
+For JCDE PR builds, `enable_legacy_mode` passes `IS_LEGACY_MODE=true` to both the frontend and fines service and enables `FEATURE_FLAGS_OVERRIDE`. The frontend maps `IS_LEGACY_MODE` to the boolean `is-legacy-mode` feature flag, whose configured default is `false`. For local legacy mode, set both `FEATURE_FLAGS_OVERRIDE=true` and `IS_LEGACY_MODE=true`. When feature flag overrides are disabled, Launch Darkly controls `is-legacy-mode`.
+
 The `test_*` routing labels only affect the normal CNP path. If `run_release:<suite>` is present, the release suite decides both the tags and the spec selection.
 
 ### Nightly pipeline stages

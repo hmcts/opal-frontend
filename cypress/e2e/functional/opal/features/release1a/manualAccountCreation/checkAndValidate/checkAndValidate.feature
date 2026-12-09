@@ -420,7 +420,7 @@ Feature: Check And Validate
     And the approved draft account number "FP123456" is shown as text
     And the approved draft account number "FINE123456" is shown as text
 
-  @JIRA-EPIC:PO-855 @R1A @JIRA-STORY:PO-1804 @JIRA-TEST-KEY:PO-3884
+  @JIRA-EPIC:PO-855 @JIRA-EPIC:PO-10769 @R1A @JIRA-STORY:PO-1804 @JIRA-STORY:PO-11031 @JIRA-TEST-KEY:PO-3884
   Scenario: Fixed penalty individual accounts are accessible from In Review drafts
     Given I create a "fixedPenalty" draft account with the following details and set status "In review":
       | account.defendant.forenames | FakeFixed      |
@@ -430,7 +430,7 @@ Feature: Check And Validate
     When I open the draft account in row containing "FAKELAST{uniq}, FakeFixed" in the manual draft column "Defendant"
     Then I should see the header containing text "Mr FakeFixed FAKELAST{uniq}"
 
-  @JIRA-EPIC:PO-855 @R1A @JIRA-STORY:PO-1804 @JIRA-TEST-KEY:PO-3885
+  @JIRA-EPIC:PO-855 @JIRA-EPIC:PO-10769 @R1A @JIRA-STORY:PO-1804 @JIRA-STORY:PO-11031 @JIRA-TEST-KEY:PO-3885
   Scenario: Fixed penalty company accounts are accessible from In Review drafts
     Given I create a "fixedPenaltyCompany" draft account with the following details and set status "In review":
       | account.defendant.company_name | TestFixedPenaltyCompany{uniq} |

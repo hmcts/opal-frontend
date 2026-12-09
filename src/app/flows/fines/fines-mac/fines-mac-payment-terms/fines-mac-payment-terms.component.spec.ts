@@ -3,7 +3,7 @@ import { FinesMacPaymentTermsComponent } from './fines-mac-payment-terms.compone
 import { IFinesMacPaymentTermsForm } from './interfaces/fines-mac-payment-terms-form.interface';
 import { FINES_MAC_STATE_MOCK } from '../mocks/fines-mac-state.mock';
 import { FINES_MAC_PAYMENT_TERMS_FORM_MOCK } from './mocks/fines-mac-payment-terms-form.mock';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { FINES_MAC_ROUTING_PATHS } from '../routing/constants/fines-mac-routing-paths.constant';
 import { FinesMacStoreType } from '../stores/types/fines-mac-store.type';
@@ -31,17 +31,46 @@ describe('FinesMacPaymentTermsComponent', () => {
       ],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(FinesMacPaymentTermsComponent);
-    component = fixture.componentInstance;
-
     finesMacStore = TestBed.inject(FinesMacStore);
     finesMacStore.setFinesMacStore(FINES_MAC_STATE_MOCK);
 
-    fixture.detectChanges();
+    fixture = TestBed.createComponent(FinesMacPaymentTermsComponent);
+    component = fixture.componentInstance;
   });
 
   it('should create', () => {
+    fixture.detectChanges();
     expect(component).toBeTruthy();
+  });
+
+  it.each([
+    { scenario: 'keeping a saved zero', savedDays: 0 },
+    { scenario: 'typing zero', savedDays: 1 },
+  ])('should save zero days in default when $scenario', ({ savedDays }) => {
+    const imposedDate = '15/11/2026';
+    formSubmit.formData.fm_payment_terms_has_days_in_default = true;
+    formSubmit.formData.fm_payment_terms_suspended_committal_date = imposedDate;
+    formSubmit.formData.fm_payment_terms_default_days_in_jail = savedDays;
+    finesMacStore.setPaymentTerms(formSubmit);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    const daysInput = page.querySelector<HTMLInputElement>('#fm_payment_terms_default_days_in_jail')!;
+    expect(daysInput.value).toBe(String(savedDays));
+    if (savedDays !== 0) {
+      daysInput.value = '0';
+      daysInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    page.querySelector('form')!.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }));
+
+    expect(navigate).toHaveBeenCalledWith([FINES_MAC_ROUTING_PATHS.children.accountDetails], expect.anything());
+    expect(finesMacStore.paymentTerms().formData).toMatchObject({
+      fm_payment_terms_has_days_in_default: true,
+      fm_payment_terms_suspended_committal_date: imposedDate,
+      fm_payment_terms_default_days_in_jail: 0,
+    });
   });
 
   it('should handle form submission and navigate to account details', () => {
@@ -101,6 +130,7 @@ describe('FinesMacPaymentTermsComponent', () => {
     component.handlePaymentTermsSubmit(formSubmit);
 
     expect(finesMacStore.paymentTerms()).toEqual(formSubmit);
+    expect(finesMacStore.paymentTerms().formData.fm_payment_terms_default_days_in_jail).toBeNull();
     expect(routerSpy).toHaveBeenCalledWith([FINES_MAC_ROUTING_PATHS.children.accountCommentsNotes], {
       relativeTo: component['activatedRoute'].parent,
     });
