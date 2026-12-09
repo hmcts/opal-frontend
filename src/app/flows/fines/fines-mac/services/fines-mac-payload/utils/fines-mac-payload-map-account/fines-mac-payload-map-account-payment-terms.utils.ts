@@ -1,3 +1,4 @@
+import { FINES_MAC_DEFENDANT_TYPES_KEYS } from '../../../../constants/fines-mac-defendant-types-keys';
 import { FINES_PAYMENT_TERMS_OPTIONS } from '../../../../../constants/fines-payment-terms-options.constant';
 import { IFinesMacPaymentTermsState } from '../../../../fines-mac-payment-terms/interfaces/fines-mac-payment-terms-state.interface';
 import { IFinesMacState } from '../../../../interfaces/fines-mac-state.interface';
@@ -62,13 +63,14 @@ const processEnforcementResponses = (
 const processEnforcementAction = (
   mappedFinesMacState: IFinesMacState,
   enforcement: IFinesMacPayloadAccountPaymentTermsEnforcement,
+  isCompany: boolean,
 ): void => {
   const { enforcement_result_responses: responses, result_id: resultId } = enforcement;
   const formData = mappedFinesMacState.paymentTerms.formData;
 
-  formData.fm_payment_terms_enforcement_action = resultId;
-  formData.fm_payment_terms_hold_enforcement_on_account = resultId === 'NOENF';
-  formData.fm_payment_terms_add_enforcement_action = Boolean(responses?.length);
+  formData.fm_payment_terms_enforcement_action = isCompany ? null : resultId;
+  formData.fm_payment_terms_hold_enforcement_on_account = isCompany && resultId === 'NOENF';
+  formData.fm_payment_terms_add_enforcement_action = !isCompany && (resultId === 'PRIS' || resultId === 'NOENF');
 
   if (responses?.length) {
     processEnforcementResponses(formData, responses);
@@ -80,11 +82,13 @@ const processEnforcementAction = (
  *
  * @param mappedFinesMacState - The current state of the fines MAC.
  * @param enforcements - An array of enforcement actions or null.
+ * @param isCompany - Whether the defendant uses the company hold-enforcement checkbox.
  * @returns The updated fines MAC state with mapped enforcement actions.
  */
 const mapEnforcementActions = (
   mappedFinesMacState: IFinesMacState,
   enforcements: IFinesMacPayloadAccountPaymentTermsEnforcement[] | null,
+  isCompany: boolean,
 ): IFinesMacState => {
   if (!enforcements?.length) {
     return mappedFinesMacState;
@@ -93,7 +97,7 @@ const mapEnforcementActions = (
   const validEnforcements = enforcements.filter(({ result_id }) => result_id !== 'COLLO');
 
   for (const enforcement of validEnforcements) {
-    processEnforcementAction(mappedFinesMacState, enforcement);
+    processEnforcementAction(mappedFinesMacState, enforcement, isCompany);
   }
 
   return mappedFinesMacState;
@@ -109,6 +113,7 @@ const buildPaymentTermsFormData = (
   suspendedCommittalDate: string | null,
   collectionOrderMade: boolean | null,
   collectionOrderMadeToday: boolean | null,
+  isR1A12Enabled: boolean,
 ): IFinesMacPaymentTermsState => {
   const paymentTermOptions = Object.keys(FINES_PAYMENT_TERMS_OPTIONS);
   const paymentTermsType = getPaymentTermsType(
@@ -118,6 +123,12 @@ const buildPaymentTermsFormData = (
   );
 
   const isPayInFull = paymentTermsType === paymentTermOptions[0];
+  let collectionOrderMadeForForm: boolean | null;
+  if (isR1A12Enabled) {
+    collectionOrderMadeForForm = collectionOrderMadeToday ? false : collectionOrderMade;
+  } else {
+    collectionOrderMadeForForm = collectionOrderMade;
+  }
 
   return {
     ...currentFormData,
@@ -127,11 +138,12 @@ const buildPaymentTermsFormData = (
     fm_payment_terms_instalment_period: paymentTerms.instalment_period ?? null,
     fm_payment_terms_lump_sum_amount: paymentTerms.lump_sum_amount ?? null,
     fm_payment_terms_instalment_amount: paymentTerms.instalment_amount ?? null,
-    fm_payment_terms_has_days_in_default: Boolean(paymentTerms.default_days_in_jail),
+    fm_payment_terms_has_days_in_default:
+      paymentTerms.default_days_in_jail !== null && paymentTerms.default_days_in_jail !== undefined,
     fm_payment_terms_default_days_in_jail: paymentTerms.default_days_in_jail ?? null,
     fm_payment_terms_payment_card_request: convertNullableBooleanToBoolean(paymentCardRequest),
     fm_payment_terms_suspended_committal_date: suspendedCommittalDate ?? null,
-    fm_payment_terms_collection_order_made: convertNullableBooleanToBoolean(collectionOrderMade),
+    fm_payment_terms_collection_order_made: convertNullableBooleanToBoolean(collectionOrderMadeForForm),
     fm_payment_terms_collection_order_made_today: convertNullableBooleanToBoolean(collectionOrderMadeToday),
   };
 };
@@ -170,13 +182,16 @@ const getPaymentTermsType = (
  *
  * @param mappedFinesMacState - The current state of the fines MAC.
  * @param payload - The payload containing the account payment terms data.
+ * @param isR1A12Enabled - Is feature flag R1A12 enabled
  * @returns The updated fines MAC state with the mapped payment terms data.
  */
 export const finesMacPayloadMapAccountPaymentTerms = (
   mappedFinesMacState: IFinesMacState,
   payload: IFinesMacPayloadAccount,
+  isR1A12Enabled = false,
 ): IFinesMacState => {
   const {
+    defendant_type: defendantType,
     payment_terms: paymentTerms,
     payment_card_request: paymentCardRequest,
     suspended_committal_date: suspendedCommittalDate,
@@ -191,7 +206,12 @@ export const finesMacPayloadMapAccountPaymentTerms = (
     suspendedCommittalDate,
     collectionOrderMade,
     collectionOrderMadeToday,
+    isR1A12Enabled,
   );
 
-  return mapEnforcementActions(mappedFinesMacState, paymentTerms.enforcements);
+  return mapEnforcementActions(
+    mappedFinesMacState,
+    paymentTerms.enforcements,
+    defendantType === FINES_MAC_DEFENDANT_TYPES_KEYS.company,
+  );
 };

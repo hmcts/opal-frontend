@@ -18,7 +18,10 @@ import { FINES_MAC_PAYLOAD_FIXED_PENALTY_DETAILS_STATE_MOCK } from './utils/mock
 import { FINES_MAC_PAYMENT_TERMS_FORM } from '../../fines-mac-payment-terms/constants/fines-mac-payment-terms-form';
 import { FINES_ACCOUNT_TYPES } from '../../../constants/fines-account-types.constant';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
-import { RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG } from '../../../constants/release-feature-flags.constant';
+import {
+  RELEASE_1A_1_2_FEATURE_FLAG,
+  RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
+} from '../../../constants/release-feature-flags.constant';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 describe('FinesMacPayloadService', () => {
@@ -143,6 +146,34 @@ describe('FinesMacPayloadService', () => {
     expect(result).toEqual(buildExpectedAddRequest(finesMacPayloadAddAccountFixedPenalty));
   });
 
+  it.each(['001X', '0998', '1865'])(
+    'should preserve originator identifier %s when submitting, replacing and reopening a Fixed Penalty draft',
+    (originatorId) => {
+      if (!finesMacState || !service) {
+        throw new Error('Required mock states are not properly initialised');
+      }
+
+      finesMacState.originatorType.formData.fm_originator_type_originator_type = 'FP';
+      finesMacState.accountDetails.formData.fm_create_account_account_type = FINES_ACCOUNT_TYPES['Fixed Penalty'];
+      finesMacState.fixedPenaltyDetails.formData = structuredClone(FINES_MAC_PAYLOAD_FIXED_PENALTY_DETAILS_STATE_MOCK);
+      finesMacState.paymentTerms = structuredClone(FINES_MAC_PAYMENT_TERMS_FORM);
+      finesMacState.courtDetails.formData.fm_court_details_originator_id = originatorId;
+      const expectedAccount = { ...finesMacPayloadAddAccountFixedPenalty.account, originator_id: originatorId };
+
+      const submitted = service.buildAddAccountPayload(finesMacState);
+      const replaced = service.buildReplaceAccountPayload(finesMacState);
+      const restored = service.mapAccountPayload(
+        { ...finesMacPayloadAddAccountFixedPenalty, account: submitted.account },
+        null,
+        null,
+      );
+
+      expect(submitted.account).toEqual(expectedAccount);
+      expect(replaced.account).toEqual(expectedAccount);
+      expect(restored.courtDetails.formData.fm_court_details_originator_id).toBe(originatorId);
+    },
+  );
+
   it('should create a replace account payload', () => {
     if (!finesMacState || !finesMacPayloadAddAccount || !service) {
       throw new Error('Required mock states are not properly initialised');
@@ -155,6 +186,111 @@ describe('FinesMacPayloadService', () => {
     finesMacPayloadAddAccount.account.defendant.parent_guardian = null;
     expect(result).toEqual(buildExpectedReplaceRequest(finesMacPayloadAddAccount));
   });
+
+  it('should resubmit a rejected fine with custody details after changing from hold enforcement', () => {
+    if (!service || !finesMacPayloadAddAccount) {
+      throw new Error('Required mock states are not properly initialised');
+    }
+
+    finesMacPayloadAddAccount.account_status = 'Rejected';
+    finesMacPayloadAddAccount.account_type = FINES_ACCOUNT_TYPES.Fine;
+    finesMacPayloadAddAccount.account.account_type = FINES_ACCOUNT_TYPES.Fine;
+    finesMacPayloadAddAccount.account.defendant_type = FINES_MAC_DEFENDANT_TYPES_KEYS.adultOrYouthOnly;
+    finesMacPayloadAddAccount.account.payment_terms.enforcements = [
+      { result_id: 'COLLO', enforcement_result_responses: null },
+      { result_id: 'NOENF', enforcement_result_responses: [{ parameter_name: 'reason', response: 'Review pending' }] },
+    ];
+
+    const state = service.mapAccountPayload(finesMacPayloadAddAccount, null, null);
+    const paymentTerms = state.paymentTerms.formData;
+    expect(paymentTerms.fm_payment_terms_enforcement_action).toBe('NOENF');
+    expect(paymentTerms.fm_payment_terms_add_enforcement_action).toBe(true);
+
+    paymentTerms.fm_payment_terms_enforcement_action = 'PRIS';
+    paymentTerms.fm_payment_terms_reason_account_is_on_noenf = null;
+    paymentTerms.fm_payment_terms_earliest_release_date = '12/10/2024';
+    paymentTerms.fm_payment_terms_prison_and_prison_number = 'HMP Leeds A1234BC';
+
+    const result = service.buildReplaceAccountPayload(state);
+
+    expect(result.account_status).toBe(FINES_MAC_PAYLOAD_STATUSES.resubmitted);
+    expect(result.account.payment_terms.enforcements).toEqual([
+      { result_id: 'COLLO', enforcement_result_responses: null },
+      {
+        result_id: 'PRIS',
+        enforcement_result_responses: [
+          { parameter_name: 'earliestreleasedate', response: '2024-10-12' },
+          { parameter_name: 'prisonandprisonnumber', response: 'HMP Leeds A1234BC' },
+        ],
+      },
+    ]);
+  });
+
+  it.each(
+    [true, false].flatMap((enabled) =>
+      [
+        { defendantType: FINES_MAC_DEFENDANT_TYPES_KEYS.adultOrYouthOnly, requestType: 'submit' },
+        { defendantType: FINES_MAC_DEFENDANT_TYPES_KEYS.adultOrYouthOnly, requestType: 'resubmit' },
+        { defendantType: FINES_MAC_DEFENDANT_TYPES_KEYS.pgToPay, requestType: 'submit' },
+        { defendantType: FINES_MAC_DEFENDANT_TYPES_KEYS.pgToPay, requestType: 'resubmit' },
+        { defendantType: FINES_MAC_DEFENDANT_TYPES_KEYS.company, requestType: 'submit' },
+        { defendantType: FINES_MAC_DEFENDANT_TYPES_KEYS.company, requestType: 'resubmit' },
+      ].map((scenario) => ({ ...scenario, enabled })),
+    ),
+  )(
+    'normalizes telephone numbers for $defendantType on $requestType when release 1A 1.2 is $enabled',
+    ({ defendantType, requestType, enabled }) => {
+      if (!finesMacState || !finesMacPayloadAddAccount || !service) {
+        throw new Error('Required mock states are not properly initialised');
+      }
+
+      finesMacState.accountDetails.formData.fm_create_account_defendant_type = defendantType;
+      finesMacState.contactDetails.formData.fm_contact_details_telephone_number_mobile = '07 898 45 67 89';
+      finesMacState.contactDetails.formData.fm_contact_details_telephone_number_home = '0 208 123 45 67';
+      finesMacState.contactDetails.formData.fm_contact_details_telephone_number_business = '0207 123 4567';
+      finesMacState.employerDetails.formData.fm_employer_details_employer_telephone_number = '0207 234 56 78';
+      TestBed.inject(GlobalStore).setFeatureFlags({ [RELEASE_1A_1_2_FEATURE_FLAG]: enabled });
+
+      const result =
+        requestType === 'submit'
+          ? service.buildAddAccountPayload(finesMacState)
+          : service.buildReplaceAccountPayload(finesMacState);
+      const defendant = result.account.defendant;
+      const contact = defendantType === FINES_MAC_DEFENDANT_TYPES_KEYS.pgToPay ? defendant.parent_guardian : defendant;
+      const debtorDetail =
+        defendantType === FINES_MAC_DEFENDANT_TYPES_KEYS.pgToPay
+          ? defendant.parent_guardian?.debtor_detail
+          : defendant.debtor_detail;
+
+      expect(contact?.telephone_number_mobile).toBe(enabled ? '07898456789' : '07 898 45 67 89');
+      expect(contact?.telephone_number_home).toBe(enabled ? '02081234567' : '0 208 123 45 67');
+      expect(contact?.telephone_number_business).toBe(enabled ? '02071234567' : '0207 123 4567');
+      if (defendantType !== FINES_MAC_DEFENDANT_TYPES_KEYS.company) {
+        expect(debtorDetail?.employer_telephone_number).toBe(enabled ? '02072345678' : '0207 234 56 78');
+      }
+
+      if (enabled) {
+        const displayedState = service.mapAccountPayload(
+          { ...finesMacPayloadAddAccount, account: result.account },
+          null,
+          null,
+        );
+        expect(displayedState.contactDetails.formData.fm_contact_details_telephone_number_mobile).toBe('07898456789');
+        expect(displayedState.contactDetails.formData.fm_contact_details_telephone_number_home).toBe('02081234567');
+        expect(displayedState.contactDetails.formData.fm_contact_details_telephone_number_business).toBe('02071234567');
+        if (defendantType !== FINES_MAC_DEFENDANT_TYPES_KEYS.company) {
+          expect(displayedState.employerDetails.formData.fm_employer_details_employer_telephone_number).toBe(
+            '02072345678',
+          );
+        }
+      }
+
+      expect(finesMacState.contactDetails.formData.fm_contact_details_telephone_number_mobile).toBe('07 898 45 67 89');
+      expect(finesMacState.employerDetails.formData.fm_employer_details_employer_telephone_number).toBe(
+        '0207 234 56 78',
+      );
+    },
+  );
 
   it('should mapAccountPayload', () => {
     if (!finesMacPayloadAddAccount || !service) {

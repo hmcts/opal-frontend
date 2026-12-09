@@ -1,19 +1,18 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormArray } from '@angular/forms';
-import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
-import { RELEASE_1A_1_2_FEATURE_FLAG } from '../../../constants/release-feature-flags.constant';
 import { FinesMacPersonalDetailsFormComponent } from './fines-mac-personal-details-form.component';
 import { FINES_MAC_STATE_MOCK } from '../../mocks/fines-mac-state.mock';
 import { IFinesMacPersonalDetailsForm } from '../interfaces/fines-mac-personal-details-form.interface';
 import { FINES_MAC_PERSONAL_DETAILS_ALIAS } from '../constants/fines-mac-personal-details-alias';
 import { FINES_MAC_PERSONAL_DETAILS_FORM_MOCK } from '../mocks/fines-mac-personal-details-form.mock';
 import { ActivatedRoute } from '@angular/router';
-import { FINES_MAC_PERSONAL_DETAILS_VEHICLE_DETAILS_FIELDS as FM_PERSONAL_DETAILS_VEHICLE_DETAILS_FIELDS } from '../constants/fines-mac-personal-details-vehicle-details-fields';
 import { of } from 'rxjs';
 import { FinesMacStoreType } from '../../stores/types/fines-mac-store.type';
 import { FinesMacStore } from '../../stores/fines-mac.store';
 import { DateService } from '@hmcts/opal-frontend-common/services/date-service';
+import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { FINES_MAC_DEFENDANT_TYPES_KEYS } from '../../constants/fines-mac-defendant-types-keys';
+import { RELEASE_1A_1_2_FEATURE_FLAG } from '../../../constants/release-feature-flags.constant';
 import { MojDatePickerComponent } from '@hmcts/opal-frontend-common/components/moj/moj-date-picker';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -62,18 +61,19 @@ describe('FinesMacPersonalDetailsFormComponent', () => {
       ],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(FinesMacPersonalDetailsFormComponent);
-    component = fixture.componentInstance;
     globalStore = TestBed.inject(GlobalStore);
-
     globalStore.setFeatureFlags({
       [RELEASE_1A_1_2_FEATURE_FLAG]: false,
     });
+
+    fixture = TestBed.createComponent(FinesMacPersonalDetailsFormComponent);
+    component = fixture.componentInstance;
 
     component.defendantType = FINES_MAC_DEFENDANT_TYPES_KEYS.adultOrYouthOnly;
 
     finesMacStore = TestBed.inject(FinesMacStore);
     finesMacStore.setFinesMacStore(FINES_MAC_STATE_MOCK);
+    TestBed.inject(GlobalStore).setFeatureFlags({ [RELEASE_1A_1_2_FEATURE_FLAG]: true });
 
     fixture.detectChanges();
   });
@@ -86,8 +86,96 @@ describe('FinesMacPersonalDetailsFormComponent', () => {
     component.ngOnDestroy();
   });
 
+  const setPaymentTermsWithDaysInDefault = () => {
+    const paymentTerms = finesMacStore.paymentTerms();
+    finesMacStore.setPaymentTerms({
+      ...paymentTerms,
+      formData: {
+        ...paymentTerms.formData,
+        fm_payment_terms_has_days_in_default: true,
+        fm_payment_terms_default_days_in_jail: 15,
+        fm_payment_terms_suspended_committal_date: '01/01/2020',
+      },
+    });
+  };
+
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('should use the 11-character vehicle registration limit when release-1a-1-2 is disabled', () => {
+    globalStore.setFeatureFlags({ [RELEASE_1A_1_2_FEATURE_FLAG]: false });
+    fixture.detectChanges();
+    const registrationControl = component.form.get('fm_personal_details_vehicle_registration_mark');
+    registrationControl?.setValue('12345678901');
+    expect(registrationControl?.hasError('maxlength')).toBe(false);
+    expect(component.fieldErrors.fm_personal_details_vehicle_registration_mark['maxlength'].message).toBe(
+      'Registration number must be 11 characters or fewer',
+    );
+  });
+
+  it('should apply the seven-character vehicle registration limit when enabled before form creation', () => {
+    globalStore.setFeatureFlags({ [RELEASE_1A_1_2_FEATURE_FLAG]: true });
+    const enabledFixture = TestBed.createComponent(FinesMacPersonalDetailsFormComponent);
+    const enabledComponent = enabledFixture.componentInstance;
+    enabledComponent.defendantType = FINES_MAC_DEFENDANT_TYPES_KEYS.adultOrYouthOnly;
+    enabledFixture.detectChanges();
+
+    const registrationControl = enabledComponent.form.get('fm_personal_details_vehicle_registration_mark');
+    registrationControl?.setValue('XY21ABC');
+    expect(registrationControl?.hasError('maxlength')).toBe(false);
+    registrationControl?.setValue('XY21ABCD');
+    expect(registrationControl?.hasError('maxlength')).toBe(true);
+    registrationControl?.setValue('12345678');
+
+    expect(registrationControl?.hasError('maxlength')).toBe(true);
+    expect(enabledComponent.fieldErrors.fm_personal_details_vehicle_registration_mark['maxlength'].message).toBe(
+      'Registration number must be 7 characters or fewer',
+    );
+
+    enabledFixture.destroy();
+  });
+
+  it('should refresh registration validation and its message when the release flag changes', () => {
+    globalStore.setFeatureFlags({ [RELEASE_1A_1_2_FEATURE_FLAG]: false });
+    const registrationControl = component.form.get('fm_personal_details_vehicle_registration_mark');
+    registrationControl?.setValue('12345678');
+    expect(registrationControl?.hasError('maxlength')).toBe(false);
+
+    globalStore.setFeatureFlags({ [RELEASE_1A_1_2_FEATURE_FLAG]: true });
+    fixture.detectChanges();
+    expect(registrationControl?.hasError('maxlength')).toBe(true);
+    expect(component.fieldErrors.fm_personal_details_vehicle_registration_mark['maxlength'].message).toBe(
+      'Registration number must be 7 characters or fewer',
+    );
+    component['handleErrorMessages']();
+    expect(component.formControlErrorMessages['fm_personal_details_vehicle_registration_mark']).toBe(
+      'Registration number must be 7 characters or fewer',
+    );
+
+    globalStore.setFeatureFlags({ [RELEASE_1A_1_2_FEATURE_FLAG]: false });
+    fixture.detectChanges();
+    expect(registrationControl?.hasError('maxlength')).toBe(false);
+    expect(component.formControlErrorMessages['fm_personal_details_vehicle_registration_mark']).toBeUndefined();
+    expect(component.fieldErrors.fm_personal_details_vehicle_registration_mark['maxlength'].message).toBe(
+      'Registration number must be 11 characters or fewer',
+    );
+  });
+
+  it('should update the registration message when its control is absent', () => {
+    const parentGuardianFixture = TestBed.createComponent(FinesMacPersonalDetailsFormComponent);
+    const parentGuardianComponent = parentGuardianFixture.componentInstance;
+    parentGuardianComponent.defendantType = FINES_MAC_DEFENDANT_TYPES_KEYS.pgToPay;
+    parentGuardianFixture.detectChanges();
+    expect(parentGuardianComponent.form.get('fm_personal_details_vehicle_registration_mark')).toBeNull();
+
+    globalStore.setFeatureFlags({ [RELEASE_1A_1_2_FEATURE_FLAG]: true });
+    parentGuardianFixture.detectChanges();
+
+    expect(parentGuardianComponent.fieldErrors.fm_personal_details_vehicle_registration_mark['maxlength'].message).toBe(
+      'Registration number must be 7 characters or fewer',
+    );
+    parentGuardianFixture.destroy();
   });
 
   it('should display Remove alias buttons when release-1a-1-2 is enabled', () => {
@@ -434,38 +522,28 @@ describe('FinesMacPersonalDetailsFormComponent', () => {
     const container = fixture.nativeElement.querySelector(
       '[formArrayName="fm_personal_details_aliases"]',
     ) as HTMLElement;
-
-    const buttons = container.querySelectorAll(
-      'button.moj-add-another__remove-button',
-    ) as NodeListOf<HTMLButtonElement>;
-
+    const buttons = container.querySelectorAll<HTMLButtonElement>('button.moj-add-another__remove-button');
     buttons[0].click();
     fixture.detectChanges();
 
     expect(aliases).toHaveLength(2);
-
     expect(component.formErrorSummaryMessage).toContainEqual({
       fieldId: 'fm_personal_details_alias_forenames_0',
       message: 'Enter alias 1 first name(s)',
     });
-
     expect(component.formErrorSummaryMessage).toContainEqual({
       fieldId: 'fm_personal_details_alias_surname_1',
       message: 'Enter alias 2 last name',
     });
-
     expect(
       component.formErrorSummaryMessage.some(
-        (error) =>
-          error.fieldId === 'fm_personal_details_alias_forenames_2' ||
-          error.fieldId === 'fm_personal_details_alias_surname_2',
+        ({ fieldId }) =>
+          fieldId === 'fm_personal_details_alias_forenames_2' || fieldId === 'fm_personal_details_alias_surname_2',
       ),
     ).toBe(false);
-
     expect(component.formControlErrorMessages['fm_personal_details_alias_forenames_0']).toBe(
       'Enter alias 1 first name(s)',
     );
-
     expect(component.formControlErrorMessages['fm_personal_details_alias_surname_1']).toBe('Enter alias 2 last name');
   });
 
@@ -639,6 +717,7 @@ describe('FinesMacPersonalDetailsFormComponent', () => {
   });
 
   it('should render remove alias link with href and call removeAlias', () => {
+    globalStore.setFeatureFlags({ [RELEASE_1A_1_2_FEATURE_FLAG]: false });
     component.form.get('fm_personal_details_add_alias')?.setValue(true);
     while (component.aliasControls.length < 2) {
       component.addAlias(component.aliasControls.length, 'fm_personal_details_aliases');
@@ -668,6 +747,7 @@ describe('FinesMacPersonalDetailsFormComponent', () => {
   });
 
   it('should emit nested flow form submit event with form value', () => {
+    globalStore.setFeatureFlags({ [RELEASE_1A_1_2_FEATURE_FLAG]: false });
     const event = { submitter: { className: 'nested-flow' } } as SubmitEvent;
     formSubmit.nestedFlow = true;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -685,6 +765,7 @@ describe('FinesMacPersonalDetailsFormComponent', () => {
   });
 
   it('should emit standard flow form submit event with form value', () => {
+    globalStore.setFeatureFlags({ [RELEASE_1A_1_2_FEATURE_FLAG]: false });
     const event = {} as SubmitEvent;
     formSubmit.nestedFlow = false;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -743,6 +824,7 @@ describe('FinesMacPersonalDetailsFormComponent', () => {
 
   it('should call dateOfBirthListener on DOB value changes for an adult form update', () => {
     const dateOfBirth = '01/01/1990';
+    setPaymentTermsWithDaysInDefault();
     mockDateService.isValidDate.mockReturnValue(true);
     mockDateService.calculateAge.mockReturnValue(34);
 
@@ -753,13 +835,14 @@ describe('FinesMacPersonalDetailsFormComponent', () => {
     expect(component.age).toEqual(34);
     expect(component.ageLabel).toEqual('Adult');
     const { formData: paymentTermsFormData } = finesMacStore.paymentTerms();
-    expect(paymentTermsFormData.fm_payment_terms_has_days_in_default).toBeFalsy();
-    expect(paymentTermsFormData.fm_payment_terms_default_days_in_jail).toBeNull();
-    expect(paymentTermsFormData.fm_payment_terms_suspended_committal_date).toBeNull();
+    expect(paymentTermsFormData.fm_payment_terms_has_days_in_default).toBe(true);
+    expect(paymentTermsFormData.fm_payment_terms_default_days_in_jail).toBe(15);
+    expect(paymentTermsFormData.fm_payment_terms_suspended_committal_date).toBe('01/01/2020');
   });
 
   it('should call dateOfBirthListener on DOB value changes Youth', () => {
     const dateOfBirth = '01/01/2014';
+    setPaymentTermsWithDaysInDefault();
     mockDateService.isValidDate.mockReturnValue(true);
     mockDateService.calculateAge.mockReturnValue(10);
 
@@ -769,13 +852,14 @@ describe('FinesMacPersonalDetailsFormComponent', () => {
     expect(component.age).toEqual(10);
     expect(component.ageLabel).toEqual('Youth');
     const { formData: paymentTermsFormData } = finesMacStore.paymentTerms();
-    expect(paymentTermsFormData.fm_payment_terms_has_days_in_default).toBeFalsy();
-    expect(paymentTermsFormData.fm_payment_terms_default_days_in_jail).toBeNull();
-    expect(paymentTermsFormData.fm_payment_terms_suspended_committal_date).toBeNull();
+    expect(paymentTermsFormData.fm_payment_terms_has_days_in_default).toBe(true);
+    expect(paymentTermsFormData.fm_payment_terms_default_days_in_jail).toBe(15);
+    expect(paymentTermsFormData.fm_payment_terms_suspended_committal_date).toBe('01/01/2020');
   });
 
   it('should call dateOfBirthListener on DOB value changes for an adult explicit listener run', () => {
     const dateOfBirth = '01/01/1990';
+    setPaymentTermsWithDaysInDefault();
     component.form.controls['fm_personal_details_dob'].setValue(dateOfBirth);
     mockDateService.isValidDate.mockReturnValue(true);
     mockDateService.calculateAge.mockReturnValue(34);
@@ -785,7 +869,21 @@ describe('FinesMacPersonalDetailsFormComponent', () => {
     expect(component.age).toEqual(34);
     expect(component.ageLabel).toEqual('Adult');
     const { formData: paymentTermsFormData } = finesMacStore.paymentTerms();
-    expect(paymentTermsFormData.fm_payment_terms_has_days_in_default).toBeFalsy();
+    expect(paymentTermsFormData.fm_payment_terms_has_days_in_default).toBe(true);
+    expect(paymentTermsFormData.fm_payment_terms_default_days_in_jail).toBe(15);
+    expect(paymentTermsFormData.fm_payment_terms_suspended_committal_date).toBe('01/01/2020');
+  });
+
+  it('should keep the existing behaviour of clearing days in default when R1A-1-2 is disabled', () => {
+    TestBed.inject(GlobalStore).setFeatureFlags({ [RELEASE_1A_1_2_FEATURE_FLAG]: false });
+    setPaymentTermsWithDaysInDefault();
+    mockDateService.isValidDate.mockReturnValue(true);
+    mockDateService.calculateAge.mockReturnValue(34);
+
+    component.form.controls['fm_personal_details_dob'].setValue('01/01/1990');
+
+    const { formData: paymentTermsFormData } = finesMacStore.paymentTerms();
+    expect(paymentTermsFormData.fm_payment_terms_has_days_in_default).toBe(false);
     expect(paymentTermsFormData.fm_payment_terms_default_days_in_jail).toBeNull();
     expect(paymentTermsFormData.fm_payment_terms_suspended_committal_date).toBeNull();
   });
@@ -872,9 +970,8 @@ describe('FinesMacPersonalDetailsFormComponent', () => {
   it('should add vehicle details controls', () => {
     component['addVehicleDetailsControls']();
 
-    FM_PERSONAL_DETAILS_VEHICLE_DETAILS_FIELDS.forEach((control) => {
-      expect(component.form.get(control.controlName)).toBeTruthy();
-    });
+    expect(component.form.get('fm_personal_details_vehicle_make')).toBeTruthy();
+    expect(component.form.get('fm_personal_details_vehicle_registration_mark')).toBeTruthy();
   });
 
   it('should validate postcode format using alphanumericTextPattern', () => {

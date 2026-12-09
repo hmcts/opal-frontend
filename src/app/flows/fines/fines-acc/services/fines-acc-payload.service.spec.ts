@@ -483,7 +483,7 @@ describe('FinesAccPayloadService', () => {
       account_id,
       pg_party_id: null,
       party_id: header.major_creditor.creditor_account_id.toString(),
-      party_type: header.major_creditor.account_reference.display_name,
+      party_type: 'Major Creditor',
       party_name: header.major_creditor.name,
       base_version: header.version,
       business_unit_id: header.business_unit_details.business_unit_id,
@@ -493,6 +493,33 @@ describe('FinesAccPayloadService', () => {
     });
 
     expect(mockGlobalStore.userState).toHaveBeenCalled();
+  });
+
+  it('should map the Central Fund display name to the account store', () => {
+    const header = structuredClone(FINES_ACC_MAJOR_CREDITOR_DETAILS_HEADER_MOCK);
+    header.major_creditor.account_reference = {
+      creditor_account_type: 'CF',
+      creditor_account_display_name: 'Central Fund',
+    };
+
+    const result = service.transformMajorCreditorAccountHeaderForStore(
+      header.major_creditor.creditor_account_id,
+      header,
+    );
+
+    expect(result.party_type).toBe('Central Fund');
+  });
+
+  it.each(['MJ', 'CF'])('should store a null party type when the %s display name is omitted', (accountType) => {
+    const header = structuredClone(FINES_ACC_MAJOR_CREDITOR_DETAILS_HEADER_MOCK);
+    header.major_creditor.account_reference = { creditor_account_type: accountType };
+
+    const result = service.transformMajorCreditorAccountHeaderForStore(
+      header.major_creditor.creditor_account_id,
+      header,
+    );
+
+    expect(result.party_type).toBeNull();
   });
 
   it('should transform account header for store for a minor creditor (individual)', () => {
@@ -963,6 +990,28 @@ describe('FinesAccPayloadService', () => {
       expect(result.address).toBeDefined();
       expect(result.contact_details).toBeDefined();
       expect(result.language_preferences).toBeDefined();
+    });
+
+    it.each([
+      { enabled: true, action: 'remove spaces from' },
+      { enabled: false, action: 'preserve spaces in' },
+    ])('should $action party telephone numbers for release 1A 1.2', ({ enabled }) => {
+      mockGlobalStore.featureFlags.mockReturnValue({ [RELEASE_1A_1_2_FEATURE_FLAG]: enabled });
+      const formState = {
+        ...MOCK_EMPTY_FINES_ACC_PARTY_ADD_AMEND_CONVERT_FORM_DATA.formData,
+        facc_party_add_amend_convert_contact_telephone_number_mobile: '07123 456 789',
+        facc_party_add_amend_convert_contact_telephone_number_home: '01234 567 890',
+        facc_party_add_amend_convert_contact_telephone_number_business: '020 1234 5678',
+        facc_party_add_amend_convert_employer_company_name: 'Acme Corp',
+        facc_party_add_amend_convert_employer_telephone_number: '01234 567 890',
+      };
+
+      const result = service.buildAccountPartyPayload(formState, 'individual', true, 'party123');
+
+      expect(result.contact_details?.mobile_telephone_number).toBe(enabled ? '07123456789' : '07123 456 789');
+      expect(result.contact_details?.home_telephone_number).toBe(enabled ? '01234567890' : '01234 567 890');
+      expect(result.contact_details?.work_telephone_number).toBe(enabled ? '02012345678' : '020 1234 5678');
+      expect(result.employer_details?.employer_telephone_number).toBe(enabled ? '01234567890' : '01234 567 890');
     });
 
     it('should build the wrapped add defendant account payload with only individual party details', () => {

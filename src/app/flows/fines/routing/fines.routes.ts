@@ -113,6 +113,7 @@ export const finesRouting: Routes = [
       },
       {
         path: FINES_ROUTING_PATHS.children.mci.root,
+        loadComponent: () => import('../fines-mci/fines-mci.component').then((c) => c.FinesMciComponent),
         children: manualCashInputRouting,
         canActivate: [authGuard, finesSectionPermissionsGuard],
         data: {
@@ -199,6 +200,8 @@ export const finesRouting: Routes = [
           finesSectionPermissionsGuard,
         ],
         canActivateChild: [release1cEnforcementOperationalReportingFeatureFlagGuard],
+        // Recheck section permissions when leaving Cash List for another report under this reused parent.
+        runGuardsAndResolvers: 'always',
         data: {
           sectionKey: FINES_DASHBOARD_ROUTING_PATHS.children.reports,
         },

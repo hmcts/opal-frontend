@@ -31,6 +31,7 @@ import {
   requestLoggedInUserState,
   type UserStateRecord,
 } from '../user-state.actions';
+import { isLegacy } from '../../../../../support/e2e';
 
 // Scoped logger used by all draft-account API actions in this module.
 const log = createScopedLogger('DraftAccountApiActions');
@@ -585,6 +586,18 @@ export function createDraftAndSetStatus(
       .fixture(`draftAccounts/${draftFixture}`)
       .then((base) => {
         requestBody = stripBackendOwnedDraftRequestFields(merge({}, base, sanitizedOverrides), 'POST /draft-accounts');
+        if (
+          [
+            'fixedPenalty',
+            'fixedPenaltyCompany',
+            'opalE2EFixedPenaltyAdult',
+            'opalE2EFixedPenaltyYouth',
+            'opalE2EFixedPenaltyCompany',
+          ].includes(draftType)
+        ) {
+          const account = requestBody.account as Record<string, unknown>;
+          account.originator_id = isLegacy ? 34 : '048';
+        }
       })
       .then(() =>
         requestLoggedInUserState().then((userStateBody) => {
