@@ -25,12 +25,11 @@ export const FinesAccountStore = signalStore(
   withMethods((store) => {
     return {
       setAccountState: (accountState: IFinesAccountState) => {
-        const accountIdChanged = store.account_id() !== accountState.account_id;
-        const accountChanged = accountIdChanged || store.party_type() !== accountState.party_type;
         patchState(store, {
           ...accountState,
-          writeOffType: accountChanged ? null : store.writeOffType(),
-          ...(accountIdChanged ? { aprManageReturnUrl: FINES_ACC_STORE_STATE.aprManageReturnUrl } : {}),
+          ...(store.account_id() !== accountState.account_id
+            ? { aprManageReturnUrl: FINES_ACC_STORE_STATE.aprManageReturnUrl }
+            : {}),
         });
       },
       setWriteOffType: (writeOffType: TFinesAccWriteOffType | null) => {

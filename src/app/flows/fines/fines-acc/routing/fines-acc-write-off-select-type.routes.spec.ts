@@ -149,23 +149,12 @@ describe('Select Write Off Type route', () => {
     expect(TestBed.inject(FinesAccountStore).writeOffType()).toBeNull();
   });
 
-  it('keeps the choice through same-account refresh and drops it when the account changes', () => {
+  it('keeps the choice through a refresh of the account details', () => {
     setActiveAccount(accountId);
     const store = TestBed.inject(FinesAccountStore);
     store.setWriteOffType('partial');
 
-    setActiveAccount(accountId);
+    store.setAccountState({ ...store.getAccountState(), base_version: 'new-version' });
     expect(store.writeOffType()).toBe('partial');
-
-    setActiveAccount(otherAccountId);
-    expect(store.writeOffType()).toBeNull();
-  });
-
-  it('drops the choice when the active account becomes a creditor with the same numeric ID', () => {
-    setActiveAccount(accountId);
-    const store = TestBed.inject(FinesAccountStore);
-    store.setWriteOffType('partial');
-    store.setAccountState({ ...store.getAccountState(), party_type: 'Minor Creditor', party_name: 'Example creditor' });
-    expect(store.writeOffType()).toBeNull();
   });
 });
