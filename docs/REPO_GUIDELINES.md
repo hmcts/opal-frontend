@@ -203,8 +203,25 @@ mapping, follow [SONAR.md](SONAR.md#form-identifiers).
 - Add bespoke styling only when no suitable established pattern exists.
 - Keep content concise, user-centred, and consistent with the GOV.UK style guide.
 - The application owns one `govuk-grid-row`, in `app.component.html`, around the router outlet. Routed pages must use
-  the appropriate `govuk-grid-column-*` wrapper without adding another row. Keep Back links and page content inside
-  that column so the left and right buffers align with the application shell.
+  the appropriate `govuk-grid-column-*` wrapper without adding another row. Keep page content inside that column.
+- Declare top-of-page Back links in `<ng-template appPageBackLink>` and import `PageBackLinkDirective` directly from
+  `src/app/layout/page-back-link/page-back-link.directive.ts`. The application shell renders these templates inside
+  its width container, after the header/primary navigation and before `<main id="main-content">`. This lets the skip
+  link bypass Back navigation. Do not add a grid column or page-specific spacing wrapper around the Back link.
+  Keep click handlers, router links, labels, conditional visibility, and unsaved-change guards owned by the page;
+  templates retain their declaration context, including relative routing. Put visibility bindings inside the template
+  when their original wrapper is removed. The directive destroys the rendered view when the page or declaration is
+  destroyed, including conditional views. Inline return actions and the trailing “Back to reports” links remain in
+  page content.
+- `PageBackLinkService` is provided by `AppComponent`, so the outlet belongs to one application/SSR instance. Use
+  Angular view containers rather than moving DOM nodes. Consumers mounted without the application shell render
+  their Back-link template locally; isolated component tests can still exercise page behaviour. Shell integration
+  tests must additionally prove that the link is outside and before main, disappears on pages without Back navigation,
+  updates with page state, and survives cancelled navigation without duplication. Scan the whole rendered page for
+  accessibility; a scan limited to `#main-content` excludes the top-of-page Back link. The shell's `#page-back-link`
+  container intentionally sits outside landmarks, following the GOV.UK Back-link pattern. The shared E2E accessibility
+  action exempts only that container (and the existing skip link) from Axe's best-practice `region` warning; all other
+  rules and unexpected content outside landmarks remain checked.
 - Keep routed placeholder pages structurally representative of their intended completed page. Use the appropriate
   column width, matching the approved adjacent journey page when that is the design baseline; do not leave a bare
   heading that renders at a different width from the eventual screen.

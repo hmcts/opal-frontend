@@ -52,9 +52,12 @@ import { IFinesApiProcessData } from './fines-api-process-tab/interfaces/fines-a
 import { IFinesApiProcessAllocateTabs } from './interfaces/fines-api-process-allocate-tabs.interface';
 import { TFinesApiProcessAllocateTabKey } from './types/fines-api-process-allocate-tab-key.type';
 
+import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
+
 @Component({
   selector: 'app-fines-api-process-allocate',
   imports: [
+    PageBackLinkDirective,
     AsyncPipe,
     RouterLink,
     MojAlertComponent,

@@ -1,5 +1,7 @@
 <div class="govuk-grid-column-full">
-  <opal-lib-govuk-back-link (clickEvent)="navigateBack()"></opal-lib-govuk-back-link>
+  <ng-template appPageBackLink>
+    <opal-lib-govuk-back-link (clickEvent)="navigateBack()"></opal-lib-govuk-back-link>
+  </ng-template>
   @if (reviewAccountStatus === 'Failed') {
     <app-fines-mac-review-account-failed-banner></app-fines-mac-review-account-failed-banner>
   }

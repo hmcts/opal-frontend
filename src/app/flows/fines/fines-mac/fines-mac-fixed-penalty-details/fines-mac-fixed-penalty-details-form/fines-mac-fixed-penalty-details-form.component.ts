@@ -61,9 +61,12 @@ import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { RELEASE_1A_1_2_FEATURE_FLAG } from '../../../constants/release-feature-flags.constant';
 import { getFeatureFlagReleaseState } from '../../../utils/fines-section-permissions.utils';
 import { getAccountNotesMaxLengthError } from '../../fines-mac-account-comments-notes/constants/fines-mac-account-comments-notes-field-errors.constant';
+import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
+
 @Component({
   selector: 'app-fines-mac-fixed-penalty-details-form',
   imports: [
+    PageBackLinkDirective,
     AsyncPipe,
     NgTemplateOutlet,
     FormsModule,

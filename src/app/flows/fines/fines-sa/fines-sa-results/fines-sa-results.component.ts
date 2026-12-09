@@ -31,9 +31,12 @@ import { FINES_ACC_MINOR_CREDITOR_ROUTING_PATHS } from '../../fines-acc/routing/
 import { FINES_DASHBOARD_ROUTING_PATHS } from '../../constants/fines-dashboard-routing-paths.constant';
 import { FINES_SA_RESULTS_ACCOUNT_TYPE } from './constants/accountType.constant';
 
+import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
+
 @Component({
   selector: 'app-fines-sa-results',
   imports: [
+    PageBackLinkDirective,
     CommonModule,
     GovukBackLinkComponent,
     GovukTabsComponent,

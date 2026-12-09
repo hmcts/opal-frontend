@@ -1,5 +1,7 @@
 <div class="govuk-grid-column-full-width">
-  <opal-lib-govuk-back-link (clickEvent)="navigateBack()"></opal-lib-govuk-back-link>
+  <ng-template appPageBackLink>
+    <opal-lib-govuk-back-link (clickEvent)="navigateBack()"></opal-lib-govuk-back-link>
+  </ng-template>
   <h1 class="govuk-heading-l">Search results</h1>
   @if (searchOffencesData.length === 0) {
     <opal-lib-custom-deferred-live-region-announcement [message]="noResultsAnnouncement" role="status" />

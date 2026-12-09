@@ -16,9 +16,11 @@ import { FINES_ROUTING_PATHS } from '../../routing/constants/fines-routing-paths
 import { FinesFinanceUploadVariantBankingFilesFormComponent } from './fines-finance-upload-variant-banking-files-form/fines-finance-upload-variant-banking-files-form.component';
 import { FINES_FINANCE_VARIANT_BANKING_UPLOAD } from './constants/fines-finance-variant-banking-upload.constant';
 
+import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
+
 @Component({
   selector: 'app-fines-ext-finance-upload-variant-banking-files',
-  imports: [FinesFinanceUploadVariantBankingFilesFormComponent, GovukBackLinkComponent],
+  imports: [PageBackLinkDirective, FinesFinanceUploadVariantBankingFilesFormComponent, GovukBackLinkComponent],
   templateUrl: './fines-finance-upload-variant-banking-files.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

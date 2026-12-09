@@ -19,9 +19,12 @@ import { FinesMciStore } from '../../stores/fines-mci.store';
 import { ICourtFeePaymentComparison } from '../interfaces/fines-mci-court-fee-payment-comparison.interface';
 import { comparePayment } from '../utils/fines-mci-court-fee-payment.utils';
 
+import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
+
 @Component({
   selector: 'app-fines-mci-create-till-over-underpayment-confirmation',
   imports: [
+    PageBackLinkDirective,
     GovukBackLinkComponent,
     GovukButtonComponent,
     GovukCancelLinkComponent,

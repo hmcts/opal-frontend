@@ -3,6 +3,7 @@ import { FinesMciStore } from 'src/app/flows/fines/fines-mci/stores/fines-mci.st
 import { IFinesMciSuspensePayment } from 'src/app/flows/fines/fines-mci/stores/interfaces/fines-mci.interface';
 import { ManualCashInputLocators as Mci } from '../../../shared/selectors/finance.locators';
 import { setupFinancePageComponent } from './setup/SetupComponent';
+import { AppShellLocators } from '../../../shared/selectors/app-shell.locators';
 
 const TAGS = ['@JIRA-STORY:PO-3674', '@JIRA-LABEL:manual-cash-input', '@JIRA-EPIC:PO-2660', '@R1CFinancialMovements'];
 const PATH = '/fines/manual-cash-input/create/till/';
@@ -96,11 +97,12 @@ describe('Manual Cash Input - Payer Details (Suspense)', () => {
 
   it('(AC1a, AC1b) displays the payer screen content and conditional fields', { tags: TAGS }, () => {
     openPayer();
+    cy.get(AppShellLocators.backLink).should('be.visible').and('contain.text', 'Back');
+    cy.get(AppShellLocators.main).find(Mci.backLink).should('not.exist');
     cy.get(Mci.payerPage).within(() => {
       cy.contains('h1', 'Payer details').should('be.visible');
       cy.contains('legend', 'Payer type').should('be.visible');
       cy.contains('h2', 'Address').should('be.visible');
-      cy.get(Mci.backLink).should('be.visible').and('contain.text', 'Back');
       cy.get(Mci.continueButton).should('be.visible').and('have.text', 'Continue');
       cy.get(Mci.cancelLink).should('be.visible').and('have.text', 'Cancel');
       cy.get(Mci.errorSummary).should('not.exist');
@@ -312,10 +314,29 @@ describe('Manual Cash Input - Payer Details (Suspense)', () => {
     });
     cy.injectAxe({ axeCorePath: 'node_modules/axe-core/axe.min.js' });
     const check = (): void => {
-      cy.checkA11y(Mci.payerPage, {
-        includedImpacts: ['critical', 'serious', 'moderate'],
-        rules: { 'aria-allowed-attr': { enabled: false } },
-      });
+      cy.checkA11y(
+        undefined,
+        {
+          includedImpacts: ['critical', 'serious', 'moderate'],
+          rules: { 'aria-allowed-attr': { enabled: false } },
+        },
+        (violations) => {
+          // GOV.UK places Back and skip links before main. Exempt only their landmark warning.
+          const unexpectedViolations = violations.flatMap(({ id, nodes }) =>
+            nodes
+              .filter(
+                ({ target }) =>
+                  id !== 'region' ||
+                  !target.some(
+                    (selector) => selector === '#page-back-link' || selector.includes('opal-lib-govuk-skip-link'),
+                  ),
+              )
+              .map(({ target }) => `${id}: ${target.join(', ')}`),
+          );
+          expect(unexpectedViolations, 'whole-page Axe violations').to.be.empty;
+        },
+        true,
+      );
     };
     check();
     selectType('individual');

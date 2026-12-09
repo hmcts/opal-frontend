@@ -5,9 +5,11 @@ import { GovukHeadingWithCaptionComponent } from '@hmcts/opal-frontend-common/co
 import { FinesAccountStore } from '../stores/fines-acc.store';
 import { FINES_ACC_APR_ROUTING_PATHS } from '../fines-acc-apr-manage/constants/fines-acc-apr-routing-paths.constant';
 
+import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
+
 @Component({
   selector: 'app-fines-acc-apr-action',
-  imports: [GovukBackLinkComponent, GovukHeadingWithCaptionComponent],
+  imports: [PageBackLinkDirective, GovukBackLinkComponent, GovukHeadingWithCaptionComponent],
   templateUrl: './fines-acc-apr-action.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -42,9 +42,12 @@ export class AccessibilityActions {
               return violation;
             }
 
-            // The skip link intentionally precedes the page landmarks so users can bypass the header and navigation.
+            // GOV.UK places skip and top-of-page Back links outside landmarks so skip navigation bypasses them.
             const nodes = violation.nodes.filter(
-              (node) => !node.target.some((target) => target.includes('opal-lib-govuk-skip-link')),
+              (node) =>
+                !node.target.some(
+                  (target) => target.includes('opal-lib-govuk-skip-link') || target === '#page-back-link',
+                ),
             );
 
             return { ...violation, nodes };

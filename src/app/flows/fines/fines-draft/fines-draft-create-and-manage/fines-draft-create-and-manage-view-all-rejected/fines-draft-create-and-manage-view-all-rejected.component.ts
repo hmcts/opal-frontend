@@ -15,10 +15,12 @@ import { FINES_DRAFT_RESOLVER_EMPTY_RESPONSE } from '../../routing/resolvers/con
 import { FINES_DRAFT_TAB_FRAGMENT } from '../../constants/fines-draft-tab-fragments.constant';
 import { FINES_ACCOUNT_TYPES } from '../../../constants/fines-account-types.constant';
 
+import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
+
 @Component({
   selector: 'app-fines-draft-create-and-manage-view-all-rejected',
   standalone: true,
-  imports: [GovukBackLinkComponent, FinesDraftTableWrapperComponent],
+  imports: [PageBackLinkDirective, GovukBackLinkComponent, FinesDraftTableWrapperComponent],
   templateUrl: './fines-draft-create-and-manage-view-all-rejected.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

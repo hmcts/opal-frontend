@@ -50,9 +50,12 @@ import {
 } from '../../constants/release-feature-flags.constant';
 import { getFeatureFlagReleaseState } from '../../utils/fines-section-permissions.utils';
 
+import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
+
 @Component({
   selector: 'app-fines-mac-review-account',
   imports: [
+    PageBackLinkDirective,
     CommonModule,
     GovukBackLinkComponent,
     GovukButtonComponent,

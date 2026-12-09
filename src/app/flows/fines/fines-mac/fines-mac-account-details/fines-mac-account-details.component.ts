@@ -41,9 +41,12 @@ import { FINES_ORIGINATOR_TYPES } from '../../constants/fines-originator-types.c
 import { FINES_MAC_COURT_DETAILS_COPY_BY_ACCOUNT_TYPE } from '../constants/fines-mac-court-details-copy.constant';
 import { IFinesMacCourtDetailsCopy } from '../interfaces/fines-mac-court-details-copy.interface';
 
+import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
+
 @Component({
   selector: 'app-fines-mac-account-details',
   imports: [
+    PageBackLinkDirective,
     CommonModule,
     RouterModule,
     GovukTagComponent,

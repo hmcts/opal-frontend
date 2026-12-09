@@ -18,9 +18,11 @@ type FinesMciTillsViewState =
   | { status: 'error' }
   | { status: 'success'; tills: IFinesMciCreateAllocateTableData[] };
 
+import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
+
 @Component({
   selector: 'app-fines-mci-create-allocate',
-  imports: [AsyncPipe, RouterLink, GovukButtonDirective, FinesMciCreateAllocateTableComponent],
+  imports: [PageBackLinkDirective, AsyncPipe, RouterLink, GovukButtonDirective, FinesMciCreateAllocateTableComponent],
   templateUrl: './fines-mci-create-allocate.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
