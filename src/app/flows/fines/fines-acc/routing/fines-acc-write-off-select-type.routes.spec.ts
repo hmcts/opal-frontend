@@ -5,7 +5,7 @@ import { provideRouter, Router, RouterLink } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RELEASE_1C_WRITE_OFF_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
 import { FINES_ACCOUNT_STATE } from '../constants/fines-acc-state.constant';
 import { FinesAccountStore } from '../stores/fines-acc.store';
@@ -66,6 +66,8 @@ describe('Select Write Off Type route', () => {
     TestBed.inject(GlobalStore).setFeatureFlags({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true });
   });
 
+  afterEach(() => vi.restoreAllMocks());
+
   it('redirects a pasted URL to Account Details with no stored account', async () => {
     await RouterTestingHarness.create(selectTypeUrl);
 
@@ -104,11 +106,13 @@ describe('Select Write Off Type route', () => {
       const harness = await RouterTestingHarness.create();
       const router = TestBed.inject(Router);
       const radioSelector = `input[type="radio"][value="${type}"]`;
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
       await openFromImpositions(harness);
 
       harness.routeNativeElement!.querySelector<HTMLInputElement>(radioSelector)!.click();
       harness.routeNativeElement!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
       await vi.waitFor(() => expect(router.url).toBe(`${accountUrl}/${root}/${destination}`));
+      expect(confirm).not.toHaveBeenCalled();
 
       harness.detectChanges();
       harness.routeNativeElement!.querySelector<HTMLAnchorElement>('a')!.click();
@@ -119,18 +123,88 @@ describe('Select Write Off Type route', () => {
     },
   );
 
-  it('clears the choice when Cancel returns to same-account Impositions', async () => {
+  it('cancels without prompting after the user restores the original choice', async () => {
     setActiveAccount(accountId);
     const store = TestBed.inject(FinesAccountStore);
+    store.setWriteOffType('full');
     const harness = await RouterTestingHarness.create();
     const router = TestBed.inject(Router);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await openFromImpositions(harness);
-    store.setWriteOffType('full');
 
+    harness.routeNativeElement!.querySelector<HTMLInputElement>('input[value="partial"]')!.click();
+    harness.routeNativeElement!.querySelector<HTMLInputElement>('input[value="full"]')!.click();
     harness.routeNativeElement!.querySelector('a')!.click();
     await vi.waitFor(() => expect(router.url).toBe(impositionsUrl));
 
+    expect(confirm).not.toHaveBeenCalled();
     expect(store.writeOffType()).toBeNull();
+  });
+
+  it('keeps the changed radio and the saved choice when the user dismisses Cancel, then clears the choice after confirming', async () => {
+    setActiveAccount(accountId);
+    const store = TestBed.inject(FinesAccountStore);
+    store.setWriteOffType('full');
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    await openFromImpositions(harness);
+
+    const partialRadio = harness.routeNativeElement!.querySelector<HTMLInputElement>('input[value="partial"]')!;
+    const cancelLink = harness.routeNativeElement!.querySelector('a')!;
+    partialRadio.click();
+    cancelLink.click();
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    await harness.fixture.whenStable();
+
+    expect(router.url).toBe(selectTypeUrl);
+    expect(partialRadio.checked).toBe(true);
+    expect(store.writeOffType()).toBe('full');
+
+    cancelLink.click();
+    await vi.waitFor(() => expect(router.url).toBe(impositionsUrl));
+
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(store.writeOffType()).toBeNull();
+  });
+
+  it('warns before navigating directly away from a changed selection', async () => {
+    setActiveAccount(accountId);
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await openFromImpositions(harness);
+
+    harness.routeNativeElement!.querySelector<HTMLInputElement>('input[value="full"]')!.click();
+
+    expect(await router.navigateByUrl(detailsUrl)).toBe(false);
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(router.url).toBe(selectTypeUrl);
+  });
+
+  it('restores the saved choice and guards unsaved changes when Continue cannot navigate', async () => {
+    setActiveAccount(accountId);
+    const store = TestBed.inject(FinesAccountStore);
+    store.setWriteOffType('full');
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(false);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await openFromImpositions(harness);
+    const navigateByUrl = vi.spyOn(router, 'navigateByUrl');
+
+    harness.routeNativeElement!.querySelector<HTMLInputElement>('input[value="partial"]')!.click();
+    const continueButton = harness.routeNativeElement!.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    continueButton.click();
+    continueButton.click();
+    harness.routeNativeElement!.querySelector('a')!.click();
+    await harness.fixture.whenStable();
+
+    expect(navigate).toHaveBeenCalledOnce();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(store.writeOffType()).toBe('full');
+    expect(await router.navigateByUrl(detailsUrl)).toBe(false);
+    expect(confirm).toHaveBeenCalledOnce();
   });
 
   it('does not continue or save a choice after the active account changes', async () => {

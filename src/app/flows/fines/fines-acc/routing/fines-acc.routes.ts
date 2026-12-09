@@ -59,6 +59,7 @@ import { finesAccAprResolver } from './resolvers/fines-acc-apr/fines-acc-apr.res
 import { finesAccAprAddChangeModeGuard } from './guards/fines-acc-apr-add-change-mode.guard';
 import { finesAccAprAddChangeTitleResolver } from './resolvers/fines-acc-apr/fines-acc-apr-add-change-title.resolver';
 import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from './constants/fines-acc-write-off-routing-paths.constant';
+import { FINES_ACC_WRITE_OFF_ROUTING_TITLES } from './constants/fines-acc-write-off-routing-titles.constant';
 
 const accRootPermissionIds = FINES_PERMISSIONS;
 const finesAccountBusinessUnitResolverProvider = {
@@ -460,8 +461,9 @@ export const routing: Routes = [
                 (c) => c.FinesAccWriteOffSelectTypeComponent,
               ),
             canActivate: [finesAccStateGuard, release1cWriteOffFeatureFlagGuard],
+            canDeactivate: [canDeactivateGuard],
             data: {
-              title: 'Select Write Off Type',
+              title: FINES_ACC_WRITE_OFF_ROUTING_TITLES.selectType,
             },
             resolve: {
               title: TitleResolver,
