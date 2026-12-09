@@ -58,7 +58,7 @@ export class FinesAccWriteOffSelectTypeComponent extends AbstractFormBaseCompone
     super.handleFormSubmit(event);
     const type = this.form.controls.writeOffType.value;
     const accountId = Number(this.currentRoute.snapshot.paramMap.get('accountId'));
-    if (!type || accountId !== this.accountStore.writeOffAccountId()) {
+    if (!type || accountId !== this.accountStore.account_id()) {
       return;
     }
 

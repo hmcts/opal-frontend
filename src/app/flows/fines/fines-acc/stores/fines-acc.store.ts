@@ -2,7 +2,6 @@ import { patchState, signalStore, withHooks, withState, withMethods, withCompute
 import { computed } from '@angular/core';
 import { FINES_ACC_STORE_STATE } from '../constants/fines-acc-store-state.constant';
 import { IFinesAccountState } from '../interfaces/fines-acc-state-interface';
-import { TFinesAccWriteOffHeading } from '../fines-acc-write-off/types/fines-acc-write-off-heading.type';
 import { TFinesAccWriteOffType } from '../fines-acc-write-off/types/fines-acc-write-off-type.type';
 
 export const FinesAccountStore = signalStore(
@@ -25,38 +24,14 @@ export const FinesAccountStore = signalStore(
   })),
   withMethods((store) => {
     return {
-      setAccountState: (accountState: IFinesAccountState, heading?: TFinesAccWriteOffHeading) => {
-        let writeOffHeading: TFinesAccWriteOffHeading | null = null;
-        if (heading && heading.defendant_account_id === String(accountState.account_id)) {
-          const {
-            defendant_account_id,
-            allow_writeoffs,
-            business_unit_summary,
-            payment_state_summary,
-            account_status_reference,
-          } = heading;
-          writeOffHeading = {
-            defendant_account_id,
-            allow_writeoffs,
-            business_unit_summary,
-            payment_state_summary,
-            account_status_reference,
-          };
-        }
-
+      setAccountState: (accountState: IFinesAccountState) => {
+        const accountIdChanged = store.account_id() !== accountState.account_id;
+        const accountChanged = accountIdChanged || store.party_type() !== accountState.party_type;
         patchState(store, {
           ...accountState,
-          writeOffAccountId: writeOffHeading ? accountState.account_id : null,
-          writeOffHeading,
-          writeOffType:
-            writeOffHeading && store.writeOffAccountId() === accountState.account_id ? store.writeOffType() : null,
-          ...(store.account_id() !== accountState.account_id
-            ? { aprManageReturnUrl: FINES_ACC_STORE_STATE.aprManageReturnUrl }
-            : {}),
+          writeOffType: accountChanged ? null : store.writeOffType(),
+          ...(accountIdChanged ? { aprManageReturnUrl: FINES_ACC_STORE_STATE.aprManageReturnUrl } : {}),
         });
-      },
-      clearWriteOffHeading: () => {
-        patchState(store, { writeOffHeading: null });
       },
       setWriteOffType: (writeOffType: TFinesAccWriteOffType | null) => {
         patchState(store, { writeOffType });
@@ -65,7 +40,7 @@ export const FinesAccountStore = signalStore(
         patchState(store, { aprManageReturnUrl: url });
       },
       setHasVersionMismatch: (value: boolean) => {
-        patchState(store, { hasVersionMismatch: value, ...(value ? { writeOffHeading: null } : {}) });
+        patchState(store, { hasVersionMismatch: value });
       },
       setSuccessMessage: (message: string | null) => {
         patchState(store, { successMessage: message });
@@ -96,7 +71,7 @@ export const FinesAccountStore = signalStore(
       },
       compareVersion: (version: string | null) => {
         if (store.base_version() !== version) {
-          patchState(store, { hasVersionMismatch: true, writeOffHeading: null });
+          patchState(store, { hasVersionMismatch: true });
         }
       },
       resetStore: () => {

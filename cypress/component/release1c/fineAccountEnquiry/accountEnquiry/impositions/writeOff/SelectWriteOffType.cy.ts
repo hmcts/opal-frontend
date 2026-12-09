@@ -1,7 +1,6 @@
 import { Component } from '@angular/core';
 import { provideRouter, Router, RouterOutlet } from '@angular/router';
 import { FINES_ACCOUNT_STATE } from '@app/flows/fines/fines-acc/constants/fines-acc-state.constant';
-import { FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK } from '@app/flows/fines/fines-acc/fines-acc-defendant-details/mocks/fines-acc-defendant-details-header.mock';
 import { FinesAccWriteOffSelectTypeComponent } from '@app/flows/fines/fines-acc/fines-acc-write-off/fines-acc-write-off-select-type/fines-acc-write-off-select-type.component';
 import { TFinesAccWriteOffType } from '@app/flows/fines/fines-acc/fines-acc-write-off/types/fines-acc-write-off-type.type';
 import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from '@app/flows/fines/fines-acc/routing/constants/fines-acc-write-off-routing-paths.constant';
@@ -58,15 +57,12 @@ function mountSelectTypePage(selectedType: TFinesAccWriteOffType | null = null):
   }).then(({ fixture }) => {
     const router = fixture.debugElement.injector.get(Router);
     const accountStore = fixture.debugElement.injector.get(FinesAccountStore);
-    accountStore.setAccountState(
-      {
-        ...FINES_ACCOUNT_STATE,
-        account_id: accountId,
-        account_number: `TEST-${accountId}`,
-        party_name: 'Example defendant',
-      },
-      { ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK, defendant_account_id: String(accountId) },
-    );
+    accountStore.setAccountState({
+      ...FINES_ACCOUNT_STATE,
+      account_id: accountId,
+      account_number: `TEST-${accountId}`,
+      party_name: 'Example defendant',
+    });
     accountStore.setWriteOffType(selectedType);
 
     return router.navigateByUrl(selectTypeUrl).then((navigated) => {
