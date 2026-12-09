@@ -21,6 +21,7 @@ import { MacFixedPenaltyReviewLocators as DOM_ELEMENTS } from '../../../../../sh
 import { IFinesMacState } from '../../../../../../src/app/flows/fines/fines-mac/interfaces/fines-mac-state.interface';
 import { interceptOffences } from 'cypress/component/CommonIntercepts/CommonIntercepts';
 import { ACCOUNT_SESSION_USER_STATE_MOCK } from '../mocks/user_state_mock';
+import { IS_LEGACY_MODE_FEATURE_FLAG } from 'src/app/flows/fines/constants/environment-feature-flags.constant';
 import { FINES_DEFAULT_VALUES } from 'src/app/flows/fines/constants/fines-default-values.constant';
 import { FINES_ACCOUNT_TYPES } from 'src/app/flows/fines/constants/fines-account-types.constant';
 import {
@@ -97,6 +98,7 @@ describe('FinesMacReviewFixedPenalty using ReviewAccountComponent', () => {
               operationId: null,
             });
             store.setFeatureFlags({
+              [IS_LEGACY_MODE_FEATURE_FLAG]: false,
               [RELEASE_1A_1_1_FEATURE_FLAG]: true,
               [RELEASE_1A_1_2_FEATURE_FLAG]: true,
             });

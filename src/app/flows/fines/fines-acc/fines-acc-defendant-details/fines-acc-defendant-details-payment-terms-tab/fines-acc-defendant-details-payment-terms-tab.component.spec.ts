@@ -77,22 +77,25 @@ describe('FinesAccDefendantDetailsPaymentTermsTabComponent', () => {
     expect(getLinkByText('Request payment card')).toBeUndefined();
   });
 
-  it('should show a warning when a payment card was requested today with R1B 1.1 enabled in legacy mode', () => {
-    TestBed.inject(GlobalStore).setFeatureFlags({
-      [RELEASE_1B_FEATURE_FLAG]: false,
-      'release-1b-1-1': true,
-      'is-legacy-mode': true,
-    });
-    const dateService = TestBed.inject(DateService);
-    component.tabData.payment_card_last_requested = dateService.toFormat(dateService.getDateNow(), 'dd/MM/yyyy');
+  it.each([true, undefined, null])(
+    'should show the warning for a request today when R1B 1.1 is enabled and the Legacy mode flag is %s',
+    (isLegacyMode) => {
+      TestBed.inject(GlobalStore).setFeatureFlags({
+        [RELEASE_1B_FEATURE_FLAG]: false,
+        [RELEASE_1B_1_1_FEATURE_FLAG]: true,
+        ...(isLegacyMode === undefined ? {} : { [IS_LEGACY_MODE_FEATURE_FLAG]: isLegacyMode }),
+      });
+      const dateService = TestBed.inject(DateService);
+      component.tabData.payment_card_last_requested = dateService.toFormat(dateService.getDateNow(), 'dd/MM/yyyy');
 
-    fixture.detectChanges();
+      fixture.detectChanges();
 
-    const warning = fixture.nativeElement.querySelector('#payment-card-requested-today-warning');
-    expect(warning).toBeTruthy();
-    expect(warning.textContent).toContain(PAYMENT_CARD_REQUESTED_TODAY_WARNING_MESSAGE);
-    expect(warning.getAttribute('type')).toBe('warning');
-  });
+      const warning = fixture.nativeElement.querySelector('#payment-card-requested-today-warning');
+      expect(warning).toBeTruthy();
+      expect(warning.textContent).toContain(PAYMENT_CARD_REQUESTED_TODAY_WARNING_MESSAGE);
+      expect(warning.getAttribute('type')).toBe('warning');
+    },
+  );
 
   it.each([null, '01/01/2000'])('should not show a warning when the last request date is %s', (date) => {
     TestBed.inject(GlobalStore).setFeatureFlags({
@@ -110,8 +113,8 @@ describe('FinesAccDefendantDetailsPaymentTermsTabComponent', () => {
     { enabled: false, isLegacyMode: true },
     { enabled: undefined, isLegacyMode: true },
     { enabled: true, isLegacyMode: false },
-    { enabled: true, isLegacyMode: undefined },
     { enabled: true, isLegacyMode: 'true' },
+    { enabled: false, isLegacyMode: null },
     { enabled: undefined, isLegacyMode: undefined },
   ])(
     'should hide the warning for a request today when R1B 1.1=$enabled and legacy mode=$isLegacyMode',

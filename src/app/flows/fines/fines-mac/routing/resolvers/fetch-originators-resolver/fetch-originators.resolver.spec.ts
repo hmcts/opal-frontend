@@ -231,12 +231,16 @@ describe('fetchOriginatorsResolver', () => {
     },
   );
 
-  it.each([true, false])(
-    'should use ID-only prosecutors in Legacy mode when release-1a-1-1 is %s',
-    async (releaseEnabled) => {
+  it.each(
+    [true, undefined, null].flatMap((flagValue) =>
+      [true, false].map((releaseEnabled) => ({ flagValue, releaseEnabled })),
+    ),
+  )(
+    'should use ID-only prosecutors when is-legacy-mode is $flagValue and release-1a-1-1 is $releaseEnabled',
+    async ({ flagValue, releaseEnabled }) => {
       globalStore.setFeatureFlags({
-        [IS_LEGACY_MODE_FEATURE_FLAG]: true,
         [RELEASE_1A_1_1_FEATURE_FLAG]: releaseEnabled,
+        ...(flagValue === undefined ? {} : { [IS_LEGACY_MODE_FEATURE_FLAG]: flagValue }),
       });
       setAccountType(FINES_ACCOUNT_TYPES['Fixed Penalty']);
       const prosecutor: IOpalFinesProsecutor = { ...OPAL_FINES_PROSECUTOR_REF_DATA_MOCK.ref_data[0] };
@@ -254,7 +258,7 @@ describe('fetchOriginatorsResolver', () => {
     },
   );
 
-  it.each([undefined, null, false, '', 'true', 'false', 'legacy', 'opal', 'unexpected'])(
+  it.each([false, '', 'true', 'false', 'legacy', 'opal', 'unexpected'])(
     'should use Prosecutor Codes when is-legacy-mode is %s',
     async (isLegacyMode) => {
       globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: isLegacyMode, [RELEASE_1A_1_1_FEATURE_FLAG]: true });

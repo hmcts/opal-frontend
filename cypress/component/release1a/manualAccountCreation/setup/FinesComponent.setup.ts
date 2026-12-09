@@ -4,6 +4,7 @@ import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { mount } from 'cypress/angular';
+import { IS_LEGACY_MODE_FEATURE_FLAG } from 'src/app/flows/fines/constants/environment-feature-flags.constant';
 import { FinesDraftStore } from 'src/app/flows/fines/fines-draft/stores/fines-draft.store';
 import { FinesMacComponent } from 'src/app/flows/fines/fines-mac/fines-mac.component';
 import { routing } from 'src/app/flows/fines/fines-mac/routing/fines-mac.routes';
@@ -25,6 +26,7 @@ export const setupFinesMacComponent = (finesComponentProperties: IFinesComponent
           useFactory: () => {
             const store = new GlobalStore();
             store.setUserStateDomain('fines');
+            store.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: false });
             return store;
           },
         },

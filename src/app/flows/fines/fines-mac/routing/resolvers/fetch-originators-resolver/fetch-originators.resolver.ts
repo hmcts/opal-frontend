@@ -5,7 +5,7 @@ import { RELEASE_1A_1_1_FEATURE_FLAG } from '@app/flows/fines/constants/release-
 import { resolveFeatureFlagGuard } from '@hmcts/opal-frontend-common/guards/feature-flag';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
-import { IS_LEGACY_MODE_FEATURE_FLAG } from '@app/flows/fines/constants/environment-feature-flags.constant';
+import { isLegacyModeEnabled } from '@app/flows/fines/utils/is-legacy-mode-enabled.utils';
 import { forkJoin, from, map, Observable, switchMap } from 'rxjs';
 import { FinesMacStore } from '../../../stores/fines-mac.store';
 import { getFetchSendingCourtsLjaTypes } from '../fetch-sending-courts-resolver/helpers/fetch-sending-courts-lja-type.helper';
@@ -30,8 +30,7 @@ export const fetchOriginatorsResolver: ResolveFn<IFinesMacOriginatorRefData> = (
   const fetchProsecutorOriginators = (): Observable<IFinesMacOriginatorRefData> =>
     opalFinesService.getProsecutors(finesMacStore.businessUnit().business_unit_id).pipe(
       map((prosecutors) => {
-        const flags = globalStore.featureFlags() as Record<string, unknown>;
-        const isLegacyMode = flags[IS_LEGACY_MODE_FEATURE_FLAG] === true;
+        const isLegacyMode = isLegacyModeEnabled(globalStore.featureFlags());
         const refData = prosecutors.ref_data.flatMap((prosecutor) => {
           const originatorId = isLegacyMode ? prosecutor.prosecutor_id : prosecutor.prosecutor_code;
 

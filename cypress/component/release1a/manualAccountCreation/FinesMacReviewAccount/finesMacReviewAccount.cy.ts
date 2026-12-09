@@ -20,6 +20,7 @@ import { MacReviewAccountLocators as DOM_ELEMENTS } from '../../../../shared/sel
 import { FinesDraftStore } from 'src/app/flows/fines/fines-draft/stores/fines-draft.store';
 import { FINES_DRAFT_STATE } from 'src/app/flows/fines/fines-draft/constants/fines-draft-state.constant';
 import { interceptOffences } from 'cypress/component/CommonIntercepts/CommonIntercepts';
+import { IS_LEGACY_MODE_FEATURE_FLAG } from 'src/app/flows/fines/constants/environment-feature-flags.constant';
 import { FINES_ACCOUNT_TYPES } from 'src/app/flows/fines/constants/fines-account-types.constant';
 import { GLOBAL_ERROR_STATE } from '@hmcts/opal-frontend-common/stores/global/constants';
 import { RELEASE_1A_1_1_FEATURE_FLAG } from 'src/app/flows/fines/constants/release-feature-flags.constant';
@@ -85,7 +86,7 @@ describe('FinesMacReviewAccountComponent', () => {
             const store = new GlobalStore();
             store.setUserState(OPAL_USER_STATE_MOCK);
             store.setBannerError({ ...GLOBAL_ERROR_STATE, error: false, message: '' });
-            store.setFeatureFlags({ [RELEASE_1A_1_1_FEATURE_FLAG]: true });
+            store.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: false, [RELEASE_1A_1_1_FEATURE_FLAG]: true });
             return store;
           },
         },

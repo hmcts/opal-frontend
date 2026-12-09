@@ -142,24 +142,31 @@ describe('FinesMacReviewAccountCourtDetailsComponent', () => {
 
   it.each(
     prosecutorAccountTypes.flatMap((accountType) =>
-      ['1865', '01865'].map((originatorId) => ({ accountType, originatorId })),
+      [
+        { originatorId: '1865', flagValue: true },
+        { originatorId: '01865', flagValue: true },
+        { originatorId: '1865', flagValue: undefined },
+        { originatorId: '1865', flagValue: null },
+      ].map((scenario) => ({ accountType, ...scenario })),
     ),
   )(
-    'should review an ID-only Legacy prosecutor for $accountType with ID $originatorId',
-    ({ accountType, originatorId }) => {
-      globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: true });
-      const prosecutor = { ...component.prosecutorsData.ref_data[0], prosecutor_id: 1865 };
+    'should review an ID-only Legacy prosecutor for $accountType with ID $originatorId when is-legacy-mode is $flagValue',
+    ({ accountType, originatorId, flagValue }) => {
+      globalStore.setFeatureFlags(flagValue === undefined ? {} : { [IS_LEGACY_MODE_FEATURE_FLAG]: flagValue });
+      const prosecutor = { ...component.prosecutorsData.ref_data[0] };
       delete prosecutor.prosecutor_code;
       component.prosecutorsData = { count: 1, ref_data: [prosecutor] };
       component.courtDetails.fm_court_details_originator_id = originatorId;
+      component.courtDetails.fm_court_details_originator_name = null;
       component.accountType = accountType;
+      vi.spyOn(mockOpalFinesService, 'getProsecutorPrettyName').mockImplementation(
+        OpalFines.prototype.getProsecutorPrettyName,
+      );
 
       fixture.detectChanges();
 
       expect(mockOpalFinesService.getProsecutorPrettyName).toHaveBeenCalledWith(prosecutor);
-      expect(
-        accountType === FINES_ACCOUNT_TYPES['Fixed Penalty'] ? component.issuingAuthority : component.sendingCourt,
-      ).toBe(OPAL_FINES_PROSECUTOR_PRETTY_NAME_MOCK);
+      expect(fixture.nativeElement.textContent).toContain('Central ticket office (1865)');
     },
   );
 
@@ -209,14 +216,24 @@ describe('FinesMacReviewAccountCourtDetailsComponent', () => {
     expect(mockOpalFinesService.getProsecutorPrettyName).not.toHaveBeenCalled();
   });
 
-  it.each([undefined, null, 'unknown', 'OPAL', false, '', 'true', 'legacy', 'opal'])(
+  it.each([false, 'unknown', 'OPAL', '', 'true', 'legacy', 'opal', 1])(
     'should retain Opal code matching when is-legacy-mode is %s',
     (isLegacyMode) => {
-      globalStore.setFeatureFlags(isLegacyMode === undefined ? {} : { [IS_LEGACY_MODE_FEATURE_FLAG]: isLegacyMode });
+      globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: isLegacyMode });
+      const prosecutor = { ...component.prosecutorsData.ref_data[0] };
+      delete prosecutor.prosecutor_id;
+      component.prosecutorsData = { count: 1, ref_data: [prosecutor] };
       component.courtDetails.fm_court_details_originator_id = '998';
+      component.courtDetails.fm_court_details_originator_name = null;
+      component.accountType = FINES_ACCOUNT_TYPES['Fixed Penalty'];
+      vi.spyOn(mockOpalFinesService, 'getProsecutorPrettyName').mockImplementation(
+        OpalFines.prototype.getProsecutorPrettyName,
+      );
 
-      expect(component['getProsecutor']()).toBe(OPAL_FINES_PROSECUTOR_PRETTY_NAME_MOCK);
-      expect(mockOpalFinesService.getProsecutorPrettyName).toHaveBeenCalledWith(component.prosecutorsData.ref_data[0]);
+      fixture.detectChanges();
+
+      expect(mockOpalFinesService.getProsecutorPrettyName).toHaveBeenCalledWith(prosecutor);
+      expect(fixture.nativeElement.textContent).toContain('Central ticket office (998)');
     },
   );
 

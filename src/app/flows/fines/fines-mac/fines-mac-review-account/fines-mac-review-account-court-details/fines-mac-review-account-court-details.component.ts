@@ -27,7 +27,7 @@ import { FINES_MAC_COURT_DETAILS_COPY_BY_ACCOUNT_TYPE } from '../../constants/fi
 import { IFinesMacCourtDetailsCopy } from '../../interfaces/fines-mac-court-details-copy.interface';
 import { IFinesAccountTypes } from '../../../interfaces/fines-account-types.interface';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
-import { IS_LEGACY_MODE_FEATURE_FLAG } from '../../../constants/environment-feature-flags.constant';
+import { isLegacyModeEnabled } from '../../../utils/is-legacy-mode-enabled.utils';
 
 @Component({
   selector: 'app-fines-mac-review-account-court-details',
@@ -43,10 +43,7 @@ import { IS_LEGACY_MODE_FEATURE_FLAG } from '../../../constants/environment-feat
 export class FinesMacReviewAccountCourtDetailsComponent implements OnInit {
   private readonly opalFinesService = inject(OpalFines);
   private readonly globalStore = inject(GlobalStore);
-  private readonly isLegacyMode = computed(() => {
-    const flags = this.globalStore.featureFlags() as Record<string, unknown>;
-    return flags[IS_LEGACY_MODE_FEATURE_FLAG] === true;
-  });
+  private readonly isLegacyMode = computed(() => isLegacyModeEnabled(this.globalStore.featureFlags()));
 
   @Input({ required: true }) public courtDetails!: IFinesMacCourtDetailsState;
   @Input({ required: true }) public enforcementCourtsData!: IOpalFinesCourtRefData;
