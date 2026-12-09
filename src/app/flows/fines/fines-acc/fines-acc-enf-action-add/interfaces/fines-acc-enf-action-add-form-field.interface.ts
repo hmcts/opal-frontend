@@ -13,6 +13,4 @@ export interface IFinesAccEnfActionAddFormField {
   options: IGovUkSelectOptions[];
   checkboxControls?: { controlName: string; option: IGovUkSelectOptions }[];
   apiData?: string;
-  welshControlName?: string;
-  welshLabel?: string;
 }

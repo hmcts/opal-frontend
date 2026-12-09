@@ -9,7 +9,14 @@ export const FINES_ACC_PAYLOAD_ENFORCEMENT_ACTION_ADD_FIELDS_MOCK: IFinesAccEnfA
     type: FINES_ACC_ENF_ACTION_ADD_FIELD_TYPES.text,
     required: true,
     options: [],
-    welshControlName: 'fines-acc-enf-action-add_reason_cy',
+  },
+  {
+    controlName: 'fines-acc-enf-action-add_cy_reason',
+    parameterName: 'cy_reason',
+    label: 'Reason - Welsh version',
+    type: FINES_ACC_ENF_ACTION_ADD_FIELD_TYPES.text,
+    required: true,
+    options: [],
   },
   {
     controlName: 'fines-acc-enf-action-add_hearing_date',

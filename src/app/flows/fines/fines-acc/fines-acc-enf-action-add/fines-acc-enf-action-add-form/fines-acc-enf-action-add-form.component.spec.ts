@@ -9,7 +9,7 @@ import { FINES_ACC_ENF_ACTION_ADD_PAYMENT_TERM_KEYS } from '../constants/fines-a
 import { IFinesAccEnfActionAddFormField } from '../interfaces/fines-acc-enf-action-add-form-field.interface';
 import { FINES_ACC_ENF_ACTION_ADD_COLLECTION_TYPE_FORM_FIELD_MOCK } from '../mocks/fines-acc-enf-action-add-collection-type-form-field.mock';
 import { FINES_ACC_ENF_ACTION_ADD_FORM_FIELDS_MOCK } from '../mocks/fines-acc-enf-action-add-form-fields.mock';
-import { FINES_ACC_ENF_ACTION_ADD_TEXT_INPUT_MAX_LENGTH_FORM_FIELDS_MOCK } from '../mocks/fines-acc-enf-action-add-text-input-max-length-form-fields.mock';
+import { FinesAccEnfActionAddService } from '../services/fines-acc-enf-action-add.service';
 import { FINES_ACC_ENF_ACTION_ADD_TEXTAREA_VALIDATION_FORM_FIELDS_MOCK } from '../mocks/fines-acc-enf-action-add-textarea-validation-form-fields.mock';
 
 describe('FinesAccEnfActionAddFormComponent', () => {
@@ -44,7 +44,7 @@ describe('FinesAccEnfActionAddFormComponent', () => {
 
     expect(component).toBeTruthy();
     expect(component.form.get('fines-acc-enf-action-add_reason')).toBeTruthy();
-    expect(component.form.get('fines-acc-enf-action-add_reason_cy')).toBeTruthy();
+    expect(component.form.get('fines-acc-enf-action-add_cy_reason')).toBeTruthy();
     expect(component.form.get('fines-acc-enf-action-add_hearing_date')).toBeTruthy();
     expect(component.form.get('fines-acc-enf-action-add_amount')).toBeTruthy();
     expect(component.form.get(controlNames.addPaymentTerms)).toBeTruthy();
@@ -105,6 +105,56 @@ describe('FinesAccEnfActionAddFormComponent', () => {
     expect(element.querySelector('[name="fines-acc-enf-action-add_collection_type"]')).toBeTruthy();
   });
 
+  it('keeps distinct radio option IDs when their backend values normalise to the same text', () => {
+    const { fields } = TestBed.inject(FinesAccEnfActionAddService).mapResultParamsToFormStructure(
+      JSON.stringify([
+        {
+          name: 'cy_choice',
+          prompt: 'Choice',
+          type: 'menu-radio',
+          options: [
+            { value: 'a-b', name: 'Choice one' },
+            { value: 'a_b', name: 'Choice two' },
+          ],
+        },
+      ]),
+    );
+    createComponent(false, fields);
+    const element = fixture.nativeElement as HTMLElement;
+    const radio = (label: string): HTMLInputElement => {
+      const labels = [...element.querySelectorAll('label')];
+      return labels.find((item) => item.textContent?.trim() === label)!.control as HTMLInputElement;
+    };
+
+    const first = radio('Choice one');
+    const second = radio('Choice two');
+    expect(first.id).not.toBe(second.id);
+    expect(first.value).toBe('a-b');
+    expect(second.value).toBe('a_b');
+
+    second.click();
+    expect(component.form.get(fields[0].controlName)?.value).toBe('a_b');
+  });
+
+  it('honours the minimum selection count on a populated optional Welsh checkbox group', () => {
+    const { fields } = TestBed.inject(FinesAccEnfActionAddService).mapResultParamsToFormStructure(
+      JSON.stringify([
+        { name: 'cy_options', prompt: 'Options', type: 'menu-checkbox', min: 2, max: 2, options: ['A', 'B', 'C'] },
+      ]),
+    );
+    createComponent(false, fields);
+    const root = component.form.get(fields[0].controlName)!;
+    const select = (option: string) => component.form.get(`${fields[0].controlName}_${option}`)!.setValue(true);
+
+    expect(root.valid).toBe(true);
+    select('a');
+    expect(root.hasError('min')).toBe(true);
+    select('b');
+    expect(root.valid).toBe(true);
+    select('c');
+    expect(root.hasError('max')).toBe(true);
+  });
+
   it('should render autocomplete fields for menu-autocomplete parameters', () => {
     createComponent(false, [
       {
@@ -161,7 +211,15 @@ describe('FinesAccEnfActionAddFormComponent', () => {
   });
 
   it('should size text fields by max length and render max-1000 text fields as textareas', () => {
-    createComponent(false, FINES_ACC_ENF_ACTION_ADD_TEXT_INPUT_MAX_LENGTH_FORM_FIELDS_MOCK);
+    const { fields } = TestBed.inject(FinesAccEnfActionAddService).mapResultParamsToFormStructure(
+      JSON.stringify([
+        { name: 'short_code', prompt: 'Short code', type: 'text', max: 5 },
+        { name: 'reason', prompt: 'Reason', type: 'text', max: 60 },
+        { name: 'long_text', prompt: 'Long text', type: 'text', max: 100 },
+        { name: 'notes', prompt: 'Notes', type: 'text', max: 1000 },
+      ]),
+    );
+    createComponent(false, fields);
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('#fines-acc-enf-action-add_short_code')?.className).toContain('govuk-input--width-5');
@@ -224,7 +282,7 @@ describe('FinesAccEnfActionAddFormComponent', () => {
     expect(component.form.get('fines-acc-enf-action-add_notes')?.valid).toBe(true);
   });
 
-  it('should apply decimal max and integer min/max validators', () => {
+  it('should apply configured decimal and integer min/max validators', () => {
     createComponent(false, [
       {
         controlName: 'fines-acc-enf-action-add_amount',
@@ -251,7 +309,7 @@ describe('FinesAccEnfActionAddFormComponent', () => {
     component.form.get('fines-acc-enf-action-add_amount')!.setValue('9.00');
     component.form.get('fines-acc-enf-action-add_days')!.setValue('6');
 
-    expect(component.form.get('fines-acc-enf-action-add_amount')?.hasError('min')).toBe(false);
+    expect(component.form.get('fines-acc-enf-action-add_amount')?.hasError('min')).toBe(true);
     expect(component.form.get('fines-acc-enf-action-add_days')?.hasError('max')).toBe(true);
 
     component.form.get('fines-acc-enf-action-add_amount')!.setValue('21.00');
@@ -367,7 +425,13 @@ describe('FinesAccEnfActionAddFormComponent', () => {
   it('should validate required dynamic fields and paired Welsh fields', () => {
     createComponent();
     const englishControl = component.form.get('fines-acc-enf-action-add_reason')!;
-    const welshControl = component.form.get('fines-acc-enf-action-add_reason_cy')!;
+    const welshControl = component.form.get('fines-acc-enf-action-add_cy_reason')!;
+
+    englishControl.setValue(' ');
+    welshControl.setValue(' ');
+    expect(englishControl.hasError('required')).toBe(true);
+    expect(welshControl.hasError('required')).toBe(true);
+    welshControl.reset();
 
     englishControl.setValue('English reason');
     component.form.updateValueAndValidity();
@@ -401,6 +465,65 @@ describe('FinesAccEnfActionAddFormComponent', () => {
 
     expect(dateControl.valid).toBe(true);
     expect(amountControl.valid).toBe(true);
+  });
+
+  it('allows a blank optional text pair and preserves field errors when one side is completed', () => {
+    const { fields } = TestBed.inject(FinesAccEnfActionAddService).mapResultParamsToFormStructure(
+      JSON.stringify([
+        { name: 'note', prompt: 'Note', type: 'text', language_dependent: true },
+        { name: 'cy_note', prompt: 'Note', type: 'text', language_dependent: true, min: 4 },
+        { name: 'date', prompt: 'Date', type: 'date', language_dependent: true },
+        { name: 'cy_date', prompt: 'Date', type: 'date', language_dependent: true },
+      ]),
+    );
+    createComponent(false, fields);
+    const english = component.form.get('fines-acc-enf-action-add_note')!;
+    const welsh = component.form.get('fines-acc-enf-action-add_cy_note')!;
+    const date = component.form.get('fines-acc-enf-action-add_date')!;
+
+    expect(component.form.valid).toBe(true);
+    welsh.setValue('abc');
+    expect(english.hasError('pairedLanguage')).toBe(true);
+    expect(welsh.hasError('minlength')).toBe(true);
+
+    english.setValue('Notes');
+    expect(english.valid).toBe(true);
+    expect(welsh.hasError('minlength')).toBe(true);
+    welsh.setValue('Nodiadau');
+    expect(component.form.valid).toBe(true);
+
+    english.reset();
+    expect(english.hasError('pairedLanguage')).toBe(true);
+    welsh.reset();
+    date.setValue('28/02/2026');
+    expect(component.form.valid).toBe(true);
+  });
+
+  it('enforces ISO date boundaries on typed dates and preserves decimal blur formatting', () => {
+    const { fields } = TestBed.inject(FinesAccEnfActionAddService).mapResultParamsToFormStructure(
+      JSON.stringify([
+        { name: 'cy_date', prompt: 'Date', type: 'date', min: '2026-02-01', max: '2026-02-20' },
+        { name: 'cy_amount', prompt: 'Amount', type: 'decimal' },
+      ]),
+    );
+    createComponent(false, fields);
+    const date = component.form.get('fines-acc-enf-action-add_cy_date')!;
+    const amount = component.form.get('fines-acc-enf-action-add_cy_amount')!;
+
+    date.setValue('31/01/2026');
+    expect(date.hasError('dateMin')).toBe(true);
+    date.setValue('21/02/2026');
+    expect(date.hasError('dateMax')).toBe(true);
+    date.setValue('20/02/2026');
+    expect(date.valid).toBe(true);
+
+    const amountInput = fixture.nativeElement.querySelector('#fines-acc-enf-action-add_cy_amount') as HTMLInputElement;
+    amount.setValue('15.5');
+    amountInput.dispatchEvent(new Event('blur'));
+    expect(amount.value).toBe('15.50');
+    amount.setValue('15.555');
+    amountInput.dispatchEvent(new Event('blur'));
+    expect(amount.value).toBe('15.555');
   });
 
   it('should require payment terms only when adding payment terms is selected', () => {

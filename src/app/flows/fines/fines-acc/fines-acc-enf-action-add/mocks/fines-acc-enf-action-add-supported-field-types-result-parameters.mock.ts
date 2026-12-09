@@ -10,7 +10,7 @@ export const FINES_ACC_ENF_ACTION_ADD_SUPPORTED_FIELD_TYPES_RESULT_PARAMETERS_MO
     mandatory: false,
     min: 0,
     max: 1000,
-    languageDependent: true,
+    language_dependent: true,
   },
   {
     name: 'enforcer',
@@ -20,7 +20,7 @@ export const FINES_ACC_ENF_ACTION_ADD_SUPPORTED_FIELD_TYPES_RESULT_PARAMETERS_MO
     mandatory: true,
     min: 1,
     max: 1,
-    languageDependent: true,
+    language_dependent: true,
   },
   {
     name: 'selecthowitwillbeserved',
@@ -30,7 +30,7 @@ export const FINES_ACC_ENF_ACTION_ADD_SUPPORTED_FIELD_TYPES_RESULT_PARAMETERS_MO
     min: 0,
     max: 2,
     options: ['Consecutive', 'Concurrent'],
-    languageDependent: true,
+    language_dependent: true,
   },
   {
     name: 'normaldeductionrate',
@@ -39,6 +39,6 @@ export const FINES_ACC_ENF_ACTION_ADD_SUPPORTED_FIELD_TYPES_RESULT_PARAMETERS_MO
     mandatory: true,
     min: -9999999999.99,
     max: 9999999999.99,
-    languageDependent: false,
+    language_dependent: false,
   },
 ]);

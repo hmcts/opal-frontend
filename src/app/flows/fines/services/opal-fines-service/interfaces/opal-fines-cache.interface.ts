@@ -33,13 +33,16 @@ export interface IOpalFinesCache {
   localJusticeAreasCache$: Observable<IOpalFinesLocalJusticeAreaRefData> | null;
   localJusticeAreasLjaTypeCache$: { [key: string]: Observable<IOpalFinesLocalJusticeAreaRefData> };
   resultsCache$: { [key: string]: Observable<IOpalFinesResultsRefData> };
-  resultCache$: { [key: string]: Observable<IOpalFinesResultRefData> };
+  resultCache$: Map<
+    string,
+    Partial<Record<`${'default' | 'welsh'}:${'local' | 'global'}`, Observable<IOpalFinesResultRefData>>>
+  >;
   offenceCodesCache$: { [key: string]: Observable<IOpalFinesOffencesRefData> };
   majorCreditorsCache$: { [key: string]: Observable<IOpalFinesMajorCreditorRefData> };
   draftAccountsCache$: { [key: string]: Observable<IOpalFinesDraftAccountsResponse> };
   prosecutorDataCache$: { [key: string]: Observable<IOpalFinesProsecutorRefData> };
   defendantAccountAtAGlanceCache$: Observable<IOpalFinesAccountDefendantAtAGlance> | null;
-  defendantAccountPartyCache$: Observable<IOpalFinesAccountDefendantAccountParty> | null;
+  defendantAccountPartyCache$: Record<string, Observable<IOpalFinesAccountDefendantAccountParty>>;
   defendantAccountParentOrGuardianAccountPartyCache$: Observable<IOpalFinesAccountDefendantAccountParty> | null;
   defendantAccountEnforcementCache$: Observable<IOpalFinesAccountDefendantDetailsEnforcementTabRefData> | null;
   defendantAccountImpositionsCache$: Observable<IOpalFinesAccountDefendantDetailsImpositionsTabRefData> | null;

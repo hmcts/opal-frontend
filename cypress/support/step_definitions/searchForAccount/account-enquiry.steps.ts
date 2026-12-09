@@ -1186,6 +1186,18 @@ When('I enter {string} for the enforcement action reason', (reason: string) => {
   enforcementActions().enterEnforcementActionReason(reason);
 });
 
+Then('the Welsh reserve terms field should be displayed', () => {
+  enforcementActions().assertWelshReserveTermsVisible();
+});
+
+When('I enter {string} and {string} as the English and Welsh reserve terms', (english: string, welsh: string) => {
+  enforcementActions().enterReserveTerms(english, welsh);
+});
+
+Then('the saved Welsh reserve terms display {string}', (welsh: string) => {
+  enforcementActions().assertSavedWelshReserveTerms(welsh);
+});
+
 /**
  * @step Sets the collection type on the add enforcement action form.
  */

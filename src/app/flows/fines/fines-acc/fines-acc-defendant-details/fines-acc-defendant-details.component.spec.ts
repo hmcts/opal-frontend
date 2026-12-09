@@ -373,9 +373,53 @@ describe('FinesAccDefendantDetailsComponent', () => {
     expect(mockOpalFinesService.getResult).toHaveBeenCalledWith(
       OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK.last_enforcement_action!.enforcement_action
         .result_id,
+      false,
+      { includeWelsh: false, handleErrorsLocally: true },
     );
     expect(component.enforcementParameterLabels.get('daysindefault')).toBe('Days in default');
     expect(mockPayloadService.transformPayload).toHaveBeenCalled();
+  });
+
+  it.each([true, false, undefined])('loads Welsh definitions for saved responses with flag %s', (enabled) => {
+    TestBed.inject(GlobalStore).setFeatureFlags(enabled === undefined ? {} : { 'release-1b-1-1': enabled });
+    const status = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
+    const action = status.last_enforcement_action!;
+    action.result_responses = [{ parameter_name: 'cy_reserveterms', response: 'Talu' }];
+    mockOpalFinesService.getDefendantAccountEnforcementStatus.mockReturnValue(of(status));
+    mockOpalFinesService.getResult.mockReturnValue(
+      of({
+        ...OPAL_FINES_RESULT_REF_DATA_MOCK,
+        result_parameters: '[{"name":"cy_reserveterms","prompt":"Reserve terms"}]',
+      }),
+    );
+
+    component['refreshFragment$'].next('enforcement');
+    component.tabEnforcement$.subscribe();
+
+    expect(mockOpalFinesService.getResult).toHaveBeenCalledWith(action.enforcement_action.result_id, false, {
+      includeWelsh: true,
+      handleErrorsLocally: true,
+    });
+    expect(component.enforcementParameterLabels.get('cy_reserveterms')).toBe('Reserve terms - Welsh version');
+    mockOpalFinesService.getDefendantAccountEnforcementStatus.mockReturnValue(
+      of(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK),
+    );
+  });
+
+  it('skips the label lookup when no enforcement action was saved', () => {
+    TestBed.inject(GlobalStore).setFeatureFlags({ 'release-1b-1-1': true });
+    const status = {
+      ...OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK,
+      last_enforcement_action: null,
+    };
+    mockOpalFinesService.getDefendantAccountEnforcementStatus.mockReturnValueOnce(of(status));
+    const onStatus = vi.fn();
+
+    component['refreshFragment$'].next('enforcement');
+    component.tabEnforcement$.subscribe(onStatus);
+
+    expect(onStatus).toHaveBeenCalledWith(status);
+    expect(mockOpalFinesService.getResult).not.toHaveBeenCalled();
   });
 
   it('keeps enforcement status available when loading the optional result prompts fails', () => {

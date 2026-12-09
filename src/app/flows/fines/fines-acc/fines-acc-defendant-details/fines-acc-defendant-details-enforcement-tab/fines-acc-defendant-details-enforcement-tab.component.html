@@ -249,11 +249,7 @@
                       summaryListId="enforcementActionDetails"
                       [summaryListRowId]="response.parameter_name"
                     >
-                      <ng-container name>{{
-                        showParameterPrompts()
-                          ? (parameterLabels.get(response.parameter_name) ?? (response.parameter_name | titlecase))
-                          : (response.parameter_name | titlecase)
-                      }}</ng-container>
+                      <ng-container name>{{ getParameterLabel(response.parameter_name) }}</ng-container>
                       <ng-container value>
                         @if (response.parameter_name === 'hearingdate' || response.parameter_name === 'hearing_date') {
                           {{ response.response | date: 'dd MMMM yyyy' }}
