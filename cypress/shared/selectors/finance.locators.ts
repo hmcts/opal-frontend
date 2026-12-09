@@ -171,6 +171,10 @@ export const ManualCashInputLocators = {
     sourceRadio: (value: string): string => `input[name="source"][value="${value}"]`,
     sourceError: '#source-error-message',
   },
+  criminalCheckPayment: {
+    page: '#fines-mci-check-payment',
+    overpayment: '#fines-mci-check-payment [opal-lib-moj-alert]',
+  },
   searchResults: {
     accountCheckbox: (id: number | string): string => `#fines-mci-criminal-account-${id}`,
     accountNumbers: '#criminalAccountNumber a',
