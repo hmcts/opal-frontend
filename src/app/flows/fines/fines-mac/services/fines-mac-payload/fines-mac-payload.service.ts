@@ -29,7 +29,10 @@ import { finesMacPayloadMapAccountFixedPenalty } from './utils/fines-mac-payload
 import { FINES_ACCOUNT_TYPES } from '../../../constants/fines-account-types.constant';
 import { IOpalFinesDraftAccountPatchRequestPayload } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-account-patch-request-payload.interface';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
-import { RELEASE_1A_1_2_FEATURE_FLAG } from '../../../constants/release-feature-flags.constant';
+import {
+  RELEASE_1A_1_2_FEATURE_FLAG,
+  RELEASE_1A_1_3_FEATURE_FLAG,
+} from '../../../constants/release-feature-flags.constant';
 import { getFeatureFlagReleaseState } from '../../../utils/fines-section-permissions.utils';
 import { stripTelephoneNumberSpaces } from '../../../utils/fines-telephone-number.utils';
 import { IFinesMacPayloadAccountDefendantComplete } from './utils/interfaces/fines-mac-payload-account-defendant-complete.interface';
@@ -43,6 +46,9 @@ export class FinesMacPayloadService {
 
   private get isR1A12Enabled(): boolean {
     return getFeatureFlagReleaseState(this.globalStore.featureFlags())[RELEASE_1A_1_2_FEATURE_FLAG] === true;
+  }
+  private get isR1A13Enabled(): boolean {
+    return getFeatureFlagReleaseState(this.globalStore.featureFlags())[RELEASE_1A_1_3_FEATURE_FLAG] === true;
   }
 
   private normalizeTelephoneNumbers(defendant: IFinesMacPayloadAccountDefendantComplete): void {
@@ -129,6 +135,7 @@ export class FinesMacPayloadService {
       fixedPenaltyDetails,
       accountType,
       this.isR1A12Enabled,
+      this.isR1A13Enabled,
     );
 
     // Return our payload object

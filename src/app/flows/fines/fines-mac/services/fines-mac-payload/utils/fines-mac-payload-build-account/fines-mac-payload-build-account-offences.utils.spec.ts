@@ -54,6 +54,44 @@ describe('finesMacPayloadBuildAccountOffences', () => {
     expect(results).toEqual(expected);
   });
 
+  it('should set payout hold when R1A-1-3 is enabled and BACS is not selected', () => {
+    if (!offencesMockStateMinorCreditor) {
+      throw new Error('Required mock states are not properly initialised');
+    }
+
+    offencesMockStateMinorCreditor[0].childFormData![0].formData.fm_offence_details_minor_creditor_pay_by_bacs = false;
+
+    const results = finesMacPayloadBuildAccountOffences(
+      offencesMockStateMinorCreditor,
+      undefined,
+      undefined,
+      false,
+      true,
+    );
+
+    expect(results[0].impositions?.[0].minor_creditor?.pay_by_bacs).toBe(false);
+    expect(results[0].impositions?.[0].minor_creditor?.payout_hold).toBe(true);
+  });
+
+  it('should not set payout hold when R1A-1-3 is enabled and BACS is selected', () => {
+    if (!offencesMockStateMinorCreditor) {
+      throw new Error('Required mock states are not properly initialised');
+    }
+
+    offencesMockStateMinorCreditor[0].childFormData![0].formData.fm_offence_details_minor_creditor_pay_by_bacs = true;
+
+    const results = finesMacPayloadBuildAccountOffences(
+      offencesMockStateMinorCreditor,
+      undefined,
+      undefined,
+      false,
+      true,
+    );
+
+    expect(results[0].impositions?.[0].minor_creditor?.pay_by_bacs).toBe(true);
+    expect(results[0].impositions?.[0].minor_creditor?.payout_hold).toBe(false);
+  });
+
   it('should normalize a minor creditor sort code when the new functionality is enabled', () => {
     if (!offencesMockStateMinorCreditor) {
       throw new Error('Required mock states are not properly initialised');
