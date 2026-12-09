@@ -163,7 +163,13 @@
               <td opal-lib-moj-sortable-table-row-data [id]="'imposition-creditor-' + rowIndex">
                 @if (impositionTableRow.Creditor; as creditorDisplay) {
                   @if (impositionTableRow.creditorDetailsRouterLink; as creditorDetailsRouterLink) {
-                    <a class="govuk-link govuk-link--no-visited-state" [routerLink]="creditorDetailsRouterLink">
+                    <a
+                      class="govuk-link govuk-link--no-visited-state"
+                      [routerLink]="creditorDetailsRouterLink"
+                      [attr.aria-label]="creditorDisplay + ' (opens in new tab)'"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
                       {{ creditorDisplay }}
                     </a>
                   } @else {

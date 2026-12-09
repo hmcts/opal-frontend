@@ -217,13 +217,16 @@ describe('FinesAccDefendantDetailsImpositionsTabComponent', () => {
     expect(firstCreditorCell.textContent).toContain('Minor Creditor Test Ltd');
   });
 
-  it('should render minor creditor names as links to minor creditor details', () => {
+  it('should link minor creditors to their details in a new tab', () => {
     const { fixture } = setupComponent();
     const minorCreditorLink = fixture.nativeElement.querySelector('#imposition-creditor-1 a') as HTMLAnchorElement;
 
     expect(minorCreditorLink).toBeTruthy();
     expect(minorCreditorLink.textContent).toContain('Minor Creditor Test Ltd');
     expect(minorCreditorLink.getAttribute('href')).toBe('/fines/account/minor-creditor/660000000001/details');
+    expect(minorCreditorLink.target).toBe('_blank');
+    expect(minorCreditorLink.rel).toBe('noopener noreferrer');
+    expect(minorCreditorLink.getAttribute('aria-label')).toBe('Minor Creditor Test Ltd (opens in new tab)');
   });
 
   it('should use the minor creditor code even when the display label differs', () => {
@@ -238,13 +241,16 @@ describe('FinesAccDefendantDetailsImpositionsTabComponent', () => {
     expect(minorCreditorLink.getAttribute('href')).toBe('/fines/account/minor-creditor/660000000001/details');
   });
 
-  it('should render major creditor names as links to major creditor details', () => {
+  it('should link major creditors to their details in a new tab', () => {
     const { fixture } = setupComponent();
     const majorCreditorLink = fixture.nativeElement.querySelector('#imposition-creditor-0 a') as HTMLAnchorElement;
 
     expect(majorCreditorLink).toBeTruthy();
     expect(majorCreditorLink.textContent).toContain('Central Funds');
     expect(majorCreditorLink.getAttribute('href')).toBe('/fines/account/major-creditor/770000000001/details');
+    expect(majorCreditorLink.target).toBe('_blank');
+    expect(majorCreditorLink.rel).toBe('noopener noreferrer');
+    expect(majorCreditorLink.getAttribute('aria-label')).toBe('Central Funds (opens in new tab)');
   });
 
   it('should use the major creditor code even when the display label differs', () => {

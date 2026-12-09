@@ -117,14 +117,6 @@ const expectVisibleCellText = (selector: string, expected: string) => {
     });
 };
 
-const stubRouterNavigateByUrl = () => {
-  cy.get('@router').then((router) => {
-    cy.stub(router as unknown as { navigateByUrl: (url: unknown) => Promise<boolean> }, 'navigateByUrl')
-      .as('routerNavigateByUrl')
-      .resolves(true);
-  });
-};
-
 const setupImpositionsScreen = (
   fragments: IComponentProperties['fragments'] = 'at-a-glance',
   headerMock = structuredClone(DEFENDANT_HEADER_MOCK),
@@ -208,53 +200,37 @@ describe('Account Enquiry Impositions', () => {
   );
 
   it(
-    'AC3a: clicking a Minor Creditor link routes to the Minor Creditor Details page',
+    'AC3a: the Minor Creditor link opens Minor Creditor Details in a new tab',
     { tags: [...buildTags(IMPOSITIONS_STORY_TAG), IMPOSITIONS_EPIC_TAG, '@JIRA-TEST-KEY:PO-7475'] },
     () => {
       setupImpositionsScreen('impositions');
 
       cy.wait('@getImpositions');
-      stubRouterNavigateByUrl();
-
-      cy.get(IMPOSITIONS.minorCreditorLink).should('contain.text', 'Minor Creditor Test Ltd').click();
-
-      cy.get('@routerNavigateByUrl')
-        .its('lastCall.args.0')
-        .then((urlTree) => {
-          cy.get('@router').then((router) => {
-            const url =
-              typeof urlTree === 'string'
-                ? urlTree
-                : (router as unknown as { serializeUrl: (value: unknown) => string }).serializeUrl(urlTree);
-
-            expect(url).to.eq('/fines/account/minor-creditor/660000000001/details');
-          });
-        });
+      cy.get(IMPOSITIONS.minorCreditorLink).should(($link) => {
+        expect(normalizeText($link.text())).to.eq('Minor Creditor Test Ltd');
+        expect($link).to.have.attr('aria-label', 'Minor Creditor Test Ltd (opens in new tab)');
+        expect($link).to.have.attr('href', '/fines/account/minor-creditor/660000000001/details');
+        expect($link).to.have.attr('target', '_blank');
+        expect($link).to.have.attr('rel', 'noopener noreferrer');
+      });
     },
   );
 
   it(
-    'AC3b: clicking a Major Creditor link routes to the Major Creditor Details page',
+    'AC3b: the Major Creditor link opens Major Creditor Details in a new tab',
     { tags: [...buildTags(IMPOSITIONS_STORY_TAG), IMPOSITIONS_EPIC_TAG, '@JIRA-TEST-KEY:PO-7476'] },
     () => {
       setupImpositionsScreen('impositions');
 
       cy.wait('@getImpositions');
-      stubRouterNavigateByUrl();
-
-      cy.get(getImpositionsCell('creditor', 0)).find('a').click();
-
-      cy.get('@routerNavigateByUrl')
-        .its('lastCall.args.0')
-        .then((urlTree) => {
-          cy.get('@router').then((router) => {
-            const url =
-              typeof urlTree === 'string'
-                ? urlTree
-                : (router as unknown as { serializeUrl: (value: unknown) => string }).serializeUrl(urlTree);
-
-            expect(url).to.contain('/major-creditor/');
-          });
+      cy.get(getImpositionsCell('creditor', 0))
+        .find('a')
+        .should(($link) => {
+          expect(normalizeText($link.text())).to.eq('Central Funds');
+          expect($link).to.have.attr('aria-label', 'Central Funds (opens in new tab)');
+          expect($link).to.have.attr('href', '/fines/account/major-creditor/770000000001/details');
+          expect($link).to.have.attr('target', '_blank');
+          expect($link).to.have.attr('rel', 'noopener noreferrer');
         });
     },
   );
