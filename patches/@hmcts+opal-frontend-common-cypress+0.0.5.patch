@@ -1,0 +1,12 @@
+diff --git a/node_modules/@hmcts/opal-frontend-common-cypress/dist/runner/opal-suite-runner.js b/node_modules/@hmcts/opal-frontend-common-cypress/dist/runner/opal-suite-runner.js
+--- a/node_modules/@hmcts/opal-frontend-common-cypress/dist/runner/opal-suite-runner.js
++++ b/node_modules/@hmcts/opal-frontend-common-cypress/dist/runner/opal-suite-runner.js
+@@ -178,7 +178,7 @@ function buildSuiteConfig(options) {
+         screenshotsFolder,
+         specPattern,
+         suite,
+-        threads: suite === 'smoke' ? 2 : 3,
++        threads: suite === 'smoke' ? 2 : 4,
+         weightsJson: suite === 'smoke'
+             ? 'cypress/parallel/weights/smoke-parallel-weights.json'
+             : 'cypress/parallel/weights/functional-parallel-weights.json',

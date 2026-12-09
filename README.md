@@ -389,6 +389,10 @@ All three top-level runners accept:
 - `--mode=<opal|legacy>` for suite mode selection
 - `--parallel` or `--serial` to override the default execution style
 
+Parallel functional runs use four workers, including CNP pipeline runs. Smoke runs use two workers and parallel
+component runs use three. The functional worker default is maintained through
+`patches/@hmcts+opal-frontend-common-cypress+0.0.5.patch`, applied by `patch-package` during installation.
+
 Examples:
 
 ```bash
