@@ -40,16 +40,39 @@ describe('FinesSuspenseItemResultsComponent', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  it('switches between the found placeholder and not-found content as resolved results change', () => {
+  it('switches between the populated found result and not-found content as resolved results change', () => {
     routeData.next({ summary: OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK });
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('h1')?.textContent).toBe('View suspense item');
+    expect(fixture.nativeElement.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Camden and Islington 1234',
+    );
+    expect(fixture.nativeElement.querySelector('#suspense-item-balance')?.textContent?.trim()).toBe('£125.50');
     expect(fixture.nativeElement.textContent).not.toContain('This might be because:');
 
     routeData.next({ summary: null });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('h1')?.textContent).toBe('Suspense item not found');
     expect(fixture.nativeElement.querySelector('app-fines-suspense-item-results-found')).toBeNull();
+  });
+
+  it('updates the found child when new route data arrives and keeps draft reference edits out of the summary', () => {
+    routeData.next({ summary: OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK });
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const input = page.querySelector<HTMLInputElement>('#fsir_suspense_reference_number')!;
+    input.value = '5678';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(page.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Camden and Islington 1234');
+    expect(page.querySelector('.govuk-grid-column-full app-fines-suspense-item-results-found')).not.toBeNull();
+
+    routeData.next({
+      summary: { ...OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK, suspense_item_number: '5678', balance: '0.00' },
+    });
+    fixture.detectChanges();
+    expect(page.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Camden and Islington 5678');
+    expect(page.querySelector('#suspense-item-balance')?.textContent?.trim()).toBe('£0.00');
+    expect(page.querySelectorAll('h1')).toHaveLength(1);
   });
 
   it('renders the exact not-found content and business-unit caption in the journey content column', () => {

@@ -1,4 +1,4 @@
-import { IOpalFinesSuspenseItemSummary } from './interfaces/opal-fines-suspense-item-summary.interface';
+import { OpalFinesSuspenseItemSummaryResponse } from './types/opal-fines-suspense-item-summary-response.type';
 import { IOpalFinesDefendantAccountMaster } from './interfaces/opal-fines-defendant-account-master.interface';
 import { IOpalFinesAprPayload } from './interfaces/opal-fines-apr-payload.interface';
 import { IOpalFinesSourceMapping } from './interfaces/opal-fines-source-mapping.interface';
@@ -419,10 +419,13 @@ export class OpalFines {
    * @param reference - The user-entered suspense reference, preserved as text and URL-encoded for the request.
    * @returns An observable of the item summary, or an empty summary on HTTP 200 when no item matches.
    */
-  public getSuspenseItemSummary(businessUnitId: number, reference: string): Observable<IOpalFinesSuspenseItemSummary> {
+  public getSuspenseItemSummary(
+    businessUnitId: number,
+    reference: string,
+  ): Observable<OpalFinesSuspenseItemSummaryResponse> {
     const url = `${OPAL_FINES_PATHS.suspenseAccounts}/${businessUnitId}/suspense-items/${encodeURIComponent(reference)}/summary`;
     this.cache.suspenseItemSummaryCache$[url] ??= this.http
-      .get<IOpalFinesSuspenseItemSummary>(url, this.retrySafeReadOptions())
+      .get<OpalFinesSuspenseItemSummaryResponse>(url, this.retrySafeReadOptions())
       .pipe(shareReplay({ bufferSize: 1, refCount: true }));
     return this.cache.suspenseItemSummaryCache$[url];
   }

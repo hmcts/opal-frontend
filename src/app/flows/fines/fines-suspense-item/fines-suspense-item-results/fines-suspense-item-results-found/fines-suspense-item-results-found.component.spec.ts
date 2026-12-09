@@ -1,0 +1,105 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { FINES_DEFAULT_VALUES } from '../../../constants/fines-default-values.constant';
+import { OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-suspense-item-summary.mock';
+import { FinesSuspenseItemResultsFoundComponent } from './fines-suspense-item-results-found.component';
+
+describe('FinesSuspenseItemResultsFoundComponent', () => {
+  let fixture: ComponentFixture<FinesSuspenseItemResultsFoundComponent>;
+  let page: HTMLElement;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [FinesSuspenseItemResultsFoundComponent] }).compileComponents();
+    fixture = TestBed.createComponent(FinesSuspenseItemResultsFoundComponent);
+    fixture.componentRef.setInput('summary', structuredClone(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK));
+    fixture.detectChanges();
+    page = fixture.nativeElement;
+  });
+
+  it('shows the returned business unit, reference, created date and type using semantic headings', () => {
+    expect(page.querySelector('.govuk-caption-l')?.textContent?.trim()).toBe('Camden and Islington');
+    expect(page.querySelectorAll('h1')).toHaveLength(1);
+    expect(page.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Camden and Islington 1234');
+    expect(page.querySelector('#suspense-item-created')?.textContent?.trim()).toBe('20 October 2026');
+    expect(page.querySelector('time')?.getAttribute('datetime')).toBe('2026-10-20T10:00:00');
+    expect(page.querySelector('#suspense-item-type')?.textContent?.trim()).toBe('Unidentified (UN)');
+    expect(Array.from(page.querySelectorAll('h2'), (heading) => heading.textContent?.trim())).toEqual([
+      'Created',
+      'Type',
+      'Details',
+      'Balance',
+    ]);
+    expect(page.querySelector('h3, h4, h5, h6, table, button, select')).toBeNull();
+    expect(page.textContent).not.toContain('Suspense item not found');
+    expect(page.querySelectorAll('app-fines-not-provided')).toHaveLength(1);
+    expect(page.querySelector('#suspense-item-details app-fines-not-provided')).not.toBeNull();
+  });
+
+  it.each([
+    ['0.00', '£0.00'],
+    ['120.00', '£120.00'],
+    ['1234.56', '£1,234.56'],
+  ])('formats the returned balance %s as %s', (balance, expected) => {
+    fixture.componentRef.setInput('summary', { ...OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK, balance });
+    fixture.detectChanges();
+    expect(page.querySelector('#suspense-item-balance')?.textContent?.trim()).toBe(expected);
+    expect(page.querySelector('#suspense-item-balance app-fines-not-provided')).toBeNull();
+  });
+
+  it('preserves a negative balance and gives it accessible wording', () => {
+    fixture.componentRef.setInput('summary', { ...OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK, balance: '-12.34' });
+    fixture.detectChanges();
+    const balance = page.querySelector('#suspense-item-balance')!;
+    expect(balance.querySelector('[aria-hidden="true"]')?.textContent).toBe('-£12.34');
+    expect(balance.querySelector('.govuk-visually-hidden')?.textContent).toBe('minus £12.34');
+  });
+
+  it('shows the shared missing-value display until a creating-transaction description is supplied', () => {
+    const details = page.querySelector('#suspense-item-details')!;
+    expect(details.querySelector('app-fines-not-provided')).not.toBeNull();
+    expect(details.textContent?.trim()).toBe(FINES_DEFAULT_VALUES.notProvidedLabel);
+  });
+
+  it('renders a supplied creating-transaction description as text and clears it when removed', () => {
+    const description = 'Auto payment | Account number: 0123456AS | Source: DWP';
+    fixture.componentRef.setInput('creatingTransactionDetails', description);
+    fixture.detectChanges();
+    const details = page.querySelector('#suspense-item-details')!;
+    expect(details.textContent?.trim()).toBe(description);
+    expect(details.querySelector('app-fines-not-provided')).toBeNull();
+
+    fixture.componentRef.setInput('creatingTransactionDetails', null);
+    fixture.detectChanges();
+    expect(details.querySelector('app-fines-not-provided')).not.toBeNull();
+    expect(details.textContent).not.toContain(description);
+  });
+
+  it('does not interpret markup inside a supplied description as HTML', () => {
+    const description = '<strong>Payment reference</strong> | Source: DWP';
+    fixture.componentRef.setInput('creatingTransactionDetails', description);
+    fixture.detectChanges();
+    const details = page.querySelector('#suspense-item-details')!;
+    expect(details.textContent?.trim()).toBe(description);
+    expect(details.querySelector('strong')).toBeNull();
+  });
+
+  it('replaces every summary field when a different item is supplied', () => {
+    fixture.componentRef.setInput('summary', {
+      ...OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK,
+      suspense_item_id: 19765002,
+      suspense_item_number: '9765002',
+      business_unit_details: { business_unit_id: 77, business_unit_name: 'Camberwell Green' },
+      created_date: '2026-12-02T09:00:00',
+      suspense_item_type: { item_type: 'OF', item_type_display_name: 'Fines overpayment' },
+      balance: '0.00',
+    });
+    fixture.detectChanges();
+    expect(page.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Camberwell Green 9765002');
+    expect(page.querySelector('#suspense-item-created')?.textContent?.trim()).toBe('02 December 2026');
+    expect(page.querySelector('#suspense-item-type')?.textContent?.trim()).toBe('Fines overpayment (OF)');
+    expect(page.querySelector('#suspense-item-balance')?.textContent?.trim()).toBe('£0.00');
+    expect(page.textContent).not.toContain('Camden and Islington');
+    expect(page.textContent).not.toContain('125.50');
+    expect(page.textContent).not.toContain('19765002');
+  });
+});

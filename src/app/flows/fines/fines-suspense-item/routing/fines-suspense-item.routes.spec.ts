@@ -1,3 +1,4 @@
+import { OpalFinesSuspenseItemSummaryResponse } from '@services/fines/opal-fines-service/types/opal-fines-suspense-item-summary-response.type';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
@@ -429,13 +430,13 @@ describe('Suspense item navigation', () => {
       summary: OPAL_FINES_SUSPENSE_ITEM_SUMMARY_EMPTY_MOCK,
       heading: 'Suspense item not found',
     },
-    { outcome: 'found', summary: OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK, heading: 'View suspense item' },
+    { outcome: 'found', summary: OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK, heading: 'Camden and Islington 1234' },
   ])(
     'uses the submitted BU for $outcome results and retries after an in-flight BU edit',
     async ({ summary, heading }) => {
       const [submittedUnit, amendedUnit] = OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData;
       const store = TestBed.inject(FinesSuspenseItemStore);
-      const pending = new Subject<typeof OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK>();
+      const pending = new Subject<OpalFinesSuspenseItemSummaryResponse>();
       getSuspenseItemSummary.mockReturnValueOnce(pending);
       const harness = await RouterTestingHarness.create('/fines/suspense-item/search');
 
@@ -455,7 +456,7 @@ describe('Suspense item navigation', () => {
       harness.detectChanges();
 
       expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/1234/results');
-      expect(harness.routeNativeElement!.querySelector('h1')?.textContent).toBe(heading);
+      expect(harness.routeNativeElement!.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(heading);
       expect(
         harness.routeNativeElement!.querySelector('app-fines-suspense-item-results-search-form strong')?.textContent,
       ).toBe(submittedUnit.business_unit_name);
@@ -469,7 +470,7 @@ describe('Suspense item navigation', () => {
   );
 
   it('waits for the lookup and switches between found and empty successful summaries on retry', async () => {
-    const pending = new Subject<typeof OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK>();
+    const pending = new Subject<OpalFinesSuspenseItemSummaryResponse>();
     getSuspenseItemSummary.mockReturnValueOnce(pending);
     const harness = await RouterTestingHarness.create('/fines/suspense-item/search');
     submitReference(harness, 'fsis_suspense_reference_number', '1234');
@@ -480,7 +481,9 @@ describe('Suspense item navigation', () => {
     pending.complete();
     await harness.fixture.whenStable();
     harness.detectChanges();
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('View suspense item');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Camden and Islington 1234',
+    );
     expect(harness.routeNativeElement?.textContent).not.toContain('Suspense item not found');
 
     submitReference(harness, 'fsir_suspense_reference_number', '5678');
@@ -493,7 +496,9 @@ describe('Suspense item navigation', () => {
     submitReference(harness, 'fsir_suspense_reference_number', '9999');
     await harness.fixture.whenStable();
     harness.detectChanges();
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('View suspense item');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Camden and Islington 1234',
+    );
     expect(harness.routeNativeElement?.textContent).not.toContain('Suspense item not found');
   });
 

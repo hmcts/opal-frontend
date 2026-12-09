@@ -71,7 +71,11 @@ describe('Suspense item results - not found', () => {
     assertRoute(resultsPath(LONG_REFERENCE));
     cy.get(Results.reference).should('have.value', LONG_REFERENCE);
     cy.get(Results.found).should('be.visible');
-    cy.get(Results.heading).should('have.text', RESULTS_COPY.found);
+    cy.get(Results.heading).should(($heading) => {
+      expect($heading.text().replace(/\s+/g, ' ').trim()).to.equal(
+        `${FOUND_RESULTS_MOCK.business_unit_details!.business_unit_name} ${FOUND_RESULTS_MOCK.suspense_item_number}`,
+      );
+    });
     cy.get(Results.page).should('not.contain.text', RESULTS_COPY.notFound);
     cy.get(Results.page).should('not.contain.text', RESULTS_COPY.explanation);
     cy.get(Results.context).should('contain.text', RESULTS_SEARCH_MOCK.businessUnitName);

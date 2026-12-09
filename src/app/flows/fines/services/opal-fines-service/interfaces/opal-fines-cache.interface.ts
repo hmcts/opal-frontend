@@ -1,4 +1,4 @@
-import { IOpalFinesSuspenseItemSummary } from './opal-fines-suspense-item-summary.interface';
+import { OpalFinesSuspenseItemSummaryResponse } from '../types/opal-fines-suspense-item-summary-response.type';
 import { IOpalFinesSourceMapping } from './opal-fines-source-mapping.interface';
 import { Observable } from 'rxjs';
 import { IOpalFinesAccountDefendantDetailsConsolidatedAccounts } from './opal-fines-account-defendant-account-consolidated-accounts.interface';
@@ -27,7 +27,7 @@ import { IOpalFinesReport } from './opal-fines-report.interface';
 import { IOpalFinesAccountMajorCreditorDetailsHistoryAndNotesTabRefData } from './opal-fines-account-major-creditor-details-history-and-notes-tab-ref-data.interface';
 
 export interface IOpalFinesCache {
-  suspenseItemSummaryCache$: { [key: string]: Observable<IOpalFinesSuspenseItemSummary> };
+  suspenseItemSummaryCache$: { [key: string]: Observable<OpalFinesSuspenseItemSummaryResponse> };
   sourceMappingsCache$: Observable<IOpalFinesSourceMapping[]> | null;
   courtRefDataCache$: { [key: string]: Observable<IOpalFinesCourtRefData> };
   businessUnitsCache$: Observable<IOpalFinesBusinessUnitRefData> | null;
