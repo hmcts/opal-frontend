@@ -147,13 +147,13 @@ describe('fines acc routes', () => {
     expect(manageRoute?.data?.['accessDeniedPath']).toBeUndefined();
   });
 
-  it('registers the APR denied page before action routes with account-state protection and no APR permission requirement', () => {
+  it('registers the APR denied page before action routes with feature and account-state guards', () => {
     const deniedRoute = defendantJourneyGroup?.children?.find(
       (route) => route.path === `${FINES_ACC_APR_ROUTING_PATHS.root}/${FINES_ACC_APR_ROUTING_PATHS.children.denied}`,
     );
 
     expect(deniedRoute?.loadComponent).toBeTypeOf('function');
-    expect(deniedRoute?.canActivate).toEqual([finesAccStateGuard]);
+    expect(deniedRoute?.canActivate).toEqual([release1cBankingInterfacesFeatureFlagGuard, finesAccStateGuard]);
     expect(deniedRoute?.data?.['title']).toBe(FINES_ACC_APR_ROUTING_TITLES.children.denied);
     expect(deniedRoute?.data?.['routePermissionId']).toBeUndefined();
     expect(deniedRoute?.resolve).toEqual({ title: TitleResolver });

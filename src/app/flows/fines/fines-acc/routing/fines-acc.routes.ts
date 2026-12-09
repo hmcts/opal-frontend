@@ -112,7 +112,7 @@ export const routing: Routes = [
               import('../fines-acc-apr-access-denied/fines-acc-apr-access-denied.component').then(
                 (c) => c.FinesAccAprAccessDeniedComponent,
               ),
-            canActivate: [finesAccStateGuard],
+            canActivate: [release1cBankingInterfacesFeatureFlagGuard, finesAccStateGuard],
             data: {
               title: FINES_ACC_APR_ROUTING_TITLES.children.denied,
             },
