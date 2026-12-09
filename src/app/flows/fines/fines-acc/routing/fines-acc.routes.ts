@@ -462,8 +462,9 @@ export const routing: Routes = [
                 (c) => c.FinesAccWriteOffSelectTypeComponent,
               ),
             canActivate: [finesAccStateGuard, release1cWriteOffFeatureFlagGuard],
+            canDeactivate: [canDeactivateGuard],
             data: {
-              title: 'Select Write Off Type',
+              title: FINES_ACC_WRITE_OFF_ROUTING_TITLES.children.selectType,
             },
             resolve: {
               title: TitleResolver,

@@ -1,10 +1,13 @@
 import { Component } from '@angular/core';
 import { provideRouter, Router, RouterOutlet } from '@angular/router';
 import { FINES_ACCOUNT_STATE } from '@app/flows/fines/fines-acc/constants/fines-acc-state.constant';
+import { FinesAccComponent } from '@app/flows/fines/fines-acc/fines-acc.component';
 import { FinesAccWriteOffSelectTypeComponent } from '@app/flows/fines/fines-acc/fines-acc-write-off/fines-acc-write-off-select-type/fines-acc-write-off-select-type.component';
 import { TFinesAccWriteOffType } from '@app/flows/fines/fines-acc/fines-acc-write-off/types/fines-acc-write-off-type.type';
 import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from '@app/flows/fines/fines-acc/routing/constants/fines-acc-write-off-routing-paths.constant';
 import { FinesAccountStore } from '@app/flows/fines/fines-acc/stores/fines-acc.store';
+import { canDeactivateGuard } from '@hmcts/opal-frontend-common/guards/can-deactivate';
+import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { mount } from 'cypress/angular';
 
 const buildTags = (): string[] => [
@@ -41,18 +44,26 @@ function mountSelectTypePage(selectedType: TFinesAccWriteOffType | null = null):
     providers: [
       provideRouter([
         {
-          path: `${accountPath}/:accountId`,
+          path: accountPath,
+          component: FinesAccComponent,
           children: [
             {
-              path: `${writeOff.root}/${writeOff.selectType}`,
-              component: FinesAccWriteOffSelectTypeComponent,
+              path: ':accountId',
+              children: [
+                {
+                  path: `${writeOff.root}/${writeOff.selectType}`,
+                  component: FinesAccWriteOffSelectTypeComponent,
+                  canDeactivate: [canDeactivateGuard],
+                },
+                { path: `${writeOff.root}/${writeOff.amount}`, component: TestDestinationComponent },
+                { path: `${writeOff.root}/${writeOff.selectImpositions}`, component: TestDestinationComponent },
+                { path: 'details', component: TestDestinationComponent },
+              ],
             },
-            { path: `${writeOff.root}/${writeOff.amount}`, component: TestDestinationComponent },
-            { path: `${writeOff.root}/${writeOff.selectImpositions}`, component: TestDestinationComponent },
-            { path: 'details', component: TestDestinationComponent },
           ],
         },
       ]),
+      { provide: OpalFines, useValue: { clearAccountDetailsCache: () => undefined } },
     ],
   }).then(({ fixture }) => {
     const router = fixture.debugElement.injector.get(Router);
@@ -157,6 +168,39 @@ describe('Select Write Off Type', () => {
       cy.get('@router').its('url').should('equal', `${accountUrl}/details#impositions`);
     },
   );
+
+  it(
+    'AC3. should preserve a changed selection when the user dismisses the Cancel warning',
+    { tags: buildTags() },
+    () => {
+      mountSelectTypePage('partial');
+      const confirm = cy.stub().returns(false);
+      cy.on('window:confirm', confirm);
+
+      cy.get(fullRadio).check().should('be.checked');
+      cy.contains('main a', /^Cancel$/).click();
+
+      cy.wrap(confirm).should('have.been.calledOnce');
+      cy.get('@router').its('url').should('equal', selectTypeUrl);
+      cy.get(fullRadio).should('be.checked');
+    },
+  );
+
+  it('AC3. should warn before browser unload when the selection changes', { tags: buildTags() }, () => {
+    mountSelectTypePage('partial');
+
+    cy.window().then((win) => {
+      const beforeUnload = new win.Event('beforeunload', { cancelable: true });
+      expect(win.dispatchEvent(beforeUnload)).to.equal(true);
+    });
+
+    cy.get(fullRadio).check().should('be.checked');
+
+    cy.window().then((win) => {
+      const beforeUnload = new win.Event('beforeunload', { cancelable: true });
+      expect(win.dispatchEvent(beforeUnload)).to.equal(false);
+    });
+  });
 
   it(
     'AC4. should expose a radio legend and have no Axe violations before and after validation',

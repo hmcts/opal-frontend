@@ -1,70 +1,66 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { AbstractFormBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-form-base';
-import { IAbstractFormControlErrorMessage } from '@hmcts/opal-frontend-common/components/abstract/interfaces';
-import { GovukCancelLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-cancel-link';
-import { GovukErrorSummaryComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-error-summary';
-import { GovukHeadingWithCaptionComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-heading-with-caption';
-import {
-  GovukRadioComponent,
-  GovukRadiosItemComponent,
-} from '@hmcts/opal-frontend-common/components/govuk/govuk-radio';
-import { GovukButtonDirective } from '@hmcts/opal-frontend-common/directives/govuk-button';
+import { AbstractFormParentBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-form-parent-base';
 import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from '../../routing/constants/fines-acc-write-off-routing-paths.constant';
 import { FinesAccountStore } from '../../stores/fines-acc.store';
 import { getDefendantAccountRoute, getWriteOffImpositionsUrl } from '../fines-acc-write-off-navigation';
 import { TFinesAccWriteOffType } from '../types/fines-acc-write-off-type.type';
+import { FinesAccWriteOffSelectTypeFormComponent } from './fines-acc-write-off-select-type-form/fines-acc-write-off-select-type-form.component';
 
 @Component({
   selector: 'app-fines-acc-write-off-select-type',
-  imports: [
-    ReactiveFormsModule,
-    GovukButtonDirective,
-    GovukCancelLinkComponent,
-    GovukErrorSummaryComponent,
-    GovukHeadingWithCaptionComponent,
-    GovukRadioComponent,
-    GovukRadiosItemComponent,
-  ],
+  imports: [FinesAccWriteOffSelectTypeFormComponent],
   templateUrl: './fines-acc-write-off-select-type.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FinesAccWriteOffSelectTypeComponent extends AbstractFormBaseComponent {
+export class FinesAccWriteOffSelectTypeComponent extends AbstractFormParentBaseComponent {
   private readonly accountStore = inject(FinesAccountStore);
   private readonly currentRoute = inject(ActivatedRoute);
   private readonly writeOffRouter = inject(Router);
+  private readonly continueNavigation = { writeOffTypeSubmitted: true };
+  private continuing = false;
 
   protected readonly caption = computed(
     () => `${this.accountStore.account_number()} - ${this.accountStore.party_name()}`,
   );
-  protected override fieldErrors = {
-    writeOffType: {
-      required: { message: 'Select whether full or partial write-off', priority: 1 },
-    },
-  };
-  public override formControlErrorMessages: IAbstractFormControlErrorMessage = {};
-  public override form = new FormGroup({
-    writeOffType: new FormControl<TFinesAccWriteOffType | null>(this.accountStore.writeOffType(), Validators.required),
-  });
+  protected readonly initialType = this.accountStore.writeOffType();
 
-  protected cancel(): void {
-    const accountId = Number(this.currentRoute.snapshot.paramMap.get('accountId'));
-    this.accountStore.setWriteOffType(null);
-    void this.writeOffRouter.navigateByUrl(getWriteOffImpositionsUrl(this.writeOffRouter, accountId));
+  protected override canDeactivate(): boolean {
+    return (
+      this.writeOffRouter.currentNavigation()?.extras.info === this.continueNavigation || super.canDeactivate() === true
+    );
   }
 
-  public override handleFormSubmit(event: SubmitEvent): void {
-    super.handleFormSubmit(event);
-    const type = this.form.controls.writeOffType.value;
+  protected async cancel(): Promise<void> {
+    if (this.continuing) return;
+
     const accountId = Number(this.currentRoute.snapshot.paramMap.get('accountId'));
-    if (!type || accountId !== this.accountStore.account_id()) {
+    if (await this.writeOffRouter.navigateByUrl(getWriteOffImpositionsUrl(this.writeOffRouter, accountId))) {
+      this.accountStore.setWriteOffType(null);
+    }
+  }
+
+  protected async handleContinue(type: TFinesAccWriteOffType | null): Promise<void> {
+    const accountId = Number(this.currentRoute.snapshot.paramMap.get('accountId'));
+    if (!type || accountId !== this.accountStore.account_id() || this.continuing) {
       return;
     }
 
-    this.accountStore.setWriteOffType(type);
     const { root, amount, selectImpositions } = FINES_ACC_WRITE_OFF_ROUTING_PATHS;
     const destination = type === 'full' ? amount.replace(':type', type) : selectImpositions;
-    void this.writeOffRouter.navigate([...getDefendantAccountRoute(accountId), root, ...destination.split('/')]);
+    const previousType = this.accountStore.writeOffType();
+    this.continuing = true;
+    this.accountStore.setWriteOffType(type);
+
+    let navigated = false;
+    try {
+      navigated = await this.writeOffRouter.navigate(
+        [...getDefendantAccountRoute(accountId), root, ...destination.split('/')],
+        { info: this.continueNavigation },
+      );
+    } finally {
+      this.continuing = false;
+      if (!navigated) this.accountStore.setWriteOffType(previousType);
+    }
   }
 }
