@@ -935,6 +935,22 @@ When('I view the first child account record', () => {
   accountEnquiryFlow().openFirstConsolidatedAccountLinkAtAGlance();
 });
 
+When('I view the legacy Consolidated accounts tab', () => {
+  accountEnquiryFlow().goToLegacyConsolidatedAccountsTab();
+});
+
+Then('the legacy consolidated accounts match fixture {string}', (fixturePath: string) => {
+  accountEnquiryFlow().validateLegacyConsolidatedAccounts(fixturePath);
+});
+
+When('I view the first legacy consolidated child account', () => {
+  accountEnquiryFlow().openFirstLegacyConsolidatedAccount();
+});
+
+Then('the legacy consolidated child account matches fixture {string}', (fixturePath: string) => {
+  accountEnquiryFlow().validateLegacyConsolidatedChild(fixturePath);
+});
+
 /**
  * @step Verifies the selected child account details are displayed.
  */

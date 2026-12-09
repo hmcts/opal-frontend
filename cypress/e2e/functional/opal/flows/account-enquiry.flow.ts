@@ -15,6 +15,7 @@ import { AccountDetailsFixedPenaltyActions } from '../actions/account-details/de
 import { AccountDetailsHistoryActions } from '../actions/account-details/details.history.actions';
 import { AccountDetailsImpositionsActions } from '../actions/account-details/details.impositions.actions';
 import { AccountDetailsConsolidatedAccountsActions } from '../actions/account-details/details.consolidated-accounts.actions';
+import { LegacyConsolidatedAccountsActions } from '../actions/account-details/details.legacy-consolidated-accounts.actions';
 import { AccountSearchIndividualsLocators as L } from '../../../../shared/selectors/account-search/account.search.individuals.locators';
 import { AccountSearchCompaniesLocators as C } from '../../../../shared/selectors/account-search/account.search.companies.locators';
 import { ForceSingleTabNavigation } from '../../../../support/utils/navigation';
@@ -90,6 +91,10 @@ const expectTextToContainIgnoringCase = (actual: unknown, expected: string, mess
 };
 
 type LegacyDefendantAccountFixture = {
+  consolidatedAccounts?: {
+    rows: Array<{ accountNumber: string; name: string }>;
+    childFixture: string;
+  };
   header?: {
     accountNumber?: string;
     name?: string;
@@ -197,6 +202,7 @@ export class AccountEnquiryFlow {
   private readonly historyAndNotes = new AccountDetailsHistoryActions();
   private readonly impositionsDetails = new AccountDetailsImpositionsActions();
   private readonly consolidatedAccounts = new AccountDetailsConsolidatedAccountsActions();
+  private readonly legacyConsolidatedAccounts = new LegacyConsolidatedAccountsActions();
   private readonly responsiveLayout = new AccountDetailsResponsiveLayoutActions();
 
   /**
@@ -1309,6 +1315,40 @@ export class AccountEnquiryFlow {
   public goToConsolidatedAccountsTab(): void {
     logAE('method', 'goToConsolidatedAccountsTab()');
     this.consolidatedAccounts.openTab();
+  }
+
+  /** Opens the live legacy Consolidated accounts tab without the mocked-child setup. */
+  public goToLegacyConsolidatedAccountsTab(): void {
+    this.legacyConsolidatedAccounts.openTab();
+  }
+
+  /**
+   * Validates the live child table against available seeded fixture expectations.
+   * @param fixturePath - Master account validation fixture.
+   */
+  public validateLegacyConsolidatedAccounts(fixturePath: string): void {
+    this.loadLegacyDefendantAccountFixture(fixturePath).then((fixture) => {
+      this.legacyConsolidatedAccounts.assertChildAccounts(fixture.consolidatedAccounts?.rows);
+    });
+  }
+
+  /** Opens the first child returned by the live legacy service. */
+  public openFirstLegacyConsolidatedAccount(): void {
+    this.legacyConsolidatedAccounts.openFirstChild();
+  }
+
+  /**
+   * Verifies selected-child identity and its fixture-backed header and At a glance details.
+   * @param fixturePath - Master fixture containing the optional child fixture path.
+   */
+  public validateLegacyConsolidatedChild(fixturePath: string): void {
+    this.legacyConsolidatedAccounts.assertSelectedChild();
+    this.detailsNav.assertAtAGlanceTabIsActive();
+    this.loadLegacyDefendantAccountFixture(fixturePath).then((fixture) => {
+      if (fixture.consolidatedAccounts?.childFixture) {
+        this.validateLegacyDefendantHeaderAndAtAGlance(fixture.consolidatedAccounts.childFixture);
+      }
+    });
   }
 
   /**

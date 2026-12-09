@@ -1,0 +1,37 @@
+{
+  "header": {
+    "accountNumber": "26000511A",
+    "name": "Mr Ebeneezer CONSOL-SUB-ACCOUNT",
+    "summary": {
+      "account type": "Fine",
+      "pcr or case number": "CA-CREATE-ADULT",
+      "business unit": "West London (0042)"
+    },
+    "metrics": {
+      "imposed": "£101.99",
+      "arrears": "£0.00",
+      "paid/written off": "£101.99",
+      "account balance": "£0.00"
+    }
+  },
+  "atAGlance": {
+    "defendant": {
+      "name": "Mr Ebeneezer CONSOL-SUB-ACCOUNT",
+      "date of birth": "01 January 1990",
+      "address": "123 Adult address\nAdult line 2\nAdult line 3\nEN51 1RL",
+      "national insurance number": "AA 01 01 02 B"
+    },
+    "paymentTerms": {
+      "payment terms": "Pay in full",
+      "pay by date": "31 December 2026"
+    },
+    "enforcementStatus": {
+      "collection order": "NO COLLECTION ORDER",
+      "date of last movement": "09 December 2026"
+    },
+    "comments": {
+      "comment": "AC Account Note Comment Txt30",
+      "lines": ["AN AccNote 1"]
+    }
+  }
+}
