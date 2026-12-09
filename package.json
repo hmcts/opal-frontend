@@ -195,7 +195,7 @@
     "@angular/cli": "21.2.31",
     "@angular/compiler-cli": "21.2.26",
     "@cypress/grep": "^6.0.0",
-    "@hmcts/opal-frontend-common-cypress": "0.0.5",
+    "@hmcts/opal-frontend-common-cypress": "0.0.6",
     "@openapitools/openapi-generator-cli": "^2.25.0",
     "@types/cookie-parser": "^1.4.6",
     "@types/express": "^5.0.0",
