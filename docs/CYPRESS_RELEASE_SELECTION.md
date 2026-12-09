@@ -16,8 +16,8 @@ Use the release scripts in [package.json](../package.json) and the [README](../R
 
 ### R1B Drop 3 UAT Technical selection
 
-Use `@R1BDrop3UatTechJCDE` and `@R1BDrop3UatTechPreprod` for R1B Drop 3 legacy examples that should run only through explicit UAT Technical selection. Both tags are excluded from default CNP functional runs and the standard nightly functional, legacy, and R1A/R1B demo suites.
+Use `@R1BDrop3UatTechJCDE` and `@R1BDrop3UatTechPreprod` for R1B Drop 3 legacy examples that should run only through explicit UAT Technical selection. Both tags are excluded from default CNP functional runs and the standard nightly functional, legacy, and R1A/R1B demo suites. The R1A/R1B demo suite includes the regular `@R1BDrop3` scenarios.
 
-In nightly, enable `RunUatTech` and select `UAT_TECHNICAL_SUITE=R1BDrop3`. `LEGACY_URL` selects the JCDE (`DEV`) or pre-prod examples. The existing R1A/R1B suite choices do not include R1B Drop 3 examples.
+In nightly, enable `RunUatTech` and select `UAT_TECHNICAL_SUITE=R1BDrop3`. `LEGACY_URL` selects the JCDE (`DEV`) or pre-prod examples. Select `R1BDrop1AndR1BDrop2AndR1BDrop3` to run all three R1B drops for the selected environment, or `R1AAndR1B` to run R1A and all three R1B drops against pre-prod. These combined UAT selections include Drop 3 examples in both functional and Zephyr execution modes. The combined R1B choice replaces `R1BDrop1AndR1BDrop2`; update saved Jenkins parameter selections accordingly. Its reports use `uat-technical-r1b-drop1-and-r1b-drop2-and-r1b-drop3`. The existing Drop 1+2 package commands remain available for local subset runs.
 
 For local runs, use `yarn test:functional:uat_legacy_r1b_drop3_jcde` or `yarn test:functional:uat_legacy_r1b_drop3_preprod`. For a CNP PR run, use `enable_legacy_mode` with `run_tag:@R1BDrop3UatTechJCDE`; the JCDE override is enabled automatically for that tag.
