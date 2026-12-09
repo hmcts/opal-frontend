@@ -200,6 +200,9 @@ const mapPaymentTermsPayload = (table: DataTable, defaultPaymentTerm?: PaymentTe
     payload.enforcementReason = enforcementReason;
   }
 
+  payload.earliestReleaseDate = rows['earliest release date (edr)'];
+  payload.prisonAndNumber = rows['prison and prison number'];
+
   return payload;
 };
 
