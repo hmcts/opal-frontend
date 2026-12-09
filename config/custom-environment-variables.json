@@ -12,6 +12,10 @@
   "frontend-hostname": {
     "prod": "FRONTEND_HOSTNAME"
   },
+  "dynatrace": {
+    "enabled": "DYNATRACE_ENABLED",
+    "scriptUrl": "DYNATRACE_SCRIPT_URL"
+  },
   "features": {
     "redis": {
       "enabled": {
@@ -100,7 +104,8 @@
         "release-1c-enforcement-operational-reporting": {
           "__name": "RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_ENABLED",
           "__format": "json"
-        }
+        },
+        "is-legacy-mode": { "__name": "IS_LEGACY_MODE", "__format": "json" }
       }
     },
     "app-insights": {
