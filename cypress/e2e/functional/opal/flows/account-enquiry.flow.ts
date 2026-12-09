@@ -2513,60 +2513,38 @@ export class AccountEnquiryFlow {
   private searchAmendmentsForMinorCreditorAccount(
     minorCreditorAccountId: number,
   ): Cypress.Chainable<MinorCreditorAmendmentSearchResult> {
-    const recordTypes = ['minor_creditor_accounts', 'minor_creditor_account', 'creditor_accounts', 'creditor_account'];
-    const accountId = String(minorCreditorAccountId);
-
-    const searchByRecordType = (index: number): Cypress.Chainable<MinorCreditorAmendmentSearchResult> => {
-      const associatedRecordType = recordTypes[index];
-      const requestBody = {
-        associated_record_type: associatedRecordType,
-        associated_record_id: accountId,
-        function_code: 'ACCOUNT_ENQUIRY',
-      };
-
-      logAE('action', 'Searching amendments for minor creditor account', { requestBody });
-
-      return cy
-        .request({
-          method: 'POST',
-          url: `${AccountEnquiryFlow.BASE_API_PATH}/amendments/search`,
-          headers: this.getApiHeaders(),
-          body: requestBody,
-          failOnStatusCode: false,
-        })
-        .then((amendRes): Cypress.Chainable<MinorCreditorAmendmentSearchResult> => {
-          if (amendRes.status !== 200) {
-            logAESync('warn', 'Minor creditor amendments search rejected', {
-              associatedRecordType,
-              status: amendRes.status,
-            });
-
-            if (index < recordTypes.length - 1) {
-              return searchByRecordType(index + 1);
-            }
-
-            expect(amendRes.status, 'POST minor creditor amendments search should succeed').to.eq(200);
-          }
-
-          const responseBody = amendRes.body as Record<string, unknown>;
-          const amendments = (responseBody?.['searchData'] ?? []) as Array<Record<string, unknown>>;
-          const count = responseBody?.['count'] as number | undefined;
-
-          logAESync('info', 'Minor creditor amendments search result', {
-            associatedRecordType,
-            count,
-            searchDataLength: amendments.length,
-          });
-
-          if (amendments.length > 0 || index === recordTypes.length - 1) {
-            return cy.wrap({ amendments, count, recordType: associatedRecordType }, { log: false });
-          }
-
-          return searchByRecordType(index + 1);
-        });
+    const associatedRecordType = 'creditor_accounts';
+    const requestBody = {
+      associated_record_type: associatedRecordType,
+      associated_record_id: String(minorCreditorAccountId),
+      function_code: 'ACCOUNT_ENQUIRY',
     };
 
-    return searchByRecordType(0);
+    logAE('action', 'Searching amendments for minor creditor account', { requestBody });
+
+    return cy
+      .request({
+        method: 'POST',
+        url: `${AccountEnquiryFlow.BASE_API_PATH}/amendments/search`,
+        headers: this.getApiHeaders(),
+        body: requestBody,
+        failOnStatusCode: false,
+      })
+      .then((amendRes) => {
+        expect(amendRes.status, 'POST minor creditor amendments search should succeed').to.eq(200);
+
+        const responseBody = amendRes.body as Record<string, unknown>;
+        const amendments = (responseBody?.['searchData'] ?? []) as Array<Record<string, unknown>>;
+        const count = responseBody?.['count'] as number | undefined;
+
+        logAESync('info', 'Minor creditor amendments search result', {
+          associatedRecordType,
+          count,
+          searchDataLength: amendments.length,
+        });
+
+        return { amendments, count, recordType: associatedRecordType };
+      });
   }
 
   /**
@@ -3147,7 +3125,7 @@ export class AccountEnquiryFlow {
   }
 
   /**
-   * Verifies persisted minor creditor updates and amendment audit rows via backend APIs.
+   * Verifies persisted minor creditor updates in both modes and OPAL amendment audit rows in OPAL mode.
    *
    * @param expectedForename - The forename value that should be persisted and audited.
    */
@@ -3174,35 +3152,43 @@ export class AccountEnquiryFlow {
 
         return minorCreditorAccountId;
       })
-      .then((minorCreditorAccountId) => this.searchAmendmentsForMinorCreditorAccount(minorCreditorAccountId))
-      .then(({ amendments, recordType }) => {
-        expect(amendments, 'Amendments searchData should be an array').to.be.an('array').and.not.be.empty;
+      .then((minorCreditorAccountId) => {
+        if (isLegacyAccountMode()) {
+          logAE('info', 'Skipping OPAL-only minor creditor amendment audit verification after checking persisted name');
+          return;
+        }
 
-        const match = amendments.find(
-          (row) => typeof row['new_value'] === 'string' && row['new_value'].includes(expectedForename),
+        return this.searchAmendmentsForMinorCreditorAccount(minorCreditorAccountId).then(
+          ({ amendments, recordType }) => {
+            expect(amendments, 'Amendments searchData should be an array').to.be.an('array').and.not.be.empty;
+
+            const match = amendments.find(
+              (row) => typeof row['new_value'] === 'string' && row['new_value'].includes(expectedForename),
+            );
+
+            expect(match, 'Amendment record should contain updated minor creditor forename').to.exist;
+            expect(
+              match?.['associated_record_type'],
+              'associated_record_type should match resolved backend record type',
+            ).to.eq(recordType);
+            expect(match?.['function_code'], 'function_code should be ACCOUNT_ENQUIRY').to.eq('ACCOUNT_ENQUIRY');
+
+            this.assertAmendmentCoreFields(match);
+
+            expect(match?.['new_value'], 'new_value should contain updated minor creditor forename')
+              .to.be.a('string')
+              .and.include(expectedForename);
+
+            expect(match?.['old_value'], 'old_value should exist and be a string').to.be.a('string').and.not.be.empty;
+            expect(match?.['old_value'], 'old_value should differ from new_value').to.not.eq(match?.['new_value']);
+
+            logAE('done', 'Minor creditor amendment verified in amendments log', {
+              amendmentId: match?.['amendment_id'],
+              oldValue: match?.['old_value'],
+              newValue: match?.['new_value'],
+            });
+          },
         );
-
-        expect(match, 'Amendment record should contain updated minor creditor forename').to.exist;
-        expect(
-          match?.['associated_record_type'],
-          'associated_record_type should match resolved backend record type',
-        ).to.eq(recordType);
-        expect(match?.['function_code'], 'function_code should be ACCOUNT_ENQUIRY').to.eq('ACCOUNT_ENQUIRY');
-
-        this.assertAmendmentCoreFields(match);
-
-        expect(match?.['new_value'], 'new_value should contain updated minor creditor forename')
-          .to.be.a('string')
-          .and.include(expectedForename);
-
-        expect(match?.['old_value'], 'old_value should exist and be a string').to.be.a('string').and.not.be.empty;
-        expect(match?.['old_value'], 'old_value should differ from new_value').to.not.eq(match?.['new_value']);
-
-        logAE('done', 'Minor creditor amendment verified in amendments log', {
-          amendmentId: match?.['amendment_id'],
-          oldValue: match?.['old_value'],
-          newValue: match?.['new_value'],
-        });
       });
   }
 

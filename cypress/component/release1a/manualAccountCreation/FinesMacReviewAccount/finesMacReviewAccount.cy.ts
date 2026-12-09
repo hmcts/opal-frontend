@@ -172,12 +172,17 @@ describe('FinesMacReviewAccountComponent', () => {
   it(
     '(AC.1c) should show Police and court details card for Conditional Caution',
     {
-      tags: [...buildTags('@JIRA-STORY:PO-2790'), '@JIRA-EPIC:PO-2750', '@JIRA-NFR:PO-2328', '@JIRA-TEST-KEY:PO-5212'],
+      tags: [
+        ...buildTags('@JIRA-STORY:PO-11031'),
+        '@JIRA-EPIC:PO-10769',
+        '@JIRA-NFR:PO-2328',
+        '@JIRA-TEST-KEY:PO-5212',
+      ],
     },
     () => {
       cy.intercept('PUT', '**/opal-fines-service/draft-accounts/**', { statusCode: 200 }).as('putDraftAccount');
       finesMacState.accountDetails.formData.fm_create_account_account_type = FINES_ACCOUNT_TYPES['Conditional Caution'];
-      finesMacState.courtDetails.formData.fm_court_details_originator_id = '1223';
+      finesMacState.courtDetails.formData.fm_court_details_originator_id = '123';
       finesMacState.courtDetails.formData.fm_court_details_originator_name = 'Police force';
 
       setupComponent();
@@ -193,7 +198,7 @@ describe('FinesMacReviewAccountComponent', () => {
       cy.wait('@putDraftAccount')
         .its('request.body.account')
         .should((account) => {
-          expect(account.originator_id).to.equal('1223');
+          expect(account.originator_id).to.equal('123');
           expect(account.originator_name).to.equal('Police force');
         });
     },
