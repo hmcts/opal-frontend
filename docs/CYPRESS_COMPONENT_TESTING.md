@@ -167,9 +167,15 @@ the same browser, source conditions, retries and workers, and retain complete ra
 
 Use Yarn 4 through Corepack and the versions declared by the repository.
 
-Jenkins runs `test:component` in a single worker. That command builds the selected spec files
-together at startup so Webpack can reuse their shared Angular modules. Cypress still opens a
-fresh tab for each spec. Interactive component testing uses on-demand compilation.
+Jenkins runs the default component suite with `corepack yarn test:component:ci`. The shared
+runner distributes specs across three workers. Each worker compiles its assigned specs
+together and Cypress opens a fresh tab for each spec. The parent checks that every worker
+finished and every selected spec reported exactly once, and merges the reports for Jenkins.
+
+Use `corepack yarn test:component` for a single-worker comparison. Release-scoped Jenkins
+runs retain their configured component command. Compare elapsed time through report generation
+on the same revision and agent type, with matching browser, filters, retries and test identities.
+Interactive component testing uses on-demand compilation.
 
 Component Webpack uses named module IDs to keep references stable as Cypress recompiles changing spec graphs.
 Caching remains enabled; preserve the configured isolation and retry policy when comparing runs.
