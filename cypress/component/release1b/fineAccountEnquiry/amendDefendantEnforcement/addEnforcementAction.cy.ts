@@ -1327,6 +1327,24 @@ describe(
             expect(ids, 'payment terms IDs').to.have.members([...new Set(ids)]);
           });
 
+        cy.get(ENF_ACTION_ADD.instalmentAmountInput)
+          .closest('fieldset')
+          .as('instalmentGroup', { type: 'static' })
+          .children('legend')
+          .should(($legend) => expect($legend.text().trim()).to.equal('Instalments only'));
+        cy.get('@instalmentGroup')
+          .invoke('attr', 'id')
+          .then((groupId) => {
+            cy.get(ENF_ACTION_ADD.paymentTermsSection)
+              .find<HTMLInputElement>(`input[type="radio"][aria-controls="${groupId}"]`)
+              .should(($radios) => {
+                expect($radios.toArray().map((radio) => radio.value)).to.have.members([
+                  'instalmentsOnly',
+                  'lumpSumPlusInstalments',
+                ]);
+              });
+          });
+
         cy.get(ENF_ACTION_ADD.instalmentAmountInput).type('10.00');
         cy.get(ENF_ACTION_ADD.instalmentStartDateInput).as('originalStartDate', { type: 'static' });
         cy.get(ENF_ACTION_ADD.payByDateInput).as('originalPayByDate', { type: 'static' });
@@ -1334,6 +1352,9 @@ describe(
         cy.get(`label[for="${ENF_ACTION_ADD.frequencyRadioId('instalmentsOnly', 'W')}"]`).click();
 
         cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel('lumpSumPlusInstalments')).click();
+        cy.get('@instalmentGroup')
+          .children('legend')
+          .should(($legend) => expect($legend.text().trim()).to.equal('Lump sum plus instalments'));
         cy.get(ENF_ACTION_ADD.lumpSumInput).should('be.visible');
         cy.get(ENF_ACTION_ADD.payByDateInput).should('not.be.visible');
         cy.get(`#${ENF_ACTION_ADD.frequencyRadioId('instalmentsOnly', 'W')}`).should('not.exist');
