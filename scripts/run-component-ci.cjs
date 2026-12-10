@@ -3,8 +3,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { runOpalSuite } = require('@hmcts/opal-frontend-common-cypress');
 
-// The shared component runner assigns up to three workers, numbered from one.
-const componentWorkers = 3;
+// The shared component runner assigns up to four workers, numbered from one.
+const componentWorkers = 4;
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
 function runComponentLeaf(args, runSuite = runOpalSuite, env = process.env, runCypress) {

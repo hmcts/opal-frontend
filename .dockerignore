@@ -10,6 +10,9 @@
 !.yarn/releases/
 .yarn/releases/**
 !.yarn/releases/yarn-*.cjs
+!.yarn/patches/
+.yarn/patches/**
+!.yarn/patches/@hmcts-opal-frontend-common-cypress-npm-0.0.6-ba997420d2.patch
 !patches/
 !patches/**
 !angular.json

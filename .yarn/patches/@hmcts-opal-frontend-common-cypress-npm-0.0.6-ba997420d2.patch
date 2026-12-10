@@ -1,0 +1,13 @@
+diff --git a/dist/runner/opal-suite-runner.js b/dist/runner/opal-suite-runner.js
+index c58bc585d9316ff686c6d4d57cb345ef66f38e70..a41a257baacbce9af6937c6e8d8dc9b2fcf43834 100644
+--- a/dist/runner/opal-suite-runner.js
++++ b/dist/runner/opal-suite-runner.js
+@@ -144,7 +144,7 @@ function buildSuiteConfig(options) {
+             screenshotsFolder: `functional-output/component/${browser}/screenshots`,
+             specPattern: 'cypress/component/**/**.cy.ts',
+             suite,
+-            threads: 3,
++            threads: 4,
+             weightsJson: 'cypress/parallel/weights/component-parallel-weights.json',
+         };
+     }
