@@ -335,9 +335,11 @@
     (dateChange)="setInputValue($event, formControlNames.dateDaysInDefaultImposed)"
   ></opal-lib-moj-date-picker>
 
-  <app-fines-mac-default-days
-    [date]="form.get(formControlNames.dateDaysInDefaultImposed)?.value"
-  ></app-fines-mac-default-days>
+  @if (showPaymentTermsFields) {
+    <app-fines-mac-default-days
+      [date]="form.get(formControlNames.dateDaysInDefaultImposed)?.value"
+    ></app-fines-mac-default-days>
+  }
 </ng-template>
 
 <ng-template #instalmentFields let-paymentTermKey="paymentTermKey">
