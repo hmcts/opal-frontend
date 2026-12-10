@@ -22,6 +22,9 @@
   </div>
 
   <h2 class="govuk-heading-m govuk-!-margin-top-7">Payments</h2>
+  @if (editPaymentFailed()) {
+    <p class="govuk-error-message" role="alert">The payment could not be opened. Try again.</p>
+  }
   @if (finesMciStore.tills()[0]?.payments?.length) {
     <table class="govuk-table" id="fines-mci-payments">
       <caption class="govuk-visually-hidden">
@@ -41,8 +44,12 @@
         @for (payment of finesMciStore.tills()[0].payments; track payment.paymentId) {
           <tr class="govuk-table__row">
             <td class="govuk-table__cell">{{ paymentCategory(payment.journey) }}</td>
-            <td class="govuk-table__cell">{{ payerName(payment.suspensePayerDetails) }}</td>
-            <td class="govuk-table__cell">{{ formatAmount(payment.suspensePayment?.amount) }}</td>
+            <td class="govuk-table__cell">
+              {{ payment.courtFee?.courtFeeLabel ?? payerName(payment.suspensePayerDetails) }}
+            </td>
+            <td class="govuk-table__cell">
+              {{ payment.courtFee?.amountLabel ?? formatAmount(payment.suspensePayment?.amount) }}
+            </td>
             <td class="govuk-table__cell">{{ receivedFrom(payment.suspensePayment?.payerType) }}</td>
             <td class="govuk-table__cell">{{ paymentMethod(payment.suspensePayment?.methodOfPayment) }}</td>
             <td class="govuk-table__cell govuk-!-text-align-right">
@@ -51,6 +58,10 @@
                   href="#"
                   class="govuk-link"
                   (click)="$event.preventDefault(); changeSuspensePayment(payment.paymentId)"
+                  >Change <span class="govuk-visually-hidden">payment {{ $index + 1 }}</span></a
+                >
+              } @else if (payment.courtFee) {
+                <a href="#" class="govuk-link" (click)="$event.preventDefault(); handleEditPayment(payment.paymentId)"
                   >Change <span class="govuk-visually-hidden">payment {{ $index + 1 }}</span></a
                 >
               }

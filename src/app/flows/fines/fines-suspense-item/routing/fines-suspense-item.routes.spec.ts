@@ -20,14 +20,23 @@ import { filter, firstValueFrom, of, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { Component } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { NavigationEnd, NavigationSkipped, provideRouter, Router } from '@angular/router';
+import { NavigationEnd, NavigationSkipped, provideRouter, Router, RouterLink } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FinesSuspenseItemSearchComponent } from '../fines-suspense-item-search/fines-suspense-item-search.component';
 import { FinesSuspenseItemResultsComponent } from '../fines-suspense-item-results/fines-suspense-item-results.component';
 import { routing } from './fines-suspense-item.routes';
+import { finesRouting } from '../../routing/fines.routes';
+import { FINES_ROUTING_PATHS } from '../../routing/constants/fines-routing-paths.constant';
+import { RELEASE_1C_SUSPENSE_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
+import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
+import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
+import { authGuard } from '@hmcts/opal-frontend-common/guards/auth';
 
-@Component({ template: '<h1>Finance</h1>' })
+@Component({
+  imports: [RouterLink],
+  template: '<h1>Finance</h1><a routerLink="/fines/suspense-item/search">Manage Suspense Items</a>',
+})
 class TestFinanceComponent {}
 
 describe('Suspense item navigation', () => {
@@ -911,5 +920,110 @@ describe('Suspense item navigation', () => {
 
     expect(window.confirm).not.toHaveBeenCalled();
     expect(TestBed.inject(Router).url).toBe('/fines/dashboard/finance');
+  });
+});
+
+@Component({ template: '<h1>Access denied</h1>' })
+class TestAccessDeniedComponent {}
+
+describe('Suspense entry access', () => {
+  const getBusinessUnitsByPermission = vi.fn();
+  const clearCache = vi.fn();
+  let suspenseEnabled: boolean;
+  let permissionIds: number[];
+
+  beforeEach(() => {
+    clearCache.mockReset();
+    getBusinessUnitsByPermission.mockReset().mockReturnValue(of(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK));
+    suspenseEnabled = true;
+    permissionIds = [25];
+    const suspenseRoute = finesRouting
+      .find((route) => route.children)
+      ?.children?.find((route) => route.path === FINES_ROUTING_PATHS.children.suspenseItem.root);
+    if (!suspenseRoute) {
+      throw new Error('Suspense entry route is missing');
+    }
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            ...suspenseRoute,
+            path: 'fines/suspense-item',
+            // Authentication is covered separately; retain the actual feature and permission guards.
+            canActivate: suspenseRoute.canActivate?.filter((guard) => guard !== authGuard),
+          },
+          { path: 'fines/dashboard/finance', component: TestFinanceComponent },
+          { path: 'access-denied', component: TestAccessDeniedComponent },
+        ]),
+        {
+          provide: GlobalStore,
+          useValue: { featureFlags: () => ({ [RELEASE_1C_SUSPENSE_FEATURE_FLAG]: suspenseEnabled }) },
+        },
+        { provide: LaunchDarklyService, useValue: {} },
+        { provide: OpalFines, useValue: { getBusinessUnitsByPermission, clearCache } },
+        {
+          provide: OpalUserService,
+          useValue: {
+            getLoggedInUserState: () => {
+              const userState = structuredClone(OPAL_USER_STATE_MOCK);
+              userState.business_unit_users = [
+                {
+                  ...userState.business_unit_users[0],
+                  permissions: permissionIds.map((id) => ({ permission_id: id, permission_name: `Permission ${id}` })),
+                },
+              ];
+              return of(userState);
+            },
+          },
+        },
+      ],
+    });
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    { enabled: true, permissions: [25], allowed: true },
+    { enabled: true, permissions: [26], allowed: true },
+    { enabled: true, permissions: [25, 26], allowed: true },
+    { enabled: true, permissions: [], allowed: false },
+    { enabled: true, permissions: [24], allowed: false },
+    { enabled: true, permissions: [16, 18, 19], allowed: false },
+    { enabled: false, permissions: [25], allowed: false },
+    { enabled: false, permissions: [26], allowed: false },
+    { enabled: false, permissions: [25, 26], allowed: false },
+    { enabled: false, permissions: [], allowed: false },
+  ])(
+    'direct entry: enabled=$enabled, permissions=$permissions, allowed=$allowed',
+    async ({ enabled, permissions, allowed }) => {
+      suspenseEnabled = enabled;
+      permissionIds = permissions;
+      const harness = await RouterTestingHarness.create();
+
+      await harness.navigateByUrl('/fines/suspense-item/search');
+
+      expect(TestBed.inject(Router).url).toBe(allowed ? '/fines/suspense-item/search' : '/access-denied');
+      expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe(
+        allowed ? 'Search for suspense item' : 'Access denied',
+      );
+      if (allowed) {
+        expect(harness.routeNativeElement?.querySelector('#fsis_suspense_reference_number')).not.toBeNull();
+        expect(getBusinessUnitsByPermission).toHaveBeenCalledWith('VIEW_SUSPENSE_ITEMS');
+        expect(getBusinessUnitsByPermission).toHaveBeenCalledWith('MANAGE_SUSPENSE_ITEMS');
+      } else {
+        expect(getBusinessUnitsByPermission).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it.each([true, false])('checks permissions when a Finance link is clicked (allowed=%s)', async (allowed) => {
+    permissionIds = allowed ? [26] : [24];
+    const harness = await RouterTestingHarness.create('/fines/dashboard/finance');
+
+    harness.routeNativeElement?.querySelector<HTMLAnchorElement>('a')?.click();
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe(allowed ? '/fines/suspense-item/search' : '/access-denied');
   });
 });
