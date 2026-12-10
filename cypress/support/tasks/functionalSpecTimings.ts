@@ -69,3 +69,38 @@ export class FunctionalSpecTimings {
     return path === '..' || path.startsWith('..' + sep) || isAbsolute(path) ? '<external>' : path;
   }
 }
+
+type AfterRunTask = () => Promise<void>;
+
+/** Flush one worker's reports and evidence, recording each phase before it starts so interruptions remain visible. */
+export function finalizeCypressRun(
+  timings: FunctionalSpecTimings | undefined,
+  tasks: {
+    ensureAccountCaptureFile: AfterRunTask;
+    finishCucumber: AfterRunTask;
+    releaseEvidenceResetLock: AfterRunTask;
+    cleanupEmptyScreenshotDirs: AfterRunTask;
+  },
+): Promise<void> {
+  const measure = async (event: string, task: AfterRunTask): Promise<void> => {
+    if (!timings) return task();
+    const start = Date.now();
+    timings.mark(`${event}:start`, { at: start, spec: undefined });
+    try {
+      await task();
+    } finally {
+      const end = Date.now();
+      timings.mark(`${event}:end`, { at: end, spec: undefined, durationMs: end - start });
+    }
+  };
+
+  return measure('after:run', async () => {
+    await measure('after:run:account-capture', tasks.ensureAccountCaptureFile);
+    try {
+      await measure('after:run:cucumber', tasks.finishCucumber);
+    } finally {
+      await measure('after:run:release-lock', tasks.releaseEvidenceResetLock);
+      await measure('after:run:screenshot-cleanup', tasks.cleanupEmptyScreenshotDirs);
+    }
+  });
+}

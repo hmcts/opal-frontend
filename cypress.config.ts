@@ -26,7 +26,7 @@ import {
   releaseEvidenceResetLock,
 } from './cypress/support/tasks/accountCaptureTask';
 import { cleanupEmptyScreenshotDirs, registerScreenshotTasks } from './cypress/support/tasks/screenshotTask';
-import { FunctionalSpecTimings } from './cypress/support/tasks/functionalSpecTimings';
+import { finalizeCypressRun, FunctionalSpecTimings } from './cypress/support/tasks/functionalSpecTimings';
 
 type InstallLogsPrinter = (
   on: Cypress.PluginEvents,
@@ -290,15 +290,14 @@ async function setupNodeEvents(
   });
 
   // Flush the artifact to disk once the entire run completes.
-  on('after:run', async (results) => {
-    await ensureAccountCaptureFile();
-    try {
-      await afterRunHandler(config, results);
-    } finally {
-      await releaseEvidenceResetLock();
-      await cleanupEmptyScreenshotDirs(config.screenshotsFolder as string | undefined);
-    }
-  });
+  on('after:run', (results) =>
+    finalizeCypressRun(timings, {
+      ensureAccountCaptureFile,
+      finishCucumber: () => afterRunHandler(config, results),
+      releaseEvidenceResetLock,
+      cleanupEmptyScreenshotDirs: () => cleanupEmptyScreenshotDirs(config.screenshotsFolder as string | undefined),
+    }),
+  );
 
   // In open mode, clean up per-run locks after each spec execution.
   const handleSpecResults = async (spec: Cypress.Spec, results: CypressCommandLine.RunResult): Promise<void> => {

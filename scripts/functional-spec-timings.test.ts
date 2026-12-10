@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import childProcess from 'node:child_process';
 import { resolve } from 'node:path';
 import { test, type TestContext } from 'node:test';
-import { FunctionalSpecTimings } from '../cypress/support/tasks/functionalSpecTimings';
+import { runOpalSuite } from '@hmcts/opal-frontend-common-cypress';
+import { finalizeCypressRun, FunctionalSpecTimings } from '../cypress/support/tasks/functionalSpecTimings';
 
 const spec = 'cypress/e2e/functional/opal/example.feature';
 
@@ -126,4 +128,105 @@ test('keeps custom support files and features outside the project anonymous', as
   timings.afterSpec(external)();
   assert.ok(rows.every((row) => row['spec'] === '<external>'));
   assert.ok(rows.filter((row) => 'file' in row).every((row) => row['file'] === '<external>'));
+});
+
+test('records the open after-run phase and separates its duration from the enclosing hook', async (t) => {
+  const { timings, rows, at } = observe(t);
+  timings.startSpec(spec);
+  let finishCucumber!: () => void;
+  const pending = finalizeCypressRun(timings, {
+    ensureAccountCaptureFile: async () => at(1010),
+    finishCucumber: () =>
+      new Promise<void>((resolve) => {
+        finishCucumber = resolve;
+      }),
+    releaseEvidenceResetLock: async () => at(1070),
+    cleanupEmptyScreenshotDirs: async () => at(1100),
+  });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(rows.at(-1)?.['event'], 'after:run:cucumber:start');
+  at(1060);
+  finishCucumber();
+  await pending;
+  const runRows = rows.slice(1);
+  assert.ok(runRows.every((row) => row['worker'] === '3' && !('spec' in row)));
+  assert.deepEqual(
+    runRows.map((row) => [row['event'], row['at'], row['durationMs']]),
+    [
+      ['after:run:start', 1000, undefined],
+      ['after:run:account-capture:start', 1000, undefined],
+      ['after:run:account-capture:end', 1010, 10],
+      ['after:run:cucumber:start', 1010, undefined],
+      ['after:run:cucumber:end', 1060, 50],
+      ['after:run:release-lock:start', 1060, undefined],
+      ['after:run:release-lock:end', 1070, 10],
+      ['after:run:screenshot-cleanup:start', 1070, undefined],
+      ['after:run:screenshot-cleanup:end', 1100, 30],
+      ['after:run:end', 1100, 100],
+    ],
+  );
+});
+
+test('preserves after-run error propagation and cleanup order with or without timing', async (t) => {
+  const { timings, rows } = observe(t);
+  for (const observer of [undefined, timings]) {
+    for (const [failed, expected] of [
+      ['account', ['account']],
+      ['cucumber', ['account', 'cucumber', 'lock', 'screenshots']],
+      ['lock', ['account', 'cucumber', 'lock']],
+      ['screenshots', ['account', 'cucumber', 'lock', 'screenshots']],
+    ] as const) {
+      const failure = new Error('private failure details');
+      const calls: string[] = [];
+      const phase = (name: string) => async () => {
+        calls.push(name);
+        if (name === failed) throw failure;
+      };
+      rows.length = 0;
+      await assert.rejects(
+        finalizeCypressRun(observer, {
+          ensureAccountCaptureFile: phase('account'),
+          finishCucumber: phase('cucumber'),
+          releaseEvidenceResetLock: phase('lock'),
+          cleanupEmptyScreenshotDirs: phase('screenshots'),
+        }),
+        (error) => error === failure,
+      );
+      assert.deepEqual(calls, expected);
+      assert.equal(rows.length, observer ? 2 * (calls.length + 1) : 0);
+      assert.ok(!JSON.stringify(rows).includes(failure.message));
+    }
+  }
+});
+
+test('reports the observed Cypress child exit only for functional workers', (t) => {
+  const { rows, at } = observe(t);
+  let childResult: { status: number | null; signal: NodeJS.Signals | null };
+  t.mock.method(childProcess, 'spawnSync', (command: string, args: string[]) => {
+    if (command === 'which' || command === 'where') return { status: 0 };
+    assert.equal(args[0], 'run');
+    at(1200);
+    return childResult;
+  });
+
+  for (const [suite, worker, status, signal] of [
+    ['functional', undefined, 0, null],
+    ['functional', '2', 7, null],
+    ['functional', '3', null, 'SIGTERM'],
+    ['smoke', '1', 0, null],
+    ['component', '1', 0, null],
+  ] as const) {
+    at(1000);
+    childResult = { status, signal };
+    const code = runOpalSuite([suite, '--browser=edge', '--serial', '--no-reset', '--no-reports'], process.cwd(), {
+      CYPRESS_THREAD: worker,
+    });
+    if (status !== null) assert.equal(code, status);
+    assert.deepEqual(
+      rows.splice(0),
+      suite === 'functional'
+        ? [{ event: 'worker:exit', at: 1200, worker: worker ?? 'serial', exitCode: status, signal }]
+        : [],
+    );
+  }
 });

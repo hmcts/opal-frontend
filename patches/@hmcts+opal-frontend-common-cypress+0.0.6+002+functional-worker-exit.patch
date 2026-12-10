@@ -1,0 +1,31 @@
+diff --git a/node_modules/@hmcts/opal-frontend-common-cypress/dist/runner/opal-suite-runner.js b/node_modules/@hmcts/opal-frontend-common-cypress/dist/runner/opal-suite-runner.js
+--- a/node_modules/@hmcts/opal-frontend-common-cypress/dist/runner/opal-suite-runner.js
++++ b/node_modules/@hmcts/opal-frontend-common-cypress/dist/runner/opal-suite-runner.js
+@@ -361,5 +361,5 @@
+     return suite === 'smoke' || suite === 'functional';
+ }
+-function runCommand(command, args, cwd, env, dryRun) {
++function runCommand(command, args, cwd, env, dryRun, recordWorkerExit = false) {
+     if (dryRun) {
+         console.log([command, ...args].join(' '));
+@@ -371,4 +371,13 @@
+         stdio: 'inherit',
+     });
++    if (recordWorkerExit && (typeof result.status === 'number' || result.signal)) {
++        console.log('[functional-timing] ' + JSON.stringify({
++            at: Date.now(),
++            worker: env.CYPRESS_THREAD || 'serial',
++            event: 'worker:exit',
++            exitCode: result.status,
++            signal: result.signal,
++        }));
++    }
+     if (typeof result.status === 'number') {
+         return result.status;
+@@ -418,5 +427,5 @@
+     }
+     commandArgs.push(...(0, extended_test_selection_1.prepareExtendedTestSelection)(config.suite, passthroughArgs, env));
+-    return runCommand((0, resolve_package_bin_1.resolvePackageBin)(cwd, 'cypress', 'cypress'), commandArgs, cwd, env, dryRun);
++    return runCommand((0, resolve_package_bin_1.resolvePackageBin)(cwd, 'cypress', 'cypress'), commandArgs, cwd, env, dryRun, config.suite === 'functional');
+ }
+ function shouldSkipSuite(env, suite) {
