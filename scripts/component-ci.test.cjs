@@ -8,6 +8,12 @@ const { runComponentCi, runComponentLeaf } = require('./run-component-ci.cjs');
 const specs = ['cypress/component/a/Same.cy.ts', 'cypress/component/b/Same.cy.ts', 'cypress/component/Empty.cy.ts'];
 
 const completedSpecs = specs.map((spec, index) => ({ path: spec, tests: index < 2 ? 1 : 0 }));
+const weightsFile = 'cypress/parallel/weights/component-parallel-weights.json';
+const validWeights = {
+  [specs[0]]: { time: 40, weight: 12 },
+  [specs[1]]: { time: 60, weight: 18 },
+  [specs[2]]: { time: 0, weight: 0 },
+};
 
 function writeJson(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -22,8 +28,13 @@ function fixture(t) {
 }
 
 function finishedRun(directory, cwd) {
+  writeJson(path.join(cwd, weightsFile), validWeights);
   specs.forEach((spec, index) => {
     const worker = String(index + 1);
+    writeJson(path.join(cwd, 'runner-results', `worker-${worker}-0.json`), {
+      file: spec,
+      duration: validWeights[spec].time,
+    });
     writeJson(path.join(directory, `worker-${worker}.json`), { worker, failed: false, specs: [completedSpecs[index]] });
     writeJson(path.join(directory, `exit-${worker}.json`), 0);
     const reportDir = path.join(cwd, 'functional-output/component/edge');
@@ -75,6 +86,53 @@ test('runs the full parallel suite, accepts an empty spec and merges both worker
   assert.deepEqual(report.tests.map((row) => row.file).sort(), specs.slice(0, 2));
   assert.equal(fs.existsSync(directory), false);
 });
+
+const invalidWeights = {
+  'a stale duration from a prior run': { ...validWeights, [specs[0]]: { time: 41, weight: 12 } },
+  'an empty weights file': {},
+  'a missing empty spec': { [specs[0]]: validWeights[specs[0]], [specs[1]]: validWeights[specs[1]] },
+  'an additional spec': { ...validWeights, 'other.cy.ts': { time: 10, weight: 1 } },
+  'a renamed spec': {
+    [specs[0]]: validWeights[specs[0]],
+    [specs[1]]: validWeights[specs[1]],
+    'Empty.cy.ts': validWeights[specs[2]],
+  },
+  'a negative time': { ...validWeights, [specs[0]]: { time: -1, weight: 1 } },
+  'an invalid time': { ...validWeights, [specs[0]]: { time: null, weight: 1 } },
+  'a negative weight': { ...validWeights, [specs[0]]: { time: 10, weight: -1 } },
+  'a nonnumeric weight': { ...validWeights, [specs[0]]: { time: 10, weight: '1' } },
+  'no positive weight for a timed suite': Object.fromEntries(
+    specs.map((spec) => [spec, { ...validWeights[spec], weight: 0 }]),
+  ),
+};
+for (const [reason, weights] of Object.entries(invalidWeights)) {
+  test(`rejects component scheduling weights with ${reason} after a successful run`, (t) => {
+    const cwd = fixture(t);
+    const result = runComponentCi((_args, _cwd, env) => {
+      finishedRun(env.OPAL_COMPONENT_RUN_DIR, cwd);
+      writeJson(path.join(cwd, weightsFile), weights);
+      return 0;
+    }, cwd);
+    assert.notEqual(result, 0);
+  });
+}
+
+for (const [name, change] of Object.entries({
+  missing: (dir) => fs.unlinkSync(path.join(dir, 'worker-3-0.json')),
+  duplicate: (dir) =>
+    writeJson(path.join(dir, 'worker-1-1.json'), { file: specs[0], duration: validWeights[specs[0]].time }),
+  unexpected: (dir) => writeJson(path.join(dir, 'worker-1-1.json'), { file: 'unknown.cy.ts', duration: 0 }),
+})) {
+  test(`rejects ${name} native timing records before accepting the weights`, (t) => {
+    const cwd = fixture(t);
+    const result = runComponentCi((_args, _cwd, env) => {
+      finishedRun(env.OPAL_COMPONENT_RUN_DIR, cwd);
+      change(path.join(cwd, 'runner-results'));
+      return 0;
+    }, cwd);
+    assert.notEqual(result, 0);
+  });
+}
 
 const badRuns = {
   'missing empty spec': (d) => writeJson(path.join(d, 'worker-3.json'), { worker: '3', failed: false, specs: [] }),

@@ -488,6 +488,16 @@ export default defineConfig({
           writeFileSync(temporary, JSON.stringify({ worker, failed, specs }), { flag: 'wx' });
           // Publish complete JSON exclusively. An interrupted or duplicate worker leaves evidence for the parent.
           linkSync(temporary, manifest);
+          // The scheduler reads these timing records to weight the next run. Mocha omits empty specs.
+          runs.forEach((run, index) => {
+            if (!run.stats) return;
+            const file = specs[index].path;
+            const { startedAt, endedAt } = run.stats;
+            const duration = run.stats.duration ?? Date.parse(endedAt) - Date.parse(startedAt);
+            if (!Number.isFinite(duration) || duration < 0) throw new Error(`Invalid Cypress duration for ${file}`);
+            const timing = path.join(config.projectRoot, 'runner-results', `worker-${worker}-${index}.json`);
+            writeFileSync(timing, JSON.stringify({ ...run.stats, file, duration }), { flag: 'wx' });
+          });
           unlinkSync(temporary);
         });
         return config;
