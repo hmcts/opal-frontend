@@ -24,7 +24,7 @@
     "test:Chrome": "yarn test:functional --browser=chrome --parallel",
     "test:Edge": "yarn test:functional --browser=edge --parallel",
     "test:Firefox": "yarn test:functional --browser=firefox --parallel",
-    "test:component": "opal-cypress-runner component",
+    "test:component": "CYPRESS_justInTimeCompile=false opal-cypress-runner component",
     "test:component:parallel": "opal-cypress-runner component --parallel",
     "test:component:leaf": "opal-cypress-runner component --serial --no-reports --no-reset",
     "test:component:r1a": "opal-cypress-runner component --spec 'cypress/component/release1a/**/*.cy.ts'",
