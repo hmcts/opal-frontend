@@ -40,7 +40,7 @@ export const finesMacPayloadBuildAccountFixedPenalty = (
 };
 
 /**
- * Restores a prosecutor reference name when a saved draft contains the old autocomplete label or its stripped form.
+ * Restores a prosecutor reference name when a saved label identifies the prosecutor unambiguously.
  */
 export const finesMacPayloadBuildAccountFixedPenaltyOriginatorName = (
   {
@@ -56,11 +56,6 @@ export const finesMacPayloadBuildAccountFixedPenaltyOriginatorName = (
   }
 
   const numericId = Number(originatorId);
-  // A saved draft may use a local justice area that shares the prosecutor's identifier.
-  if (localJusticeAreas.refData.some((area) => area.local_justice_area_id === numericId)) {
-    return storedName;
-  }
-
   const code = String(originatorId);
   const prosecutor = prosecutors.ref_data.find((item) =>
     isLegacyMode ? item.prosecutor_id === numericId : item.prosecutor_code === code,
@@ -69,9 +64,20 @@ export const finesMacPayloadBuildAccountFixedPenaltyOriginatorName = (
     return storedName;
   }
 
-  const displayName = `${prosecutor.name} (${prosecutor.prosecutor_code ?? prosecutor.prosecutor_id})`;
-  if (storedName === displayName || storedName === stripFirstParenthesesBlock(displayName)) {
-    return prosecutor.name;
+  const matchesSavedLabel = (label: string): boolean =>
+    storedName === label || storedName === stripFirstParenthesesBlock(label);
+  const prosecutorLabel = `${prosecutor.name} (${prosecutor.prosecutor_code ?? prosecutor.prosecutor_id})`;
+  if (!matchesSavedLabel(prosecutorLabel)) {
+    return storedName;
   }
-  return storedName;
+
+  const matchesLocalJusticeArea = localJusticeAreas.refData.some((area) => {
+    if (area.local_justice_area_id !== numericId) {
+      return false;
+    }
+    const areaLabel = `${area.name} (${area.local_justice_area_id})`;
+    return storedName === area.name || matchesSavedLabel(areaLabel);
+  });
+
+  return matchesLocalJusticeArea ? storedName : prosecutor.name;
 };

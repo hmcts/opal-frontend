@@ -100,8 +100,15 @@ describe('finesMacPayloadBuildAccountFixedPenaltyOriginatorName', () => {
     { scenario: 'only the Opal code matches in Legacy mode', isLegacyMode: true },
     { scenario: 'the prosecutor reference is missing', prosecutors: { count: 0, ref_data: [] } },
     {
-      scenario: 'the ID could belong to a local justice area',
-      localJusticeAreas: { count: 1, refData: [localJusticeArea] },
+      scenario: 'the prosecutor label is also the local justice area reference name',
+      localJusticeAreas: { count: 1, refData: [{ ...localJusticeArea, name: displayName }] },
+    },
+    {
+      scenario: 'the prosecutor and local justice area display labels are identical',
+      originatorId: '998',
+      savedName: 'Example (Northern) (998)',
+      prosecutors: { count: 1, ref_data: [{ ...prosecutor, prosecutor_code: '998' }] },
+      localJusticeAreas: { count: 1, refData: [{ ...localJusticeArea, name }] },
     },
     { scenario: 'the saved name belongs to a different authority with the same code', savedName: 'Other (0998)' },
     { scenario: 'the saved name is absent', savedName: null },
