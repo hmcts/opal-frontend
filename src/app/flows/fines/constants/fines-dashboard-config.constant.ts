@@ -9,17 +9,12 @@ export const FINES_DASHBOARD_CONFIG: IDashboardPageConfiguration = {
   groups: [
     {
       id: 'draft-accounts',
-      title: 'Draft accounts',
-      links: FINES_DRAFT_LINKS,
-    },
-    {
-      id: 'fixed-penalty-uploads',
-      title: 'Fixed penalty uploads',
-      links: FINES_FPU_LINKS,
+      title: 'Create accounts',
+      links: [...FINES_DRAFT_LINKS, ...FINES_FPU_LINKS],
     },
     {
       id: 'account-management',
-      title: 'Account management',
+      title: 'Manage accounts',
       links: [...FINES_CON_LINKS],
     },
   ],

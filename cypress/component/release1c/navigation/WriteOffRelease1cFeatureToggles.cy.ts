@@ -12,6 +12,7 @@ import { BehaviorSubject, NEVER } from 'rxjs';
 import { FINES_PERMISSIONS } from 'src/app/constants/fines-permissions.constant';
 import { AppComponent } from 'src/app/app.component';
 import { DashboardComponent } from 'src/app/pages/dashboard/dashboard.component';
+import { RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG } from 'src/app/flows/fines/constants/release-feature-flags.constant';
 import { PrimaryNavigationLocators as PrimaryNav } from '../../../shared/selectors/primary-navigation.locators';
 
 const CONSOLIDATION_JIRA_LABEL = '@JIRA-LABEL:consolidation';
@@ -182,7 +183,7 @@ describe('WriteOffRelease1cFeatureToggles', () => {
       setupDashboardComponent(consolidationPermissionIds, { 'release-1a': false, 'release-1c-write-off': true });
 
       cy.contains('h1', 'Accounts').should('be.visible');
-      cy.contains('h2', 'Account management').should('be.visible');
+      cy.contains('h2', 'Manage accounts').should('be.visible');
       cy.get('#finesConsolidationLink').should('be.visible').and('contain.text', 'Consolidate accounts');
     },
   );
@@ -201,7 +202,7 @@ describe('WriteOffRelease1cFeatureToggles', () => {
       setupDashboardComponent(consolidationPermissionIds, { 'release-1a': false, 'release-1c-write-off': false });
 
       cy.contains('h1', 'Accounts').should('be.visible');
-      cy.contains('h2', 'Account management').should('not.exist');
+      cy.contains('h2', 'Manage accounts').should('not.exist');
       cy.get('#finesConsolidationLink').should('not.exist');
     },
   );
@@ -217,12 +218,17 @@ describe('WriteOffRelease1cFeatureToggles', () => {
       ],
     },
     () => {
-      setupDashboardComponent(draftAccountPermissionIds, { 'release-1a': true, 'release-1c-write-off': false });
+      setupDashboardComponent(draftAccountPermissionIds, {
+        'release-1a': true,
+        'release-1c-write-off': false,
+        [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: true,
+      });
 
       cy.contains('h1', 'Accounts').should('be.visible');
-      cy.contains('h2', 'Draft accounts').should('be.visible');
-      cy.get('#finesCavInputterLink').should('be.visible').and('contain.text', 'Create and Manage Draft Accounts');
-      cy.get('#finesCavCheckerLink').should('be.visible').and('contain.text', 'Check and Validate Draft Accounts');
+      cy.contains('h2', 'Create accounts').should('be.visible');
+      cy.get('#finesCavInputterLink').should('be.visible').and('have.text', 'Create accounts');
+      cy.get('#finesCavCheckerLink').should('be.visible').and('have.text', 'Review accounts');
+      cy.get('#finesFpuLink').should('not.exist');
       cy.get('#finesConsolidationLink').should('not.exist');
     },
   );

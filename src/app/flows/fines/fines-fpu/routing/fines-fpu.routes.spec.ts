@@ -4,6 +4,7 @@ import { Title } from '@angular/platform-browser';
 import { NavigationEnd, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthService } from '@hmcts/opal-frontend-common/services/auth-service';
+import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
 import { OpalUserService } from '@hmcts/opal-frontend-common/services/opal-user-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
@@ -13,9 +14,15 @@ import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service
 import { filter, firstValueFrom, of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
-import { FinesFpuTabsComponent } from '../fines-fpu-tabs/fines-fpu-tabs.component';
+import {
+  RELEASE_1A_FEATURE_FLAG,
+  RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
+  RELEASE_1C_WRITE_OFF_FEATURE_FLAG,
+} from '@app/flows/fines/constants/release-feature-flags.constant';
+import { FINES_ROUTING_PATHS } from '@routing/fines/constants/fines-routing-paths.constant';
+import { finesRouting } from '@routing/fines/fines.routes';
+import { FinesFpuComponent } from '../fines-fpu.component';
 import { FINES_FPU_PAYLOAD_DRAFT_ACCOUNT_SUMMARY_MOCK } from '../services/mocks/fines-fpu-payload.mock';
-import { routing } from './fines-fpu.routes';
 
 @Component({ selector: 'app-fpu-test-accounts', template: '<h1>Accounts</h1>' })
 class AccountsDestinationComponent {}
@@ -26,6 +33,11 @@ class AccessDeniedDestinationComponent {}
 describe('fines FPU routes', () => {
   const fixedPenaltyUploadsUrl = '/fines/accounts/fixed-penalty-uploads';
   const accountsUrl = '/fines/dashboard/accounts';
+  const enabledFlags = {
+    [RELEASE_1A_FEATURE_FLAG]: true,
+    [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: true,
+    [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: false,
+  };
   let permissionIds: number[];
   let opalFines: { getDraftAccounts: ReturnType<typeof vi.fn>; clearDraftAccountsCache: ReturnType<typeof vi.fn> };
 
@@ -50,14 +62,33 @@ describe('fines FPU routes', () => {
       clearDraftAccountsCache: vi.fn(),
     };
 
+    const fixedPenaltyUploadsRoute = finesRouting
+      .find((route) => route.path === FINES_ROUTING_PATHS.root && route.children)
+      ?.children?.find((route) => route.path === FINES_ROUTING_PATHS.children.fpu.root);
+    if (!fixedPenaltyUploadsRoute) {
+      throw new Error('Missing Fixed penalty uploads route');
+    }
+
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
-          { path: 'fines/accounts/fixed-penalty-uploads', children: routing },
-          { path: 'fines/dashboard/accounts', component: AccountsDestinationComponent },
+          {
+            path: FINES_ROUTING_PATHS.root,
+            children: [
+              fixedPenaltyUploadsRoute,
+              { path: 'dashboard/accounts', component: AccountsDestinationComponent },
+            ],
+          },
           { path: 'access-denied', component: AccessDeniedDestinationComponent },
         ]),
         { provide: AuthService, useValue: { checkAuthenticated: () => of(true) } },
+        {
+          provide: LaunchDarklyService,
+          useValue: {
+            initializeLaunchDarklyFlags: () => Promise.resolve(),
+            initializeLaunchDarklyClient: () => undefined,
+          },
+        },
         { provide: OpalFines, useValue: opalFines },
         {
           provide: OpalUserService,
@@ -67,17 +98,19 @@ describe('fines FPU routes', () => {
         },
       ],
     });
-    TestBed.inject(GlobalStore).setUserState(userState());
+    const store = TestBed.inject(GlobalStore);
+    store.setUserState(userState());
+    store.setFeatureFlags(enabledFlags);
   });
 
   it('should allow direct entry with permission 23 and render the titled To publish page', async () => {
     const harness = await RouterTestingHarness.create();
 
-    await harness.navigateByUrl(fixedPenaltyUploadsUrl, FinesFpuTabsComponent);
+    await harness.navigateByUrl(fixedPenaltyUploadsUrl, FinesFpuComponent);
 
     expect(TestBed.inject(Router).url).toBe(fixedPenaltyUploadsUrl);
-    expect(TestBed.inject(Title).getTitle()).toBe('OPAL - Fixed Penalty Uploads');
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Fixed Penalty uploads');
+    expect(TestBed.inject(Title).getTitle()).toBe('OPAL - Fixed penalty uploads');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Fixed penalty uploads');
     expect(harness.routeNativeElement?.querySelector('h2')?.textContent).toBe('To register and publish');
     expect(harness.routeNativeElement?.querySelector('a.govuk-back-link')?.getAttribute('href')).toBe(accountsUrl);
     expect(harness.routeNativeElement?.querySelector('#fines-fpu-empty')?.textContent).toBe(
@@ -101,7 +134,7 @@ describe('fines FPU routes', () => {
     const harness = await RouterTestingHarness.create(accountsUrl);
     const started = firstValueFrom(requestStarted);
 
-    const navigation = harness.navigateByUrl(fixedPenaltyUploadsUrl, FinesFpuTabsComponent);
+    const navigation = harness.navigateByUrl(fixedPenaltyUploadsUrl, FinesFpuComponent);
     await started;
 
     expect(TestBed.inject(Router).url).toBe(accountsUrl);
@@ -156,7 +189,7 @@ describe('fines FPU routes', () => {
     },
   );
 
-  it('should navigate back to Accounts from Fixed Penalty uploads', async () => {
+  it('should navigate back to Accounts from Fixed penalty uploads', async () => {
     const harness = await RouterTestingHarness.create(fixedPenaltyUploadsUrl);
     const navigationFinished = firstValueFrom(
       TestBed.inject(Router).events.pipe(filter((event) => event instanceof NavigationEnd)),
@@ -168,6 +201,33 @@ describe('fines FPU routes', () => {
 
     expect(TestBed.inject(Router).url).toBe(accountsUrl);
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Accounts');
+    expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    {
+      reason: 'Banking Interfaces is disabled',
+      flags: { ...enabledFlags, [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: false },
+      fragment: '',
+    },
+    {
+      reason: 'Banking Interfaces is missing',
+      flags: { [RELEASE_1A_FEATURE_FLAG]: true },
+      fragment: '#published',
+    },
+    {
+      reason: 'draft accounts are disabled',
+      flags: { ...enabledFlags, [RELEASE_1A_FEATURE_FLAG]: false },
+      fragment: '#to-publish',
+    },
+  ])('should deny a permitted user before loading drafts when $reason', async ({ flags, fragment }) => {
+    TestBed.inject(GlobalStore).setFeatureFlags(flags);
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl(`${fixedPenaltyUploadsUrl}${fragment}`, AccessDeniedDestinationComponent);
+
+    expect(TestBed.inject(Router).url).toBe('/access-denied');
+    expect(opalFines.getDraftAccounts).not.toHaveBeenCalled();
   });
 
   it.each([

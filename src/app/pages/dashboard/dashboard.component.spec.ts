@@ -84,35 +84,37 @@ describe('DashboardComponent', () => {
     expect(component.resolvedConfig()).toEqual(DASHBOARD_PAGE_CONFIGURATION_MAP.reports);
   });
 
-  it('should resolve the accounts config with draft accounts when release-1a is enabled', () => {
+  it('should group and order the existing Accounts links when the releases are enabled', () => {
     setupComponent();
-    dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'accounts' }));
-    fixture.detectChanges();
 
-    expect(component.resolvedConfig()).toEqual(DASHBOARD_PAGE_CONFIGURATION_MAP.accounts);
-    expect(component.resolvedConfig().groups.map((group) => group.id)).toContain('draft-accounts');
+    expect(
+      component.resolvedConfig().groups.map((group) => ({
+        title: group.title,
+        links: group.links.map((link) => link.text),
+      })),
+    ).toEqual([
+      { title: 'Create accounts', links: ['Create accounts', 'Review accounts', 'Fixed penalty uploads'] },
+      { title: 'Manage accounts', links: ['Consolidate accounts'] },
+    ]);
   });
 
-  it('should remove draft accounts from the accounts config when release-1a is disabled', () => {
+  it('should remove the Create accounts section when release-1a is disabled', () => {
     globalStoreMock.featureFlags.mockReturnValue({
       ...DEFAULT_RELEASE_FEATURE_FLAGS,
       [RELEASE_1A_FEATURE_FLAG]: false,
     });
     setupComponent();
 
-    expect(component.resolvedConfig()).toEqual({
-      ...DASHBOARD_PAGE_CONFIGURATION_MAP.accounts,
-      groups: DASHBOARD_PAGE_CONFIGURATION_MAP.accounts.groups.filter((group) => group.id !== 'draft-accounts'),
-    });
-    expect(component.resolvedConfig().groups.map((group) => group.id)).not.toContain('draft-accounts');
+    expect(component.resolvedConfig().groups.flatMap((group) => group.links.map((link) => link.id))).toEqual([
+      'finesConsolidationLink',
+    ]);
   });
 
-  it('should remove draft accounts from the accounts config when release-1a is missing', () => {
-    globalStoreMock.featureFlags.mockReturnValue({});
+  it('should remove the Create accounts section when release-1a is missing', () => {
+    globalStoreMock.featureFlags.mockReturnValue({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true });
     setupComponent();
 
-    expect(component.resolvedConfig().groups.map((group) => group.id)).not.toContain('draft-accounts');
-    expect(component.resolvedConfig().groups.map((group) => group.id)).not.toContain('account-management');
+    expect(component.resolvedConfig().groups.map((group) => group.title)).toEqual(['Manage accounts']);
   });
 
   it('should remove account management from the accounts config when release-1c-write-off is disabled', () => {
@@ -145,12 +147,11 @@ describe('DashboardComponent', () => {
     });
   });
 
-  it('should remove release-flagged account groups from the accounts config when release flags are missing', () => {
+  it('should remove both Accounts sections when all release flags are missing', () => {
     globalStoreMock.featureFlags.mockReturnValue({});
     setupComponent();
 
-    expect(component.resolvedConfig().groups.map((group) => group.id)).not.toContain('draft-accounts');
-    expect(component.resolvedConfig().groups.map((group) => group.id)).not.toContain('account-management');
+    expect(component.resolvedConfig().groups).toEqual([]);
   });
 
   it('should remove reports config from the reports dashboard when release-1c enforcement operational reporting is disabled', () => {
@@ -266,11 +267,10 @@ describe('DashboardComponent', () => {
   it('should render all banking interface links when the user has both banking interface permissions', () => {
     permissionsServiceMock.getUniquePermissions.mockReturnValue([
       FINES_PERMISSIONS['view-interface-files'],
-      FINES_PERMISSIONS['create-interface-files'],
+      FINES_PERMISSIONS['upload-variant-banking-files'],
     ]);
-    setupComponent();
     dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'finance' }));
-    fixture.detectChanges();
+    setupComponent();
 
     const renderedText = fixture.nativeElement.textContent as string;
 
@@ -282,11 +282,10 @@ describe('DashboardComponent', () => {
     );
   });
 
-  it('should hide the inbound, outbound and upload variant banking files links when the user lacks view-interface-files and create-interface-files permission', () => {
+  it('should hide banking interface links when the user lacks view and upload variant banking files permissions', () => {
     permissionsServiceMock.getUniquePermissions.mockReturnValue([]);
-    setupComponent();
     dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'finance' }));
-    fixture.detectChanges();
+    setupComponent();
 
     const renderedText = fixture.nativeElement.textContent as string;
 
@@ -295,11 +294,10 @@ describe('DashboardComponent', () => {
     expect(renderedText).not.toContain('Upload variant banking files');
   });
 
-  it('should render only the upload variant banking files link when the user has create-interface-files permission only', () => {
-    permissionsServiceMock.getUniquePermissions.mockReturnValue([FINES_PERMISSIONS['create-interface-files']]);
-    setupComponent();
+  it('should render only the upload variant banking files link when the user has permission 27 only', () => {
+    permissionsServiceMock.getUniquePermissions.mockReturnValue([27]);
     dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'finance' }));
-    fixture.detectChanges();
+    setupComponent();
 
     const renderedText = fixture.nativeElement.textContent as string;
 
@@ -307,6 +305,25 @@ describe('DashboardComponent', () => {
     expect(renderedText).not.toContain('Outbound files');
     expect(renderedText).toContain('Upload variant banking files');
   });
+
+  it.each([
+    { permissionIds: [FINES_PERMISSIONS['create-interface-files']], canViewFiles: false },
+    {
+      permissionIds: [FINES_PERMISSIONS['view-interface-files'], FINES_PERMISSIONS['create-interface-files']],
+      canViewFiles: true,
+    },
+  ])(
+    'should hide upload for legacy Create Interface Files permissions $permissionIds',
+    ({ permissionIds, canViewFiles }) => {
+      permissionsServiceMock.getUniquePermissions.mockReturnValue(permissionIds);
+      dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'finance' }));
+      setupComponent();
+
+      expect(fixture.nativeElement.querySelector('#finesFinanceUploadVariantBankingFilesLink')).toBeNull();
+      expect(fixture.nativeElement.querySelector('#finesFinanceInboundFilesLink') !== null).toBe(canViewFiles);
+      expect(fixture.nativeElement.querySelector('#finesFinanceOutboundFilesLink') !== null).toBe(canViewFiles);
+    },
+  );
 
   it('should render the manual cash input link when the user has process and allocate payments permission', () => {
     permissionsServiceMock.getUniquePermissions.mockReturnValue([FINES_PERMISSIONS['process-and-allocate-payments']]);

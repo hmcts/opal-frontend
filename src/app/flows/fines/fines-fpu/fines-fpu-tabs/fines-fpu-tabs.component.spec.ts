@@ -150,7 +150,7 @@ describe('FinesFpuTabsComponent', () => {
     expect(opalFines.clearDraftAccountsCache.mock.invocationCallOrder[0]).toBeLessThan(
       opalFines.getDraftAccounts.mock.invocationCallOrder[0],
     );
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Fixed Penalty uploads');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Fixed penalty uploads');
     expect(harness.routeNativeElement?.querySelector('h2')?.textContent).toBe('To register and publish');
     expect(harness.routeNativeElement?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('To publish');
     expect(store.fragment()).toBe('to-publish');
