@@ -14,7 +14,6 @@ const flow = () => new AccountEnquiryPaymentCardFlow();
 
 const CONFIRMATION_HEADING = 'Do you want to request a payment card for the defendant?';
 const SUCCESS_MESSAGE = 'Payment card request submitted successfully';
-const ALREADY_EXISTS_MESSAGE = 'A payment card request already exists for this account.';
 
 const getTodayDisplayDate = (): string =>
   new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
@@ -70,9 +69,8 @@ Then('the payment card last requested date should be today date', () => {
 });
 
 /**
- * @step Supports the Cucumber step: I should see the payment card request already exists error
+ * @step Verifies the repeat request contract for the configured application mode.
  */
-Then('I should see the payment card request already exists error', () => {
-  log('step', 'Asserting existing payment card request error');
-  flow().assertPaymentCardRequestAlreadyExistsError(ALREADY_EXISTS_MESSAGE);
+Then('the repeat payment card request outcome should match the application mode', () => {
+  flow().assertRepeatPaymentCardRequestOutcome(getTodayDisplayDate());
 });
