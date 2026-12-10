@@ -1,0 +1,97 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { tmpdir } = require('node:os');
+const path = require('node:path');
+const { test } = require('node:test');
+const component = require('../cypress.config.ts').default.component;
+
+function setupWorker(t, worker, runDir) {
+  for (const [key, value] of Object.entries({ CYPRESS_THREAD: worker, OPAL_COMPONENT_RUN_DIR: runDir })) {
+    const original = process.env[key];
+    t.after(() => {
+      if (original === undefined) delete process.env[key];
+      else process.env[key] = original;
+    });
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+  const handlers = {};
+  const config = component.setupNodeEvents((event, handler) => (handlers[event] = handler), {
+    testingType: 'component',
+    isTextTerminal: true,
+    trashAssetsBeforeRuns: true,
+    screenshotsFolder: 'functional-output/component/edge/screenshots',
+    env: {},
+  });
+  return { handlers, config };
+}
+
+function runDirectory(t) {
+  const dir = fs.mkdtempSync(path.join(tmpdir(), 'opal-component-ci-'));
+  const cwd = process.cwd();
+  process.chdir(dir);
+  t.after(() => {
+    process.chdir(cwd);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  return dir;
+}
+
+for (const [description, worker, runDir] of [
+  ['direct parallel', '1', undefined],
+  ['serial', undefined, 'unused'],
+  ['invalid worker', '1/2', 'unused'],
+]) {
+  test(`${description} component runs retain their cleanup and reporting hooks`, (t) => {
+    const { config, handlers } = setupWorker(t, worker, runDir);
+    assert.equal(config.trashAssetsBeforeRuns, true);
+    assert.equal(typeof handlers['before:run'], 'function');
+    assert.equal(typeof handlers['after:run'], 'function');
+  });
+}
+
+test('a CI worker preserves shared evidence and publishes every completed spec, including empty specs', (t) => {
+  const dir = runDirectory(t);
+  const { config, handlers } = setupWorker(t, '2', dir);
+  assert.equal(config.trashAssetsBeforeRuns, false);
+  assert.equal(config.screenshotsFolder, 'functional-output/component/edge/screenshots');
+  assert.equal(handlers['before:run'], undefined);
+
+  const specs = ['cypress/component/finance/Review.cy.ts', 'cypress/component/enquiry/Review.cy.ts'];
+  const results = {
+    totalFailed: 0,
+    runs: specs.map((relative, tests) => ({ spec: { relative }, error: null, stats: { tests, failures: 0 } })),
+  };
+  handlers['after:run'](results);
+  const target = path.join(dir, 'worker-2.json');
+  const first = fs.readFileSync(target, 'utf8');
+  assert.deepEqual(JSON.parse(first), {
+    worker: '2',
+    failed: false,
+    specs: [
+      { path: specs[0], tests: 0 },
+      { path: specs[1], tests: 1 },
+    ],
+  });
+  assert.deepEqual(fs.readdirSync(dir), ['worker-2.json']);
+  assert.throws(() => handlers['after:run'](results), { code: 'EEXIST' });
+  assert.equal(fs.readFileSync(target, 'utf8'), first);
+  assert.equal(fs.readdirSync(dir).length, 2);
+});
+
+for (const [description, results] of [
+  ['test failure', { totalFailed: 1, runs: [] }],
+  [
+    'spec execution error',
+    { totalFailed: 0, runs: [{ spec: { relative: 'broken.cy.ts' }, error: 'browser stopped' }] },
+  ],
+  ['Cypress startup failure', { status: 'failed', failures: 1, message: 'startup failed' }],
+]) {
+  test(`a CI worker records a ${description}`, (t) => {
+    const dir = runDirectory(t);
+    const { handlers } = setupWorker(t, '1', dir);
+    handlers['after:run'](results);
+    const entry = JSON.parse(fs.readFileSync(path.join(dir, 'worker-1.json'), 'utf8'));
+    assert.equal(entry.failed, true);
+  });
+}

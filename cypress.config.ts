@@ -7,7 +7,7 @@ import createBundler from '@bahmutov/cypress-esbuild-preprocessor';
 import { createEsbuildPlugin } from '@badeball/cypress-cucumber-preprocessor/esbuild';
 import { applyExtendedTestSelection } from '@hmcts/opal-frontend-common-cypress';
 import { mergeZephyrReports, cleanZephyrReports } from '@hmcts/zephyr-automation-nodejs';
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { linkSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 import {
@@ -466,6 +466,33 @@ export default defineConfig({
       // eslint-disable-next-line @typescript-eslint/no-var-requires
       const { plugin: cypressGrepPlugin } = require('@cypress/grep/plugin');
       cypressGrepPlugin(config);
+      config.env.messagesOutput = `${process.env.TEST_STAGE}-output/prod/cucumber/${process.env.TEST_MODE}-report-${process.env.CYPRESS_THREAD}.ndjson`;
+
+      const worker = process.env.CYPRESS_THREAD;
+      const runDirectory = process.env.OPAL_COMPONENT_RUN_DIR;
+      if (config.isTextTerminal && runDirectory && worker && /^[1-9]\d*$/.test(worker)) {
+        // The CI parent clears the shared evidence directories and merges reports once all workers exit.
+        config.trashAssetsBeforeRuns = false;
+        on('after:run', (results) => {
+          const runs = 'runs' in results ? results.runs : [];
+          const failed =
+            !('runs' in results) ||
+            results.totalFailed > 0 ||
+            runs.some((run) => Boolean(run.error) || run.stats?.failures !== 0);
+          const specs = runs.map((run) => ({
+            path: run.spec.relative.split(path.sep).join('/'),
+            tests: run.stats?.tests ?? null,
+          }));
+          const manifest = path.join(runDirectory, `worker-${worker}.json`);
+          const temporary = `${manifest}.${process.pid}.tmp`;
+          writeFileSync(temporary, JSON.stringify({ worker, failed, specs }), { flag: 'wx' });
+          // Publish complete JSON exclusively. An interrupted or duplicate worker leaves evidence for the parent.
+          linkSync(temporary, manifest);
+          unlinkSync(temporary);
+        });
+        return config;
+      }
+
       // eslint-disable-next-line @typescript-eslint/no-var-requires
       require('cypress-mochawesome-reporter/plugin')(on);
 
@@ -480,7 +507,6 @@ export default defineConfig({
           dedupe: true,
         });
       });
-      config.env.messagesOutput = `${process.env.TEST_STAGE}-output/prod/cucumber/${process.env.TEST_MODE}-report-${process.env.CYPRESS_THREAD}.ndjson`;
       return config;
     },
   },
