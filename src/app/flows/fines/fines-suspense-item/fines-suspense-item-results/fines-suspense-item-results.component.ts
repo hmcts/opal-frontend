@@ -1,5 +1,5 @@
 import { FinesSuspenseItemResultsFoundComponent } from './fines-suspense-item-results-found/fines-suspense-item-results-found.component';
-import { IOpalFinesSuspenseItemSummary } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-item-summary.interface';
+import { IFinesSuspenseItemResults } from '../interfaces/fines-suspense-item-results.interface';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnDestroy, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -34,7 +34,7 @@ export class FinesSuspenseItemResultsComponent extends AbstractFormParentBaseCom
   private readonly routeData = toSignal(this.route.data, { initialValue: this.route.snapshot.data });
 
   public readonly isSearching = signal(false);
-  public readonly summary = computed(() => this.routeData()['summary'] as IOpalFinesSuspenseItemSummary | null);
+  public readonly results = computed(() => this.routeData()['results'] as IFinesSuspenseItemResults | null);
   public readonly businessUnitName = computed(() => this.suspenseItemStore.selectedBusinessUnitName() ?? '');
   public readonly initialReference = computed(() => this.routeParameters().get('suspenseItemId') ?? '');
   public override stateUnsavedChanges = false;

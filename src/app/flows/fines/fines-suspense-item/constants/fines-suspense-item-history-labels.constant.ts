@@ -1,0 +1,22 @@
+export const FINES_SUSPENSE_ITEM_HISTORY_LABELS = {
+  noteType: 'Note',
+  manualPayment: 'Manual payment',
+  autoPayment: 'Auto payment',
+  thirdParty: '3rd party',
+  company: 'Company',
+  individual: 'Individual',
+  cheque: 'Pay by cheque',
+  fields: {
+    creditorType: 'Creditor type',
+    receivedFrom: 'Received from',
+    method: 'Method',
+    source: 'Source',
+    reference: 'Reference',
+    payer: 'Payer',
+    courtFeeCode: 'Court fee code',
+    accountNumber: 'Account number',
+    defendant: 'Defendant',
+    imposition: 'Imposition',
+    minorCreditor: 'Minor creditor',
+  },
+} as const;

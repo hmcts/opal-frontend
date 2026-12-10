@@ -1,3 +1,7 @@
+import { FinesSuspenseItemHistoryDetailsService } from '../../services/fines-suspense-item-history-details.service';
+import { FINES_SUSPENSE_ITEM_HISTORY_MOCK } from '../../mocks/fines-suspense-item-history.mock';
+import { mapSuspenseHistory } from '../../utils/fines-suspense-item-history.utils';
+import { OPAL_FINES_SOURCE_MAPPINGS_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-source-mappings.mock';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FINES_DEFAULT_VALUES } from '../../../constants/fines-default-values.constant';
@@ -28,6 +32,7 @@ describe('FinesSuspenseItemResultsFoundComponent', () => {
       'Type',
       'Details',
       'Balance',
+      'History and notes',
     ]);
     expect(page.querySelector('h3, h4, h5, h6, table, button, select')).toBeNull();
     expect(page.textContent).not.toContain('Suspense item not found');
@@ -101,5 +106,68 @@ describe('FinesSuspenseItemResultsFoundComponent', () => {
     expect(page.textContent).not.toContain('Camden and Islington');
     expect(page.textContent).not.toContain('125.50');
     expect(page.textContent).not.toContain('19765002');
+  });
+
+  it('renders mapped transactions and notes newest first, comparing times within the same day', () => {
+    const history = structuredClone(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
+    const rows = mapSuspenseHistory(
+      history,
+      OPAL_FINES_SOURCE_MAPPINGS_MOCK,
+      TestBed.inject(FinesSuspenseItemHistoryDetailsService),
+    );
+    const before = structuredClone(rows);
+    fixture.componentRef.setInput('historyRows', rows);
+    fixture.detectChanges();
+    const tableRows = Array.from(page.querySelectorAll('tbody tr'));
+    expect(tableRows).toHaveLength(3);
+    expect(tableRows[0].textContent).toContain('Checking the payment reference.');
+    expect(tableRows[1].textContent).toContain('Later finance user');
+    expect(tableRows[1].textContent).toContain('DR');
+    expect(tableRows[2].textContent).toContain('Auto payment | Account number: 0123456AC | Source: NatWest');
+    expect(tableRows[2].textContent).toContain('CR');
+    expect(rows).toEqual(before);
+    expect(Array.from(page.querySelectorAll('thead th'), (heading) => heading.textContent?.trim())).toEqual([
+      'Date',
+      'User',
+      'Type',
+      'Details',
+      'Amount',
+    ]);
+  });
+
+  it('replaces history rows on another item and removes old rows when cleared', () => {
+    fixture.componentRef.setInput(
+      'historyRows',
+      mapSuspenseHistory(FINES_SUSPENSE_ITEM_HISTORY_MOCK, [], TestBed.inject(FinesSuspenseItemHistoryDetailsService)),
+    );
+    fixture.detectChanges();
+    const replacement = structuredClone(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
+    replacement.suspense_transactions = [];
+    replacement.suspense_notes![0].note.note_text = 'A different item note';
+    fixture.componentRef.setInput(
+      'historyRows',
+      mapSuspenseHistory(replacement, [], TestBed.inject(FinesSuspenseItemHistoryDetailsService)),
+    );
+    fixture.detectChanges();
+    expect(page.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(page.textContent).toContain('A different item note');
+    expect(page.textContent).not.toContain('Checking the payment reference.');
+    expect(page.textContent).not.toContain('Auto payment');
+    fixture.componentRef.setInput('historyRows', []);
+    fixture.detectChanges();
+    expect(page.querySelector('table')).toBeNull();
+    expect(page.querySelector('#history-and-notes-no-results')?.textContent).toBe('No results found.');
+  });
+
+  it('renders description and note markup as text', () => {
+    const history = structuredClone(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
+    history.suspense_notes![0].note.note_text = '<img src=x onerror="alert(1)">';
+    fixture.componentRef.setInput(
+      'historyRows',
+      mapSuspenseHistory(history, [], TestBed.inject(FinesSuspenseItemHistoryDetailsService)),
+    );
+    fixture.detectChanges();
+    expect(page.querySelector('table img')).toBeNull();
+    expect(page.textContent).toContain('<img src=x onerror="alert(1)">');
   });
 });

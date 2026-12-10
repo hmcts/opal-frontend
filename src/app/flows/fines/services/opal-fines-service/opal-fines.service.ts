@@ -1,3 +1,4 @@
+import { IOpalFinesSuspenseItemHistory } from './interfaces/opal-fines-suspense-item-history.interface';
 import { OpalFinesSuspenseItemSummaryResponse } from './types/opal-fines-suspense-item-summary-response.type';
 import { IOpalFinesDefendantAccountMaster } from './interfaces/opal-fines-defendant-account-master.interface';
 import { IOpalFinesAprPayload } from './interfaces/opal-fines-apr-payload.interface';
@@ -408,6 +409,23 @@ export class OpalFines {
       .pipe(shareReplay(1));
 
     return this.cache.businessUnitsCache$;
+  }
+
+  /**
+   * Fetches the suspense item's financial transactions and notes afresh for every search.
+   *
+   * @param businessUnitId - The item's business unit, sent in the Business-Unit-Id request header.
+   * @param suspenseItemId - The internal suspense item ID returned by Summary, not the searched reference number.
+   * @returns An observable of the item's history response containing its financial transactions and notes.
+   */
+  public getSuspenseItemHistory(
+    businessUnitId: number,
+    suspenseItemId: number,
+  ): Observable<IOpalFinesSuspenseItemHistory> {
+    return this.http.get<IOpalFinesSuspenseItemHistory>(
+      `${OPAL_FINES_PATHS.suspenseItems}/${suspenseItemId}/history`,
+      this.withRetrySafeReadOptions({ headers: { 'Business-Unit-Id': businessUnitId.toString() } }),
+    );
   }
 
   /**

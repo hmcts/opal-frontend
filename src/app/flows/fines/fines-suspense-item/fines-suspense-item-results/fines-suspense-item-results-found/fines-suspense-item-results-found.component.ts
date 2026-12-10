@@ -1,3 +1,5 @@
+import { FinesAccountHistoryTableComponent } from '../../../fines-acc/fines-account-history-table/fines-account-history-table.component';
+import { IFinesAccountHistoryTableRow } from '../../../fines-acc/fines-account-history-table/interfaces/fines-account-history-table-row.interface';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { GovukHeadingWithCaptionComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-heading-with-caption';
@@ -17,6 +19,7 @@ import { FinesNotProvidedComponent } from '../../../components/fines-not-provide
   selector: 'app-fines-suspense-item-results-found',
   imports: [
     DatePipe,
+    FinesAccountHistoryTableComponent,
     GovukHeadingWithCaptionComponent,
     CustomAccountInformationComponent,
     CustomAccountInformationItemComponent,
@@ -36,6 +39,7 @@ export class FinesSuspenseItemResultsFoundComponent {
   public readonly summary = input.required<IOpalFinesSuspenseItemSummary>();
   // History integration supplies the oldest transaction's already formatted description.
   public readonly creatingTransactionDetails = input<string | null>(null);
+  public readonly historyRows = input<IFinesAccountHistoryTableRow[]>([]);
 
   public readonly businessUnitName = computed(() => this.summary().business_unit_details.business_unit_name);
   public readonly itemReference = computed(() => this.summary().suspense_item_number);

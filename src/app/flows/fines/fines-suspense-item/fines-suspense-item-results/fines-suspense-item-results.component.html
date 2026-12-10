@@ -12,9 +12,13 @@
   </div>
 </div>
 
-@if (summary(); as itemSummary) {
+@if (results(); as itemResults) {
   <div class="govuk-grid-column-full">
-    <app-fines-suspense-item-results-found [summary]="itemSummary"></app-fines-suspense-item-results-found>
+    <app-fines-suspense-item-results-found
+      [summary]="itemResults.summary"
+      [historyRows]="itemResults.historyRows"
+      [creatingTransactionDetails]="itemResults.creatingTransactionDetails"
+    ></app-fines-suspense-item-results-found>
   </div>
 } @else {
   <div class="govuk-grid-column-two-thirds">

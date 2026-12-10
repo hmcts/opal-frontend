@@ -1,3 +1,5 @@
+import { FINES_SUSPENSE_ITEM_HISTORY_MOCK } from '../mocks/fines-suspense-item-history.mock';
+import { OPAL_FINES_SOURCE_MAPPINGS_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-source-mappings.mock';
 import { OpalFinesSuspenseItemSummaryResponse } from '@services/fines/opal-fines-service/types/opal-fines-suspense-item-summary-response.type';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Location } from '@angular/common';
@@ -33,9 +35,13 @@ describe('Suspense item navigation', () => {
   const getLoggedInUserState = vi.fn();
   const clearCache = vi.fn();
   const getSuspenseItemSummary = vi.fn();
+  const getSuspenseItemHistory = vi.fn();
+  const getSourceMappings = vi.fn();
   beforeEach(() => {
     vi.spyOn(window, 'confirm').mockReturnValue(false);
     clearCache.mockReset();
+    getSuspenseItemHistory.mockReset().mockReturnValue(of(FINES_SUSPENSE_ITEM_HISTORY_MOCK));
+    getSourceMappings.mockReset().mockReturnValue(of(OPAL_FINES_SOURCE_MAPPINGS_MOCK));
     getSuspenseItemSummary.mockReset().mockReturnValue(of(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_EMPTY_MOCK));
     const user = structuredClone(OPAL_USER_STATE_MOCK);
     user.business_unit_users[0].permissions = [
@@ -47,7 +53,16 @@ describe('Suspense item navigation', () => {
       providers: [
         provideLocationMocks(),
         { provide: OpalUserService, useValue: { getLoggedInUserState } },
-        { provide: OpalFines, useValue: { getBusinessUnitsByPermission, clearCache, getSuspenseItemSummary } },
+        {
+          provide: OpalFines,
+          useValue: {
+            getBusinessUnitsByPermission,
+            clearCache,
+            getSuspenseItemSummary,
+            getSuspenseItemHistory,
+            getSourceMappings,
+          },
+        },
         provideRouter([
           {
             path: 'fines/suspense-item',
