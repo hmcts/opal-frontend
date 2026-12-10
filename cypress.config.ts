@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import {
   addCucumberPreprocessorPlugin,
   beforeRunHandler,
+  beforeSpecHandler,
   afterRunHandler,
   afterSpecHandler,
   afterScreenshotHandler,
@@ -25,6 +26,7 @@ import {
   releaseEvidenceResetLock,
 } from './cypress/support/tasks/accountCaptureTask';
 import { cleanupEmptyScreenshotDirs, registerScreenshotTasks } from './cypress/support/tasks/screenshotTask';
+import { finalizeCypressRun, FunctionalSpecTimings } from './cypress/support/tasks/functionalSpecTimings';
 
 type InstallLogsPrinter = (
   on: Cypress.PluginEvents,
@@ -105,8 +107,9 @@ const componentProjectConfig = {
  * @param on - Cypress plugin event emitter.
  * @returns void
  */
-function setupBrowserLaunch(on: Cypress.PluginEvents): void {
+function setupBrowserLaunch(on: Cypress.PluginEvents, timings?: FunctionalSpecTimings): void {
   on('before:browser:launch', (browser: Cypress.Browser, launchOptions: Cypress.BeforeBrowserLaunchOptions) => {
+    timings?.mark('before:browser:launch');
     // eslint-disable-next-line no-console
     console.log('launching browser %s is headless? %s', browser.name, browser.isHeadless);
 
@@ -163,11 +166,26 @@ async function setupNodeEvents(
 ): Promise<Cypress.PluginConfigOptions> {
   applyExtendedTestSelection(config);
   const e2eTsconfigPath = path.resolve(__dirname, 'e2e.tsconfig.json');
+  const timings =
+    process.env.TEST_STAGE === 'functional' && !config.isInteractive
+      ? new FunctionalSpecTimings(config.projectRoot, process.env.CYPRESS_THREAD || 'serial')
+      : undefined;
 
   await addCucumberPreprocessorPlugin(on, config, {
+    omitBeforeSpecHandler: Boolean(timings),
     omitAfterScreenshotHandler: true,
     omitAfterSpecHandler: true,
   });
+  if (timings) {
+    on('before:spec', async (spec) => {
+      const firstVisit = timings.startSpec(spec.relative);
+      try {
+        await beforeSpecHandler(config, spec);
+      } finally {
+        if (firstVisit) timings.mark('before:spec:end');
+      }
+    });
+  }
   // Evidence reset is handled in before:run with a per-run lock.
   // Register tasks so Cypress can write the per-run created-accounts artifact.
   registerAccountCaptureTasks(on);
@@ -208,63 +226,61 @@ async function setupNodeEvents(
     },
   });
 
-  on(
-    'file:preprocessor',
-    webpackPreprocessor({
-      webpackOptions: {
-        // IMPORTANT: use a valid sourcemap mode, not false,
-        // to avoid broken Base64 / "length must be multiple of 4" errors.
-        devtool: 'eval',
-        resolve: {
-          extensions: ['.ts', '.js'],
-          plugins: [
-            new TsconfigPathsPlugin({
-              configFile: e2eTsconfigPath,
-            }),
-          ],
-        },
-        module: {
-          rules: [
-            {
-              test: /\.ts$/,
-              exclude: [/node_modules/],
-              use: [
-                {
-                  loader: 'ts-loader',
-                  options: {
-                    context: __dirname,
-                    configFile: e2eTsconfigPath,
-                    // keep transpileOnly to speed up bundling for Cypress
-                    transpileOnly: true,
-                    compilerOptions: {
-                      rootDir: __dirname,
-                      // TS sourcemaps are optional; Webpack devtool handles
-                      // bundle-level sourcemaps for Cucumber.
-                      sourceMap: false,
-                      inlineSourceMap: false,
-                      inlineSources: false,
-                    },
+  const preprocess = webpackPreprocessor({
+    webpackOptions: {
+      // IMPORTANT: use a valid sourcemap mode, not false,
+      // to avoid broken Base64 / "length must be multiple of 4" errors.
+      devtool: 'eval',
+      resolve: {
+        extensions: ['.ts', '.js'],
+        plugins: [
+          new TsconfigPathsPlugin({
+            configFile: e2eTsconfigPath,
+          }),
+        ],
+      },
+      module: {
+        rules: [
+          {
+            test: /\.ts$/,
+            exclude: [/node_modules/],
+            use: [
+              {
+                loader: 'ts-loader',
+                options: {
+                  context: __dirname,
+                  configFile: e2eTsconfigPath,
+                  // keep transpileOnly to speed up bundling for Cypress
+                  transpileOnly: true,
+                  compilerOptions: {
+                    rootDir: __dirname,
+                    // TS sourcemaps are optional; Webpack devtool handles
+                    // bundle-level sourcemaps for Cucumber.
+                    sourceMap: false,
+                    inlineSourceMap: false,
+                    inlineSources: false,
                   },
                 },
-              ],
-            },
-            {
-              test: /\.feature$/,
-              include: [/cypress\/e2e/],
-              use: [
-                {
-                  loader: '@badeball/cypress-cucumber-preprocessor/webpack',
-                  options: config,
-                },
-              ],
-            },
-          ],
-        },
+              },
+            ],
+          },
+          {
+            test: /\.feature$/,
+            include: [/cypress\/e2e/],
+            use: [
+              {
+                loader: '@badeball/cypress-cucumber-preprocessor/webpack',
+                options: config,
+              },
+            ],
+          },
+        ],
       },
-    }),
-  );
+    },
+  });
+  on('file:preprocessor', timings ? (file) => timings.preprocess(file.filePath, () => preprocess(file)) : preprocess);
 
-  setupBrowserLaunch(on);
+  setupBrowserLaunch(on, timings);
 
   // Initialize the artifact at run start and flush it at run end.
   on('before:run', async () => {
@@ -274,24 +290,27 @@ async function setupNodeEvents(
   });
 
   // Flush the artifact to disk once the entire run completes.
-  on('after:run', async (results) => {
-    await ensureAccountCaptureFile();
-    try {
-      await afterRunHandler(config, results);
-    } finally {
-      await releaseEvidenceResetLock();
-      await cleanupEmptyScreenshotDirs(config.screenshotsFolder as string | undefined);
-    }
-  });
+  on('after:run', (results) =>
+    finalizeCypressRun(timings, {
+      ensureAccountCaptureFile,
+      finishCucumber: () => afterRunHandler(config, results),
+      releaseEvidenceResetLock,
+      cleanupEmptyScreenshotDirs: () => cleanupEmptyScreenshotDirs(config.screenshotsFolder as string | undefined),
+    }),
+  );
 
   // In open mode, clean up per-run locks after each spec execution.
-  on('after:spec', async (spec, results) => {
+  const handleSpecResults = async (spec: Cypress.Spec, results: CypressCommandLine.RunResult): Promise<void> => {
     try {
       await afterSpecHandler(config, spec, results);
     } finally {
       await releaseEvidenceResetLock();
       await cleanupEmptyScreenshotDirs(config.screenshotsFolder as string | undefined);
     }
+  };
+  on('after:spec', (spec, results) => {
+    const finish = timings?.afterSpec(spec.relative, results?.stats);
+    return handleSpecResults(spec, results).finally(finish);
   });
 
   // Only attach screenshots for failed steps (evidence screenshots attach separately).

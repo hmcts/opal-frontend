@@ -130,6 +130,40 @@ a successful runner exit alone does not prove a complete passing suite.
 [Test-maintenance evidence](CONTRIBUTING.md#test-maintenance-evidence) applies to consolidated scenarios, changes to
 shared fixtures or steps, and runtime claims.
 
+### Reading functional timings in Jenkins
+
+Search the console for `[functional-timing]`. The functional runner emits one JSON record per timing event in
+`cypress run`, including serial and parallel executions. Group records by `worker` and project-relative `spec`.
+`at` is Unix time in milliseconds on the worker. Feature bundles identify their `spec` even when preprocessing
+starts before the feature hook. Early support-file and browser-launch events can be identified by worker and time.
+Paths outside the project are recorded as `<external>`.
+
+| Console event                         | What it measures                                                                                                                                                                                                                                |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cypress `Running:` → `before:spec`    | Time until the browser runner reaches the feature hook. A `before:browser:launch` event marks a new browser process launch when one occurs.                                                                                                     |
+| `before:spec` → `before:spec:end`     | The first Cucumber before-spec handler call for that feature.                                                                                                                                                                                   |
+| `preprocess:start` → `preprocess:end` | Each Webpack request for a support file or feature, including cached requests. `durationMs` is the elapsed wait for its result.                                                                                                                 |
+| `after:spec`                          | `beforeTestsMs` runs from the first before-spec hook to Cypress's reported test start. `testsMs` is Cypress's test duration. `afterTestsMs` runs from the reported test end to the Node after-spec hook. Unavailable timing fields are omitted. |
+| `spec:end`                            | `afterSpecHookMs` covers the Cucumber result handler and evidence cleanup. `specElapsedMs` runs from the first before-spec hook through that cleanup. Cypress subsequently prints its results table.                                            |
+
+Compare the Jenkins `Running:` and result timestamps for the same feature when checking the whole interval.
+Support and feature preprocessing can overlap each other and the before-spec hook. Read those spans alongside the
+test window. Adding them to `beforeTestsMs` would double-count work. If Jenkins interrupts the run, the last event
+for each worker shows which boundary it reached. Use the existing Cypress and Cucumber reports for test outcomes.
+
+To investigate the end of the functional stage, group the following intervals by `worker` alone. The serial
+runner uses `serial`. Parallel runs use the same worker numbers as the per-feature records.
+
+| Interval                            | What it measures                                                                                                                                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Last `spec:end` → `after:run:start` | Time before Cypress enters that worker's run-finalization hook.                                                                                                                                                     |
+| `after:run:start` → `after:run:end` | The complete hook. Each of `after:run:account-capture`, `after:run:cucumber`, `after:run:release-lock` and `after:run:screenshot-cleanup` emits its own `:start` and `:end`. Each end record includes `durationMs`. |
+| `after:run:end` → `worker:exit`     | Time from hook completion until the shared runner observes its Cypress CLI child exit. The exit record contains the child's `exitCode` and `signal`.                                                                |
+
+The Cucumber phase includes writing that worker's report. The suite-wide report merge runs after the workers exit.
+An end marker means the phase returned or threw. If Jenkins stops the worker or its parent, the last recorded marker
+gives a lower bound on progress. A missing end or exit marker leaves the completion time unknown.
+
 ## Running a feature and accessibility checks
 
 Run an existing accessibility feature through the configured runner:
