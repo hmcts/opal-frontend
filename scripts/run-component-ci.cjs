@@ -142,6 +142,34 @@ function mergeReports(cwd, expected) {
   }
 }
 
+function checkComponentWeights(cwd, specs) {
+  const weights = readJson(path.join(cwd, 'cypress/parallel/weights/component-parallel-weights.json'));
+  if (Object.keys(weights ?? {}).length !== specs.length || !specs.every((spec) => Object.hasOwn(weights, spec))) {
+    throw new Error('Component scheduling weights do not cover exactly the selected specs');
+  }
+  let hasDuration = false;
+  let hasWeight = false;
+  for (const spec of specs) {
+    const { time, weight } = weights[spec] ?? {};
+    if (!Number.isFinite(time) || time < 0 || !Number.isFinite(weight) || weight < 0) {
+      throw new Error(`Invalid component scheduling time or weight for ${spec}`);
+    }
+    hasDuration ||= time > 0;
+    hasWeight ||= weight > 0;
+  }
+  if (hasDuration && !hasWeight) throw new Error('Timed component suite has no positive scheduling weights');
+  // The scheduler can report success when writing the new weights failed and the old file survived.
+  const remaining = new Set(specs);
+  const results = path.join(cwd, 'runner-results');
+  for (const record of fs.globSync('worker-*-*.json', { cwd: results })) {
+    const { file, duration } = readJson(path.join(results, record));
+    if (!remaining.delete(file) || weights[file].time !== duration) {
+      throw new Error(`Component scheduling weights do not match this run's timing for ${file}`);
+    }
+  }
+  if (remaining.size) throw new Error(`Missing native component timings for ${[...remaining].join(', ')}`);
+}
+
 function runComponentCi(runSuite = runOpalSuite, cwd = process.cwd()) {
   const specs = fs.globSync('cypress/component/**/*.cy.ts', { cwd }).map((spec) => spec.split(path.sep).join('/'));
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'opal-component-run-'));
@@ -159,6 +187,7 @@ function runComponentCi(runSuite = runOpalSuite, cwd = process.cwd()) {
     try {
       mergeReports(cwd, testCounts);
       checkComponentReports(cwd, testCounts);
+      if (!code) checkComponentWeights(cwd, specs);
     } catch (error) {
       console.error(error.message);
       code ||= 1;
