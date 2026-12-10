@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, convertToParamMap } from '@angular/router';
 import { createSpyObj } from '@app/testing/create-spy-obj.helper';
 import { FINES_DASHBOARD_ROUTING_PATHS } from '@app/flows/fines/constants/fines-dashboard-routing-paths.constant';
+import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
 import { PAGES_ROUTING_PATHS as COMMON_PAGES_ROUTING_PATHS } from '@hmcts/opal-frontend-common/pages/routing/constants';
 import { IOpalUserState } from '@hmcts/opal-frontend-common/services/opal-user-service/interfaces';
 import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
@@ -18,6 +19,7 @@ import {
   RELEASE_1C_WRITE_OFF_FEATURE_FLAG,
   RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG,
   RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG,
+  RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
 } from '@app/flows/fines/constants/release-feature-flags.constant';
 
 const resolveFeatureFlagGuardMock = vi.fn();
@@ -28,6 +30,7 @@ const DEFAULT_RELEASE_FEATURE_FLAGS = {
   [RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG]: true,
   [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: true,
   [RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG]: true,
+  [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: true,
 };
 
 const mockFeatureFlags = (featureFlags: Record<string, boolean>) => {
@@ -258,9 +261,9 @@ describe('finesSectionPermissionsGuard', () => {
     );
   });
 
-  it('should resolve the Accounts release feature flags before allowing draft accounts permission', async () => {
+  it('should resolve Accounts release flags before allowing a fixed penalty publisher', async () => {
     mockOpalUserService.getLoggedInUserState.mockReturnValue(
-      of(createUserStateWithPermissions([ACCOUNTS_PERMISSIONS[2]])),
+      of(createUserStateWithPermissions([FINES_PERMISSIONS['publish-fixed-penalty']])),
     );
 
     const result = await runGuard({ dashboardType: FINES_DASHBOARD_ROUTING_PATHS.children.accounts });
@@ -272,11 +275,26 @@ describe('finesSectionPermissionsGuard', () => {
       expect.any(Object),
     );
     expect(resolveFeatureFlagGuardMock).toHaveBeenCalledWith(
-      RELEASE_1C_WRITE_OFF_FEATURE_FLAG,
+      RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
       expect.any(Object),
       expect.any(Object),
     );
   });
+
+  it.each([RELEASE_1A_FEATURE_FLAG, RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG])(
+    'should deny Accounts to a fixed penalty publisher when %s is disabled',
+    async (disabledFlag) => {
+      const expectedUrlTree = new UrlTree();
+      mockFeatureFlags({ ...DEFAULT_RELEASE_FEATURE_FLAGS, [disabledFlag]: false });
+      mockOpalUserService.getLoggedInUserState.mockReturnValue(
+        of(createUserStateWithPermissions([FINES_PERMISSIONS['publish-fixed-penalty']])),
+      );
+      mockRouter.createUrlTree.mockReturnValue(expectedUrlTree);
+
+      expect(await runGuard({ dashboardType: FINES_DASHBOARD_ROUTING_PATHS.children.accounts })).toBe(expectedUrlTree);
+      expect(mockRouter.createUrlTree).toHaveBeenCalledWith([`/${COMMON_PAGES_ROUTING_PATHS.children.accessDenied}`]);
+    },
+  );
 
   it('should resolve the Accounts release feature flags before allowing consolidation permission', async () => {
     mockOpalUserService.getLoggedInUserState.mockReturnValue(
@@ -308,10 +326,11 @@ describe('finesSectionPermissionsGuard', () => {
     expect(mockRouter.createUrlTree).toHaveBeenCalledWith([`/${COMMON_PAGES_ROUTING_PATHS.children.accessDenied}`]);
   });
 
-  it('should check remaining Accounts permissions when draft and consolidation release flags are disabled', async () => {
+  it('should deny Accounts without a permission lookup when all Accounts releases are disabled', async () => {
     const expectedUrlTree = new UrlTree();
     mockFeatureFlags({
       [RELEASE_1A_FEATURE_FLAG]: false,
+      [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: false,
       [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: false,
     });
     mockRouter.createUrlTree.mockReturnValue(expectedUrlTree);
@@ -319,7 +338,7 @@ describe('finesSectionPermissionsGuard', () => {
     const result = await runGuard({ dashboardType: FINES_DASHBOARD_ROUTING_PATHS.children.accounts });
 
     expect(result).toBe(expectedUrlTree);
-    expect(mockOpalUserService.getLoggedInUserState).toHaveBeenCalledTimes(1);
+    expect(mockOpalUserService.getLoggedInUserState).not.toHaveBeenCalled();
     expect(mockRouter.createUrlTree).toHaveBeenCalledWith([`/${COMMON_PAGES_ROUTING_PATHS.children.accessDenied}`]);
   });
 

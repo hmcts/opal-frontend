@@ -257,23 +257,29 @@ describe('fines-section-permissions.utils', () => {
       expect(getRequiredPermissionIdsForSection('search', release1bDisabled)).toEqual([]);
     });
 
-    it('should return all Accounts permissions when release-1a and release-1c-write-off are enabled', () => {
-      expect(getRequiredPermissionIdsForSection('accounts', release1aAndWriteOffEnabled)).toEqual(ACCOUNTS_PERMISSIONS);
+    it('should return all Accounts permissions when the Accounts releases are enabled', () => {
+      expect(
+        getRequiredPermissionIdsForSection('accounts', {
+          ...release1aAndWriteOffEnabled,
+          ...release1cBankingInterfacesEnabled,
+        }),
+      ).toEqual(ACCOUNTS_PERMISSIONS);
     });
 
-    it('should keep draft Accounts permissions when release-1a is enabled and release-1c-write-off is disabled', () => {
+    it('should keep only draft Accounts permissions when release-1a is the only Accounts release enabled', () => {
       expect(getRequiredPermissionIdsForSection('accounts', release1aEnabledWithWriteOffDisabled)).toEqual([
         ACCOUNTS_PERMISSIONS[0],
         ACCOUNTS_PERMISSIONS[1],
-        FINES_PERMISSIONS['publish-fixed-penalty'],
       ]);
     });
 
     it('should keep consolidation Accounts permissions when release-1a is disabled and release-1c-write-off is enabled', () => {
-      expect(getRequiredPermissionIdsForSection('accounts', release1aDisabledWithWriteOffEnabled)).toEqual([
-        ACCOUNTS_PERMISSIONS[2],
-        FINES_PERMISSIONS['publish-fixed-penalty'],
-      ]);
+      expect(
+        getRequiredPermissionIdsForSection('accounts', {
+          ...release1aDisabledWithWriteOffEnabled,
+          ...release1cBankingInterfacesEnabled,
+        }),
+      ).toEqual([ACCOUNTS_PERMISSIONS[2]]);
     });
 
     it('should return Reports permissions when release-1c enforcement operational reporting is enabled', () => {
@@ -330,12 +336,42 @@ describe('fines-section-permissions.utils', () => {
   });
 
   describe('canAccessFinesPrimaryNavigationSection', () => {
-    it('should allow Accounts for a fixed penalty publisher when other releases are disabled', () => {
-      const userState = createUserStateWithPermissions([FINES_PERMISSIONS['publish-fixed-penalty']]);
+    it.each([
+      {
+        description: 'both flags are enabled',
+        draftEnabled: true,
+        bankingInterfacesEnabled: true,
+        canAccessAccounts: true,
+        landing: 'accounts',
+      },
+      {
+        description: 'release-1a is disabled',
+        draftEnabled: false,
+        bankingInterfacesEnabled: true,
+        canAccessAccounts: false,
+        landing: 'finance',
+      },
+      {
+        description: 'banking interfaces is disabled',
+        draftEnabled: true,
+        bankingInterfacesEnabled: false,
+        canAccessAccounts: false,
+        landing: 'finance',
+      },
+    ])(
+      'should resolve Accounts availability for a fixed penalty publisher when $description',
+      ({ draftEnabled, bankingInterfacesEnabled, canAccessAccounts, landing }) => {
+        const userState = createUserStateWithPermissions([FINES_PERMISSIONS['publish-fixed-penalty']]);
+        const featureFlags = {
+          [RELEASE_1A_FEATURE_FLAG]: draftEnabled,
+          [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: bankingInterfacesEnabled,
+          ...release1cFinancialMovementsEnabled,
+        };
 
-      expect(canAccessFinesPrimaryNavigationSection('accounts', userState, {})).toBe(true);
-      expect(getDashboardLandingType(navigationItems, userState, {})).toBe('accounts');
-    });
+        expect(canAccessFinesPrimaryNavigationSection('accounts', userState, featureFlags)).toBe(canAccessAccounts);
+        expect(getDashboardLandingType(navigationItemsWithFinance, userState, featureFlags)).toBe(landing);
+      },
+    );
 
     it('should allow unrestricted dashboard sections when their availability flags are enabled', () => {
       expect(canAccessFinesPrimaryNavigationSection('finance', null, release1cFinancialMovementsEnabled)).toBe(true);

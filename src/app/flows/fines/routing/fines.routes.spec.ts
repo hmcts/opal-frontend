@@ -174,12 +174,21 @@ describe('fines routes', () => {
     expect(dashboardRoute?.canActivate).toContain(finesSectionPermissionsGuard);
   });
 
-  it('should expose Fixed Penalty Uploads as an Accounts journey with cleanup on departure', () => {
+  it('should protect the Fixed penalty uploads Accounts journey with both release flags and clean up on departure', () => {
     const fixedPenaltyUploadsRoute = childRoutes.find((route) => route.path === FINES_ROUTING_PATHS.children.fpu.root);
 
     expect(fixedPenaltyUploadsRoute?.path).toBe('accounts/fixed-penalty-uploads');
     expect(fixedPenaltyUploadsRoute?.children).toBe(fixedPenaltyUploadsRouting);
-    expect(fixedPenaltyUploadsRoute?.canActivate).toEqual([authGuard, finesSectionPermissionsGuard]);
+    expect(fixedPenaltyUploadsRoute?.canActivate).toEqual([
+      authGuard,
+      release1cBankingInterfacesFeatureFlagGuard,
+      release1aFeatureFlagGuard,
+      finesSectionPermissionsGuard,
+    ]);
+    expect(fixedPenaltyUploadsRoute?.canActivateChild).toEqual([
+      release1cBankingInterfacesFeatureFlagGuard,
+      release1aFeatureFlagGuard,
+    ]);
     expect(fixedPenaltyUploadsRoute?.canDeactivate).toEqual([canDeactivateGuard]);
     expect(fixedPenaltyUploadsRoute?.data).toEqual({
       sectionKey: FINES_DASHBOARD_ROUTING_PATHS.children.accounts,
