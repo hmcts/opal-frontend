@@ -22,6 +22,8 @@ Use Yarn 4 through Corepack. Treat `.nvmrc` and `package.json#packageManager` as
 ## Before making changes
 
 - Read the ticket and its Acceptance Criteria when the task is ticketed.
+- Before planning or editing a new or materially changed flow, inspect the closest maintained OPAL implementation and
+  the shared APIs it uses. Record the reference, what you will reuse, and the reason for any material departure.
 - Inspect `git status` and preserve unrelated existing changes.
 - Create or reuse a dedicated branch following [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
 - Route new or materially changed frontend journeys and Sonar remediation through [docs/SONAR.md](docs/SONAR.md).
