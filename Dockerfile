@@ -1,24 +1,37 @@
-FROM hmctsprod.azurecr.io/base/node:24-alpine AS base
+FROM hmctsprod.azurecr.io/base/node:24-alpine AS dependencies
 
-COPY --chown=hmcts:hmcts . .
+WORKDIR /opt/app
+USER hmcts
+ENV CYPRESS_INSTALL_BINARY=0
 
-USER root
+COPY --chown=hmcts:hmcts package.json yarn.lock .yarnrc.yml ./
+COPY --chown=hmcts:hmcts .yarn/ ./.yarn/
+COPY --chown=hmcts:hmcts patches/ ./patches/
+RUN corepack yarn install --immutable
 
-# Puppeteer config
-ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD true
-ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+FROM dependencies AS build
 
-# Add chromium for puppeteer (https://github.com/puppeteer/puppeteer/issues/7740)
-RUN apk add --update chromium
+COPY --chown=hmcts:hmcts angular.json tsconfig.json tsconfig.app.json tsconfig.server.json server.ts server-setup.ts ./
+COPY --chown=hmcts:hmcts src/ ./src/
+RUN corepack yarn build:ssr
 
-# Install the depedancies and build the app.
-RUN yarn install
-RUN yarn build:ssr
+FROM dependencies AS production-dependencies
 
-ENV NODE_ENV=production
+# The full install applied patches. Its postinstall needs the development-only patch-package binary.
+RUN npm pkg delete scripts.postinstall && corepack yarn workspaces focus --all --production
 
-# Expose the port the app runs in
+FROM hmctsprod.azurecr.io/base/node:24-alpine AS runtime
+
+WORKDIR /opt/app
+ENV NODE_ENV=production \
+    PORT=4000
+
+COPY --from=production-dependencies --chown=hmcts:hmcts /opt/app/node_modules ./node_modules
+COPY --from=build --chown=hmcts:hmcts /opt/app/dist/opal-frontend ./dist/opal-frontend
+COPY --chown=hmcts:hmcts config/ ./config/
+# Jenkins generates the optional version file for /health. Local builds may omit it.
+COPY --chown=hmcts:hmcts package.json version* ./
+
+USER hmcts
 EXPOSE 4000
-
-# Serve the app
-CMD ["yarn", "run", "serve:ssr"]
+CMD ["node", "dist/opal-frontend/server/main.js"]
