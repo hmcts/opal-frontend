@@ -25,11 +25,6 @@ the ticket safely, but do not expand a change into unrelated remediation.
 - Check designs and implementation plans against user requirements and these standards before implementation. Resolve
   material contradictions and record the decision; a written plan does not itself justify a departure.
 
-When amending Payment Terms, [Account Details](../src/app/flows/fines/fines-acc/fines-acc-defendant-details/fines-acc-defendant-details.component.html)
-supplies the permission and eligibility inputs. The Payment Terms tab uses those inputs to choose the destination
-link, and the [amend route](../src/app/flows/fines/fines-acc/routing/fines-acc.routes.ts) checks the business-unit grant
-and account state.
-
 ## Project structure
 
 - Keep Angular features, shared services, and colocated unit specs under `src/app`.
