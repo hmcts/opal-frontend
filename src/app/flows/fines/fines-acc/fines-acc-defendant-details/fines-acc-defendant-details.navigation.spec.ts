@@ -473,6 +473,34 @@ describe('Defendant Account Details navigation', () => {
     http.verify();
   });
 
+  it('requests fresh Impositions after reusing Account Details without a fragment', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    const firstAccount = await showImpositions(harness, http);
+
+    const secondDetailsUrl = `${detailsUrl}/124/details`;
+    const navigation = harness.navigateByUrl(secondDetailsUrl, FinesAccDefendantDetailsComponent);
+    const headingRequest = await vi.waitFor(() => http.expectOne(`${accountsUrl}/124/header-summary`));
+    headingRequest.flush(secondHeading, { headers: { ETag: '"8"' } });
+    const secondAccount = await navigation;
+
+    expect(secondAccount).toBe(firstAccount);
+    expect(secondAccount.accountId).toBe(124);
+    expect(secondAccount.activeTab).toBe('at-a-glance');
+    http
+      .expectOne({ method: 'GET', url: `${accountsUrl}/124/at-a-glance` })
+      .flush(OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK, { headers: { ETag: '"8"' } });
+    harness.detectChanges();
+    http.expectNone(`${accountsUrl}/124/impositions`);
+
+    await harness.navigateByUrl(`${secondDetailsUrl}#impositions`, FinesAccDefendantDetailsComponent);
+    flushImpositions(http, 124, '"8"');
+    harness.detectChanges();
+
+    expect(secondAccount.activeTab).toBe('impositions');
+    http.verify();
+  });
+
   it('clears History and Notes rows and filter state while the next account loads', async () => {
     vi.spyOn(TestBed.inject(OpalFines), 'getDefendantAccountHeadingData')
       .mockReturnValueOnce(of(firstHeading))
