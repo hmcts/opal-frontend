@@ -58,8 +58,8 @@ describe('fines FPU routes', () => {
     await harness.navigateByUrl(fixedPenaltyUploadsUrl, FinesFpuPlaceholderComponent);
 
     expect(TestBed.inject(Router).url).toBe(fixedPenaltyUploadsUrl);
-    expect(TestBed.inject(Title).getTitle()).toBe('OPAL - Fixed Penalty Uploads');
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Fixed Penalty Uploads');
+    expect(TestBed.inject(Title).getTitle()).toBe('OPAL - Fixed penalty uploads');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Fixed penalty uploads');
     expect(harness.routeNativeElement?.textContent).toContain('This page is for future implementation.');
     expect(harness.routeNativeElement?.querySelector('a.govuk-back-link')?.getAttribute('href')).toBe(accountsUrl);
   });

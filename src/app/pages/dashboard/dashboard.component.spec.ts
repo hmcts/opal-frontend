@@ -84,35 +84,37 @@ describe('DashboardComponent', () => {
     expect(component.resolvedConfig()).toEqual(DASHBOARD_PAGE_CONFIGURATION_MAP.reports);
   });
 
-  it('should resolve the accounts config with draft accounts when release-1a is enabled', () => {
+  it('should group and order the existing Accounts links when the releases are enabled', () => {
     setupComponent();
-    dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'accounts' }));
-    fixture.detectChanges();
 
-    expect(component.resolvedConfig()).toEqual(DASHBOARD_PAGE_CONFIGURATION_MAP.accounts);
-    expect(component.resolvedConfig().groups.map((group) => group.id)).toContain('draft-accounts');
+    expect(
+      component.resolvedConfig().groups.map((group) => ({
+        title: group.title,
+        links: group.links.map((link) => link.text),
+      })),
+    ).toEqual([
+      { title: 'Create accounts', links: ['Create accounts', 'Review accounts', 'Fixed penalty uploads'] },
+      { title: 'Manage accounts', links: ['Consolidate accounts'] },
+    ]);
   });
 
-  it('should remove draft accounts from the accounts config when release-1a is disabled', () => {
+  it('should remove the Create accounts section when release-1a is disabled', () => {
     globalStoreMock.featureFlags.mockReturnValue({
       ...DEFAULT_RELEASE_FEATURE_FLAGS,
       [RELEASE_1A_FEATURE_FLAG]: false,
     });
     setupComponent();
 
-    expect(component.resolvedConfig()).toEqual({
-      ...DASHBOARD_PAGE_CONFIGURATION_MAP.accounts,
-      groups: DASHBOARD_PAGE_CONFIGURATION_MAP.accounts.groups.filter((group) => group.id !== 'draft-accounts'),
-    });
-    expect(component.resolvedConfig().groups.map((group) => group.id)).not.toContain('draft-accounts');
+    expect(component.resolvedConfig().groups.flatMap((group) => group.links.map((link) => link.id))).toEqual([
+      'finesConsolidationLink',
+    ]);
   });
 
-  it('should remove draft accounts from the accounts config when release-1a is missing', () => {
-    globalStoreMock.featureFlags.mockReturnValue({});
+  it('should remove the Create accounts section when release-1a is missing', () => {
+    globalStoreMock.featureFlags.mockReturnValue({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true });
     setupComponent();
 
-    expect(component.resolvedConfig().groups.map((group) => group.id)).not.toContain('draft-accounts');
-    expect(component.resolvedConfig().groups.map((group) => group.id)).not.toContain('account-management');
+    expect(component.resolvedConfig().groups.map((group) => group.title)).toEqual(['Manage accounts']);
   });
 
   it('should remove account management from the accounts config when release-1c-write-off is disabled', () => {
@@ -145,12 +147,11 @@ describe('DashboardComponent', () => {
     });
   });
 
-  it('should remove release-flagged account groups from the accounts config when release flags are missing', () => {
+  it('should remove both Accounts sections when all release flags are missing', () => {
     globalStoreMock.featureFlags.mockReturnValue({});
     setupComponent();
 
-    expect(component.resolvedConfig().groups.map((group) => group.id)).not.toContain('draft-accounts');
-    expect(component.resolvedConfig().groups.map((group) => group.id)).not.toContain('account-management');
+    expect(component.resolvedConfig().groups).toEqual([]);
   });
 
   it('should remove reports config from the reports dashboard when release-1c enforcement operational reporting is disabled', () => {
