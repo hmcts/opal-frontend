@@ -125,7 +125,7 @@ export class FinesMciCreateTillDetailsComponent {
   /** Restores a saved suspense payment and opens its check page for amendment. */
   public changeSuspensePayment(paymentId: string): void {
     this.finesMciStore.editSuspensePayment(paymentId);
-    this.navigateTo(FINES_MCI_ROUTING_PATHS.children.checkSuspensePayment);
+    void this.navigateTo(FINES_MCI_ROUTING_PATHS.children.checkSuspensePayment);
   }
 
   /** Opens the cancel journey after suppressing the link's default navigation. */
