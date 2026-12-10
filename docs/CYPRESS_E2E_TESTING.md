@@ -55,7 +55,8 @@ Functional reports link steps to their project-relative TypeScript declarations.
 screenshots under `worker-N/` inside the configured screenshots folder. With screenshot cleanup enabled, the
 functional runner removes stale PNGs from previous serial runs and inactive workers under
 `functional-output/screenshots/<browser>/`. Custom screenshot locations use Cypress’s per-worker cleanup. Jenkins
-archives the standard worker folders with the functional output.
+archives the standard worker folders with the functional output. If post-run cleanup fails, the runner logs a
+warning and returns the functional suite’s exit code.
 
 Jenkins uses timings from the last successful default functional selection to divide features between four workers.
 The checked-in weights provide the initial fallback. Tag, release, directory and extended selections retain the
