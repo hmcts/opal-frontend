@@ -21,6 +21,7 @@ export const FINES_PERMISSIONS: IFinesPermissions = {
   'view-interface-files': 18,
   'create-interface-files': 19,
   'account-maintenance-minor-creditor': 20,
+  'publish-fixed-penalty': 23,
   'manage-alternate-payment-references': 24,
   'upload-variant-banking-files': 27,
 };
