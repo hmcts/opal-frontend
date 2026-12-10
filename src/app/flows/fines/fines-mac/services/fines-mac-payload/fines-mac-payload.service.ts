@@ -24,11 +24,17 @@ import { finesMacPayloadMapBusinessUnit } from './utils/fines-mac-payload-map-ac
 import { TransformationService } from '@hmcts/opal-frontend-common/services/transformation-service';
 import { ITransformItem } from '@hmcts/opal-frontend-common/services/transformation-service/interfaces';
 import { FINES_MAC_DEFENDANT_TYPES_KEYS } from '../../constants/fines-mac-defendant-types-keys';
-import { finesMacPayloadBuildAccountFixedPenalty } from './utils/fines-mac-payload-build-account/fines-mac-payload-build-account-fixed-penalty.utils';
+import {
+  finesMacPayloadBuildAccountFixedPenalty,
+  finesMacPayloadBuildAccountFixedPenaltyOriginatorName,
+  IFinesMacFixedPenaltyOriginatorReferenceData,
+} from './utils/fines-mac-payload-build-account/fines-mac-payload-build-account-fixed-penalty.utils';
 import { finesMacPayloadMapAccountFixedPenalty } from './utils/fines-mac-payload-map-account/fines-mac-payload-map-account-fixed-penalty.utils';
 import { FINES_ACCOUNT_TYPES } from '../../../constants/fines-account-types.constant';
+import { IS_LEGACY_MODE_FEATURE_FLAG } from '../../../constants/environment-feature-flags.constant';
 import { IOpalFinesDraftAccountPatchRequestPayload } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-account-patch-request-payload.interface';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
+import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
 import { RELEASE_1A_1_2_FEATURE_FLAG } from '../../../constants/release-feature-flags.constant';
 import { getFeatureFlagReleaseState } from '../../../utils/fines-section-permissions.utils';
 import { stripTelephoneNumberSpaces } from '../../../utils/fines-telephone-number.utils';
@@ -40,6 +46,7 @@ import { IFinesMacPayloadAccountDefendantComplete } from './utils/interfaces/fin
 export class FinesMacPayloadService {
   private readonly transformationService = inject(TransformationService);
   private readonly globalStore = inject(GlobalStore);
+  private readonly utilsService = inject(UtilsService);
 
   private get isR1A12Enabled(): boolean {
     return getFeatureFlagReleaseState(this.globalStore.featureFlags())[RELEASE_1A_1_2_FEATURE_FLAG] === true;
@@ -187,10 +194,29 @@ export class FinesMacPayloadService {
    * Builds the payload for replacing an account in the fines MAC state.
    *
    * @param finesMacState - The current state of the fines MAC.
+   * @param originatorReferenceData - The prosecutor and local justice area reference data loaded for review.
    * @returns The payload required to add or replace an account in the fines MAC state.
    */
-  public buildReplaceAccountPayload(finesMacState: IFinesMacState): IFinesMacReplaceAccountRequestPayload {
-    return this.buildAccountRequestPayload(structuredClone(finesMacState), FINES_MAC_PAYLOAD_STATUSES.resubmitted);
+  public buildReplaceAccountPayload(
+    finesMacState: IFinesMacState,
+    originatorReferenceData?: IFinesMacFixedPenaltyOriginatorReferenceData,
+  ): IFinesMacReplaceAccountRequestPayload {
+    const payload = this.buildAccountRequestPayload(
+      structuredClone(finesMacState),
+      FINES_MAC_PAYLOAD_STATUSES.resubmitted,
+    );
+
+    if (originatorReferenceData && payload.account_type === FINES_ACCOUNT_TYPES['Fixed Penalty']) {
+      const flags: Readonly<Record<string, unknown>> = this.globalStore.featureFlags();
+      payload.account.originator_name = finesMacPayloadBuildAccountFixedPenaltyOriginatorName(
+        payload.account,
+        originatorReferenceData,
+        flags[IS_LEGACY_MODE_FEATURE_FLAG] === true,
+        (name) => this.utilsService.stripFirstParenthesesBlock(name),
+      );
+    }
+
+    return payload;
   }
 
   /**

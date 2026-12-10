@@ -1,6 +1,6 @@
 import { mount } from 'cypress/angular';
 import { FinesMacFixedPenaltyDetailsComponent } from '../../../../../../src/app/flows/fines/fines-mac/fines-mac-fixed-penalty-details/fines-mac-fixed-penalty-details.component';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { OpalFines } from '../../../../../../src/app/flows/fines/services/opal-fines-service/opal-fines.service';
 import { FinesMacStore } from '../../../../../../src/app/flows/fines/fines-mac/stores/fines-mac.store';
 import { FINES_FIXED_PENALTY_MOCK } from './mocks/fines_mac_fixed_penalty_mock';
@@ -12,6 +12,10 @@ import { interceptOffences } from 'cypress/component/CommonIntercepts/CommonInte
 import { FINES_MAC_PROSECUTOR_ORIGINATOR_REF_DATA_MOCK } from '../../../../../../src/app/flows/fines/fines-mac/routing/resolvers/fetch-originators-resolver/mocks/fines-mac-originator-ref-data.mock';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { RELEASE_1A_1_2_FEATURE_FLAG } from '../../../../../../src/app/flows/fines/constants/release-feature-flags.constant';
+import { IFinesMacState } from '@app/flows/fines/fines-mac/interfaces/fines-mac-state.interface';
+import { IFinesMacOriginatorRefData } from '@app/flows/fines/fines-mac/routing/resolvers/fetch-originators-resolver/interfaces/fines-mac-originator-ref-data.interface';
+import { FINES_MAC_ROUTING_PATHS } from '@app/flows/fines/fines-mac/routing/constants/fines-mac-routing-paths.constant';
+import { FINES_AYG_FIXED_PENALTY_ACCOUNT_MOCK } from '../FinesMacReviewFixedPenalty/mocks/fines_mac_review_fixed_penalty_data_mock';
 
 const MANUAL_ACCOUNT_CREATION_JIRA_LABEL = '@JIRA-LABEL:manual-account-creation';
 const ADD_COMMENT_ALLOWED_CHARACTERS_ERROR =
@@ -23,9 +27,12 @@ const DRIVING_LICENCE_NUMBER_FORMAT_ERROR = 'Enter Driving licence number in the
 const buildTags = (...tags: string[]) => [...tags, '@R1A', MANUAL_ACCOUNT_CREATION_JIRA_LABEL];
 
 describe('FinesMacManualFixedPenalty', () => {
-  let fixedPenaltyMock = structuredClone(FINES_FIXED_PENALTY_MOCK);
+  let fixedPenaltyMock: IFinesMacState = structuredClone(FINES_FIXED_PENALTY_MOCK);
 
-  const setupComponent = (formSubmit?: any) => {
+  const setupComponent = (
+    formSubmit?: any,
+    originators: IFinesMacOriginatorRefData = FINES_MAC_PROSECUTOR_ORIGINATOR_REF_DATA_MOCK,
+  ) => {
     fixedPenaltyMock = structuredClone(fixedPenaltyMock);
 
     return mount(FinesMacFixedPenaltyDetailsComponent, {
@@ -56,7 +63,7 @@ describe('FinesMacManualFixedPenalty', () => {
             snapshot: {
               data: {
                 courts: OPAL_FINES_COURT_REF_DATA_MOCK,
-                originators: FINES_MAC_PROSECUTOR_ORIGINATOR_REF_DATA_MOCK,
+                originators,
               },
               parent: {
                 url: [{ path: 'manual-account-creation' }],
@@ -68,7 +75,7 @@ describe('FinesMacManualFixedPenalty', () => {
       componentProperties: {},
     }).then(({ fixture }) => {
       if (!formSubmit) {
-        return;
+        return fixture;
       }
 
       const comp: any = fixture.componentInstance as any;
@@ -80,6 +87,7 @@ describe('FinesMacManualFixedPenalty', () => {
       }
 
       fixture.detectChanges();
+      return fixture;
     });
   };
   beforeEach(() => {
@@ -1394,6 +1402,42 @@ describe('FinesMacManualFixedPenalty', () => {
       cy.get(DOM_ELEMENTS.issuingAuthorityInput).clear().type('Police', { delay: 0 });
       cy.get(DOM_ELEMENTS.issuingAuthorityDropDown).first().click();
       cy.get(DOM_ELEMENTS.issuingAuthorityInput).should('have.value', 'Police force (123)');
+    },
+  );
+
+  it(
+    'AC1. should save the full issuing authority name when the selected name contains parentheses',
+    { tags: buildTags('@JIRA-DEFECT:PO-12765', '@JIRA-EPIC:PO-855') },
+    () => {
+      const code = '0998';
+      const referenceName = 'Example (Northern)';
+      const displayName = `${referenceName} (${code})`;
+      fixedPenaltyMock = structuredClone(FINES_AYG_FIXED_PENALTY_ACCOUNT_MOCK);
+      fixedPenaltyMock.courtDetails.formData.fm_court_details_originator_id = null;
+      fixedPenaltyMock.courtDetails.formData.fm_court_details_originator_name = null;
+      fixedPenaltyMock.fixedPenaltyDetails.formData.fm_offence_details_driving_licence_number = null;
+
+      setupComponent(undefined, {
+        count: 1,
+        refData: [{ originatorId: code, name: referenceName, displayName }],
+      }).then((fixture) => {
+        cy.wrap(fixture.debugElement.injector.get(FinesMacStore), { log: false }).as('finesMacStore');
+        cy.stub(fixture.debugElement.injector.get(Router), 'navigate').as('routerNavigate').resolves(true);
+      });
+      cy.wait('@getOffenceByCjsCode');
+
+      cy.get(DOM_ELEMENTS.issuingAuthorityInput).type('Example');
+      cy.contains(DOM_ELEMENTS.issuingAuthorityDropDown, displayName).click();
+      cy.get(DOM_ELEMENTS.issuingAuthorityInput).should('have.value', displayName);
+      cy.get(DOM_ELEMENTS.reviewButton).click();
+
+      cy.get<InstanceType<typeof FinesMacStore>>('@finesMacStore').should((store) => {
+        expect(store.courtDetails().formData).to.include({
+          fm_court_details_originator_id: code,
+          fm_court_details_originator_name: referenceName,
+        });
+      });
+      cy.get('@routerNavigate').should('have.been.calledWith', [FINES_MAC_ROUTING_PATHS.children.reviewAccount]);
     },
   );
 });

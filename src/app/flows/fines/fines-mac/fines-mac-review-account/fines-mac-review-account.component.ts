@@ -285,7 +285,15 @@ export class FinesMacReviewAccountComponent extends AbstractFormParentBaseCompon
    * @returns {IFinesMacReplaceAccountRequestPayload} The payload for the PUT request.
    */
   private preparePutPayload(): IFinesMacReplaceAccountRequestPayload {
-    return this.finesMacPayloadService.buildReplaceAccountPayload(this.finesMacStore.getFinesMacStore());
+    const finesMacState = this.finesMacStore.getFinesMacStore();
+    if (this.accountType !== FINES_ACCOUNT_TYPES['Fixed Penalty'] || !this.prosecutors || !this.localJusticeAreas) {
+      return this.finesMacPayloadService.buildReplaceAccountPayload(finesMacState);
+    }
+
+    return this.finesMacPayloadService.buildReplaceAccountPayload(finesMacState, {
+      prosecutors: this.prosecutors,
+      localJusticeAreas: this.localJusticeAreas,
+    });
   }
 
   /**

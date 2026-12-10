@@ -11,13 +11,16 @@ import { IFinesMacAddAccountRequestPayload } from './interfaces/fines-mac-payloa
 import { IFinesMacReplaceAccountRequestPayload } from './interfaces/fines-mac-payload-replace-account-request.interface';
 import { FINES_MAC_PAYLOAD_STATUSES } from './constants/fines-mac-payload-statuses.constant';
 import { OPAL_FINES_BUSINESS_UNIT_NON_SNAKE_CASE_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-business-unit-non-snake-case.mock';
+import { OPAL_FINES_LOCAL_JUSTICE_AREA_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-local-justice-area-ref-data.mock';
 import { OPAL_FINES_OFFENCE_DATA_NON_SNAKE_CASE_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-offence-data-non-snake-case.mock';
+import { OPAL_FINES_PROSECUTOR_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-prosecutor-ref-data.mock';
 import { FINES_MAC_DEFENDANT_TYPES_KEYS } from '../../constants/fines-mac-defendant-types-keys';
 import { FINES_MAC_PAYLOAD_ADD_ACCOUNT_FIXED_PENALTY_MOCK } from './mocks/fines-mac-payload-add-account-fixed-penalty.mock';
 import { FINES_MAC_PAYLOAD_FIXED_PENALTY_DETAILS_STATE_MOCK } from './utils/mocks/state/fines-mac-payload-fixed-penalty-details-state.mock';
 import { FINES_MAC_PAYMENT_TERMS_FORM } from '../../fines-mac-payment-terms/constants/fines-mac-payment-terms-form';
 import { FINES_ACCOUNT_TYPES } from '../../../constants/fines-account-types.constant';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
+import { IS_LEGACY_MODE_FEATURE_FLAG } from '../../../constants/environment-feature-flags.constant';
 import {
   RELEASE_1A_1_2_FEATURE_FLAG,
   RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
@@ -25,6 +28,17 @@ import {
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 describe('FinesMacPayloadService', () => {
+  const prosecutorName = 'Example (Northern)';
+  const decoratedProsecutorName = 'Example (Northern) (0998)';
+  const prosecutor = {
+    ...OPAL_FINES_PROSECUTOR_REF_DATA_MOCK.ref_data[0],
+    name: prosecutorName,
+    prosecutor_code: '0998',
+  };
+  const localJusticeArea = {
+    ...OPAL_FINES_LOCAL_JUSTICE_AREA_REF_DATA_MOCK.refData[0],
+    local_justice_area_id: 998,
+  };
   let service: FinesMacPayloadService | null;
   let finesMacState: IFinesMacState | null;
   let finesMacPayloadAddAccount: IFinesMacAddAccountPayload | null;
@@ -158,7 +172,12 @@ describe('FinesMacPayloadService', () => {
       finesMacState.fixedPenaltyDetails.formData = structuredClone(FINES_MAC_PAYLOAD_FIXED_PENALTY_DETAILS_STATE_MOCK);
       finesMacState.paymentTerms = structuredClone(FINES_MAC_PAYMENT_TERMS_FORM);
       finesMacState.courtDetails.formData.fm_court_details_originator_id = originatorId;
-      const expectedAccount = { ...finesMacPayloadAddAccountFixedPenalty.account, originator_id: originatorId };
+      finesMacState.courtDetails.formData.fm_court_details_originator_name = prosecutorName;
+      const expectedAccount = {
+        ...finesMacPayloadAddAccountFixedPenalty.account,
+        originator_id: originatorId,
+        originator_name: prosecutorName,
+      };
 
       const submitted = service.buildAddAccountPayload(finesMacState);
       const replaced = service.buildReplaceAccountPayload(finesMacState);
@@ -171,8 +190,98 @@ describe('FinesMacPayloadService', () => {
       expect(submitted.account).toEqual(expectedAccount);
       expect(replaced.account).toEqual(expectedAccount);
       expect(restored.courtDetails.formData.fm_court_details_originator_id).toBe(originatorId);
+      expect(restored.courtDetails.formData.fm_court_details_originator_name).toBe(prosecutorName);
     },
   );
+
+  it.each([
+    {
+      scenario: 'repair the name for a leading-zero Opal code that overlaps a local justice area ID',
+      originatorId: '0998',
+      savedName: 'Example  (0998)',
+      isLegacyMode: false,
+      prosecutorCode: '0998',
+    },
+    {
+      scenario: 'repair the name for a numeric Opal identifier that overlaps a local justice area ID',
+      originatorId: 998,
+      savedName: 'Example (Northern) (998)',
+      isLegacyMode: false,
+      prosecutorCode: '998',
+    },
+    {
+      scenario: 'repair the name for a Legacy identifier matched by its numeric ID',
+      originatorId: '01865',
+      savedName: decoratedProsecutorName,
+      isLegacyMode: true,
+      prosecutorCode: '0998',
+    },
+    {
+      scenario: 'preserve a historical label that matches both reference entries',
+      originatorId: '998',
+      savedName: 'Example  (998)',
+      isLegacyMode: false,
+      prosecutorCode: '998',
+      localJusticeAreaName: 'Example (Southern)',
+      expectedName: 'Example  (998)',
+    },
+  ])(
+    'should $scenario when replacing a rejected Fixed Penalty draft',
+    ({
+      originatorId,
+      savedName,
+      isLegacyMode,
+      prosecutorCode,
+      localJusticeAreaName = localJusticeArea.name,
+      expectedName = prosecutorName,
+    }) => {
+      if (!service) {
+        throw new Error('Required mock service is not properly initialised');
+      }
+
+      TestBed.inject(GlobalStore).setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: isLegacyMode });
+      finesMacPayloadAddAccountFixedPenalty.account_status = 'Rejected';
+      Object.assign(finesMacPayloadAddAccountFixedPenalty.account, {
+        originator_id: originatorId,
+        originator_name: savedName,
+      });
+      const state = service.mapAccountPayload(finesMacPayloadAddAccountFixedPenalty, null, null);
+
+      const result = service.buildReplaceAccountPayload(state, {
+        prosecutors: { count: 1, ref_data: [{ ...prosecutor, prosecutor_code: prosecutorCode }] },
+        localJusticeAreas: {
+          count: 1,
+          refData: [{ ...localJusticeArea, name: localJusticeAreaName }],
+        },
+      });
+
+      expect(result.account_status).toBe(FINES_MAC_PAYLOAD_STATUSES.resubmitted);
+      expect(result.account).toMatchObject({
+        originator_id: originatorId,
+        originator_name: expectedName,
+        originator_type: 'FP',
+      });
+      expect(state.courtDetails.formData.fm_court_details_originator_name).toBe(savedName);
+    },
+  );
+
+  it('should preserve the originator name when replacing a Conditional Caution with matching prosecutor data', () => {
+    if (!finesMacState || !service) {
+      throw new Error('Required mock states are not properly initialised');
+    }
+
+    TestBed.inject(GlobalStore).setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: false });
+    finesMacState.accountDetails.formData.fm_create_account_account_type = FINES_ACCOUNT_TYPES['Conditional Caution'];
+    finesMacState.courtDetails.formData.fm_court_details_originator_id = '0998';
+    finesMacState.courtDetails.formData.fm_court_details_originator_name = decoratedProsecutorName;
+
+    const result = service.buildReplaceAccountPayload(finesMacState, {
+      prosecutors: { count: 1, ref_data: [prosecutor] },
+      localJusticeAreas: { count: 0, refData: [] },
+    });
+
+    expect(result.account.originator_name).toBe(decoratedProsecutorName);
+  });
 
   it('should create a replace account payload', () => {
     if (!finesMacState || !finesMacPayloadAddAccount || !service) {
