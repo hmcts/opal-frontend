@@ -107,6 +107,7 @@ export class FinesAccEnfActionAddFormComponent extends AbstractFormBaseComponent
   public readonly paymentTermKeys = FINES_ACC_ENF_ACTION_ADD_PAYMENT_TERM_KEYS;
   public readonly paymentTermsConditionalIdPrefix = FINES_ACC_ENF_ACTION_ADD_PAYMENT_TERMS_CONDITIONAL_ID_PREFIX;
   public showPaymentTermsFields = false;
+  public paymentTermsFieldsMounted = false;
 
   @Input({ required: true }) public accountNumber!: string;
   @Input({ required: true }) public actionTitle!: string;
@@ -175,6 +176,8 @@ export class FinesAccEnfActionAddFormComponent extends AbstractFormBaseComponent
         const paymentTermsControl = this.form.get(CONTROL_NAMES.paymentTerms)!;
         this.showPaymentTermsFields = value === true;
         if (this.showPaymentTermsFields) {
+          // Keep the date pickers mounted after the first Yes to avoid registering their listeners again.
+          this.paymentTermsFieldsMounted = true;
           paymentTermsControl.setValidators(Validators.required);
         } else {
           paymentTermsControl.clearValidators();

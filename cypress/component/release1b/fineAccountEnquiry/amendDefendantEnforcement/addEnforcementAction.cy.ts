@@ -1387,6 +1387,11 @@ describe(
       { tags: ['@JIRA-DEFECT:PO-12668', '@JIRA-EPIC:PO-11478', '@R1B'] },
       () => {
         setupCollectionOrderDetails();
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsNoRadio).check({ force: true });
+        cy.get(ENF_ACTION_ADD.payByDateInput).should('not.exist');
+        cy.get(ENF_ACTION_ADD.instalmentStartDateInput).should('not.exist');
+        cy.get(ENF_ACTION_ADD.dateDaysInDefaultImposedInput).should('not.exist');
+
         cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsYesRadio).check({ force: true });
         cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel('payInFull')).click();
         cy.get(ENF_ACTION_ADD.payByDateInput).closest('opal-lib-moj-date-picker').as('payByPicker', { type: 'static' });

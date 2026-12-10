@@ -222,9 +222,11 @@
           ></div>
         </opal-lib-govuk-radio>
 
-        <div #paymentTermsSection [hidden]="form.get(formControlNames.addPaymentTerms)?.value !== true">
-          <ng-container *ngTemplateOutlet="paymentTermsFields"></ng-container>
-        </div>
+        @if (paymentTermsFieldsMounted) {
+          <div #paymentTermsSection [hidden]="!showPaymentTermsFields">
+            <ng-container *ngTemplateOutlet="paymentTermsFields"></ng-container>
+          </div>
+        }
       </div>
     }
 

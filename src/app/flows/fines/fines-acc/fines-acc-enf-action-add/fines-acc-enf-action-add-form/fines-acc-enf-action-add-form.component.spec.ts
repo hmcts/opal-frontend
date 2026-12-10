@@ -67,8 +67,7 @@ describe('FinesAccEnfActionAddFormComponent', () => {
     createComponent();
     const element = fixture.nativeElement as HTMLElement;
 
-    const paymentTermsFieldset = element.querySelector('#fines-acc-enf-action-add_payment_terms')!;
-    expect(paymentTermsFieldset.closest('[hidden]')).not.toBeNull();
+    expect(element.querySelector('#fines-acc-enf-action-add_payment_terms')).toBeNull();
     expect(
       element
         .querySelector('#fines-acc-enf-action-add_add_payment_terms .govuk-radios')
@@ -90,6 +89,7 @@ describe('FinesAccEnfActionAddFormComponent', () => {
     ).toBe(true);
 
     const noRadio = element.querySelector('#fines-acc-enf-action-add_add_payment_terms-no')!;
+    const paymentTermsFieldset = element.querySelector('#fines-acc-enf-action-add_payment_terms')!;
     expect(paymentTermsFieldset.closest('[hidden]')).toBeNull();
     expect(noRadio.compareDocumentPosition(paymentTermsFieldset) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -454,12 +454,12 @@ describe('FinesAccEnfActionAddFormComponent', () => {
 
   it('should reset the selected date announcement when payment terms are cleared', () => {
     createComponent();
-    component.form.get(controlNames.addPaymentTerms)!.setValue(true);
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLInputElement>(`#${controlNames.addPaymentTerms}-yes`)!.click();
     component.form.get(controlNames.paymentTerms)!.setValue(FINES_ACC_ENF_ACTION_ADD_PAYMENT_TERM_KEYS.payInFull);
     component.form.get(controlNames.payByDate)!.setValue('28/05/2026');
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
     const datePicker = element.querySelector(`#${controlNames.payByDate}`)!.closest('opal-lib-moj-date-picker')!;
     // Supply the toggle markup that MoJ adds in the browser after selecting a date.
     datePicker.insertAdjacentHTML(
