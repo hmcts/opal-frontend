@@ -53,6 +53,9 @@ export const DOM_ELEMENTS = {
   daysInDefaultLabel: 'label[for="fines-acc-enf-action-add_days_in_default"]',
   daysInDefaultInput: '#fines-acc-enf-action-add_days_in_default',
   dateDaysInDefaultImposedLabel: 'label',
+  dateDaysInDefaultImposedInput: '#fines-acc-enf-action-add_date_days_in_default_imposed',
+  daysInDefaultCalculator: 'app-fines-mac-default-days',
+  daysInDefaultCalculatorWeeks: '#weeks',
 
   addPaymentTermsFieldset: '#fines-acc-enf-action-add_add_payment_terms',
   addPaymentTermsError: '#fines-acc-enf-action-add_add_payment_terms-error-message',

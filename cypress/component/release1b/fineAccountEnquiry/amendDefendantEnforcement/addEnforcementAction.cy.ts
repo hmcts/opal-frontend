@@ -1388,6 +1388,34 @@ describe(
     );
 
     it(
+      'AC2. resets the days-in-default calculator when Collection Order payment terms are cleared',
+      { tags: ['@JIRA-DEFECT:PO-12668', '@JIRA-EPIC:PO-11478', '@R1B'] },
+      () => {
+        setupCollectionOrderDetails();
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsYesRadio).check({ force: true });
+        cy.get(ENF_ACTION_ADD.dateDaysInDefaultImposedInput).as('imposedDate', { type: 'static' });
+        cy.get('@imposedDate').type('14/06/2030').blur();
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator).find('summary').click();
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator).find(ENF_ACTION_ADD.daysInDefaultCalculatorWeeks).type('2');
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator).contains('14 days').should('be.visible');
+
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsNoRadio).check({ force: true });
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsYesRadio).check({ force: true });
+
+        cy.get('@imposedDate').should('be.visible').and('have.value', '');
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator)
+          .find(ENF_ACTION_ADD.daysInDefaultCalculatorWeeks)
+          .should('have.value', '');
+
+        cy.get('@imposedDate').type('15/06/2030').blur();
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator).find('summary').click();
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator).contains('Total time in days').should('not.exist');
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator).find(ENF_ACTION_ADD.daysInDefaultCalculatorWeeks).type('1');
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator).contains('7 days').should('be.visible');
+      },
+    );
+
+    it(
       'AC4. sends the selected weekly payment terms when adding a Collection Order',
       { tags: ['@JIRA-DEFECT:PO-12668', '@JIRA-EPIC:PO-11478', '@R1B'] },
       () => {
