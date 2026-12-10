@@ -8,7 +8,20 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { catchError, EMPTY, filter, map, merge, Observable, of, Subject, switchMap, takeUntil, tap } from 'rxjs';
+import {
+  catchError,
+  distinctUntilChanged,
+  EMPTY,
+  filter,
+  map,
+  merge,
+  Observable,
+  of,
+  Subject,
+  switchMap,
+  takeUntil,
+  tap,
+} from 'rxjs';
 // Services
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 // Stores
@@ -198,7 +211,9 @@ export class FinesAccDefendantDetailsComponent
       filter(() => this.accountId !== this.routeAccountId),
       map(() => this.applyResolvedAccountChange()),
     );
-    const routeTab$ = this.getFragmentStream('at-a-glance', this.destroy$).pipe(
+    const routeTab$ = this.activatedRoute.fragment.pipe(
+      map((fragment) => fragment || 'at-a-glance'),
+      distinctUntilChanged(),
       // A reused route can emit its new fragment before emitting the resolved heading.
       filter(() => this.accountId === this.routeAccountId),
     );
