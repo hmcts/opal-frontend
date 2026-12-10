@@ -84,6 +84,7 @@ String functionalXmlReport = 'cypress/reports/functionalXmlReport.html'
   '@R1A1_3',
   '@R1BDrop1',
   '@R1BDrop2',
+  '@R1BDrop3',
   '@R1CFinance',
   '@R1CWriteOff',
   '@R1CEnforcementOperationalReporting',
@@ -92,7 +93,7 @@ String functionalXmlReport = 'cypress/reports/functionalXmlReport.html'
 @Field String defaultFunctionalTagExpression =
   "not (${defaultFunctionalUatTechExclusions.join(orTagSeparator)}) and not @skip" + andTagSeparator +
   'not (@R1AOff or @R1A1_1Off or @R1A1_2Off or @R1A1_3Off or @R1BOff or @R1CWriteOffOff or ' +
-  '@R1CEnforcementOperationalReportingOff or @R1CAdministrationOff or @R1CFinancialMovementsOff or ' +
+    '@R1CEnforcementOperationalReportingOff or @R1CAdministrationOff or @R1CFinancialMovementsOff or ' +
   '@R1CBankingInterfacesOff)'
 @Field String componentExcludeGrepTags = '-@R1AOff+-@R1A1_1Off+-@R1A1_2Off+-@R1A1_3Off+-@R1BOff'
 @Field String macPopulateAndSubmitFeatureGlob =
@@ -715,8 +716,8 @@ if (releaseSuite && legacyEnabled && isPR) {
 // Guard: legacy mode must explicitly scope tests via run_tag:<expression>
 if (legacyEnabled && isPR && !baseTags) {
     error 'Legacy mode requires a populated run_tag:<expression> label ' +
-      "(e.g. run_tag:@UAT-Technical, run_tag:${r1bDrop1UatTechJcdeTag}, or " +
-      "run_tag:${r1bDrop2UatTechJcdeTag}) " +
+      "(e.g. run_tag:@UAT-Technical, run_tag:${r1bDrop1UatTechJcdeTag}, " +
+      "run_tag:${r1bDrop2UatTechJcdeTag}, or run_tag:${r1bDrop3UatTechJcdeTag}) " +
       'to avoid running the full suite.'
 }
 
