@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { FinesMacReviewAccountComponent } from './fines-mac-review-account.component';
 import { provideRouter, ActivatedRoute } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -67,12 +68,18 @@ const REPLACE_ACCOUNT_REQUEST: IFinesMacReplaceAccountRequestPayload = {
 function createTestModule(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   snapshotData?: any,
-  options: { useRealPayloadService?: boolean; finesMacState?: IFinesMacState; appMode?: 'legacy' | 'opal' } = {},
+  options: {
+    useRealPayloadService?: boolean;
+    finesMacState?: IFinesMacState;
+    appMode?: 'legacy' | 'opal';
+    amend?: boolean;
+  } = {},
 ) {
   const mockOpalFinesService = {
     getCourtPrettyName: vi.fn().mockReturnValue(OPAL_FINES_COURT_PRETTY_NAME_MOCK),
     getLocalJusticeAreaPrettyName: vi.fn().mockReturnValue(OPAL_FINES_LOCAL_JUSTICE_AREA_PRETTY_NAME_MOCK),
     getOffenceByCjsCode: vi.fn().mockReturnValue(of(OPAL_FINES_OFFENCES_REF_DATA_MOCK)),
+    getProsecutors: vi.fn().mockReturnValue(of(OPAL_FINES_PROSECUTOR_REF_DATA_MOCK)),
     getProsecutorPrettyName: vi.fn(OpalFines.prototype.getProsecutorPrettyName),
     getResultPrettyName: vi.fn(OpalFines.prototype.getResultPrettyName),
     getMajorCreditorPrettyName: vi.fn(OpalFines.prototype.getMajorCreditorPrettyName),
@@ -152,6 +159,7 @@ function createTestModule(
   finesMacStore.setFinesMacStore(options.finesMacState ?? FINES_MAC_STATE_MOCK);
   const finesDraftStore = TestBed.inject(FinesDraftStore);
   finesDraftStore.setFinesDraftState(FINES_DRAFT_STATE);
+  finesDraftStore.setAmend(options.amend ?? false);
   const fixture = TestBed.createComponent(FinesMacReviewAccountComponent);
   const component = fixture.componentInstance;
   fixture.detectChanges();
@@ -218,9 +226,8 @@ describe('FinesMacReviewAccountComponent', () => {
         };
         const setup = createTestModule(
           { prosecutors, majorCreditors },
-          { useRealPayloadService: true, finesMacState, appMode },
+          { useRealPayloadService: true, finesMacState, appMode, amend },
         );
-        setup.finesDraftStore.setAmend(amend);
         setup.finesDraftStore.setDraftAccountId(42);
         const expectedAccount = structuredClone(
           isFixedPenalty
@@ -252,6 +259,62 @@ describe('FinesMacReviewAccountComponent', () => {
         expect(setup.finesMacStore.courtDetails().formData.fm_court_details_originator_name).toBe('Police force');
       },
     );
+
+    it('should resubmit a rejected Fixed Penalty with the reference name for its saved issuing authority', () => {
+      const draftAccountId = 1;
+      const code = '0998';
+      const savedName = 'Example  (0998)';
+      const referenceName = 'Example (Northern)';
+      const finesMacDraft = structuredClone(FINES_MAC_PAYLOAD_ADD_ACCOUNT_FIXED_PENALTY_MOCK);
+      finesMacDraft.draft_account_id = draftAccountId;
+      finesMacDraft.account_status = 'Rejected';
+      finesMacDraft.version = '"7"';
+      finesMacDraft.account.originator_id = code;
+      finesMacDraft.account.originator_name = savedName;
+
+      const finesMacState = structuredClone(FINES_MAC_PAYLOAD_FINES_MAC_STATE);
+      finesMacState.accountDetails.formData.fm_create_account_account_type = FINES_ACCOUNT_TYPES['Fixed Penalty'];
+      finesMacState.originatorType.formData.fm_originator_type_originator_type = 'FP';
+      finesMacState.paymentTerms = structuredClone(FINES_MAC_PAYMENT_TERMS_FORM);
+      finesMacState.courtDetails.formData.fm_court_details_originator_id = code;
+      finesMacState.courtDetails.formData.fm_court_details_originator_name = savedName;
+
+      const prosecutor: IOpalFinesProsecutor = {
+        ...OPAL_FINES_PROSECUTOR_REF_DATA_MOCK.ref_data[1],
+        name: referenceName,
+        prosecutor_code: code,
+      };
+      delete prosecutor.prosecutor_id;
+      const reviewAccountFetchMap: IFetchMapFinesMacPayload = {
+        finesMacState,
+        finesMacDraft,
+        courts: OPAL_FINES_COURT_REF_DATA_MOCK,
+        localJusticeAreas: OPAL_FINES_LOCAL_JUSTICE_AREA_REF_DATA_MOCK,
+        majorCreditors: OPAL_FINES_MAJOR_CREDITOR_REF_DATA_MOCK,
+        results: OPAL_FINES_RESULTS_REF_DATA_MOCK,
+        prosecutors: { count: 1, ref_data: [prosecutor] },
+      };
+      const setup = createTestModule(
+        { reviewAccountFetchMap },
+        { useRealPayloadService: true, appMode: 'opal', amend: true },
+      );
+
+      setup.fixture.debugElement.query(By.css('button#submitAccountButton')).nativeElement.click();
+
+      expect(setup.mockOpalFinesService.putDraftAddAccountPayload).toHaveBeenCalledExactlyOnceWith(
+        draftAccountId,
+        expect.objectContaining({
+          account_type: FINES_ACCOUNT_TYPES['Fixed Penalty'],
+          account_status: 'Resubmitted',
+          account: expect.objectContaining({ originator_id: code, originator_name: referenceName }),
+        }),
+        '"7"',
+      );
+      expect(setup.mockOpalFinesService.postDraftAddAccountPayload).not.toHaveBeenCalled();
+      expect(setup.mockOpalFinesService.getProsecutors).not.toHaveBeenCalled();
+      expect(setup.finesMacStore.courtDetails().formData.fm_court_details_originator_name).toBe(savedName);
+      expect(finesMacDraft.account.originator_name).toBe(savedName);
+    });
   });
 
   describe('when snapshot has localJusticeAreas, courts, results, and major creditors only', () => {

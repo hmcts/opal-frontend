@@ -61,6 +61,10 @@ import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { RELEASE_1A_1_2_FEATURE_FLAG } from '../../../constants/release-feature-flags.constant';
 import { getFeatureFlagReleaseState } from '../../../utils/fines-section-permissions.utils';
 import { getAccountNotesMaxLengthError } from '../../fines-mac-account-comments-notes/constants/fines-mac-account-comments-notes-field-errors.constant';
+import {
+  IFinesMacOriginator,
+  IFinesMacOriginatorRefData,
+} from '../../routing/resolvers/fetch-originators-resolver/interfaces/fines-mac-originator-ref-data.interface';
 @Component({
   selector: 'app-fines-mac-fixed-penalty-details-form',
   imports: [
@@ -121,6 +125,7 @@ export class FinesMacFixedPenaltyDetailsFormComponent
   public readonly accountNotesMaxLength = computed(() => (this.release1a1_2Enabled() ? 500 : 1000));
 
   @Input() public defendantType!: string;
+  @Input({ required: true }) public originators!: IFinesMacOriginatorRefData;
   @Input({ required: true }) public enforcingCourtAutoCompleteItems!: IAlphagovAccessibleAutocompleteItem[];
   @Input({ required: true }) public issuingAuthorityAutoCompleteItems!: IAlphagovAccessibleAutocompleteItem[];
 
@@ -363,14 +368,14 @@ export class FinesMacFixedPenaltyDetailsFormComponent
   }
 
   /**
-   * Retrieves an issuing authority from the autocomplete items by its originator ID.
+   * Retrieves an issuing authority from the reference data by its originator ID.
    * The comparison handles IDs populated from stored form data as strings and reference data as numbers.
    *
    * @param originatorId - The stored originator ID.
    * @returns The matching issuing authority, or null when no match exists.
    */
-  private getIssuingAuthorityFromId(originatorId: string): IAlphagovAccessibleAutocompleteItem | null {
-    return this.issuingAuthorityAutoCompleteItems.find((authority) => String(authority.value) === originatorId) ?? null;
+  private getIssuingAuthorityFromId(originatorId: string): IFinesMacOriginator | null {
+    return this.originators.refData.find((authority) => String(authority.originatorId) === originatorId) ?? null;
   }
 
   /**
@@ -388,20 +393,16 @@ export class FinesMacFixedPenaltyDetailsFormComponent
   }
 
   /**
-   * Sets the stored originator name from the selected Fixed Penalty issuing authority.
+   * Stores the issuing authority's reference name, including any parentheses in the name.
    */
   private setIssuingAuthorityName(): void {
     const idControl = this.form.controls[`${this.fixedPenaltyPrefix}court_details_originator_id`];
     const idValue = idControl.value ? idControl.value.toString() : '';
     const issuingAuthority = this.getIssuingAuthorityFromId(idValue);
 
-    if (issuingAuthority && typeof issuingAuthority.name === 'string') {
-      // Remove any parenthesis and content inside, and trim whitespace
-      const issuingAuthorityName = this.utilsService.stripFirstParenthesesBlock(issuingAuthority.name);
-      this.form.controls[`${this.fixedPenaltyPrefix}court_details_originator_name`].setValue(issuingAuthorityName);
-    } else {
-      this.form.controls[`${this.fixedPenaltyPrefix}court_details_originator_name`].setValue('');
-    }
+    this.form.controls[`${this.fixedPenaltyPrefix}court_details_originator_name`].setValue(
+      issuingAuthority?.name ?? '',
+    );
   }
 
   /**
