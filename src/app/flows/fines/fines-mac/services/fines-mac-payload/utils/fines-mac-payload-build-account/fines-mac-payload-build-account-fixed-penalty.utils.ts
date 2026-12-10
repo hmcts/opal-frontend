@@ -66,7 +66,10 @@ export const finesMacPayloadBuildAccountFixedPenaltyOriginatorName = (
 
   const matchesSavedLabel = (label: string): boolean =>
     storedName === label || storedName === stripFirstParenthesesBlock(label);
-  const prosecutorLabel = `${prosecutor.name} (${prosecutor.prosecutor_code ?? prosecutor.prosecutor_id})`;
+  // The Legacy API no longer returns the code that was appended to older draft labels.
+  const historicalCode = isLegacyMode ? / \(([^()]{1,4})\)$/.exec(storedName)?.[1] : undefined;
+  const labelCode = prosecutor.prosecutor_code ?? historicalCode ?? prosecutor.prosecutor_id;
+  const prosecutorLabel = `${prosecutor.name} (${labelCode})`;
   if (!matchesSavedLabel(prosecutorLabel)) {
     return storedName;
   }

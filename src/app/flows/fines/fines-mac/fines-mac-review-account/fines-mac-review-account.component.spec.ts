@@ -260,61 +260,71 @@ describe('FinesMacReviewAccountComponent', () => {
       },
     );
 
-    it('should resubmit a rejected Fixed Penalty with the reference name for its saved issuing authority', () => {
-      const draftAccountId = 1;
-      const code = '0998';
-      const savedName = 'Example  (0998)';
-      const referenceName = 'Example (Northern)';
-      const finesMacDraft = structuredClone(FINES_MAC_PAYLOAD_ADD_ACCOUNT_FIXED_PENALTY_MOCK);
-      finesMacDraft.draft_account_id = draftAccountId;
-      finesMacDraft.account_status = 'Rejected';
-      finesMacDraft.version = '"7"';
-      finesMacDraft.account.originator_id = code;
-      finesMacDraft.account.originator_name = savedName;
+    it.each([
+      { appMode: 'opal', originatorId: '0998', prosecutorIdentifier: { prosecutor_code: '0998' } },
+      { appMode: 'legacy', originatorId: '1865', prosecutorIdentifier: { prosecutor_id: 1865 } },
+    ] as const)(
+      'should resubmit a rejected Fixed Penalty with the reference name in $appMode mode',
+      ({ appMode, originatorId, prosecutorIdentifier }) => {
+        const draftAccountId = 1;
+        const savedName = 'Example  (0998)';
+        const referenceName = 'Example (Northern)';
+        const finesMacDraft = structuredClone(FINES_MAC_PAYLOAD_ADD_ACCOUNT_FIXED_PENALTY_MOCK);
+        finesMacDraft.draft_account_id = draftAccountId;
+        finesMacDraft.account_status = 'Rejected';
+        finesMacDraft.version = '"7"';
+        finesMacDraft.account.originator_id = originatorId;
+        finesMacDraft.account.originator_name = savedName;
 
-      const finesMacState = structuredClone(FINES_MAC_PAYLOAD_FINES_MAC_STATE);
-      finesMacState.accountDetails.formData.fm_create_account_account_type = FINES_ACCOUNT_TYPES['Fixed Penalty'];
-      finesMacState.originatorType.formData.fm_originator_type_originator_type = 'FP';
-      finesMacState.paymentTerms = structuredClone(FINES_MAC_PAYMENT_TERMS_FORM);
-      finesMacState.courtDetails.formData.fm_court_details_originator_id = code;
-      finesMacState.courtDetails.formData.fm_court_details_originator_name = savedName;
+        const finesMacState = structuredClone(FINES_MAC_PAYLOAD_FINES_MAC_STATE);
+        finesMacState.accountDetails.formData.fm_create_account_account_type = FINES_ACCOUNT_TYPES['Fixed Penalty'];
+        finesMacState.originatorType.formData.fm_originator_type_originator_type = 'FP';
+        finesMacState.paymentTerms = structuredClone(FINES_MAC_PAYMENT_TERMS_FORM);
+        finesMacState.courtDetails.formData.fm_court_details_originator_id = originatorId;
+        finesMacState.courtDetails.formData.fm_court_details_originator_name = savedName;
 
-      const prosecutor: IOpalFinesProsecutor = {
-        ...OPAL_FINES_PROSECUTOR_REF_DATA_MOCK.ref_data[1],
-        name: referenceName,
-        prosecutor_code: code,
-      };
-      delete prosecutor.prosecutor_id;
-      const reviewAccountFetchMap: IFetchMapFinesMacPayload = {
-        finesMacState,
-        finesMacDraft,
-        courts: OPAL_FINES_COURT_REF_DATA_MOCK,
-        localJusticeAreas: OPAL_FINES_LOCAL_JUSTICE_AREA_REF_DATA_MOCK,
-        majorCreditors: OPAL_FINES_MAJOR_CREDITOR_REF_DATA_MOCK,
-        results: OPAL_FINES_RESULTS_REF_DATA_MOCK,
-        prosecutors: { count: 1, ref_data: [prosecutor] },
-      };
-      const setup = createTestModule(
-        { reviewAccountFetchMap },
-        { useRealPayloadService: true, appMode: 'opal', amend: true },
-      );
+        const prosecutor: IOpalFinesProsecutor = {
+          ...prosecutorIdentifier,
+          name: referenceName,
+          address_line_1: null,
+          address_line_2: null,
+          address_line_3: null,
+          address_line_4: null,
+          address_line_5: null,
+          postcode: null,
+          end_date: null,
+        };
+        const reviewAccountFetchMap: IFetchMapFinesMacPayload = {
+          finesMacState,
+          finesMacDraft,
+          courts: OPAL_FINES_COURT_REF_DATA_MOCK,
+          localJusticeAreas: OPAL_FINES_LOCAL_JUSTICE_AREA_REF_DATA_MOCK,
+          majorCreditors: OPAL_FINES_MAJOR_CREDITOR_REF_DATA_MOCK,
+          results: OPAL_FINES_RESULTS_REF_DATA_MOCK,
+          prosecutors: { count: 1, ref_data: [prosecutor] },
+        };
+        const setup = createTestModule(
+          { reviewAccountFetchMap },
+          { useRealPayloadService: true, appMode, amend: true },
+        );
 
-      setup.fixture.debugElement.query(By.css('button#submitAccountButton')).nativeElement.click();
+        setup.fixture.debugElement.query(By.css('button#submitAccountButton')).nativeElement.click();
 
-      expect(setup.mockOpalFinesService.putDraftAddAccountPayload).toHaveBeenCalledExactlyOnceWith(
-        draftAccountId,
-        expect.objectContaining({
-          account_type: FINES_ACCOUNT_TYPES['Fixed Penalty'],
-          account_status: 'Resubmitted',
-          account: expect.objectContaining({ originator_id: code, originator_name: referenceName }),
-        }),
-        '"7"',
-      );
-      expect(setup.mockOpalFinesService.postDraftAddAccountPayload).not.toHaveBeenCalled();
-      expect(setup.mockOpalFinesService.getProsecutors).not.toHaveBeenCalled();
-      expect(setup.finesMacStore.courtDetails().formData.fm_court_details_originator_name).toBe(savedName);
-      expect(finesMacDraft.account.originator_name).toBe(savedName);
-    });
+        expect(setup.mockOpalFinesService.putDraftAddAccountPayload).toHaveBeenCalledExactlyOnceWith(
+          draftAccountId,
+          expect.objectContaining({
+            account_type: FINES_ACCOUNT_TYPES['Fixed Penalty'],
+            account_status: 'Resubmitted',
+            account: expect.objectContaining({ originator_id: originatorId, originator_name: referenceName }),
+          }),
+          '"7"',
+        );
+        expect(setup.mockOpalFinesService.postDraftAddAccountPayload).not.toHaveBeenCalled();
+        expect(setup.mockOpalFinesService.getProsecutors).not.toHaveBeenCalled();
+        expect(setup.finesMacStore.courtDetails().formData.fm_court_details_originator_name).toBe(savedName);
+        expect(finesMacDraft.account.originator_name).toBe(savedName);
+      },
+    );
   });
 
   describe('when snapshot has localJusticeAreas, courts, results, and major creditors only', () => {

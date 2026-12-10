@@ -74,8 +74,15 @@ describe('finesMacPayloadBuildAccountFixedPenaltyOriginatorName', () => {
     },
     {
       scenario: 'the label uses the Legacy ID because the prosecutor has no code',
+      originatorId: '11865',
+      savedName: 'Example (Northern) (11865)',
+      isLegacyMode: true,
+      prosecutorEntry: { ...prosecutor, prosecutor_id: 11865, prosecutor_code: undefined },
+    },
+    {
+      scenario: 'the Legacy response has only an ID and the saved label has an old alphanumeric code',
       originatorId: '1865',
-      savedName: 'Example (Northern) (1865)',
+      savedName: 'Example (Northern) (001X)',
       isLegacyMode: true,
       prosecutorEntry: { ...prosecutor, prosecutor_code: undefined },
     },
@@ -96,8 +103,32 @@ describe('finesMacPayloadBuildAccountFixedPenaltyOriginatorName', () => {
   it.each([
     { scenario: 'the saved name is already correct', savedName: name },
     { scenario: 'the Opal code differs by a leading zero', originatorId: '998' },
+    { scenario: 'the suffix differs from the known Opal code', savedName: 'Example (Northern) (001X)' },
     { scenario: 'only the Legacy identifier matches in Opal mode', originatorId: '1865' },
     { scenario: 'only the Opal code matches in Legacy mode', isLegacyMode: true },
+    {
+      scenario: 'the suffix differs from a code still supplied in Legacy reference data',
+      originatorId: '1865',
+      savedName: 'Example (Northern) (001X)',
+      isLegacyMode: true,
+    },
+    {
+      scenario: 'the historical Legacy label has a different authority name',
+      originatorId: '1865',
+      savedName: 'Other (Northern) (0998)',
+      isLegacyMode: true,
+      prosecutors: { count: 1, ref_data: [{ ...prosecutor, prosecutor_code: undefined }] },
+    },
+    {
+      scenario: 'the historical Legacy label is also a local justice area reference name for the same ID',
+      originatorId: '1865',
+      isLegacyMode: true,
+      prosecutors: { count: 1, ref_data: [{ ...prosecutor, prosecutor_code: undefined }] },
+      localJusticeAreas: {
+        count: 1,
+        refData: [{ ...localJusticeArea, local_justice_area_id: 1865, name: displayName }],
+      },
+    },
     { scenario: 'the prosecutor reference is missing', prosecutors: { count: 0, ref_data: [] } },
     {
       scenario: 'the prosecutor label is also the local justice area reference name',
