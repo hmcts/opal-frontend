@@ -51,21 +51,36 @@ function removeStaleScreenshots(markerDirectory, startedAt) {
   }
 }
 
-if (require.main === module) {
-  const startedAt = Date.now();
-  const markers = fs.mkdtempSync(path.join(tmpdir(), 'opal-screenshot-workers-'));
+function attemptCleanup(action, cleanup) {
   try {
-    process.exitCode = runOpalSuite(process.argv.slice(2), process.cwd(), {
-      ...process.env,
-      OPAL_FUNCTIONAL_SCREENSHOT_WORKERS: markers,
-    });
-    removeStaleScreenshots(markers, startedAt);
+    cleanup();
   } catch (error) {
-    console.error(error instanceof Error ? error.message : error);
-    process.exitCode ||= 1;
-  } finally {
-    fs.rmSync(markers, { recursive: true, force: true });
+    console.warn(`Warning: could not ${action}:`, error instanceof Error ? error.message : error);
   }
 }
 
-module.exports = { removeStaleScreenshots };
+function runFunctionalSuite(args, runSuite = runOpalSuite) {
+  const startedAt = Date.now();
+  const markers = fs.mkdtempSync(path.join(tmpdir(), 'opal-screenshot-workers-'));
+  try {
+    const exitCode = runSuite(args, process.cwd(), {
+      ...process.env,
+      OPAL_FUNCTIONAL_SCREENSHOT_WORKERS: markers,
+    });
+    attemptCleanup('remove stale screenshots', () => removeStaleScreenshots(markers, startedAt));
+    return exitCode;
+  } finally {
+    attemptCleanup('remove screenshot worker markers', () => fs.rmSync(markers, { recursive: true, force: true }));
+  }
+}
+
+if (require.main === module) {
+  try {
+    process.exitCode = runFunctionalSuite(process.argv.slice(2));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode ||= 1;
+  }
+}
+
+module.exports = { removeStaleScreenshots, runFunctionalSuite };
