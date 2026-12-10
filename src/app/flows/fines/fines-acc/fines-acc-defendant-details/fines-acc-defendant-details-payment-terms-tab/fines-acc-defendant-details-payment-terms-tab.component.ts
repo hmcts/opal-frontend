@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, Input } from '@angular/core';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
-import { IS_LEGACY_MODE_FEATURE_FLAG } from '@app/flows/fines/constants/environment-feature-flags.constant';
 import { RELEASE_1B_1_1_FEATURE_FLAG } from '@app/flows/fines/constants/release-feature-flags.constant';
+import { isLegacyModeEnabled } from '@app/flows/fines/utils/is-legacy-mode-enabled.utils';
 import { FINES_MAC_LANGUAGE_PREFERENCES_OPTIONS } from '../../../fines-mac/fines-mac-language-preferences/constants/fines-mac-language-preferences-options';
 import { IFinesAccSummaryTabsContentStyles } from '../interfaces/fines-acc-summary-tabs-content-styles.interface';
 import { FINES_ACC_SUMMARY_TABS_CONTENT_STYLES } from '../../constants/fines-acc-summary-tabs-content-styles.constant';
@@ -57,8 +57,8 @@ export class FinesAccDefendantDetailsPaymentTermsTabComponent {
    * Enables the payment card request warning when R1B 1.1 is enabled in legacy mode.
    */
   protected readonly paymentCardRequestWarningEnabled = computed(() => {
-    const flags = this.globalStore.featureFlags() as Record<string, unknown>;
-    return flags[RELEASE_1B_1_1_FEATURE_FLAG] === true && flags[IS_LEGACY_MODE_FEATURE_FLAG] === true;
+    const flags: Readonly<Record<string, unknown>> = this.globalStore.featureFlags();
+    return flags[RELEASE_1B_1_1_FEATURE_FLAG] === true && isLegacyModeEnabled(flags);
   });
 
   @Input({ required: true }) tabData!: IOpalFinesAccountDefendantDetailsPaymentTermsLatest;

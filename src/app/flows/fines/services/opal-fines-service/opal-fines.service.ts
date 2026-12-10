@@ -17,7 +17,7 @@ import { IOpalFinesCourtFeesResponse } from '@services/fines/opal-fines-service/
 import { IOpalFinesProsecutor } from '@services/fines/opal-fines-service/interfaces/opal-fines-prosecutor.interface';
 import { IOpalFinesProsecutorRefData } from '@services/fines/opal-fines-service/interfaces/opal-fines-prosecutor-ref-data.interface';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
-import { IS_LEGACY_MODE_FEATURE_FLAG } from '@app/flows/fines/constants/environment-feature-flags.constant';
+import { isLegacyModeEnabled } from '@app/flows/fines/utils/is-legacy-mode-enabled.utils';
 import { IOpalFinesLocalJusticeArea } from '@services/fines/opal-fines-service/interfaces/opal-fines-local-justice-area.interface';
 import { IOpalFinesLocalJusticeAreaRefData } from '@services/fines/opal-fines-service/interfaces/opal-fines-local-justice-area-ref-data.interface';
 
@@ -907,8 +907,7 @@ export class OpalFines {
    * @returns An Observable that emits the prosecutor data for the specified business unit.
    */
   public getProsecutors(business_unit: number): Observable<IOpalFinesProsecutorRefData> {
-    const flags = this.globalStore.featureFlags() as Record<string, unknown>;
-    const appMode = flags[IS_LEGACY_MODE_FEATURE_FLAG] === true ? 'legacy' : 'opal';
+    const appMode = isLegacyModeEnabled(this.globalStore.featureFlags()) ? 'legacy' : 'opal';
     const cacheKey = `${appMode}:${business_unit}`;
 
     if (!this.cache.prosecutorDataCache$[cacheKey]) {

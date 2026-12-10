@@ -1705,9 +1705,30 @@ describe('OpalFines', () => {
     }
   });
 
-  it.each([undefined, null, false, '', 'true', 'legacy', 'opal', 'unexpected'])(
+  it.each([{}, { [IS_LEGACY_MODE_FEATURE_FLAG]: null }])(
+    'should reuse the Legacy prosecutor cache when the flags are %j',
+    (flags) => {
+      const globalStore = TestBed.inject(GlobalStore);
+      const prosecutor: IOpalFinesProsecutor = { ...OPAL_FINES_PROSECUTOR_REF_DATA_MOCK.ref_data[0] };
+      delete prosecutor.prosecutor_code;
+      const response = { count: 1, ref_data: [prosecutor] };
+      const apiUrl = `${OPAL_FINES_PATHS.prosecutorRefData}?business_unit=77`;
+      globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: true });
+      service.getProsecutors(77).subscribe();
+      httpMock.expectOne(apiUrl).flush(response);
+      globalStore.setFeatureFlags(flags);
+      const received = vi.fn();
+
+      service.getProsecutors(77).subscribe(received);
+
+      httpMock.expectNone(apiUrl);
+      expect(received).toHaveBeenCalledWith(response);
+    },
+  );
+
+  it.each([false, '', 'true', 'false', 'legacy', 'opal', 'unexpected'])(
     'should reuse the Opal prosecutor cache when is-legacy-mode is %s',
-    (isLegacyMode) => {
+    (flagValue) => {
       const globalStore = TestBed.inject(GlobalStore);
       const prosecutor: IOpalFinesProsecutor = { ...OPAL_FINES_PROSECUTOR_REF_DATA_MOCK.ref_data[0] };
       delete prosecutor.prosecutor_id;
@@ -1716,7 +1737,7 @@ describe('OpalFines', () => {
       globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: false });
       service.getProsecutors(77).subscribe();
       httpMock.expectOne(apiUrl).flush(response);
-      globalStore.setFeatureFlags(isLegacyMode === undefined ? {} : { [IS_LEGACY_MODE_FEATURE_FLAG]: isLegacyMode });
+      globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: flagValue });
       const received = vi.fn();
 
       service.getProsecutors(77).subscribe(received);

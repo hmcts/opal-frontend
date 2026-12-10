@@ -237,7 +237,9 @@ yarn dev:ssr
 
 Leave `FEATURE_FLAGS_OVERRIDE` unset or set to `false` in deployed environments so Launch Darkly remains the source of truth.
 
-The same-day payment card warning requires both `is-legacy-mode` and `release-1b-1-1` to be set to boolean `true` in Launch Darkly.
+The frontend uses Legacy mode when Launch Darkly returns `true` for `is-legacy-mode` or the flag value is unavailable. Configure the flag as available to client-side SDKs and serve boolean `false` in Opal environments.
+
+The same-day payment card warning requires Legacy mode and `release-1b-1-1` set to boolean `true`.
 
 ## Build
 
@@ -466,7 +468,7 @@ When legacy mode is enabled in CI, you must also provide a `run_tag:<expression>
 
 Drop 3 follows the Drop 2 CNP selection pattern: `@R1BDrop3UatTechJCDE` and `@R1BDrop3UatTechPreprod` are excluded from default functional runs, and selecting the JCDE tag automatically enables `JCDE_OVERRIDE`. The R1A-only suite excludes `@R1BDrop3` alongside Drops 1 and 2.
 
-For JCDE PR builds, `enable_legacy_mode` passes `IS_LEGACY_MODE=true` to both the frontend and fines service and enables `FEATURE_FLAGS_OVERRIDE`. The frontend maps `IS_LEGACY_MODE` to the boolean `is-legacy-mode` feature flag, whose configured default is `false`. For local legacy mode, set both `FEATURE_FLAGS_OVERRIDE=true` and `IS_LEGACY_MODE=true`. When feature flag overrides are disabled, Launch Darkly controls `is-legacy-mode`.
+For JCDE PR builds, `enable_legacy_mode` passes `IS_LEGACY_MODE=true` to both the frontend and fines service and enables `FEATURE_FLAGS_OVERRIDE`. The frontend maps `IS_LEGACY_MODE` to the boolean `is-legacy-mode` feature flag. With overrides enabled, the configured value defaults to `false`. For local Legacy mode, set both `FEATURE_FLAGS_OVERRIDE=true` and `IS_LEGACY_MODE=true`.
 
 The `test_*` routing labels only affect the normal CNP path. If `run_release:<suite>` is present, the release suite decides both the tags and the spec selection.
 
