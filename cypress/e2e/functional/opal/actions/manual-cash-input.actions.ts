@@ -51,6 +51,128 @@ const assertTrimmedText = (selector: string, expectedText: string): void => {
 
 /** Cypress actions for the Manual Cash Input create-till journey. */
 export class ManualCashInputActions {
+  /** Completes the required payer fields and opens the court fee review.
+   * @param companyName - Synthetic company payer used for this payment.
+   */
+  public completeCourtFeePayer(companyName: string): void {
+    const payer = ManualCashInputLocators.courtFeePayer;
+    cy.get(payer.radio('paymentReceivedFrom', 'applicant')).check();
+    cy.get(payer.radio('paymentMethod', 'NC')).check();
+    cy.get(payer.radio('payerType', 'company')).check();
+    cy.get(payer.companyName).clear().type(companyName);
+    cy.get(ManualCashInputLocators.continueButton).click();
+    this.assertCourtFeeCheck();
+  }
+
+  /** Checks cleared payment selections and reveals the company field to verify its value was discarded. */
+  public assertCourtFeePayerFormIsBlank(): void {
+    this.assertCourtFeePaymentDetailsIsDisplayed();
+    const payer = ManualCashInputLocators.courtFeePayer;
+    ['paymentReceivedFrom', 'paymentMethod', 'payerType'].forEach((name) => {
+      cy.get(payer.radioGroup(name)).should('not.be.checked');
+    });
+    cy.get(payer.radio('payerType', 'company')).check();
+    cy.get(payer.companyName).should('have.value', '');
+  }
+
+  /** Verifies that the real review screen and summary have loaded. */
+  public assertCourtFeeCheck(): void {
+    cy.location('pathname').should('eq', '/fines/manual-cash-input/create/till/check-court-fee');
+    cy.get(ManualCashInputLocators.courtFeeCheck.page).contains('h1', 'Check payment').should('be.visible');
+    cy.get(ManualCashInputLocators.courtFeeCheck.row('court-fee')).should('contain.text', 'CF001');
+  }
+
+  /**
+   * Verifies the overpayment amount on the review screen.
+   * @param amount - Expected formatted overpayment amount.
+   */
+  public assertCourtFeeReviewOverpayment(amount: string): void {
+    cy.get(ManualCashInputLocators.courtFeeCheck.page)
+      .find(ManualCashInputLocators.checkCourtFeeOverpaymentBanner)
+      .should('be.visible')
+      .and('contain.text', `This amount contains a ${amount} overpayment.`);
+  }
+
+  /** Verifies a value in the review summary.
+   * @param row - Summary field identifier.
+   * @param value - Expected displayed value.
+   */
+  public assertCourtFeeReviewValue(row: string, value: string): void {
+    cy.get(ManualCashInputLocators.courtFeeCheck.row(row)).should('contain.text', value);
+  }
+
+  /** Enters the required suspense note.
+   * @param note - Synthetic suspense note.
+   */
+  public enterCourtFeeNote(note: string): void {
+    cy.get(ManualCashInputLocators.courtFeeCheck.note).clear().type(note);
+  }
+
+  /** Saves the payment to the requested destination.
+   * @param destination - Whether to review the till or add another payment.
+   */
+  public saveCourtFee(destination: 'review' | 'add'): void {
+    const check = ManualCashInputLocators.courtFeeCheck;
+    cy.get(destination === 'review' ? check.saveReview : check.saveAdd).click();
+  }
+
+  /** Checks required-note validation on the review screen. */
+  public assertCourtFeeNoteValidation(): void {
+    this.assertCourtFeeCheck();
+    cy.get(ManualCashInputLocators.errorSummary).should('contain.text', 'Enter a suspense note');
+    cy.get(ManualCashInputLocators.courtFeeCheck.noteError).should('contain.text', 'Enter a suspense note');
+  }
+
+  /** Verifies the saved payment count and amount, guarding against duplicate updates.
+   * @param count - Expected number of saved payments.
+   * @param amount - Expected amount in the saved payment list.
+   */
+  public assertCourtFeeOnTill(count: number, amount: string): void {
+    cy.location('pathname').should('eq', '/fines/manual-cash-input/create/till/details');
+    cy.get(ManualCashInputLocators.courtFeeCheck.payments)
+      .should('have.length', count)
+      .and('contain.text', 'CF001')
+      .and('contain.text', amount);
+  }
+
+  /** Opens the only saved court fee using its Change link. */
+  public changeSavedCourtFee(): void {
+    cy.get(ManualCashInputLocators.courtFeeCheck.payments).should('have.length', 1).contains('a', 'Change').click();
+    this.assertCourtFeeCheck();
+  }
+
+  /** Opens a review field for amendment.
+   * @param row - Summary field identifier.
+   */
+  public changeCourtFeeReviewField(row: string): void {
+    cy.get(ManualCashInputLocators.courtFeeCheck.row(row)).contains('a', 'Change').click();
+  }
+
+  /** Answers the cancellation dialog and proves it appeared.
+   * @param accept - Whether to discard the payment draft.
+   */
+  public cancelCourtFeeReview(accept: boolean): void {
+    cy.window().then((window) => {
+      const confirm = cy.stub(window, 'confirm').returns(accept);
+      cy.get(ManualCashInputLocators.courtFeeCheck.page).find(ManualCashInputLocators.cancelLink).click();
+      cy.wrap(confirm).should('have.been.calledOnceWithExactly', UNSAVED_CHANGES_WARNING);
+      cy.location('pathname').should(
+        'eq',
+        `/fines/manual-cash-input/create/till/${accept ? 'details' : 'check-court-fee'}`,
+      );
+      cy.then(() => {
+        confirm.restore();
+      });
+    });
+  }
+
+  /** Checks that declining cancellation retains the suspense note.
+   * @param note - Expected note text.
+   */
+  public assertCourtFeeNote(note: string): void {
+    cy.get(ManualCashInputLocators.courtFeeCheck.note).should('have.value', note);
+  }
+
   /** Opens Manual Cash Input with a deterministic empty till list. */
   public openCreateAndAllocate(): void {
     log('action', 'Opening Manual Cash Input create and allocate');
