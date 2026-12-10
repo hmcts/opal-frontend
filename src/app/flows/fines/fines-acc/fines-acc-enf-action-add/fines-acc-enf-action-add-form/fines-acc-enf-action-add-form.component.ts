@@ -96,7 +96,8 @@ export class FinesAccEnfActionAddFormComponent extends AbstractFormBaseComponent
   protected override fieldErrors: IAbstractFormBaseFieldErrors = {};
   protected override formSubmit = new EventEmitter<IAbstractFormBaseForm<IFinesAccEnfActionAddFormState>>();
   public override formControlErrorMessages: IAbstractFormControlErrorMessage = {};
-  public readonly paymentTerms = Object.entries(FINES_PAYMENT_TERMS_OPTIONS).map(([key, value]) => ({ key, value }));
+  public readonly paymentTermLabels = FINES_PAYMENT_TERMS_OPTIONS;
+  public readonly paymentTerms = Object.entries(this.paymentTermLabels).map(([key, value]) => ({ key, value }));
   public readonly frequencyOptions = Object.entries(FINES_PAYMENT_TERMS_FREQUENCY_OPTIONS).map(([key, value]) => ({
     key,
     value,
