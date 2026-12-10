@@ -20,6 +20,7 @@ import {
   RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG,
   RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG,
   RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
+  RELEASE_1D_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG,
 } from '@app/flows/fines/constants/release-feature-flags.constant';
 
 describe('DashboardComponent', () => {
@@ -38,6 +39,7 @@ describe('DashboardComponent', () => {
     [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: true,
     [RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG]: true,
     [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: true,
+    [RELEASE_1D_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG]: true,
   };
 
   const setupComponent = () => {
@@ -191,6 +193,42 @@ describe('DashboardComponent', () => {
       ...DASHBOARD_PAGE_CONFIGURATION_MAP.administration,
       groups: [],
     });
+  });
+
+  it.each([
+    [false, false],
+    [false, true],
+    [true, false],
+    [true, true],
+    [true, undefined],
+  ])(
+    'applies Administration flag %s to the panel and configuration flag %s to its link',
+    (administrationEnabled, configurationEnabled) => {
+      dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'administration' }));
+      permissionsServiceMock.getUniquePermissions.mockReturnValue([FINES_PERMISSIONS['auto-enforcement']]);
+      globalStoreMock.featureFlags.mockReturnValue({
+        ...DEFAULT_RELEASE_FEATURE_FLAGS,
+        [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: administrationEnabled,
+        [RELEASE_1D_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG]: configurationEnabled,
+      });
+
+      setupComponent();
+
+      expect(fixture.nativeElement.querySelector('#autoEnforcementConfigurationLink') !== null).toBe(
+        administrationEnabled === true && configurationEnabled === true,
+      );
+      expect(fixture.nativeElement.querySelector('#testAdministrationLink') !== null).toBe(administrationEnabled);
+    },
+  );
+
+  it('hides the Auto-enforcement link without permission even when both flags are enabled', () => {
+    dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'administration' }));
+    permissionsServiceMock.getUniquePermissions.mockReturnValue([]);
+
+    setupComponent();
+
+    expect(fixture.nativeElement.querySelector('#autoEnforcementConfigurationLink')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#testAdministrationLink')).not.toBeNull();
   });
 
   it('should resolve the finance config when release-1c-financial-movements is enabled', () => {
