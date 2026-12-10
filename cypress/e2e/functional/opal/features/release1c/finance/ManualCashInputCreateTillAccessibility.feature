@@ -104,6 +104,7 @@ Feature: Manual Cash Input - Create Till Accessibility
     And I continue with payment category "courtFee"
     And I submit a CF001 court fee payment of "25.00" for "2" items
     Then I see Court Fee Payment Details
+    And I check the page for accessibility
 
   # PO-3675 AC1a: axe-core coverage for Check Suspense Payment.
   @JIRA-STORY:PO-3675 @JIRA-EPIC:PO-2660 @AC1a
