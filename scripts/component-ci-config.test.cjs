@@ -18,6 +18,7 @@ function setupWorker(t, worker, runDir) {
   const handlers = {};
   const config = component.setupNodeEvents((event, handler) => (handlers[event] = handler), {
     testingType: 'component',
+    projectRoot: process.cwd(),
     isTextTerminal: true,
     trashAssetsBeforeRuns: true,
     screenshotsFolder: 'functional-output/component/edge/screenshots',
@@ -34,7 +35,10 @@ function runDirectory(t) {
     process.chdir(cwd);
     fs.rmSync(dir, { recursive: true, force: true });
   });
-  return dir;
+  const workers = path.join(dir, 'workers');
+  fs.mkdirSync(workers);
+  fs.mkdirSync(path.join(dir, 'runner-results'));
+  return workers;
 }
 
 for (const [description, worker, runDir] of [
@@ -60,7 +64,19 @@ test('a CI worker preserves shared evidence and publishes every completed spec, 
   const specs = ['cypress/component/finance/Review.cy.ts', 'cypress/component/enquiry/Review.cy.ts'];
   const results = {
     totalFailed: 0,
-    runs: specs.map((relative, tests) => ({ spec: { relative }, error: null, stats: { tests, failures: 0 } })),
+    runs: specs.map((relative, tests) => ({
+      spec: { relative },
+      error: null,
+      stats: {
+        tests,
+        passes: tests,
+        pending: 0,
+        failures: 0,
+        startedAt: '2026-01-01T00:00:00.000Z',
+        endedAt: '2026-01-01T00:00:00.023Z',
+        duration: tests ? 157 : undefined,
+      },
+    })),
   };
   handlers['after:run'](results);
   const target = path.join(dir, 'worker-2.json');
@@ -73,6 +89,13 @@ test('a CI worker preserves shared evidence and publishes every completed spec, 
       { path: specs[1], tests: 1 },
     ],
   });
+  const timings = fs
+    .readdirSync('runner-results')
+    .map((name) => JSON.parse(fs.readFileSync(path.join('runner-results', name))));
+  assert.deepEqual(timings.map(({ file, duration, passes }) => [file, duration, passes]).sort(), [
+    [specs[1], 157, 1],
+    [specs[0], 23, 0],
+  ]);
   assert.deepEqual(fs.readdirSync(dir), ['worker-2.json']);
   assert.throws(() => handlers['after:run'](results), { code: 'EEXIST' });
   assert.equal(fs.readFileSync(target, 'utf8'), first);
@@ -80,7 +103,15 @@ test('a CI worker preserves shared evidence and publishes every completed spec, 
 });
 
 for (const [description, results] of [
-  ['test failure', { totalFailed: 1, runs: [] }],
+  [
+    'test failure',
+    {
+      totalFailed: 1,
+      runs: [
+        { spec: { relative: 'failed.cy.ts' }, stats: { tests: 1, passes: 0, failures: 1, pending: 0, duration: 7 } },
+      ],
+    },
+  ],
   [
     'spec execution error',
     { totalFailed: 0, runs: [{ spec: { relative: 'broken.cy.ts' }, error: 'browser stopped' }] },
@@ -93,5 +124,12 @@ for (const [description, results] of [
     handlers['after:run'](results);
     const entry = JSON.parse(fs.readFileSync(path.join(dir, 'worker-1.json'), 'utf8'));
     assert.equal(entry.failed, true);
+    const timings = fs
+      .readdirSync('runner-results')
+      .map((file) => JSON.parse(fs.readFileSync(path.join('runner-results', file))));
+    assert.deepEqual(
+      timings.map((row) => row.failures),
+      description === 'test failure' ? [1] : [],
+    );
   });
 }
