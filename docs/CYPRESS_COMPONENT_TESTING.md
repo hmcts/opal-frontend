@@ -167,6 +167,10 @@ the same browser, source conditions, retries and workers, and retain complete ra
 
 Use Yarn 4 through Corepack and the versions declared by the repository.
 
+Jenkins runs `test:component` in a single worker. That command builds the selected spec files
+together at startup so Webpack can reuse their shared Angular modules. Cypress still opens a
+fresh tab for each spec. Interactive component testing uses on-demand compilation.
+
 Component Webpack uses named module IDs to keep references stable as Cypress recompiles changing spec graphs.
 Caching remains enabled; preserve the configured isolation and retry policy when comparing runs.
 The component path resolver uses the repository root for inherited TypeScript aliases, including fresh-cache runs.
