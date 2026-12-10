@@ -197,7 +197,7 @@
     "@angular/compiler-cli": "21.2.26",
     "@bahmutov/cypress-esbuild-preprocessor": "^2.2.8",
     "@cypress/grep": "^6.0.0",
-    "@hmcts/opal-frontend-common-cypress": "0.0.6",
+    "@hmcts/opal-frontend-common-cypress": "patch:@hmcts/opal-frontend-common-cypress@npm%3A0.0.6#~/.yarn/patches/@hmcts-opal-frontend-common-cypress-npm-0.0.6-ba997420d2.patch",
     "@openapitools/openapi-generator-cli": "^2.25.0",
     "@types/cookie-parser": "^1.4.6",
     "@types/express": "^5.0.0",

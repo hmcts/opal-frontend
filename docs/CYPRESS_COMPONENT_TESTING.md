@@ -171,7 +171,8 @@ Jenkins runs `test:component` in a single worker. That command builds the select
 together at startup so Webpack can reuse their shared Angular modules. Cypress still opens a
 fresh tab for each spec. Interactive component testing uses on-demand compilation.
 
-For a local three-worker comparison, run `corepack yarn test:component:ci`. It verifies
+For a local four-worker comparison, run `corepack yarn test:component:ci`. The Yarn patch
+sets the component worker count to four. The command verifies
 that all selected specs reported results and writes per-spec weights for subsequent parallel
 runs. Use the same browser, filters and retries when comparing with the serial run.
 
