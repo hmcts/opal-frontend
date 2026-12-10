@@ -72,6 +72,17 @@ export function requestLoggedInUserState(): Cypress.Chainable<UserStateRecord> {
 }
 
 /**
+ * Reads the authenticated identity used to restore the draft submitter's session.
+ * @param body - Normalized user-state response for the signed-in user.
+ * @returns The nonempty username from the response.
+ */
+export function readSignedInUserEmail(body: UserStateRecord): string {
+  const username = body['username'];
+  expect(username, 'signed-in username').to.be.a('string').and.not.be.empty;
+  return username as string;
+}
+
+/**
  * Finds the signed-in user's membership for a business unit.
  *
  * @param userStateBody Normalized user-state body.

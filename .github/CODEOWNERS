@@ -1,0 +1,23 @@
+# GitHub uses the last matching pattern. Required team approvals are set in the branch ruleset.
+* @hmcts/opal-frontend-developers @hmcts/opal-testers
+
+# Admins own CI, build, deployment, API generation, and dependency audit policy.
+/.github/** @hmcts/opal-admins
+/.nvmrc @hmcts/opal-admins
+/.yarnrc.yml @hmcts/opal-admins
+/.yarn/** @hmcts/opal-admins
+/angular.json @hmcts/opal-admins
+/tsconfig*.json @hmcts/opal-admins
+/Dockerfile* @hmcts/opal-admins
+/Jenkinsfile* @hmcts/opal-admins
+/charts/** @hmcts/opal-admins
+/config/** @hmcts/opal-admins
+/openapi/** @hmcts/opal-admins
+/openapitools.json @hmcts/opal-admins
+/scripts/generate-openapi.cjs @hmcts/opal-admins
+/scripts/postprocess-openapi-merged.cjs @hmcts/opal-admins
+/yarn-audit-known-issues @hmcts/opal-admins
+
+# Root dependency files have no code owner. General approvals and CI still apply.
+/package.json
+/yarn.lock

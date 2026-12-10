@@ -238,6 +238,8 @@ yarn dev:ssr
 
 Leave `FEATURE_FLAGS_OVERRIDE` unset or set to `false` in deployed environments so Launch Darkly remains the source of truth.
 
+The same-day payment card warning requires both `is-legacy-mode` and `release-1b-1-1` to be set to boolean `true` in Launch Darkly.
+
 ## Build
 
 Run `yarn build:ssr` to build the project. The build artifacts will be stored in the `dist/opal-frontend` directory. This compiles both the node.js server-side code and angular code.
@@ -370,6 +372,7 @@ Use these functional scripts when you need a release-aligned run locally or in a
 - `yarn test:functional:r1a_1_1`: `release-1a-1-1` enabled coverage only
 - `yarn test:functional:r1a_1_1Off`: `release-1a-1-1` disabled coverage only
 - `yarn test:functional:r1a_1_2`: `release-1a-1-2` enabled coverage only
+- `yarn test:functional:r1a_1_3`: `release-1a-1-3` enabled coverage only
 - `yarn test:functional:r1a_1_2Off`: `release-1a-1-2` disabled coverage only
 - `yarn test:functional:r1a_1_3`: `release-1a-1-3` enabled coverage only
 - `yarn test:functional:r1a_1_3Off`: `release-1a-1-3` disabled coverage only
@@ -428,7 +431,7 @@ draft-account payloads resolve from `cypress/fixtures/draftAccounts/jcde/`.
 
 If you do not add a selector label, the CNP pipeline uses its normal default functional selection:
 
-- functional tags: `not (@UAT-Technical or @R1BDrop1UatTechJCDE or @R1BDrop1UatTechPreprod or @R1BDrop2UatTechJCDE or @R1BDrop2UatTechPreprod) and not @skip and not (@R1AOff or @R1A1_1Off or @R1A1_2Off or @R1A1_3Off or @R1BOff or @R1CWriteOffOff or @R1CEnforcementOperationalReportingOff)`
+- functional tags: `not (@UAT-Technical or @R1BDrop1UatTechJCDE or @R1BDrop1UatTechPreprod or @R1BDrop2UatTechJCDE or @R1BDrop2UatTechPreprod or @R1BDrop3UatTechJCDE or @R1BDrop3UatTechPreprod) and not @skip and not (@R1AOff or @R1A1_1Off or @R1A1_2Off or @R1A1_3Off or @R1BOff or @R1CWriteOffOff or @R1CEnforcementOperationalReportingOff)`
 - functional specs: all functional features, unless one or more `test_*` routing labels are present
 
 PR labels supported by the CNP pipeline:
@@ -460,7 +463,11 @@ For release-scoped PR runs, use one of the `run_release:*` labels listed above i
 
 `run_release` skips smoke tests automatically. It also scopes component execution to the matching current-release package where supported, so an `r1a` run does not execute `R1B` or `R1C` component coverage. Off-state release selectors run the functional off-state coverage only. Do not combine `run_release` with `run_tag` or `enable_legacy_mode`.
 
-When legacy mode is enabled in CI, you must also provide a `run_tag:<expression>` label, for example `run_tag:@UAT-Technical`, `run_tag:@R1BDrop1UatTechJCDE`, or `run_tag:@R1BDrop2UatTechJCDE`, to scope the suite. The pipeline always appends `not @skip`.
+When legacy mode is enabled in CI, you must also provide a `run_tag:<expression>` label, for example `run_tag:@UAT-Technical`, `run_tag:@R1BDrop1UatTechJCDE`, `run_tag:@R1BDrop2UatTechJCDE`, or `run_tag:@R1BDrop3UatTechJCDE`, to scope the suite. The pipeline always appends `not @skip`.
+
+Drop 3 follows the Drop 2 CNP selection pattern: `@R1BDrop3UatTechJCDE` and `@R1BDrop3UatTechPreprod` are excluded from default functional runs, and selecting the JCDE tag automatically enables `JCDE_OVERRIDE`. The R1A-only suite excludes `@R1BDrop3` alongside Drops 1 and 2.
+
+For JCDE PR builds, `enable_legacy_mode` passes `IS_LEGACY_MODE=true` to both the frontend and fines service and enables `FEATURE_FLAGS_OVERRIDE`. The frontend maps `IS_LEGACY_MODE` to the boolean `is-legacy-mode` feature flag, whose configured default is `false`. For local legacy mode, set both `FEATURE_FLAGS_OVERRIDE=true` and `IS_LEGACY_MODE=true`. When feature flag overrides are disabled, Launch Darkly controls `is-legacy-mode`.
 
 The `test_*` routing labels only affect the normal CNP path. If `run_release:<suite>` is present, the release suite decides both the tags and the spec selection.
 
@@ -474,17 +481,17 @@ The nightly Jenkins pipeline runs its stages in this order after checkout and te
 - `LEGACY_DEMO_SUITE` selects which optional demo legacy stage runs. The supported values are `R1A_AND_R1B_DROP1` (default), `R1A`, `R1A_AND_R1B`, `R1B_OFF`, `R1A_OFF`, `R1A_AND_R1B_OFF`, and `NONE`.
 - `R1A Legacy Demo` runs when `LEGACY_DEMO_SUITE=R1A`. It points `TEST_URL` at `https://opal-frontend.demo.apps.hmcts.net/`, switches app mode to legacy, and runs `yarn test:functional:r1a`.
 - `R1A and R1B Drop1 Legacy Demo` runs when `LEGACY_DEMO_SUITE=R1A_AND_R1B_DROP1`. It uses the same demo legacy flow and runs `yarn test:functional:r1a_and_r1b_drop1`.
-- `R1A and R1B Legacy Demo` runs when `LEGACY_DEMO_SUITE=R1A_AND_R1B`. It uses the same demo legacy flow and runs `yarn test:functional:r1ab`.
+- `R1A and R1B Legacy Demo` runs when `LEGACY_DEMO_SUITE=R1A_AND_R1B`. It uses the same demo legacy flow and runs `yarn test:functional:r1ab`, including R1B Drops 1, 2 and 3.
 - `RunUatTech=true` enables the selected nightly UAT-Technical suite.
 - `UAT_TECHNICAL_SUITE=R1A` runs `yarn test:functional:uat_legacy_r1a`.
 - `UAT_TECHNICAL_SUITE=R1BDrop1` with `LEGACY_URL=DEV` runs `yarn test:functional:uat_legacy_r1b_drop1_jcde`.
 - `UAT_TECHNICAL_SUITE=R1BDrop1` with `LEGACY_URL=PRE-PROD` runs `yarn test:functional:uat_legacy_r1b_drop1_preprod`.
 - `UAT_TECHNICAL_SUITE=R1BDrop2` with `LEGACY_URL=DEV` runs `yarn test:functional:uat_legacy_r1b_drop2_jcde`.
 - `UAT_TECHNICAL_SUITE=R1BDrop2` with `LEGACY_URL=PRE-PROD` runs `yarn test:functional:uat_legacy_r1b_drop2_preprod`.
-- `UAT_TECHNICAL_SUITE=R1BDrop1AndR1BDrop2` with `LEGACY_URL=DEV` runs `yarn test:functional:uat_legacy_r1b_drop1_and_r1b_drop2_jcde`.
-- `UAT_TECHNICAL_SUITE=R1BDrop1AndR1BDrop2` with `LEGACY_URL=PRE-PROD` runs `yarn test:functional:uat_legacy_r1b_drop1_and_r1b_drop2_preprod`.
+- `UAT_TECHNICAL_SUITE=R1BDrop1AndR1BDrop2AndR1BDrop3` with `LEGACY_URL=DEV` runs `yarn test:functional:uat_legacy_r1b_drop1_and_r1b_drop2_and_r1b_drop3_jcde`.
+- `UAT_TECHNICAL_SUITE=R1BDrop1AndR1BDrop2AndR1BDrop3` with `LEGACY_URL=PRE-PROD` runs `yarn test:functional:uat_legacy_r1b_drop1_and_r1b_drop2_and_r1b_drop3_preprod`.
 - `UAT_TECHNICAL_SUITE=R1AAndR1BDrop1` runs `yarn test:functional:uat_legacy_r1a_and_r1b_drop1_preprod` and uses the pre-prod legacy gateway.
-- `UAT_TECHNICAL_SUITE=R1AAndR1B` runs `yarn test:functional:uat_legacy_r1a_and_r1b_preprod` and uses the pre-prod legacy gateway.
+- `UAT_TECHNICAL_SUITE=R1AAndR1B` runs `yarn test:functional:uat_legacy_r1a_and_r1b_preprod`, including R1A and R1B Drops 1, 2 and 3, and uses the pre-prod legacy gateway.
 - JCDE-only UAT Technical runs are handled through the CNP pipeline rather than the nightly combined R1A/R1B options.
 - `Legacy Tests` runs only when `Legacy=true`. It runs the general functional suite in legacy mode.
 - `RunChrome=true` switches the selected nightly stages to Chrome instead of the default browser.
@@ -618,11 +625,11 @@ functional-output/
           uat-technical-r1b-drop2-report.html
         zephyr/
           cucumber-report.json
-      uat-technical-r1b-drop1-and-r1b-drop2/
-        uat-technical-r1b-drop1-and-r1b-drop2-test-result.xml
+      uat-technical-r1b-drop1-and-r1b-drop2-and-r1b-drop3/
+        uat-technical-r1b-drop1-and-r1b-drop2-and-r1b-drop3-test-result.xml
         cucumber/
-          uat-technical-r1b-drop1-and-r1b-drop2-report.ndjson
-          uat-technical-r1b-drop1-and-r1b-drop2-report.html
+          uat-technical-r1b-drop1-and-r1b-drop2-and-r1b-drop3-report.ndjson
+          uat-technical-r1b-drop1-and-r1b-drop2-and-r1b-drop3-report.html
         zephyr/
           cucumber-report.json
   screenshots/
@@ -665,7 +672,7 @@ Notes:
 - `functional-output/component/<browser>/json/.jsons/` is the raw Mochawesome JSON used to build `html/component-report.html`.
 - Each nightly stage now copies its Zephyr JSON into that stage's own artifact directory as well as the shared root `*-output/zephyr/` location used by the existing scripts.
 - `functional-output/prod/<browser>/legacy/` and `smoke-output/prod/<browser>/legacy/` are only created for legacy-mode runs.
-- `functional-output/prod/<browser>/{r1a-legacy-demo,r1ab-legacy-demo,r1b-drop1-legacy-demo,r1b-drop2-legacy-demo,r1b-drop1-and-r1b-drop2-legacy-demo,uat-technical-r1a,uat-technical-r1b-drop1,uat-technical-r1b-drop2,uat-technical-r1b-drop1-and-r1b-drop2,uat-technical-r1a-and-r1b-drop1,uat-technical-r1a-and-r1b}/` are created by the dedicated nightly demo stages.
+- `functional-output/prod/<browser>/{r1a-legacy-demo,r1ab-legacy-demo,r1b-drop1-legacy-demo,r1b-drop2-legacy-demo,r1b-drop1-and-r1b-drop2-legacy-demo,uat-technical-r1a,uat-technical-r1b-drop1,uat-technical-r1b-drop2,uat-technical-r1b-drop1-and-r1b-drop2-and-r1b-drop3,uat-technical-r1a-and-r1b-drop1,uat-technical-r1a-and-r1b}/` are created by the dedicated nightly demo stages.
 - `videos/` is only expected when using `yarn test:functionalOpalVideo`.
 - `account_evidence/` is only expected when legacy evidence capture is enabled.
 - These older component paths should not be recreated on a clean run: `functional-output/component-report/`, `functional-output/component-html/`, and `functional-output/prod/<browser>/component/`.

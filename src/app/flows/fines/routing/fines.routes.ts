@@ -9,9 +9,13 @@ import { routing as reportingRouting } from '../fines-reports/routing/fines-repo
 import { routing as manualCashInputRouting } from '../fines-mci/routing/fines-mci.routes';
 import { routing as autoPaymentInRouting } from '../fines-api/routing/fines-api.routes';
 import { routing as financeRouting } from '../fines-finance/routing/fines-finance.routes';
+import { routing as suspenseItemRouting } from '../fines-suspense-item/routing/fines-suspense-item.routes';
 import { FINES_ROUTING_PATHS } from '@routing/fines/constants/fines-routing-paths.constant';
+import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
+import { routePermissionsGuard } from '@hmcts/opal-frontend-common/guards/route-permissions';
+import { authGuard } from '@hmcts/opal-frontend-common/guards/auth';
 import { canDeactivateGuard } from '@hmcts/opal-frontend-common/guards/can-deactivate';
-import { authenticatedAccountGuard } from '@hmcts/opal-frontend-common/guards/account';
+import { accountGuard } from '@hmcts/opal-frontend-common/guards/account';
 import { featureFlagRedirectGuard } from '@hmcts/opal-frontend-common/guards/feature-flag';
 import { TitleResolver } from '@hmcts/opal-frontend-common/resolvers/title';
 import { FINES_SA_ROUTING_TITLES } from '../fines-sa/routing/constants/fines-sa-routing-titles.constant';
@@ -34,6 +38,8 @@ import {
   RELEASE_1C_WRITE_OFF_FEATURE_FLAG,
   RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG,
   RELEASE_1C_PAYMENT_FEATURE_FLAG,
+  RELEASE_1C_SUSPENSE_FEATURE_FLAG,
+  RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG,
   RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
 } from '../constants/release-feature-flags.constant';
 
@@ -43,10 +49,15 @@ export const release1cWriteOffFeatureFlagGuard = featureFlagRedirectGuard(RELEAS
 export const release1cEnforcementOperationalReportingFeatureFlagGuard = featureFlagRedirectGuard(
   RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG,
 );
+export const release1cFinancialMovementsFeatureFlagGuard = featureFlagRedirectGuard(
+  RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG,
+);
 export const release1cPaymentFeatureFlagGuard = featureFlagRedirectGuard(RELEASE_1C_PAYMENT_FEATURE_FLAG);
 export const release1cBankingInterfacesFeatureFlagGuard = featureFlagRedirectGuard(
   RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
 );
+
+export const release1cSuspenseFeatureFlagGuard = featureFlagRedirectGuard(RELEASE_1C_SUSPENSE_FEATURE_FLAG);
 
 export const finesRouting: Routes = [
   {
@@ -57,12 +68,12 @@ export const finesRouting: Routes = [
   {
     path: FINES_ROUTING_PATHS.root,
     loadComponent: () => import('../fines.component').then((c) => c.FinesComponent),
-    canActivateChild: [authenticatedAccountGuard],
+    canActivateChild: [accountGuard],
     children: [
       {
         path: FINES_DASHBOARD_ROUTING_PATHS.root,
         loadComponent: () => import('../../../pages/dashboard/dashboard.component').then((c) => c.DashboardComponent),
-        canActivate: [dashboardLandingGuard],
+        canActivate: [authGuard, dashboardLandingGuard],
         pathMatch: 'full',
       },
       {
@@ -73,7 +84,7 @@ export const finesRouting: Routes = [
             path: FINES_SA_ROUTING_PATHS.children.results,
             loadComponent: () =>
               import('../fines-sa/fines-sa-results/fines-sa-results.component').then((c) => c.FinesSaResultsComponent),
-            canActivate: [finesSaFlowStateGuard],
+            canActivate: [authGuard, finesSaFlowStateGuard],
             data: {
               title: FINES_SA_ROUTING_TITLES.children.results,
             },
@@ -89,6 +100,7 @@ export const finesRouting: Routes = [
             loadComponent: () =>
               import('../fines-sa/fines-sa-search/fines-sa-search.component').then((c) => c.FinesSaSearchComponent),
             children: searchRouting,
+            canActivate: [authGuard],
             canDeactivate: [canDeactivateGuard],
             data: {
               title: FINES_SA_ROUTING_TITLES.children.search,
@@ -98,7 +110,7 @@ export const finesRouting: Routes = [
             },
           },
         ],
-        canActivate: [finesSectionPermissionsGuard],
+        canActivate: [authGuard, finesSectionPermissionsGuard],
         data: {
           sectionKey: FINES_DASHBOARD_ROUTING_PATHS.children.search,
         },
@@ -106,22 +118,35 @@ export const finesRouting: Routes = [
       {
         path: `${FINES_DASHBOARD_ROUTING_PATHS.root}/:dashboardType`,
         loadComponent: () => import('../../../pages/dashboard/dashboard.component').then((c) => c.DashboardComponent),
-        canActivate: [dashboardTypeGuard, finesSectionPermissionsGuard],
+        canActivate: [authGuard, dashboardTypeGuard, finesSectionPermissionsGuard],
       },
       {
         path: FINES_ROUTING_PATHS.children.mci.root,
         loadComponent: () => import('../fines-mci/fines-mci.component').then((c) => c.FinesMciComponent),
         children: manualCashInputRouting,
-        canActivate: [finesSectionPermissionsGuard],
+        canActivate: [authGuard, release1cFinancialMovementsFeatureFlagGuard, finesSectionPermissionsGuard],
         data: {
           sectionKey: FINES_DASHBOARD_ROUTING_PATHS.children.finance,
+        },
+      },
+      {
+        path: FINES_ROUTING_PATHS.children.suspenseItem.root,
+        children: suspenseItemRouting,
+        canActivate: [authGuard, release1cSuspenseFeatureFlagGuard, routePermissionsGuard],
+        data: {
+          routePermissionId: [FINES_PERMISSIONS['view-suspense-items'], FINES_PERMISSIONS['manage-suspense-items']],
         },
       },
       {
         path: FINES_ROUTING_PATHS.children.autoPaymentIn.root,
         loadComponent: () => import('../fines-api/fines-api.component').then((c) => c.FinesApiComponent),
         children: autoPaymentInRouting,
-        canActivate: [release1cPaymentFeatureFlagGuard, finesSectionPermissionsGuard],
+        canActivate: [
+          authGuard,
+          release1cPaymentFeatureFlagGuard,
+          release1cFinancialMovementsFeatureFlagGuard,
+          finesSectionPermissionsGuard,
+        ],
         canActivateChild: [release1cPaymentFeatureFlagGuard],
         canDeactivate: [canDeactivateGuard],
         data: {
@@ -133,7 +158,7 @@ export const finesRouting: Routes = [
         path: FINES_ROUTING_PATHS.children.mac.root,
         loadComponent: () => import('../fines-mac/fines-mac.component').then((c) => c.FinesMacComponent),
         children: macRouting,
-        canActivate: [release1aFeatureFlagGuard],
+        canActivate: [authGuard, release1aFeatureFlagGuard],
         canActivateChild: [release1aFeatureFlagGuard],
         canDeactivate: [canDeactivateGuard],
         data: {
@@ -144,7 +169,7 @@ export const finesRouting: Routes = [
         path: FINES_ROUTING_PATHS.children.draft.root,
         loadComponent: () => import('../fines-draft/fines-draft.component').then((c) => c.FinesDraftComponent),
         children: draftRouting,
-        canActivate: [release1aFeatureFlagGuard, finesSectionPermissionsGuard],
+        canActivate: [authGuard, release1aFeatureFlagGuard, finesSectionPermissionsGuard],
         canActivateChild: [release1aFeatureFlagGuard],
         data: {
           sectionKey: FINES_DASHBOARD_ROUTING_PATHS.children.accounts,
@@ -154,14 +179,14 @@ export const finesRouting: Routes = [
         path: FINES_ROUTING_PATHS.children.acc.root,
         loadComponent: () => import('../fines-acc/fines-acc.component').then((c) => c.FinesAccComponent),
         children: accRouting,
-        canActivate: [release1bFeatureFlagGuard],
+        canActivate: [authGuard, release1bFeatureFlagGuard],
         canActivateChild: [release1bFeatureFlagGuard],
       },
       {
         path: FINES_ROUTING_PATHS.children.sa.root,
         loadComponent: () => import('../fines-sa/fines-sa.component').then((c) => c.FinesSaComponent),
         children: saRouting,
-        canActivate: [finesSectionPermissionsGuard],
+        canActivate: [authGuard, finesSectionPermissionsGuard],
         data: {
           sectionKey: FINES_DASHBOARD_ROUTING_PATHS.children.search,
         },
@@ -170,7 +195,7 @@ export const finesRouting: Routes = [
         path: FINES_ROUTING_PATHS.children.con.root,
         loadComponent: () => import('../fines-con/fines-con.component').then((c) => c.FinesConComponent),
         children: consolidationRouting,
-        canActivate: [release1cWriteOffFeatureFlagGuard, finesSectionPermissionsGuard],
+        canActivate: [authGuard, release1cWriteOffFeatureFlagGuard, finesSectionPermissionsGuard],
         canActivateChild: [release1cWriteOffFeatureFlagGuard],
         data: {
           sectionKey: FINES_DASHBOARD_ROUTING_PATHS.children.accounts,
@@ -181,8 +206,14 @@ export const finesRouting: Routes = [
         path: FINES_ROUTING_PATHS.children.reports.root,
         loadComponent: () => import('../fines-reports/fines-reports.component').then((c) => c.FinesReportsComponent),
         children: reportingRouting,
-        canActivate: [release1cEnforcementOperationalReportingFeatureFlagGuard, finesSectionPermissionsGuard],
+        canActivate: [
+          authGuard,
+          release1cEnforcementOperationalReportingFeatureFlagGuard,
+          finesSectionPermissionsGuard,
+        ],
         canActivateChild: [release1cEnforcementOperationalReportingFeatureFlagGuard],
+        // Recheck section permissions when leaving Cash List for another report under this reused parent.
+        runGuardsAndResolvers: 'always',
         data: {
           sectionKey: FINES_DASHBOARD_ROUTING_PATHS.children.reports,
         },
@@ -191,7 +222,7 @@ export const finesRouting: Routes = [
         path: FINES_ROUTING_PATHS.children.aec.root,
         loadComponent: () => import('../fines-aec/fines-aec.component').then((c) => c.FinesAecComponent),
         children: aecRouting,
-        canActivate: [finesSectionPermissionsGuard],
+        canActivate: [authGuard, finesSectionPermissionsGuard],
         data: {
           sectionKey: FINES_DASHBOARD_ROUTING_PATHS.children.administration,
         },
@@ -200,7 +231,7 @@ export const finesRouting: Routes = [
         path: FINES_ROUTING_PATHS.children.finance.root,
         loadComponent: () => import('../fines-finance/fines-finance.component').then((c) => c.FinesFinanceComponent),
         children: financeRouting,
-        canActivate: [release1cBankingInterfacesFeatureFlagGuard, finesSectionPermissionsGuard],
+        canActivate: [authGuard, release1cBankingInterfacesFeatureFlagGuard, finesSectionPermissionsGuard],
         canActivateChild: [release1cBankingInterfacesFeatureFlagGuard],
         data: {
           sectionKey: FINES_DASHBOARD_ROUTING_PATHS.children.finance,
