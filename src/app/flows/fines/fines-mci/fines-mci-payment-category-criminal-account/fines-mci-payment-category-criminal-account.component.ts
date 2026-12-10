@@ -1,3 +1,4 @@
+import { AbstractBackLinkBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-back-link-base';
 import { DOCUMENT } from '@angular/common';
 import { FormControl, Validators, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -11,6 +12,7 @@ import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service
 import { FinesMciCriminalAccountService } from '../services/fines-mci-criminal-account.service';
 import {
   ChangeDetectionStrategy,
+  OnInit,
   Component,
   computed,
   inject,
@@ -22,7 +24,6 @@ import {
   ViewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
 import { GovukCancelLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-cancel-link';
 import {
   GovukSummaryListComponent,
@@ -48,12 +49,9 @@ import {
   FINES_MCI_PAYMENT_CATEGORY_CRIMINAL_ACCOUNT_RESTRICTED_STATUS_WARNINGS,
 } from './constants/fines-mci-payment-category-criminal-account-content.constant';
 
-import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
-
 @Component({
   selector: 'app-fines-mci-payment-category-criminal-account',
   imports: [
-    PageBackLinkDirective,
     RouterLink,
     ReactiveFormsModule,
     GovukRadioComponent,
@@ -63,7 +61,6 @@ import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link
     MojAlertContentComponent,
     MojAlertIconComponent,
     MojAlertTextComponent,
-    GovukBackLinkComponent,
     GovukCancelLinkComponent,
     GovukSummaryListComponent,
     GovukSummaryListRowComponent,
@@ -72,7 +69,7 @@ import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link
   templateUrl: './fines-mci-payment-category-criminal-account.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FinesMciPaymentCategoryCriminalAccountComponent {
+export class FinesMciPaymentCategoryCriminalAccountComponent extends AbstractBackLinkBaseComponent implements OnInit {
   private readonly store = inject(FinesMciStore);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -263,6 +260,7 @@ export class FinesMciPaymentCategoryCriminalAccountComponent {
 
   /** Resets choices when the routed account changes and cancels master loading when the user changes their choice. */
   constructor() {
+    super();
     effect(() => {
       this.accountId();
       // A route-driven reset must not cancel the master navigation that changed the account.
@@ -425,5 +423,9 @@ export class FinesMciPaymentCategoryCriminalAccountComponent {
           this.store.resetCriminalSearch();
         }
       });
+  }
+
+  public ngOnInit(): void {
+    this.setBackLink({ onClick: () => this.navigateBack() });
   }
 }

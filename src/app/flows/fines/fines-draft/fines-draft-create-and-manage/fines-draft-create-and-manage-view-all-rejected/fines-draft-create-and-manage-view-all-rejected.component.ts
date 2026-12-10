@@ -1,6 +1,6 @@
+import { AbstractBackLinkBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-back-link-base';
 import { ChangeDetectionStrategy, Component, inject, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
 import { FinesDraftStore } from '../../stores/fines-draft.store';
 import { FINES_DRAFT_CREATE_AND_MANAGE_ROUTING_PATHS } from '../routing/constants/fines-draft-create-and-manage-routing-paths.constant';
 import { FinesDraftTableWrapperComponent } from '../../fines-draft-table-wrapper/fines-draft-table-wrapper.component';
@@ -15,16 +15,14 @@ import { FINES_DRAFT_RESOLVER_EMPTY_RESPONSE } from '../../routing/resolvers/con
 import { FINES_DRAFT_TAB_FRAGMENT } from '../../constants/fines-draft-tab-fragments.constant';
 import { FINES_ACCOUNT_TYPES } from '../../../constants/fines-account-types.constant';
 
-import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
-
 @Component({
   selector: 'app-fines-draft-create-and-manage-view-all-rejected',
   standalone: true,
-  imports: [PageBackLinkDirective, GovukBackLinkComponent, FinesDraftTableWrapperComponent],
+  imports: [FinesDraftTableWrapperComponent],
   templateUrl: './fines-draft-create-and-manage-view-all-rejected.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FinesDraftCreateAndManageViewAllRejectedComponent implements OnInit {
+export class FinesDraftCreateAndManageViewAllRejectedComponent extends AbstractBackLinkBaseComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly activatedRoute = inject(ActivatedRoute);
   private readonly finesDraftStore = inject(FinesDraftStore);
@@ -72,6 +70,7 @@ export class FinesDraftCreateAndManageViewAllRejectedComponent implements OnInit
    * Populates rejected account table data from the route resolver and resets view-all state.
    */
   public ngOnInit(): void {
+    this.setBackLink({ onClick: () => this.navigateBack() });
     const allRejectedAccounts =
       getResolvedDraftAccountsByKey(this.activatedRoute, FINES_DRAFT_ROUTE_DATA_KEYS.allRejectedAccounts) ??
       FINES_DRAFT_RESOLVER_EMPTY_RESPONSE;

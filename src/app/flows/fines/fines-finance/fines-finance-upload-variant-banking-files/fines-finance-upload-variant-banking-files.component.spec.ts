@@ -1,3 +1,4 @@
+import { activateRegisteredBackLink } from '@app/testing/activate-registered-back-link.helper';
 import { HttpErrorResponse, HttpEvent, HttpEventType, HttpResponse, provideHttpClient } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -126,7 +127,7 @@ describe('FinesFinanceUploadVariantBankingFilesComponent', () => {
         ]),
         provideHttpClient(),
         { provide: OpalFileHandlingService, useValue: { uploadInterfaceFile } },
-        { provide: GlobalStore, useValue: { userState } },
+        { provide: GlobalStore, useFactory: () => Object.assign(new GlobalStore(), { userState }) },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(FinesFinanceUploadVariantBankingFilesComponent);
@@ -137,10 +138,8 @@ describe('FinesFinanceUploadVariantBankingFilesComponent', () => {
     fixture.detectChanges();
 
     const heading: HTMLElement = fixture.nativeElement.querySelector('h1');
-    const back: HTMLAnchorElement = fixture.nativeElement.querySelector('.govuk-back-link');
     expect(heading.textContent).toContain('Upload variant banking files');
-    expect(back.textContent.trim()).toBe('Back');
-    expect(back.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(TestBed.inject(GlobalStore).pageBackLink()?.id).toBe('fines-finance-upload-back');
     expect(fixture.nativeElement.querySelector('input[type="file"]').accept).toBe('.dat');
     expect(fixture.nativeElement.querySelector('#fines-finance-upload-empty-state').textContent).toBe(
       'No files uploaded',
@@ -611,9 +610,8 @@ describe('FinesFinanceUploadVariantBankingFilesComponent', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     page.selectFiles([file(), file(2)]);
     harness.detectChanges();
-    const back: HTMLAnchorElement = harness.routeNativeElement!.querySelector('.govuk-back-link')!;
 
-    back.click();
+    activateRegisteredBackLink('fines-finance-upload-back');
     await harness.fixture.whenStable();
 
     expect(confirm).toHaveBeenCalledOnce();
@@ -621,7 +619,7 @@ describe('FinesFinanceUploadVariantBankingFilesComponent', () => {
     expect(requests[0].observed).toBe(true);
 
     confirm.mockReturnValue(true);
-    back.click();
+    activateRegisteredBackLink('fines-finance-upload-back');
     await harness.fixture.whenStable();
 
     expect(TestBed.inject(Router).url).toBe('/fines/dashboard/finance');

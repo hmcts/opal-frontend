@@ -1,6 +1,7 @@
 import { HttpResponse, provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { OpalFileHandlingService } from '@hmcts/opal-frontend-common/services/opal-file-handling-service';
+import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { mount } from 'cypress/angular';
 import { of, throwError } from 'rxjs';
@@ -39,12 +40,23 @@ export const setupVariantBankingUploadComponent = ({
       provideRouter([]),
       {
         provide: GlobalStore,
-        useValue: {
-          userState: () => ({
+        useFactory: () => {
+          const store = new GlobalStore();
+          const userState = structuredClone(OPAL_USER_STATE_MOCK);
+          store.setUserState({
+            ...userState,
             business_unit_users: [
-              { business_unit_id: 77, permissions: permissionIds.map((permission_id) => ({ permission_id })) },
+              {
+                ...userState.business_unit_users[0],
+                business_unit_id: 77,
+                permissions: permissionIds.map((permissionId) => ({
+                  permission_id: permissionId,
+                  permission_name: `Permission ${permissionId}`,
+                })),
+              },
             ],
-          }),
+          });
+          return store;
         },
       },
       { provide: OpalFileHandlingService, useValue: { uploadInterfaceFile } },

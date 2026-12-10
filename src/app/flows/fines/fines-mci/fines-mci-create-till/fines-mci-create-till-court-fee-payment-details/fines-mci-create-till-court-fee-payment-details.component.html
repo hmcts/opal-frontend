@@ -1,9 +1,3 @@
-<ng-template appPageBackLink>
-  <div [hidden]="isNavigating()">
-    <opal-lib-govuk-back-link (clickEvent)="handleBack()"></opal-lib-govuk-back-link>
-  </div>
-</ng-template>
-
 <div class="govuk-grid-column-two-thirds" id="fines-mci-create-till-court-fee-payment-details">
   <span class="govuk-caption-l">{{ finesMciStore.businessUnit()?.business_unit_name }}</span>
   <h1 #paymentHeading class="govuk-heading-l" tabindex="-1">Payment details</h1>

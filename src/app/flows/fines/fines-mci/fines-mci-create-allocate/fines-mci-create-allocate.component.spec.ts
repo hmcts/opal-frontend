@@ -1,3 +1,4 @@
+import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { IOpalFinesTillsResponse } from '../../services/opal-fines-service/interfaces/opal-fines-tills-response.interface';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -56,7 +57,7 @@ describe('FinesMciCreateAllocateComponent', () => {
     expect(text).toContain('Allocate tills');
     expect(text).toContain('Select the tills you want to allocate');
     expect(text).toContain('Allocate');
-    expect(nativeElement.querySelector('a')?.getAttribute('href')).toBe('/fines/dashboard/finance');
+    expect(TestBed.inject(GlobalStore).pageBackLink()?.route?.toString()).toBe('/fines/dashboard/finance');
     const createTillLink = nativeElement.querySelector<HTMLAnchorElement>('#create-till-button');
     expect(createTillLink?.tagName).toBe('A');
     expect(createTillLink?.classList).toContain('govuk-button');

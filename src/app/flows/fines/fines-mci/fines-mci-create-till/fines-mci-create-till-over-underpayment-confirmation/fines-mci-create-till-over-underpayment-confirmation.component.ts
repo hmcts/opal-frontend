@@ -1,6 +1,6 @@
+import { AbstractBackLinkBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-back-link-base';
 import { ChangeDetectionStrategy, Component, HostListener, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
 import { GovukButtonComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-button';
 import { GovukCancelLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-cancel-link';
 import {
@@ -19,13 +19,9 @@ import { FinesMciStore } from '../../stores/fines-mci.store';
 import { ICourtFeePaymentComparison } from '../interfaces/fines-mci-court-fee-payment-comparison.interface';
 import { comparePayment } from '../utils/fines-mci-court-fee-payment.utils';
 
-import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
-
 @Component({
   selector: 'app-fines-mci-create-till-over-underpayment-confirmation',
   imports: [
-    PageBackLinkDirective,
-    GovukBackLinkComponent,
     GovukButtonComponent,
     GovukCancelLinkComponent,
     GovukSummaryListComponent,
@@ -38,7 +34,10 @@ import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link
   templateUrl: './fines-mci-create-till-over-underpayment-confirmation.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FinesMciCreateTillOverUnderpaymentConfirmationComponent implements OnInit {
+export class FinesMciCreateTillOverUnderpaymentConfirmationComponent
+  extends AbstractBackLinkBaseComponent
+  implements OnInit
+{
   private allowIntendedNavigation = false;
   private readonly router = inject(Router);
   private readonly activatedRoute = inject(ActivatedRoute);
@@ -76,6 +75,7 @@ export class FinesMciCreateTillOverUnderpaymentConfirmationComponent implements 
 
   /** Builds the confirmation from the saved draft and resolved fees, leaving the error view for missing data. */
   public ngOnInit(): void {
+    this.setBackLink({ onClick: () => this.handleBack() });
     const draft = this.finesMciStore.courtFeeDraft();
     const fees = this.activatedRoute.snapshot.data['courtFees'] as IOpalFinesCourtFeesResponse | null | undefined;
     if (!draft || draft.courtFeeId == null || this.finesMciStore.businessUnit()?.business_unit_id == null || !fees)

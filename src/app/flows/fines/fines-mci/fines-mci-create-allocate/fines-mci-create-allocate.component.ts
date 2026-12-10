@@ -1,6 +1,7 @@
+import { AbstractBackLinkBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-back-link-base';
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, HostListener, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { OnInit, ChangeDetectionStrategy, Component, HostListener, inject } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { FINES_ROUTING_PATHS } from '@app/flows/fines/routing/constants/fines-routing-paths.constant';
 import { FINES_DASHBOARD_ROUTING_PATHS } from '@app/flows/fines/constants/fines-dashboard-routing-paths.constant';
 import { GovukButtonDirective } from '@hmcts/opal-frontend-common/directives/govuk-button';
@@ -18,17 +19,16 @@ type FinesMciTillsViewState =
   | { status: 'error' }
   | { status: 'success'; tills: IFinesMciCreateAllocateTableData[] };
 
-import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
-
 @Component({
   selector: 'app-fines-mci-create-allocate',
-  imports: [PageBackLinkDirective, AsyncPipe, RouterLink, GovukButtonDirective, FinesMciCreateAllocateTableComponent],
+  imports: [AsyncPipe, RouterLink, GovukButtonDirective, FinesMciCreateAllocateTableComponent],
   templateUrl: './fines-mci-create-allocate.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FinesMciCreateAllocateComponent {
+export class FinesMciCreateAllocateComponent extends AbstractBackLinkBaseComponent implements OnInit {
   private readonly opalFinesService = inject(OpalFines);
   private readonly dateService = inject(DateService);
+  private readonly router = inject(Router);
   protected selectedTillsCount = 0;
   protected readonly financeDashboardRoute = [
     '/',
@@ -88,5 +88,9 @@ export class FinesMciCreateAllocateComponent {
   @HostListener('window:beforeunload')
   public handleBeforeUnload(): boolean {
     return this.selectedTillsCount === 0;
+  }
+
+  public ngOnInit(): void {
+    this.setBackLink({ route: this.router.createUrlTree(this.financeDashboardRoute) });
   }
 }

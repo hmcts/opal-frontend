@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
+import { AbstractBackLinkBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-back-link-base';
+import { OnInit, ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { CustomDeferredLiveRegionAnnouncement } from '@hmcts/opal-frontend-common/components/custom/custom-deferred-live-region-announcement';
 import { CanDeactivateTypes } from '@hmcts/opal-frontend-common/guards/can-deactivate/types';
@@ -12,21 +12,20 @@ import { IOpalFinesSearchOffences } from '@services/fines/opal-fines-service/int
 import { IOpalFinesSearchOffencesData } from '@services/fines/opal-fines-service/interfaces/opal-fines-search-offences.interface';
 import { FINES_MAC_OFFENCE_DETAILS_SEARCH_OFFENCES_RESULTS_NO_RESULTS_ANNOUNCEMENT } from './constants/fines-mac-offence-details-search-offences-results-no-results-announcement.constant';
 
-import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
-
 @Component({
   selector: 'app-fines-mac-offence-details-search-offences-results',
   imports: [
-    PageBackLinkDirective,
     RouterModule,
-    GovukBackLinkComponent,
     FinesMacOffenceDetailsSearchOffencesResultsTableWrapperComponent,
     CustomDeferredLiveRegionAnnouncement,
   ],
   templateUrl: './fines-mac-offence-details-search-offences-results.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FinesMacOffenceDetailsSearchOffencesResultsComponent {
+export class FinesMacOffenceDetailsSearchOffencesResultsComponent
+  extends AbstractBackLinkBaseComponent
+  implements OnInit
+{
   private readonly router = inject(Router);
   private readonly activatedRoute = inject(ActivatedRoute);
   private readonly finesMacOffenceDetailsSearchOffencesStore = inject(FinesMacOffenceDetailsSearchOffencesStore);
@@ -73,5 +72,9 @@ export class FinesMacOffenceDetailsSearchOffencesResultsComponent {
    */
   public navigateBack(): void {
     this.router.navigate(['..'], { relativeTo: this.activatedRoute });
+  }
+
+  public ngOnInit(): void {
+    this.setBackLink({ onClick: () => this.navigateBack() });
   }
 }

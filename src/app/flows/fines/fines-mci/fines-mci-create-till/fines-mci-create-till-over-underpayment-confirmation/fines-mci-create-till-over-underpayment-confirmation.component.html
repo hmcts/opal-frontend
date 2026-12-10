@@ -1,7 +1,3 @@
-<ng-template appPageBackLink>
-  <opal-lib-govuk-back-link (clickEvent)="handleBack()"></opal-lib-govuk-back-link>
-</ng-template>
-
 <div class="govuk-grid-column-two-thirds" id="fines-mci-create-till-over-underpayment-confirmation">
   <span class="govuk-caption-l">{{ finesMciStore.businessUnit()?.business_unit_name }}</span>
   <h1 class="govuk-heading-l">{{ payment()?.heading ?? 'Overpayment or underpayment' }}</h1>

@@ -1,3 +1,4 @@
+import { activateRegisteredBackLink } from '@app/testing/activate-registered-back-link.helper';
 import { Component } from '@angular/core';
 import { Location } from '@angular/common';
 import { provideLocationMocks, SpyLocation } from '@angular/common/testing';
@@ -77,7 +78,7 @@ describe('Court fee payment details navigation', () => {
       const harness = await RouterTestingHarness.create(previousUrl);
       await harness.navigateByUrl(paymentUrl, FinesMciCreateTillCourtFeePaymentDetailsComponent);
 
-      harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.govuk-back-link')!.click();
+      activateRegisteredBackLink();
       await harness.fixture.whenStable();
 
       expect(TestBed.inject(Router).url).toBe(previousUrl);
@@ -94,7 +95,7 @@ describe('Court fee payment details navigation', () => {
       await harness.navigateByUrl(paymentUrl, FinesMciCreateTillCourtFeePaymentDetailsComponent);
       harness.routeNativeElement!.querySelector<HTMLInputElement>('input[value="applicant"]')!.click();
 
-      harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.govuk-back-link')!.click();
+      activateRegisteredBackLink();
       await harness.fixture.whenStable();
       expect(confirm).toHaveBeenCalledOnce();
       expect(TestBed.inject(Router).url).toBe(paymentUrl);
@@ -104,7 +105,7 @@ describe('Court fee payment details navigation', () => {
       expect(TestBed.inject(FinesMciStore).courtFeeDraft()).toEqual(draft);
 
       confirm.mockReturnValue(true);
-      harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.govuk-back-link')!.click();
+      activateRegisteredBackLink();
       await harness.fixture.whenStable();
       expect(TestBed.inject(Router).url).toBe(previousUrl);
       expect(TestBed.inject(FinesMciStore).courtFeeDraft()).toEqual(draft);
@@ -196,7 +197,7 @@ describe('Court fee payment details navigation', () => {
         postcode: 'SW1A 1AA',
       });
 
-      harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.govuk-back-link')!.click();
+      activateRegisteredBackLink();
       await harness.fixture.whenStable();
       harness.detectChanges();
       expect(TestBed.inject(Router).url).toBe(paymentUrl);
@@ -204,7 +205,7 @@ describe('Court fee payment details navigation', () => {
       expect(harness.routeNativeElement!.querySelector<HTMLInputElement>('#companyName')?.value).toBe('Example Ltd');
       expect(harness.routeNativeElement!.querySelector<HTMLInputElement>('#postcode')?.value).toBe('SW1A 1AA');
 
-      harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.govuk-back-link')!.click();
+      activateRegisteredBackLink();
       await harness.fixture.whenStable();
       expect(confirm).toHaveBeenCalledOnce();
       expect(TestBed.inject(Router).url).toBe(previousUrl);
@@ -295,7 +296,7 @@ describe('Court fee payment details navigation', () => {
     const harness = await RouterTestingHarness.create('/till/court-fee-details');
     await harness.navigateByUrl('/till/check-court-fee', FinesMciCreateTillCourtFeeCheckComponent);
 
-    harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.govuk-back-link')!.click();
+    activateRegisteredBackLink();
     await harness.fixture.whenStable();
     harness.detectChanges();
     expect(router.url).toBe(paymentUrl);
@@ -378,7 +379,7 @@ describe('Court fee payment details navigation', () => {
         take(1),
       ),
     );
-    harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.govuk-back-link')!.click();
+    activateRegisteredBackLink();
     await resolveStarted;
     expect(confirm).not.toHaveBeenCalled();
 

@@ -1,3 +1,4 @@
+import { expectRegisteredPageBackLink } from 'cypress/component/shared/expect-registered-page-back-link';
 import { mount } from 'cypress/angular';
 import { FinesMacReviewAccountComponent } from 'src/app/flows/fines/fines-mac/fines-mac-review-account/fines-mac-review-account.component';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -323,7 +324,7 @@ describe('FinesMacReviewAccountComponent', () => {
       setupComponent();
 
       cy.get(DOM_ELEMENTS.heading).should('exist');
-      cy.get(DOM_ELEMENTS.backLink).should('exist');
+      expectRegisteredPageBackLink();
 
       // Account details
       cy.get(DOM_ELEMENTS.originatorTypeData).should('exist');
@@ -541,7 +542,7 @@ describe('FinesMacReviewAccountComponent', () => {
 
       finesMacState.accountDetails.formData.fm_create_account_defendant_type = 'pgToPay';
       cy.get(DOM_ELEMENTS.heading).should('exist');
-      cy.get(DOM_ELEMENTS.backLink).should('exist');
+      expectRegisteredPageBackLink();
 
       // Account details
       cy.get(DOM_ELEMENTS.businessUnitData).should('exist');
@@ -788,7 +789,7 @@ describe('FinesMacReviewAccountComponent', () => {
       finesMacState.accountDetails.formData.fm_create_account_defendant_type = 'company';
 
       cy.get(DOM_ELEMENTS.heading).should('exist');
-      cy.get(DOM_ELEMENTS.backLink).should('exist');
+      expectRegisteredPageBackLink();
 
       // Account details
       cy.get(DOM_ELEMENTS.businessUnitData).should('exist');
@@ -994,7 +995,7 @@ describe('FinesMacReviewAccountComponent', () => {
       setupComponent();
 
       cy.get(DOM_ELEMENTS.heading).should('exist');
-      cy.get(DOM_ELEMENTS.backLink).should('exist');
+      expectRegisteredPageBackLink();
 
       // Account details
       cy.get(DOM_ELEMENTS.businessUnitData).should('exist');
@@ -1114,7 +1115,7 @@ describe('FinesMacReviewAccountComponent', () => {
       setupComponent();
       finesMacState.accountDetails.formData.fm_create_account_defendant_type = 'pgToPay';
       cy.get(DOM_ELEMENTS.heading).should('exist');
-      cy.get(DOM_ELEMENTS.backLink).should('exist');
+      expectRegisteredPageBackLink();
 
       // Account details
       cy.get(DOM_ELEMENTS.businessUnitData).should('exist');
@@ -1264,7 +1265,7 @@ describe('FinesMacReviewAccountComponent', () => {
       finesMacState.accountDetails.formData.fm_create_account_defendant_type = 'company';
 
       cy.get(DOM_ELEMENTS.heading).should('exist');
-      cy.get(DOM_ELEMENTS.backLink).should('exist');
+      expectRegisteredPageBackLink();
 
       // Account details
       cy.get(DOM_ELEMENTS.businessUnitData).should('exist');

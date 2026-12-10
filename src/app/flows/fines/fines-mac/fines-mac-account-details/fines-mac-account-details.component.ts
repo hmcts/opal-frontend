@@ -4,7 +4,6 @@ import { FINES_MAC_ACCOUNT_DETAILS_ACCOUNT_STATUS } from './constants/fines-mac-
 import { FINES_MAC_ACCOUNT_DETAILS_ACCOUNT_TYPES } from './constants/fines-mac-account-details-account-types';
 import { FINES_MAC_ACCOUNT_DETAILS_DEFENDANT_TYPES } from './constants/fines-mac-account-details-defendant-types';
 import { FINES_MAC_ROUTING_PATHS } from '../routing/constants/fines-mac-routing-paths.constant';
-import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
 import {
   GovukSummaryListComponent,
   GovukSummaryListRowComponent,
@@ -41,12 +40,9 @@ import { FINES_ORIGINATOR_TYPES } from '../../constants/fines-originator-types.c
 import { FINES_MAC_COURT_DETAILS_COPY_BY_ACCOUNT_TYPE } from '../constants/fines-mac-court-details-copy.constant';
 import { IFinesMacCourtDetailsCopy } from '../interfaces/fines-mac-court-details-copy.interface';
 
-import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
-
 @Component({
   selector: 'app-fines-mac-account-details',
   imports: [
-    PageBackLinkDirective,
     CommonModule,
     RouterModule,
     GovukTagComponent,
@@ -57,7 +53,6 @@ import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link
     GovukSummaryListRowComponent,
     GovukSummaryListComponent,
     GovukSummaryListRowComponent,
-    GovukBackLinkComponent,
     FinesMacReviewAccountHistoryComponent,
   ],
   templateUrl: './fines-mac-account-details.component.html',
@@ -300,6 +295,7 @@ export class FinesMacAccountDetailsComponent extends AbstractFormParentBaseCompo
   }
 
   public ngOnInit(): void {
+    this.setBackLink({ onClick: () => this.navigateBack() });
     this.initialAccountDetailsSetup();
   }
 

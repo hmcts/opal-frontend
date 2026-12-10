@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, HostListener, inject } from '@angular/core';
+import { AbstractBackLinkBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-back-link-base';
+import { OnInit, ChangeDetectionStrategy, Component, HostListener, inject } from '@angular/core';
 import { NavigationExtras, Router } from '@angular/router';
 import { FINES_ROUTING_PATHS } from '@app/flows/fines/routing/constants/fines-routing-paths.constant';
-import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
 import { GovukButtonComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-button';
 import {
   GovukSummaryListComponent,
@@ -17,21 +17,13 @@ import {
 } from '../../stores/interfaces/fines-mci.interface';
 import { formatPoundsFromDecimal } from '../utils/fines-mci-currency.utils';
 
-import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
-
 @Component({
   selector: 'app-fines-mci-create-till-details',
-  imports: [
-    PageBackLinkDirective,
-    GovukBackLinkComponent,
-    GovukButtonComponent,
-    GovukSummaryListComponent,
-    GovukSummaryListRowComponent,
-  ],
+  imports: [GovukButtonComponent, GovukSummaryListComponent, GovukSummaryListRowComponent],
   templateUrl: './fines-mci-create-till-details.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FinesMciCreateTillDetailsComponent {
+export class FinesMciCreateTillDetailsComponent extends AbstractBackLinkBaseComponent implements OnInit {
   private allowIntendedNavigation = false;
   private readonly router = inject(Router);
   protected readonly finesMciStore = inject(FinesMciStore);
@@ -125,5 +117,9 @@ export class FinesMciCreateTillDetailsComponent {
   public cancel(event: Event): void {
     event.preventDefault();
     this.navigateTo(FINES_MCI_ROUTING_PATHS.children.cancel);
+  }
+
+  public ngOnInit(): void {
+    this.setBackLink({ onClick: () => this.navigateBack() });
   }
 }

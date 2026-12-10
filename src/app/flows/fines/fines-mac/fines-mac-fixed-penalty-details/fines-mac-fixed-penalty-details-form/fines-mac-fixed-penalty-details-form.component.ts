@@ -55,18 +55,15 @@ import { TransformationService } from '@hmcts/opal-frontend-common/services/tran
 import { FINES_MAC_DEFENDANT_TYPES_KEYS } from '../../constants/fines-mac-defendant-types-keys';
 import { IFinesMacFixedPenaltyDetailsState } from '../interfaces/fines-mac-fixed-penalty-details-state.interface';
 import { FINES_MAC_FIXED_PENALTY_DETAILS_FORM_VALIDATORS } from '../validators/fines-mac-fixed-penalty-details-form-validators';
-import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
 import { FinesMacOffenceCodeHintComponent } from '../../components/fines-mac-offence-code-hint/fines-mac-offence-code-hint.component';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { RELEASE_1A_1_2_FEATURE_FLAG } from '../../../constants/release-feature-flags.constant';
 import { getFeatureFlagReleaseState } from '../../../utils/fines-section-permissions.utils';
 import { getAccountNotesMaxLengthError } from '../../fines-mac-account-comments-notes/constants/fines-mac-account-comments-notes-field-errors.constant';
-import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
 
 @Component({
   selector: 'app-fines-mac-fixed-penalty-details-form',
   imports: [
-    PageBackLinkDirective,
     AsyncPipe,
     NgTemplateOutlet,
     FormsModule,
@@ -86,7 +83,6 @@ import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link
     CapitalisationDirective,
     TrimLeadingTrailingWhitespaceDirective,
     AlphagovAccessibleAutocompleteComponent,
-    GovukBackLinkComponent,
     FinesMacOffenceCodeHintComponent,
   ],
   templateUrl: './fines-mac-fixed-penalty-details-form.component.html',
@@ -488,6 +484,7 @@ export class FinesMacFixedPenaltyDetailsFormComponent
   }
 
   public override ngOnInit(): void {
+    this.setBackLink({ onClick: () => this.handleRoute(this.fineMacRoutingPaths.children.createAccount) });
     this.initialFixedPenaltyDetailsSetup();
     super.ngOnInit();
   }

@@ -1,3 +1,4 @@
+import { activateRegisteredBackLink } from '@app/testing/activate-registered-back-link.helper';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
@@ -214,7 +215,7 @@ describe('FinesMciCreateTillDetailsComponent', () => {
     const selectedBusinessUnit = store.businessUnit();
     fixture.detectChanges();
 
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('.govuk-back-link')!.click();
+    activateRegisteredBackLink();
 
     expect(store.businessUnit()).toEqual(selectedBusinessUnit);
     expect(navigateSpy).toHaveBeenCalledWith(['/', 'fines', 'manual-cash-input', 'create', 'till', 'select-bu'], {

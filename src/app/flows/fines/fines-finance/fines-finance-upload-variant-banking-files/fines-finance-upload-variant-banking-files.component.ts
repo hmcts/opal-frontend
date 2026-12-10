@@ -1,5 +1,14 @@
 import { HttpEventType } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, HostListener, inject, OnDestroy, signal } from '@angular/core';
+import {
+  OnInit,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  HostListener,
+  inject,
+  OnDestroy,
+  signal,
+} from '@angular/core';
 import { defer, finalize, Subscription } from 'rxjs';
 import { AbstractFormParentBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-form-parent-base';
 import { IAbstractMultiFileUploadItem } from '@hmcts/opal-frontend-common/components/abstract/abstract-multi-file-upload/interfaces';
@@ -9,24 +18,21 @@ import { IOpalFileHandlingInterfaceFile } from '@hmcts/opal-frontend-common/serv
 import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
 import { PermissionsService } from '@hmcts/opal-frontend-common/services/permissions-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
-import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
 import { FINES_PERMISSIONS } from '@constants/fines-permissions.constant';
 import { FINES_DASHBOARD_ROUTING_PATHS } from '../../constants/fines-dashboard-routing-paths.constant';
 import { FINES_ROUTING_PATHS } from '../../routing/constants/fines-routing-paths.constant';
 import { FinesFinanceUploadVariantBankingFilesFormComponent } from './fines-finance-upload-variant-banking-files-form/fines-finance-upload-variant-banking-files-form.component';
 import { FINES_FINANCE_VARIANT_BANKING_UPLOAD } from './constants/fines-finance-variant-banking-upload.constant';
 
-import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
-
 @Component({
   selector: 'app-fines-ext-finance-upload-variant-banking-files',
-  imports: [PageBackLinkDirective, FinesFinanceUploadVariantBankingFilesFormComponent, GovukBackLinkComponent],
+  imports: [FinesFinanceUploadVariantBankingFilesFormComponent],
   templateUrl: './fines-finance-upload-variant-banking-files.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FinesFinanceUploadVariantBankingFilesComponent
   extends AbstractFormParentBaseComponent
-  implements OnDestroy
+  implements OnDestroy, OnInit
 {
   private readonly fileService = inject(FileService);
   private readonly opalFileHandlingService = inject(OpalFileHandlingService);
@@ -268,5 +274,9 @@ export class FinesFinanceUploadVariantBankingFilesComponent
   public ngOnDestroy(): void {
     this.destroyed = true;
     this.cancelActiveUpload();
+  }
+
+  public ngOnInit(): void {
+    this.setBackLink({ onClick: (event) => this.navigateBack(event), id: 'fines-finance-upload-back' });
   }
 }

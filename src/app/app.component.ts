@@ -7,6 +7,7 @@ import {
   NavigationEnd,
   NavigationError,
   Router,
+  RouterLink,
   RouterOutlet,
   RoutesRecognized,
 } from '@angular/router';
@@ -51,8 +52,7 @@ import { HIDE_PRIMARY_NAV_ROUTE_DATA_KEY } from './constants/route-data.constant
 import { FINES_ACC_ROUTING_PATHS } from './flows/fines/fines-acc/routing/constants/fines-acc-routing-paths.constant';
 import { FINES_ACC_DEFENDANT_ROUTING_PATHS } from './flows/fines/fines-acc/routing/constants/fines-acc-defendant-routing-paths.constant';
 import { FINES_ACC_MINOR_CREDITOR_ROUTING_PATHS } from './flows/fines/fines-acc/routing/constants/fines-acc-minor-creditor-routing-paths.constant';
-import { PageBackLinkOutletDirective } from './layout/page-back-link/page-back-link-outlet.directive';
-import { PageBackLinkService } from './layout/page-back-link/page-back-link.service';
+import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
 
 @Component({
   selector: 'app-root',
@@ -60,6 +60,7 @@ import { PageBackLinkService } from './layout/page-back-link/page-back-link.serv
   imports: [
     CommonModule,
     RouterOutlet,
+    RouterLink,
     MojHeaderComponent,
     MojHeaderNavigationItemComponent,
     MojAlertComponent,
@@ -72,9 +73,8 @@ import { PageBackLinkService } from './layout/page-back-link/page-back-link.serv
     MojPrimaryNavigationComponent,
     MojPrimaryNavigationItemComponent,
     CustomDeferredLiveRegionAnnouncement,
-    PageBackLinkOutletDirective,
+    GovukBackLinkComponent,
   ],
-  providers: [PageBackLinkService],
   templateUrl: './app.component.html',
 })
 export class AppComponent implements OnInit, OnDestroy {

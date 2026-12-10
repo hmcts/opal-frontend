@@ -1,9 +1,5 @@
 @let ignoredData = tabIgnored$ | async;
 
-<ng-template appPageBackLink>
-  <opal-lib-govuk-back-link (clickEvent)="navigateBack()"></opal-lib-govuk-back-link>
-</ng-template>
-
 <div class="govuk-grid-column-full" id="fines-api-process-allocate-page">
   @if (submittedCount() > 0) {
     <opal-lib-moj-alert

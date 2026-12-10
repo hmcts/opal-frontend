@@ -1,3 +1,4 @@
+import { expectRegisteredPageBackLink } from 'cypress/component/shared/expect-registered-page-back-link';
 import { mount } from 'cypress/angular';
 import { FinesSaResultsComponent } from '../../../../../src/app/flows/fines/fines-sa/fines-sa-results/fines-sa-results.component';
 import { FinesSaStore } from '../../../../../src/app/flows/fines/fines-sa/stores/fines-sa.store';
@@ -82,7 +83,7 @@ describe('FinesSaResultsComponent - Companies', () => {
       setupComponent();
 
       cy.get(ResultsPageLocators.heading).should('contain', 'Search results');
-      cy.get(ResultsPageLocators.backLinkHost).should('exist');
+      expectRegisteredPageBackLink();
     },
   );
 

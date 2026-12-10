@@ -1,3 +1,4 @@
+import { expectRegisteredPageBackLink } from 'cypress/component/shared/expect-registered-page-back-link';
 import { mount } from 'cypress/angular';
 import { FinesSaResultsComponent } from '../../../../../src/app/flows/fines/fines-sa/fines-sa-results/fines-sa-results.component';
 import { FinesSaStore } from '../../../../../src/app/flows/fines/fines-sa/stores/fines-sa.store';
@@ -81,7 +82,7 @@ describe('FinesSaResultsComponent - Minor Creditors', () => {
       setupComponent();
 
       cy.get(ResultsPageLocators.heading).should('contain', 'Search results');
-      cy.get(ResultsPageLocators.backLinkHost).should('exist');
+      expectRegisteredPageBackLink();
     },
   );
 
@@ -111,7 +112,7 @@ describe('FinesSaResultsComponent - Minor Creditors', () => {
       setupComponent(LARGE_SEARCH_RESULTS_MOCK);
 
       cy.get(ResultsPageLocators.heading).should('contain', 'Search results');
-      cy.get(ResultsPageLocators.backLinkHost).should('exist');
+      expectRegisteredPageBackLink();
 
       // Should show too many results message when more than 100 results
       cy.get(ResultsMessageLocators.heading).should('be.visible');
@@ -136,7 +137,7 @@ describe('FinesSaResultsComponent - Minor Creditors', () => {
       setupComponent(INDIVIDUAL_SEARCH_RESULTS_MOCK);
 
       cy.get(ResultsPageLocators.heading).should('contain', 'Search results');
-      cy.get(ResultsPageLocators.backLinkHost).should('exist');
+      expectRegisteredPageBackLink();
 
       cy.get(ResultsLocators.table.root).should('exist');
 
@@ -185,7 +186,7 @@ describe('FinesSaResultsComponent - Minor Creditors', () => {
       setupComponent(COMPANY_SEARCH_RESULTS_MOCK);
 
       cy.get(ResultsPageLocators.heading).should('contain', 'Search results');
-      cy.get(ResultsPageLocators.backLinkHost).should('exist');
+      expectRegisteredPageBackLink();
 
       cy.get(ResultsLocators.table.root).should('exist');
 
@@ -281,7 +282,7 @@ describe('FinesSaResultsComponent - Minor Creditors', () => {
       setupComponent(SORTING_MINOR_CREDITORS_MOCK);
 
       cy.get(ResultsPageLocators.heading).should('contain', 'Search results');
-      cy.get(ResultsPageLocators.backLinkHost).should('exist');
+      expectRegisteredPageBackLink();
       cy.get(ResultsLocators.table.root).should('exist');
 
       // Initially account number in descending order

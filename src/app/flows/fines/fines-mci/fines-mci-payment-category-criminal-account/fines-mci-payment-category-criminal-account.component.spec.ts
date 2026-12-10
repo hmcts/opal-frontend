@@ -1,3 +1,4 @@
+import { activateRegisteredBackLink } from '@app/testing/activate-registered-back-link.helper';
 import { FINES_MCI_CRIMINAL_SEARCH_MOCK } from '../mocks/fines-mci-criminal-search.mock';
 import { of, Subject, throwError, EMPTY } from 'rxjs';
 import { FinesMciCriminalAccountService } from '../services/fines-mci-criminal-account.service';
@@ -599,8 +600,8 @@ describe('FinesMciPaymentCategoryCriminalAccountComponent', () => {
         account_status_code: status,
       });
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      const { element } = render();
-      element.querySelector<HTMLAnchorElement>('.govuk-back-link')!.click();
+      render();
+      activateRegisteredBackLink();
       expect(navigate).toHaveBeenCalledWith(['matches'], { relativeTo: undefined });
       expect(store.selectedCriminalAccount()?.defendant_account_id).toBe(1);
     });
@@ -900,7 +901,7 @@ describe('FinesMciPaymentCategoryCriminalAccountComponent', () => {
       submit();
       expect(load).toHaveBeenCalledTimes(1);
       expect(element.querySelector<HTMLButtonElement>('#fines-mci-consolidated-continue')!.disabled).toBe(true);
-      element.querySelector<HTMLAnchorElement>('.govuk-back-link')!.click();
+      activateRegisteredBackLink();
       response.next(OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK);
       expect(navigate).toHaveBeenCalledTimes(1);
       expect(navigate).toHaveBeenCalledWith(['matches'], { relativeTo: undefined });

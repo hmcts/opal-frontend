@@ -1,3 +1,4 @@
+import { AbstractBackLinkBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-back-link-base';
 import { ChangeDetectionStrategy, Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { FinesSaStore } from '../stores/fines-sa.store';
 import { CommonModule } from '@angular/common';
@@ -11,7 +12,6 @@ import { IOpalFinesDefendantAccountResponse } from '@services/fines/opal-fines-s
 import { FinesSaResultsDefendantTableWrapperComponent } from './fines-sa-results-defendant-table-wrapper/fines-sa-results-defendant-table-wrapper.component';
 import { FINES_SA_RESULTS_DEFENDANT_TABLE_WRAPPER_TABLE_SORT_DEFAULT } from './fines-sa-results-defendant-table-wrapper/constants/fines-sa-results-defendant-table-wrapper-table-sort-default.constant';
 import { IFinesSaResultsDefendantTableWrapperTableData } from './fines-sa-results-defendant-table-wrapper/interfaces/fines-sa-results-defendant-table-wrapper-table-data.interface';
-import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
 import { Subject, takeUntil } from 'rxjs';
 import { FinesSaSearchAccountTab } from '../fines-sa-search/fines-sa-search-account/types/fines-sa-search-account-tab.type';
 import { FinesSaResultsTabsType } from './types/fines-sa-results-tabs.type';
@@ -31,14 +31,10 @@ import { FINES_ACC_MINOR_CREDITOR_ROUTING_PATHS } from '../../fines-acc/routing/
 import { FINES_DASHBOARD_ROUTING_PATHS } from '../../constants/fines-dashboard-routing-paths.constant';
 import { FINES_SA_RESULTS_ACCOUNT_TYPE } from './constants/accountType.constant';
 
-import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
-
 @Component({
   selector: 'app-fines-sa-results',
   imports: [
-    PageBackLinkDirective,
     CommonModule,
-    GovukBackLinkComponent,
     GovukTabsComponent,
     GovukTabsListItemComponent,
     GovukTabsPanelComponent,
@@ -48,7 +44,7 @@ import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link
   templateUrl: './fines-sa-results.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FinesSaResultsComponent implements OnInit, OnDestroy {
+export class FinesSaResultsComponent extends AbstractBackLinkBaseComponent implements OnInit, OnDestroy {
   private readonly ngUnsubscribe = new Subject<void>();
   private readonly router = inject(Router);
   public readonly activatedRoute = inject(ActivatedRoute);
@@ -443,6 +439,7 @@ export class FinesSaResultsComponent implements OnInit, OnDestroy {
    * Initializes the result view, fetches individuals data, and sets up a listener for URL fragment changes.
    */
   public ngOnInit(): void {
+    this.setBackLink({ onClick: () => this.navigateBackToSearch() });
     this.getResultView();
     this.loadDefendantDataFromRouteSnapshot();
     this.setupFragmentListener();

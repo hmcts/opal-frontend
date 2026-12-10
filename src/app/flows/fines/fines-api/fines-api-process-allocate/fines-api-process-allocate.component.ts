@@ -1,3 +1,4 @@
+import { AbstractBackLinkBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-back-link-base';
 import {
   MojAlertComponent,
   MojAlertContentComponent,
@@ -14,7 +15,6 @@ import { AsyncPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
 import { GovukCancelLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-cancel-link';
 import { CanDeactivateTypes } from '@hmcts/opal-frontend-common/guards/can-deactivate/types';
 import {
@@ -52,12 +52,9 @@ import { IFinesApiProcessData } from './fines-api-process-tab/interfaces/fines-a
 import { IFinesApiProcessAllocateTabs } from './interfaces/fines-api-process-allocate-tabs.interface';
 import { TFinesApiProcessAllocateTabKey } from './types/fines-api-process-allocate-tab-key.type';
 
-import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
-
 @Component({
   selector: 'app-fines-api-process-allocate',
   imports: [
-    PageBackLinkDirective,
     AsyncPipe,
     RouterLink,
     MojAlertComponent,
@@ -67,7 +64,6 @@ import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link
     FinesApiIgnoredComponent,
     FinesApiProcessComponent,
     FinesApiAllocateComponent,
-    GovukBackLinkComponent,
     GovukCancelLinkComponent,
     MojSubNavigationComponent,
     MojSubNavigationItemComponent,
@@ -76,7 +72,7 @@ import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link
   styleUrl: './fines-api-process-allocate.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FinesApiProcessAllocateComponent implements OnInit, OnDestroy {
+export class FinesApiProcessAllocateComponent extends AbstractBackLinkBaseComponent implements OnInit, OnDestroy {
   private readonly activatedRoute = inject(ActivatedRoute);
   private readonly sourceLabels: ReadonlyMap<string, string> = new Map(
     (this.activatedRoute.snapshot.data['sourceMappings'] as IOpalFinesSourceMapping[]).map(({ code, display_name }) => [
@@ -322,6 +318,7 @@ export class FinesApiProcessAllocateComponent implements OnInit, OnDestroy {
   }
 
   public ngOnInit(): void {
+    this.setBackLink({ onClick: () => this.navigateBack() });
     this.finesApiStore.setUnsavedChanges(this.finesApiStore.hasSelectedFiles());
   }
 

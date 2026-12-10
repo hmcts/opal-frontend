@@ -1,3 +1,4 @@
+import { AbstractBackLinkBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-back-link-base';
 import { ChangeDetectionStrategy, Component, inject, OnInit } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
@@ -9,7 +10,6 @@ import {
   GovukSummaryListComponent,
   GovukSummaryListRowComponent,
 } from '@hmcts/opal-frontend-common/components/govuk/govuk-summary-list';
-import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
 import { GovukCancelLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-cancel-link';
 import { FinesConStore } from '../../stores/fines-con.store';
 import { FINES_CON_CONSOLIDATE_ACC_TABS } from './constants/fines-con-consolidate-acc-tabs.constant';
@@ -23,19 +23,15 @@ import { IOpalFinesBusinessUnit } from '@services/fines/opal-fines-service/inter
 import { FinesConSearchResultComponent } from '@app/flows/fines/fines-con/consolidate-acc/fines-con-search-result/fines-con-search-result.component';
 import { IOpalFinesDefendantAccountSearchParams } from '@services/fines/opal-fines-service/interfaces/opal-fines-defendant-account-search-params.interface';
 
-import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
-
 @Component({
   selector: 'app-fines-con-consolidate-acc',
   standalone: true,
   imports: [
-    PageBackLinkDirective,
     CommonModule,
     MojSubNavigationComponent,
     MojSubNavigationItemComponent,
     GovukSummaryListComponent,
     GovukSummaryListRowComponent,
-    GovukBackLinkComponent,
     GovukCancelLinkComponent,
     FinesConSearchAccountComponent,
     FinesConSearchResultComponent,
@@ -43,7 +39,7 @@ import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link
   templateUrl: './fines-con-consolidate-acc.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FinesConConsolidateAccComponent implements OnInit {
+export class FinesConConsolidateAccComponent extends AbstractBackLinkBaseComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly activatedRoute = inject(ActivatedRoute);
   protected readonly finesConStore = inject(FinesConStore);
@@ -166,6 +162,7 @@ export class FinesConConsolidateAccComponent implements OnInit {
   }
 
   public ngOnInit(): void {
+    this.setBackLink({ onClick: () => this.navigateBack() });
     this.getBusinessUnits();
   }
 }

@@ -1,3 +1,5 @@
+import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
+import { activateRegisteredBackLink } from '@app/testing/activate-registered-back-link.helper';
 import { FINES_MCI_CRIMINAL_SEARCH_MOCK } from '../mocks/fines-mci-criminal-search.mock';
 import { finesMciCriminalAccountsResolver } from '../routing/resolvers/fines-mci-criminal-accounts/fines-mci-criminal-accounts.resolver';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -279,7 +281,7 @@ describe('FinesMciPaymentCategoryCriminalMatchesComponent', () => {
   });
 
   it('should return to criminal search when Back is clicked', () => {
-    (fixture.nativeElement.querySelector('.govuk-back-link') as HTMLAnchorElement).click();
+    activateRegisteredBackLink();
 
     expect(navigateSpy).toHaveBeenCalledExactlyOnceWith([
       '/',
@@ -320,7 +322,7 @@ describe('FinesMciPaymentCategoryCriminalMatchesComponent', () => {
       let completeBackNavigation!: (result: boolean) => void;
       navigateSpy.mockReturnValueOnce(new Promise<boolean>((resolve) => (completeBackNavigation = resolve)));
 
-      (fixture.nativeElement.querySelector('.govuk-back-link') as HTMLAnchorElement).click();
+      activateRegisteredBackLink();
       if (pendingRequest === 'at-a-glance') {
         atAGlance.next(OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK);
         atAGlance.complete();
@@ -481,7 +483,7 @@ describe('FinesMciPaymentCategoryCriminalMatchesComponent', () => {
     expect(text).toContain(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0].business_unit_name);
     expect(text).toContain('Search results');
     expect(text).toContain('There are no matching results');
-    expect(fixture.nativeElement.querySelector('.govuk-back-link')).not.toBeNull();
+    expect(TestBed.inject(GlobalStore).pageBackLink()?.hidden?.()).toBe(false);
     expect(text).toContain('Check your search');
     expect(text).toContain('and try again.');
     expect(text).not.toContain('Placeholder for PO-3528');
@@ -501,7 +503,7 @@ describe('FinesMciPaymentCategoryCriminalMatchesComponent', () => {
     expect(text).toContain(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0].business_unit_name);
     expect(text).toContain('Search results');
     expect(text).toContain('There are more than 100 results');
-    expect(fixture.nativeElement.querySelector('.govuk-back-link')).not.toBeNull();
+    expect(TestBed.inject(GlobalStore).pageBackLink()?.hidden?.()).toBe(false);
     expect(text).toContain('Try searching by account number or full name');
     expect(text).not.toContain('Placeholder for PO-3528');
     expect(link.textContent?.trim()).toBe('Try searching by account number or full name');
@@ -527,7 +529,7 @@ describe('FinesMciPaymentCategoryCriminalMatchesComponent', () => {
     expect(fixture.nativeElement.querySelector('.govuk-caption-m')).toBeNull();
     expect(text).not.toContain('Search criteria cannot be combined');
     expect(text).not.toContain('PO-3529');
-    expect(fixture.nativeElement.querySelector('opal-lib-govuk-back-link')).toBeNull();
+    expect(TestBed.inject(GlobalStore).pageBackLink()?.hidden?.()).toBe(true);
     expect(link.textContent?.trim()).toBe('Go back');
     expect(link.getAttribute('href')).toBe(criminalSearchPath);
     expect(
@@ -832,7 +834,7 @@ describe('Criminal matches Continue navigation', () => {
         status === 'L' ? 'Confirm account' : 'You cannot pay into this account',
       );
       opalFines.getDefendantAccounts.mockReturnValue(of({ count: 0, defendant_accounts: [] }));
-      harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.govuk-back-link')!.click();
+      activateRegisteredBackLink();
       await harness.fixture.whenStable();
       harness.detectChanges();
       expect(TestBed.inject(Router).url).toBe(`/${routeRoot}/matches`);

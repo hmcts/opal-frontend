@@ -1,7 +1,7 @@
+import { AbstractBackLinkBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-back-link-base';
 import { ChangeDetectionStrategy, Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map, Subject, takeUntil } from 'rxjs';
-import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
 import { GovukButtonComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-button';
 import { GovukHeadingWithCaptionComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-heading-with-caption';
 import { IOpalFinesAprsResponse } from '@services/fines/opal-fines-service/interfaces/opal-fines-aprs-response.interface';
@@ -12,13 +12,9 @@ import { FinesAccPayloadService } from '../services/fines-acc-payload.service';
 import { IFinesAccAprManageData } from './interfaces/fines-acc-apr-manage-data.interface';
 import { FINES_ACC_APR_ROUTING_PATHS } from './constants/fines-acc-apr-routing-paths.constant';
 
-import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
-
 @Component({
   selector: 'app-fines-acc-apr-manage',
   imports: [
-    PageBackLinkDirective,
-    GovukBackLinkComponent,
     GovukButtonComponent,
     GovukHeadingWithCaptionComponent,
     FinesAccBannerMessagesComponent,
@@ -27,7 +23,7 @@ import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link
   templateUrl: './fines-acc-apr-manage.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FinesAccAprManageComponent implements OnInit, OnDestroy {
+export class FinesAccAprManageComponent extends AbstractBackLinkBaseComponent implements OnInit, OnDestroy {
   private readonly ngUnsubscribe = new Subject<void>();
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -66,6 +62,7 @@ export class FinesAccAprManageComponent implements OnInit, OnDestroy {
   }
 
   public ngOnInit(): void {
+    this.setBackLink({ onClick: () => this.navigateBack(), id: 'apr-back' });
     this.route.data
       .pipe(
         map((data) => this.payloadService.transformAprsPayload(data['aprs'] as IOpalFinesAprsResponse)),

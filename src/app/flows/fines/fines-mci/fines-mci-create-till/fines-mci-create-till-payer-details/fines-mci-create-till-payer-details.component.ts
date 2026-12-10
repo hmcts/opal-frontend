@@ -3,18 +3,15 @@ import { Router } from '@angular/router';
 import { IAbstractFormBaseForm } from '@hmcts/opal-frontend-common/components/abstract/abstract-form-base/interfaces';
 import { AbstractFormParentBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-form-parent-base';
 import { CanDeactivateTypes } from '@hmcts/opal-frontend-common/guards/can-deactivate/types';
-import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
 import { FINES_ROUTING_PATHS } from '@app/flows/fines/routing/constants/fines-routing-paths.constant';
 import { FINES_MCI_ROUTING_PATHS } from '../../routing/constants/fines-mci-routing-paths.constant';
 import { FinesMciStore } from '../../stores/fines-mci.store';
 import { IFinesMciSuspensePayerDetails } from '../../stores/interfaces/fines-mci.interface';
 import { FinesMciCreateTillPayerDetailsFormComponent } from './fines-mci-create-till-payer-details-form/fines-mci-create-till-payer-details-form.component';
 
-import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
-
 @Component({
   selector: 'app-fines-mci-create-till-payer-details',
-  imports: [PageBackLinkDirective, FinesMciCreateTillPayerDetailsFormComponent, GovukBackLinkComponent],
+  imports: [FinesMciCreateTillPayerDetailsFormComponent],
   templateUrl: './fines-mci-create-till-payer-details.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -58,6 +55,7 @@ export class FinesMciCreateTillPayerDetailsComponent extends AbstractFormParentB
   }
 
   public ngOnInit(): void {
+    this.setBackLink({ onClick: () => this.handleBack() });
     this.stateUnsavedChanges =
       this.finesMciStore.suspensePayment() !== null || this.finesMciStore.suspensePayerDetails() !== null;
   }

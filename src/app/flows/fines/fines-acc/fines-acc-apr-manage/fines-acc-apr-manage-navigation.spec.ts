@@ -1,3 +1,4 @@
+import { activateRegisteredBackLink } from '@app/testing/activate-registered-back-link.helper';
 import { Component, inject } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
@@ -66,7 +67,6 @@ describe('APR Manage navigation from Payment terms', () => {
   const detailsUrl = '/fines/account/defendant/123/details';
   const manageUrl = '/fines/account/defendant/123/alternate/payment/reference/manage';
   const deniedUrl = '/fines/account/defendant/123/alternate/payment/reference/denied';
-  let bankingInterfacesEnabled: boolean;
   let permittedBusinessUnitId: number;
   let references: IOpalFinesApr[];
   let accountVersion: string;
@@ -92,16 +92,19 @@ describe('APR Manage navigation from Payment terms', () => {
   async function clickAndNavigate(harness: RouterTestingHarness, selector: string): Promise<void> {
     const link = harness.routeNativeElement?.querySelector<HTMLElement>(selector);
     expect(link).toBeTruthy();
+    await navigateAfter(harness, () => link!.click());
+  }
+
+  async function navigateAfter(harness: RouterTestingHarness, activate: () => void): Promise<void> {
     const completed = firstValueFrom(
       TestBed.inject(Router).events.pipe(filter((event) => event instanceof NavigationEnd)),
     );
-    link!.click();
+    activate();
     await completed;
     harness.detectChanges();
   }
 
   beforeEach(async () => {
-    bankingInterfacesEnabled = true;
     permittedBusinessUnitId = 77;
     references = [];
     accountVersion = '1';
@@ -149,8 +152,10 @@ describe('APR Manage navigation from Payment terms', () => {
         },
         {
           provide: GlobalStore,
-          useValue: {
-            featureFlags: () => ({ [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: bankingInterfacesEnabled }),
+          useFactory: () => {
+            const store = new GlobalStore();
+            store.setFeatureFlags({ [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: true });
+            return store;
           },
         },
         { provide: LaunchDarklyService, useValue: {} },
@@ -188,7 +193,7 @@ describe('APR Manage navigation from Payment terms', () => {
     expect(opalFines.getDefendantAccountHeadingData).toHaveBeenCalledExactlyOnceWith(123);
     expect(opalFines.getAprs).toHaveBeenCalledExactlyOnceWith(123);
 
-    await clickAndNavigate(harness, '#apr-back a');
+    await navigateAfter(harness, () => activateRegisteredBackLink('apr-back'));
 
     expect(TestBed.inject(Router).url).toBe(`${detailsUrl}#payment-terms`);
     expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(PaymentTermsHostComponent);
@@ -199,12 +204,12 @@ describe('APR Manage navigation from Payment terms', () => {
 
     expect(TestBed.inject(Router).url).toBe(manageUrl);
     expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(FinesAccAprManageComponent);
-    await clickAndNavigate(harness, '#apr-back a');
+    await navigateAfter(harness, () => activateRegisteredBackLink('apr-back'));
     expect(TestBed.inject(Router).url).toBe(`${detailsUrl}#payment-terms`);
   });
 
   it('redirects direct entry to the shared denied page when banking interfaces is disabled', async () => {
-    bankingInterfacesEnabled = false;
+    TestBed.inject(GlobalStore).setFeatureFlags({ [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: false });
     const harness = await RouterTestingHarness.create(manageUrl);
 
     expect(TestBed.inject(Router).url).toBe('/access-denied');
@@ -264,7 +269,7 @@ describe('APR Manage navigation from Payment terms', () => {
     const query = action === 'add' ? '' : '?alternatePaymentReferenceId=11';
     expect(TestBed.inject(Router).url).toBe(manageUrl.replace('/manage', `/${action}`) + query);
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain(heading);
-    await clickAndNavigate(harness, '#apr-action-back a, opal-lib-govuk-cancel-link a');
+    await clickAndNavigate(harness, 'opal-lib-govuk-cancel-link a');
     expect(TestBed.inject(Router).url).toBe(manageUrl);
     expect(opalFines.createApr).not.toHaveBeenCalled();
     expect(opalFines.updateApr).not.toHaveBeenCalled();
@@ -295,8 +300,8 @@ describe('APR Manage navigation from Payment terms', () => {
 
     await clickAndNavigate(harness, '#open-apr-manage');
     await clickAndNavigate(harness, '#apr-add');
-    await clickAndNavigate(harness, '#apr-action-back a, opal-lib-govuk-cancel-link a');
-    await clickAndNavigate(harness, '#apr-back a');
+    await clickAndNavigate(harness, 'opal-lib-govuk-cancel-link a');
+    await navigateAfter(harness, () => activateRegisteredBackLink('apr-back'));
 
     expect(TestBed.inject(Router).url).toBe(previousUrl);
     expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(PreviousJourneyHostComponent);
@@ -322,7 +327,7 @@ describe('APR Manage navigation from Payment terms', () => {
       expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain(
         'Change alternate payment reference',
       );
-      await clickAndNavigate(harness, '#apr-action-back a, opal-lib-govuk-cancel-link a');
+      await clickAndNavigate(harness, 'opal-lib-govuk-cancel-link a');
       expect(TestBed.inject(Router).url).toBe(manageUrl);
       expect(opalFines.updateApr).not.toHaveBeenCalled();
     },

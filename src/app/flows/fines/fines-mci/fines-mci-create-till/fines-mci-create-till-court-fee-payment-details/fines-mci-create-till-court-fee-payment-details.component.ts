@@ -13,7 +13,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationCancel, NavigationEnd, NavigationError, Router } from '@angular/router';
 import { AbstractFormParentBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-form-parent-base';
 import { IAbstractFormBaseForm } from '@hmcts/opal-frontend-common/components/abstract/abstract-form-base/interfaces';
-import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
 import { GovukCancelLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-cancel-link';
 import { GovukButtonComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-button';
 import { filter, finalize, take } from 'rxjs';
@@ -24,17 +23,9 @@ import { FinesMciCreateTillCourtFeePaymentDetailsFormComponent } from './fines-m
 import { IFinesMciCourtFeePaymentDetails } from '../../stores/interfaces/fines-mci-court-fee-payment-details.interface';
 import { FinesMciPaymentMappingsService } from '../../services/fines-mci-payment-mappings.service';
 
-import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
-
 @Component({
   selector: 'app-fines-mci-create-till-court-fee-payment-details',
-  imports: [
-    PageBackLinkDirective,
-    FinesMciCreateTillCourtFeePaymentDetailsFormComponent,
-    GovukBackLinkComponent,
-    GovukCancelLinkComponent,
-    GovukButtonComponent,
-  ],
+  imports: [FinesMciCreateTillCourtFeePaymentDetailsFormComponent, GovukCancelLinkComponent, GovukButtonComponent],
   templateUrl: './fines-mci-create-till-court-fee-payment-details.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -99,6 +90,7 @@ export class FinesMciCreateTillCourtFeePaymentDetailsComponent
 
   /** Restores draft protection and records the entry screen for Back navigation. */
   public ngOnInit(): void {
+    this.setBackLink({ onClick: () => this.handleBack(), hidden: this.isNavigating });
     this.initialisePaymentDetailsState();
   }
 

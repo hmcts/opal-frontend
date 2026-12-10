@@ -1,3 +1,4 @@
+import { activateRegisteredBackLink } from '@app/testing/activate-registered-back-link.helper';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-business-unit-ref-data.mock';
@@ -55,13 +56,16 @@ describe('FinesMciCreateTillOverUnderpaymentConfirmationComponent', () => {
       return false;
     });
     const selectors: Record<string, string> = {
-      back: '.govuk-back-link',
       confirm: '#confirm-overpayment',
       cancel: '#cancel-overpayment',
       return: 'opal-lib-govuk-cancel-link a',
     };
 
-    element.querySelector<HTMLElement>(selectors[action])!.click();
+    if (action === 'back') {
+      activateRegisteredBackLink();
+    } else {
+      element.querySelector<HTMLElement>(selectors[action])!.click();
+    }
     await fixture.whenStable();
 
     expect(router.navigate).toHaveBeenCalled();
@@ -77,13 +81,16 @@ describe('FinesMciCreateTillOverUnderpaymentConfirmationComponent', () => {
       vi.mocked(router.navigate).mockRejectedValueOnce(new Error('Navigation failed'));
       const element = render();
       const selectors: Record<string, string> = {
-        back: '.govuk-back-link',
         confirm: '#confirm-overpayment',
         cancel: '#cancel-overpayment',
         return: 'opal-lib-govuk-cancel-link a',
       };
 
-      element.querySelector<HTMLElement>(selectors[action])!.click();
+      if (action === 'back') {
+        activateRegisteredBackLink();
+      } else {
+        element.querySelector<HTMLElement>(selectors[action])!.click();
+      }
       await fixture.whenStable();
 
       expect(router.navigate).toHaveBeenCalledOnce();
@@ -237,11 +244,9 @@ describe('FinesMciCreateTillOverUnderpaymentConfirmationComponent', () => {
   it.each(['30', '24.99'])('returns to court fee details from the Back link for amount %s', (amount) => {
     const draft = { courtFeeId: 1, amountPaid: amount, numberOfItems: '2' };
     store.setCourtFeeDraft(draft);
-    const element = render();
+    render();
 
-    const backLink = element.querySelector<HTMLAnchorElement>('.govuk-back-link')!;
-    expect(backLink.textContent?.trim()).toBe('Back');
-    backLink.click();
+    activateRegisteredBackLink();
 
     expect(router.navigate).toHaveBeenCalledWith(['../court-fee-details'], {
       relativeTo: TestBed.inject(ActivatedRoute),

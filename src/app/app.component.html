@@ -33,7 +33,17 @@
 
   <div class="content-wrapper">
     <div class="govuk-width-container">
-      <div id="page-back-link"><ng-container appPageBackLinkOutlet></ng-container></div>
+      @if (globalStore.pageBackLink(); as backLink) {
+        @if (!backLink.hidden?.()) {
+          <div id="page-back-link">
+            @if (backLink.route; as route) {
+              <a class="govuk-back-link" [attr.id]="backLink.id" [routerLink]="route">Back</a>
+            } @else {
+              <opal-lib-govuk-back-link [attr.id]="backLink.id" (clickEvent)="backLink.onClick?.($event)" />
+            }
+          </div>
+        }
+      }
       <main class="govuk-main-wrapper" id="main-content" role="main">
         @if (minutesRemaining$ | async; as minutes) {
           @if (thresholdInMinutes >= minutes && minutes > 0) {

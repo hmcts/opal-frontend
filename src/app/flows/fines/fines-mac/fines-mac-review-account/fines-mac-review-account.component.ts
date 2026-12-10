@@ -29,7 +29,6 @@ import { IFinesMacReplaceAccountRequestPayload } from '../services/fines-mac-pay
 import { FINES_DRAFT_ROUTING_PATHS } from '../../fines-draft/routing/constants/fines-draft-routing-paths.constant';
 import { FINES_DRAFT_CREATE_AND_MANAGE_ROUTING_PATHS } from '../../fines-draft/fines-draft-create-and-manage/routing/constants/fines-draft-create-and-manage-routing-paths.constant';
 import { GovukButtonComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-button';
-import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
 import { DateService } from '@hmcts/opal-frontend-common/services/date-service';
@@ -50,14 +49,10 @@ import {
 } from '../../constants/release-feature-flags.constant';
 import { getFeatureFlagReleaseState } from '../../utils/fines-section-permissions.utils';
 
-import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
-
 @Component({
   selector: 'app-fines-mac-review-account',
   imports: [
-    PageBackLinkDirective,
     CommonModule,
-    GovukBackLinkComponent,
     GovukButtonComponent,
     FinesMacReviewAccountAccountDetailsComponent,
     FinesMacReviewAccountCourtDetailsComponent,
@@ -470,6 +465,7 @@ export class FinesMacReviewAccountComponent extends AbstractFormParentBaseCompon
   }
 
   public ngOnInit(): void {
+    this.setBackLink({ onClick: () => this.navigateBack() });
     this.localJusticeAreas = this['activatedRoute'].snapshot.data['localJusticeAreas'];
     this.courts = this['activatedRoute'].snapshot.data['courts'];
     this.results = this['activatedRoute'].snapshot.data['results'];

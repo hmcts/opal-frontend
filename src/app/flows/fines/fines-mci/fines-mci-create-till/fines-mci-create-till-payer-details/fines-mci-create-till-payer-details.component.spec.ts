@@ -1,5 +1,5 @@
+import { activateRegisteredBackLink } from '@app/testing/activate-registered-back-link.helper';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
 import { OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-business-unit-ref-data.mock';
@@ -120,7 +120,7 @@ describe('FinesMciCreateTillPayerDetailsComponent', () => {
     const component = fixture.componentInstance;
     expect(component['canDeactivate']()).toBe(false);
 
-    fixture.debugElement.query(By.css('opal-lib-govuk-back-link')).triggerEventHandler('clickEvent');
+    activateRegisteredBackLink();
     expect(component['canDeactivate']()).toBe(true);
     expect(component.handleBeforeUnload()).toBe(false);
     await fixture.whenStable();
@@ -149,7 +149,7 @@ describe('FinesMciCreateTillPayerDetailsComponent', () => {
     vi.spyOn(router, 'navigate').mockResolvedValue(false);
     fixture.detectChanges();
 
-    fixture.debugElement.query(By.css('opal-lib-govuk-back-link')).triggerEventHandler('clickEvent');
+    activateRegisteredBackLink();
     await fixture.whenStable();
 
     expect(store.suspensePayment()).toEqual(PAYMENT);

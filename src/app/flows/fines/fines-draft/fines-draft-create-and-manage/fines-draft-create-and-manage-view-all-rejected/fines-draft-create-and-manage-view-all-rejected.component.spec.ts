@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FinesDraftCreateAndManageViewAllRejectedComponent } from './fines-draft-create-and-manage-view-all-rejected.component';
 import { Router, ActivatedRoute } from '@angular/router';
-import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
 import { FinesDraftStoreType } from '../../stores/types/fines-draft.type';
 import { FinesDraftStore } from '../../stores/fines-draft.store';
 import { FINES_DRAFT_CREATE_AND_MANAGE_ROUTING_PATHS } from '../routing/constants/fines-draft-create-and-manage-routing-paths.constant';
@@ -53,7 +52,7 @@ describe('FinesDraftCreateAndManageViewAllRejectedComponent', () => {
     };
 
     await TestBed.configureTestingModule({
-      imports: [FinesDraftCreateAndManageViewAllRejectedComponent, GovukBackLinkComponent],
+      imports: [FinesDraftCreateAndManageViewAllRejectedComponent],
       providers: [
         { provide: Router, useValue: mockRouter },
         { provide: FinesDraftService, useValue: finesDraftService },

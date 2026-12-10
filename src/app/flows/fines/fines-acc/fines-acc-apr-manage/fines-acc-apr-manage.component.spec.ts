@@ -1,3 +1,4 @@
+import { activateRegisteredBackLink } from '@app/testing/activate-registered-back-link.helper';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Data, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -59,11 +60,11 @@ const renderManage = async (references: IOpalFinesApr[], initialMessage: string 
   return { element: harness.routeNativeElement!, component, accountStore, harness };
 };
 
-const navigationDestination = (element: Element, selector: string): string => {
+const navigationDestination = (activateLink: () => void): string => {
   const router = TestBed.inject(Router);
   const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
   const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-  (element.querySelector(selector) as HTMLElement).click();
+  activateLink();
   const directUrl = navigateByUrl.mock.calls.at(-1)?.[0];
   const [commands, extras] = navigate.mock.calls.at(-1) ?? [[], undefined];
   const destination = directUrl
@@ -113,10 +114,12 @@ describe('FinesAccAprManageComponent', () => {
     expect(element.querySelector('#apr-consolidated-empty')?.textContent).toContain(
       'There are no alternate payment reference from consolidated accounts',
     );
-    expect(navigationDestination(element, '#apr-add')).toBe(
+    expect(navigationDestination(() => (element.querySelector('#apr-add') as HTMLElement).click())).toBe(
       '/fines/account/defendant/141/alternate/payment/reference/add',
     );
-    expect(navigationDestination(element, '#apr-back a')).toBe('/fines/account/defendant/141/details#payment-terms');
+    expect(navigationDestination(() => activateRegisteredBackLink('apr-back'))).toBe(
+      '/fines/account/defendant/141/details#payment-terms',
+    );
   });
 
   it('separates direct and inherited APRs, excludes account-number references and preserves response order', async () => {
@@ -266,8 +269,10 @@ describe('FinesAccAprManageComponent', () => {
     expect(element.textContent).not.toContain('First account feedback');
     expect(element.querySelector('#apr-current-empty')).not.toBeNull();
     expect(element.querySelector('#apr-consolidated-table [data-reference-id="22"]')).not.toBeNull();
-    expect(navigationDestination(element, '#apr-back a')).toBe('/fines/account/defendant/142/details#payment-terms');
-    expect(navigationDestination(element, '#apr-add')).toBe(
+    expect(navigationDestination(() => activateRegisteredBackLink('apr-back'))).toBe(
+      '/fines/account/defendant/142/details#payment-terms',
+    );
+    expect(navigationDestination(() => (element.querySelector('#apr-add') as HTMLElement).click())).toBe(
       '/fines/account/defendant/142/alternate/payment/reference/add',
     );
     expect(element.querySelector('#apr-remove-22')?.getAttribute('href')).toBe(

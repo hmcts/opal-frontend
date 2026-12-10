@@ -1,3 +1,4 @@
+import { expectRegisteredPageBackLink } from 'cypress/component/shared/expect-registered-page-back-link';
 import { FinesMacAccountDetailsComponent } from '../../../../../src/app/flows/fines/fines-mac/fines-mac-account-details/fines-mac-account-details.component';
 import { FINES_CHECK_ACCOUNT_MOCK } from './mocks/fines_mac_check_account_mock';
 import { MacAccountDetailsLocators as L } from '../../../../shared/selectors/manual-account-creation/mac.account-details.locators';
@@ -371,7 +372,7 @@ describe('FinesMacAccountDetailsComponent', () => {
 
       // Verify all elements are rendered
       cy.get(L.dataPage).should('exist');
-      cy.get(L.backLink).should('exist');
+      expectRegisteredPageBackLink();
       cy.get(L.pageTitle).should('exist');
       cy.get(L.entryType).should('exist');
       cy.get(L.businessUnit).should('exist');
@@ -409,7 +410,7 @@ describe('FinesMacAccountDetailsComponent', () => {
       finesMacState.accountDetails.formData.fm_create_account_defendant_type = 'pgToPay';
 
       cy.get(L.dataPage).should('exist');
-      cy.get(L.backLink).should('exist');
+      expectRegisteredPageBackLink();
       cy.get(L.pageTitle).should('exist');
       cy.get(L.businessUnit).should('exist');
       cy.get(L.accountType).should('exist');
@@ -450,7 +451,7 @@ describe('FinesMacAccountDetailsComponent', () => {
 
       // Verify all elements are rendered
       cy.get(L.dataPage).should('exist');
-      cy.get(L.backLink).should('exist');
+      expectRegisteredPageBackLink();
       cy.get(L.pageTitle).should('exist');
       cy.get(L.businessUnit).should('exist');
       cy.get(L.accountType).should('exist');
@@ -641,7 +642,7 @@ describe('FinesMacAccountDetailsComponent', () => {
 
       // Verify all elements are rendered
       cy.get(L.dataPage).should('exist');
-      cy.get(L.backLink).should('exist');
+      expectRegisteredPageBackLink();
       cy.get(L.pageTitle).should('exist');
       cy.get(L.businessUnit).should('exist');
       cy.get(L.accountType).should('exist');
@@ -680,7 +681,7 @@ describe('FinesMacAccountDetailsComponent', () => {
 
       // Verify all elements are rendered
       cy.get(L.dataPage).should('exist');
-      cy.get(L.backLink).should('exist');
+      expectRegisteredPageBackLink();
       cy.get(L.pageTitle).should('exist');
       cy.get(L.businessUnit).should('exist');
       cy.get(L.accountType).should('exist');
@@ -722,7 +723,7 @@ describe('FinesMacAccountDetailsComponent', () => {
 
       // Verify all elements are rendered
       cy.get(L.dataPage).should('exist');
-      cy.get(L.backLink).should('exist');
+      expectRegisteredPageBackLink();
       cy.get(L.pageTitle).should('exist');
       cy.get(L.businessUnit).should('exist');
       cy.get(L.accountType).should('exist');

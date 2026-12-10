@@ -204,24 +204,18 @@ mapping, follow [SONAR.md](SONAR.md#form-identifiers).
 - Keep content concise, user-centred, and consistent with the GOV.UK style guide.
 - The application owns one `govuk-grid-row`, in `app.component.html`, around the router outlet. Routed pages must use
   the appropriate `govuk-grid-column-*` wrapper without adding another row. Keep page content inside that column.
-- Declare top-of-page Back links in `<ng-template appPageBackLink>` and import `PageBackLinkDirective` directly from
-  `src/app/layout/page-back-link/page-back-link.directive.ts`. The application shell renders these templates inside
-  its width container, after the header/primary navigation and before `<main id="main-content">`. This lets the skip
-  link bypass Back navigation. Do not add a grid column or page-specific spacing wrapper around the Back link.
-  Keep click handlers, router links, labels, conditional visibility, and unsaved-change guards owned by the page;
-  templates retain their declaration context, including relative routing. Put visibility bindings inside the template
-  when their original wrapper is removed. The directive destroys the rendered view when the page or declaration is
-  destroyed, including conditional views. Inline return actions and the trailing “Back to reports” links remain in
-  page content.
-- `PageBackLinkService` is provided by `AppComponent`, so the outlet belongs to one application/SSR instance. Use
-  Angular view containers rather than moving DOM nodes. Consumers mounted without the application shell render
-  their Back-link template locally; isolated component tests can still exercise page behaviour. Shell integration
-  tests must additionally prove that the link is outside and before main, disappears on pages without Back navigation,
-  updates with page state, and survives cancelled navigation without duplication. Scan the whole rendered page for
-  accessibility; a scan limited to `#main-content` excludes the top-of-page Back link. The shell's `#page-back-link`
-  container intentionally sits outside landmarks, following the GOV.UK Back-link pattern. The shared E2E accessibility
-  action exempts only that container (and the existing skip link) from Axe's best-practice `region` warning; all other
-  rules and unexpected content outside landmarks remain checked.
+- Register a top-of-page Back link with `setBackLink` during page initialisation. Form components inherit this method
+  from the shared form base classes. Other pages extend `AbstractBackLinkBaseComponent` from
+  `@hmcts/opal-frontend-common/components/abstract/abstract-back-link-base`. Pass an `onClick` handler for
+  page-owned behaviour, or a `UrlTree` resolved in the page's routing context for declarative navigation. Pass
+  a `hidden` signal when visibility depends on page state.
+- `AppComponent` renders the active Back link from `GlobalStore` after the header and primary navigation, before
+  `<main id="main-content">`. Pages without a registration have no shell Back link. The base clears its own
+  registration on destruction. Inline return actions and trailing “Back to reports” links stay in page content.
+- In isolated component tests, verify a page’s Back registration or invoke its registered callback. Use shell and
+  routed browser tests for actual link placement, keyboard navigation and teardown. Scan the entire rendered page
+  with Axe so the scan includes the Back link. The intentional `region` finding for `#page-back-link` may be
+  filtered along with the existing skip-link exception. Keep all other findings in the audit.
 - Keep routed placeholder pages structurally representative of their intended completed page. Use the appropriate
   column width, matching the approved adjacent journey page when that is the design baseline; do not leave a bare
   heading that renders at a different width from the eventual screen.

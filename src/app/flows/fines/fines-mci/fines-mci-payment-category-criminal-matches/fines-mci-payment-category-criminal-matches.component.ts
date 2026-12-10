@@ -1,6 +1,8 @@
+import { AbstractBackLinkBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-back-link-base';
 import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
+  OnInit,
   ChangeDetectorRef,
   Component,
   computed,
@@ -13,7 +15,6 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
 import { GovukCancelLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-cancel-link';
 import { GovukErrorSummaryComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-error-summary';
 import { IAbstractFormBaseFormErrorSummaryMessage } from '@hmcts/opal-frontend-common/components/abstract/interfaces';
@@ -38,14 +39,10 @@ import { FINES_MCI_ROUTING_PATHS } from '../routing/constants/fines-mci-routing-
 import { FinesMciStore } from '../stores/fines-mci.store';
 import { finesMciPaymentCategoryCriminalMatchesSelectionValidator } from './validators/fines-mci-payment-category-criminal-matches.validator';
 
-import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
-
 @Component({
   selector: 'app-fines-mci-payment-category-criminal-matches',
   imports: [
-    PageBackLinkDirective,
     FinesMciPaymentCategoryCriminalMatchesTableWrapperComponent,
-    GovukBackLinkComponent,
     GovukCancelLinkComponent,
     GovukErrorSummaryComponent,
     RouterLink,
@@ -53,7 +50,7 @@ import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link
   templateUrl: './fines-mci-payment-category-criminal-matches.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FinesMciPaymentCategoryCriminalMatchesComponent {
+export class FinesMciPaymentCategoryCriminalMatchesComponent extends AbstractBackLinkBaseComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
@@ -116,6 +113,7 @@ export class FinesMciPaymentCategoryCriminalMatchesComponent {
   ];
 
   constructor() {
+    super();
     effect(() => {
       this.cancelAccountDetailsRequest.next();
       this.finesMciStore.setCriminalSearchResults(this.accountsResult().response);
@@ -306,5 +304,9 @@ export class FinesMciPaymentCategoryCriminalMatchesComponent {
           { relativeTo: this.route.parent },
         );
       });
+  }
+
+  public ngOnInit(): void {
+    this.setBackLink({ onClick: () => this.navigateBack(), hidden: this.isSearchCriteriaCannotBeCombinedResults });
   }
 }

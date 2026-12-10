@@ -1,34 +1,22 @@
-import { ChangeDetectionStrategy, Component, inject, PLATFORM_ID, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, PLATFORM_ID, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, provideRouter, Router, RouterLink } from '@angular/router';
-import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { AbstractBackLinkBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-back-link-base';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AppComponent } from '../../app.component';
-import { RELEASE_1A_1_2_FEATURE_FLAG } from '../../flows/fines/constants/release-feature-flags.constant';
-import { FinesReportsCreateComponent } from '../../flows/fines/fines-reports/fines-reports-create/fines-reports-create.component';
-import { FinesReportsReportSummaryComponent } from '../../flows/fines/fines-reports/fines-reports-report-summary/fines-reports-report-summary.component';
-import { PageBackLinkDirective } from './page-back-link.directive';
-import { PageBackLinkService } from './page-back-link.service';
+import { AppComponent } from './app.component';
+import { RELEASE_1A_1_2_FEATURE_FLAG } from './flows/fines/constants/release-feature-flags.constant';
+import { FinesReportsCreateComponent } from './flows/fines/fines-reports/fines-reports-create/fines-reports-create.component';
+import { FinesReportsReportSummaryComponent } from './flows/fines/fines-reports/fines-reports-report-summary/fines-reports-report-summary.component';
 
 @Component({
-  imports: [PageBackLinkDirective, GovukBackLinkComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    @if (showBack()) {
-      <ng-template appPageBackLink>
-        <div [hidden]="busy()">
-          <opal-lib-govuk-back-link (clickEvent)="goBack()" />
-        </div>
-      </ng-template>
-    }
-    <h1>Current page</h1>
-  `,
+  template: '<h1>Current page</h1>',
 })
-class BackLinkPageComponent {
+class BackLinkPageComponent extends AbstractBackLinkBaseComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   public readonly showBack = signal(true);
@@ -36,22 +24,27 @@ class BackLinkPageComponent {
   public allowLeave = true;
   public backClicks = 0;
 
+  public ngOnInit(): void {
+    this.setBackLink({ onClick: () => this.goBack(), hidden: computed(() => this.busy() || !this.showBack()) });
+  }
+
   public goBack(): void {
     this.backClicks++;
     void this.router.navigate(['../previous'], { relativeTo: this.route });
   }
 }
 
-@Component({
-  imports: [PageBackLinkDirective, RouterLink],
-  template: `
-    <ng-template appPageBackLink>
-      <a class="govuk-back-link" routerLink="../previous" fragment="saved">Back</a>
-    </ng-template>
-    <h1>Native link page</h1>
-  `,
-})
-class NativeBackLinkPageComponent {}
+@Component({ template: '<h1>Native link page</h1>' })
+class NativeBackLinkPageComponent extends AbstractBackLinkBaseComponent implements OnInit {
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  public ngOnInit(): void {
+    this.setBackLink({
+      route: this.router.createUrlTree(['../previous'], { relativeTo: this.route, fragment: 'saved' }),
+    });
+  }
+}
 
 @Component({ template: '<h1>Previous page</h1>' })
 class PreviousPageComponent {}
@@ -66,7 +59,7 @@ describe('Page Back links in the application shell', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        // Avoid browser integrations and verify that the outlet also renders on the server path.
+        // Keep browser integrations out of these layout and routing tests.
         { provide: PLATFORM_ID, useValue: 'server' },
         provideRouter([
           {
@@ -126,6 +119,7 @@ describe('Page Back links in the application shell', () => {
     const page = getPage();
     getBackLink().click();
     await fixture.whenStable();
+    fixture.detectChanges();
 
     expect(page.backClicks).toBe(1);
     expect(router.url).toBe('/journey/previous');
@@ -140,6 +134,7 @@ describe('Page Back links in the application shell', () => {
     const back = getBackLink();
     back.click();
     await fixture.whenStable();
+    fixture.detectChanges();
 
     expect(page.backClicks).toBe(1);
     expect(router.url).toBe('/journey/current');
@@ -149,6 +144,7 @@ describe('Page Back links in the application shell', () => {
     page.allowLeave = true;
     back.click();
     await fixture.whenStable();
+    fixture.detectChanges();
     expect(page.backClicks).toBe(2);
     expect(router.url).toBe('/journey/previous');
     expect(getBackLink()).toBeNull();
@@ -159,11 +155,11 @@ describe('Page Back links in the application shell', () => {
     const page = getPage();
     page.busy.set(true);
     fixture.detectChanges();
-    expect(getBackLink().closest('[hidden]')).not.toBeNull();
+    expect(getBackLink()).toBeNull();
 
     page.busy.set(false);
     fixture.detectChanges();
-    expect(getBackLink().closest('[hidden]')).toBeNull();
+    expect(getBackLink()).not.toBeNull();
 
     page.showBack.set(false);
     fixture.detectChanges();
@@ -188,20 +184,9 @@ describe('Page Back links in the application shell', () => {
 
     back.click();
     await fixture.whenStable();
+    fixture.detectChanges();
     expect(router.url).toBe('/journey/previous#saved');
     expect(getBackLink()).toBeNull();
-  });
-
-  it('does not share the outlet between application instances', async () => {
-    await navigate();
-    const secondFixture = TestBed.createComponent(AppComponent);
-    secondFixture.detectChanges();
-    expect(secondFixture.debugElement.injector.get(PageBackLinkService)).not.toBe(
-      fixture.debugElement.injector.get(PageBackLinkService),
-    );
-    expect(secondFixture.nativeElement.querySelector('a.govuk-back-link')).not.toBe(getBackLink());
-    secondFixture.destroy();
-    expect(getBackLink()).not.toBeNull();
   });
 
   it.each(['report-create', 'report-summary'])(
@@ -217,16 +202,4 @@ describe('Page Back links in the application shell', () => {
       expect(fixture.nativeElement.querySelectorAll('a.govuk-back-link')).toHaveLength(1);
     },
   );
-});
-
-describe('Page Back links without an application shell', () => {
-  it('renders locally for standalone consumers and releases the view on destruction', () => {
-    TestBed.configureTestingModule({ imports: [BackLinkPageComponent], providers: [provideRouter([])] });
-    const fixture = TestBed.createComponent(BackLinkPageComponent);
-    fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('a.govuk-back-link')?.textContent).toBe('Back');
-    fixture.destroy();
-    expect(root.querySelector('a.govuk-back-link')).toBeNull();
-  });
 });

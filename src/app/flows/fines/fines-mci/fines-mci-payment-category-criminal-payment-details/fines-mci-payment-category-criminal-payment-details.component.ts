@@ -2,18 +2,15 @@ import { ChangeDetectionStrategy, Component, HostListener, inject, OnDestroy, On
 import { ActivatedRoute, Router } from '@angular/router';
 import { IAbstractFormBaseForm } from '@hmcts/opal-frontend-common/components/abstract/abstract-form-base/interfaces';
 import { AbstractFormParentBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-form-parent-base';
-import { GovukBackLinkComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-back-link';
 import { FINES_ROUTING_PATHS } from '@app/flows/fines/routing/constants/fines-routing-paths.constant';
 import { FINES_MCI_ROUTING_PATHS } from '../routing/constants/fines-mci-routing-paths.constant';
 import { FinesMciStore } from '../stores/fines-mci.store';
 import { IFinesMciCriminalPayment } from '../stores/interfaces/fines-mci.interface';
 import { FinesMciPaymentCategoryCriminalPaymentDetailsFormComponent } from './fines-mci-payment-category-criminal-payment-details-form/fines-mci-payment-category-criminal-payment-details-form.component';
 
-import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
-
 @Component({
   selector: 'app-fines-mci-payment-category-criminal-payment-details',
-  imports: [PageBackLinkDirective, FinesMciPaymentCategoryCriminalPaymentDetailsFormComponent, GovukBackLinkComponent],
+  imports: [FinesMciPaymentCategoryCriminalPaymentDetailsFormComponent],
   templateUrl: './fines-mci-payment-category-criminal-payment-details.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -52,6 +49,7 @@ export class FinesMciPaymentCategoryCriminalPaymentDetailsComponent
 
   /** Restores leave protection when criminal payment details were saved before returning to this screen. */
   public ngOnInit(): void {
+    this.setBackLink({ onClick: () => this.handleBack() });
     this.stateUnsavedChanges = this.finesMciStore.criminalPayment() !== null;
   }
 
