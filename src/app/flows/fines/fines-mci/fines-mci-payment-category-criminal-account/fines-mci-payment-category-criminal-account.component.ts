@@ -48,9 +48,12 @@ import {
   FINES_MCI_PAYMENT_CATEGORY_CRIMINAL_ACCOUNT_RESTRICTED_STATUS_WARNINGS,
 } from './constants/fines-mci-payment-category-criminal-account-content.constant';
 
+import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
+
 @Component({
   selector: 'app-fines-mci-payment-category-criminal-account',
   imports: [
+    PageBackLinkDirective,
     RouterLink,
     ReactiveFormsModule,
     GovukRadioComponent,

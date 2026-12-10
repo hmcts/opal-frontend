@@ -4,6 +4,7 @@ import { FINES_ROUTING_PATHS } from 'src/app/flows/fines/routing/constants/fines
 import { FinanceLocators, ManualCashInputLocators as Mci } from '../../../shared/selectors/finance.locators';
 import { MANUAL_CASH_INPUT_TILLS_MOCK } from './mocks/manual-cash-input-tills.mock';
 import { setupFinancePageComponent } from './setup/SetupComponent';
+import { AppShellLocators } from '../../../shared/selectors/app-shell.locators';
 
 const MANUAL_CASH_INPUT_JIRA_LABEL = '@JIRA-LABEL:manual-cash-input';
 const MANUAL_CASH_INPUT_JIRA_EPIC = '@JIRA-EPIC:PO-2439';
@@ -64,6 +65,24 @@ describe('Manual Cash Input - Create and allocate tills', () => {
 
       cy.contains('h1', 'Manual cash input').should('be.visible');
       cy.get(Mci.backLink).should('have.text', 'Back');
+      cy.get(AppShellLocators.backLink)
+        .should('be.visible')
+        .and(
+          'have.attr',
+          'href',
+          [
+            '',
+            FINES_ROUTING_PATHS.root,
+            FINES_DASHBOARD_ROUTING_PATHS.root,
+            FINES_DASHBOARD_ROUTING_PATHS.children.finance,
+          ].join('/'),
+        );
+      cy.get(AppShellLocators.main).find(Mci.backLink).should('not.exist');
+      cy.get(AppShellLocators.backLink).then(($back) => {
+        cy.get(AppShellLocators.main).should(($main) => {
+          expect($back[0].compareDocumentPosition($main[0]) & Node.DOCUMENT_POSITION_FOLLOWING).to.be.greaterThan(0);
+        });
+      });
       cy.get(Mci.createTillButton).should('be.visible').and('contain.text', 'Create till');
       cy.get(Mci.allocateButton).should('be.visible').and('contain.text', 'Allocate');
       assertTrimmedText(Mci.selectedCount, '0 of 2 selected');
@@ -84,6 +103,24 @@ describe('Manual Cash Input - Create and allocate tills', () => {
       assertTrimmedText(Mci.businessUnitCell(1002), 'Westminster - North');
       assertTrimmedText(Mci.createdByCell(1002), 'Sam Jones');
       assertTrimmedText(Mci.dateCreatedCell(1002), '09 January 2026 at 09:05');
+
+      cy.get(AppShellLocators.backLink).focus();
+      cy.press(Cypress.Keyboard.Keys.TAB);
+      cy.get(Mci.createTillButton).should('be.focused');
+      cy.get(AppShellLocators.skipLink).focus();
+      cy.press(Cypress.Keyboard.Keys.ENTER);
+      cy.get(AppShellLocators.main).should('be.focused');
+      cy.press(Cypress.Keyboard.Keys.TAB);
+      cy.get(Mci.createTillButton).should('be.focused');
+
+      cy.document().then((document) => {
+        document.documentElement.lang = 'en';
+      });
+      cy.injectAxe();
+      cy.checkA11y(undefined, {
+        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
+        rules: { 'aria-allowed-attr': { enabled: false } },
+      });
     },
   );
 
@@ -202,10 +239,12 @@ describe('Manual Cash Input - Create and allocate tills', () => {
       openManualCashInput();
       cy.window().then((window) => cy.wrap(cy.stub(window, 'confirm')).as('leavePageConfirm'));
 
-      cy.get(Mci.backLink).click();
+      cy.get(AppShellLocators.backLink).focus();
+      cy.press(Cypress.Keyboard.Keys.ENTER);
 
       cy.get('@leavePageConfirm').should('not.have.been.called');
       cy.contains('h1', 'Finance').should('be.visible');
+      cy.get(AppShellLocators.backLink).should('not.exist');
     },
   );
 

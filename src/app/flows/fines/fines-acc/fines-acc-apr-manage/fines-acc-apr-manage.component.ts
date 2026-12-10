@@ -12,9 +12,12 @@ import { FinesAccPayloadService } from '../services/fines-acc-payload.service';
 import { IFinesAccAprManageData } from './interfaces/fines-acc-apr-manage-data.interface';
 import { FINES_ACC_APR_ROUTING_PATHS } from './constants/fines-acc-apr-routing-paths.constant';
 
+import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
+
 @Component({
   selector: 'app-fines-acc-apr-manage',
   imports: [
+    PageBackLinkDirective,
     GovukBackLinkComponent,
     GovukButtonComponent,
     GovukHeadingWithCaptionComponent,

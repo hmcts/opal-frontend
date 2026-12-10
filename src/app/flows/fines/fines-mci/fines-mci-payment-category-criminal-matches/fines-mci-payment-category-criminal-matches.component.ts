@@ -38,9 +38,12 @@ import { FINES_MCI_ROUTING_PATHS } from '../routing/constants/fines-mci-routing-
 import { FinesMciStore } from '../stores/fines-mci.store';
 import { finesMciPaymentCategoryCriminalMatchesSelectionValidator } from './validators/fines-mci-payment-category-criminal-matches.validator';
 
+import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
+
 @Component({
   selector: 'app-fines-mci-payment-category-criminal-matches',
   imports: [
+    PageBackLinkDirective,
     FinesMciPaymentCategoryCriminalMatchesTableWrapperComponent,
     GovukBackLinkComponent,
     GovukCancelLinkComponent,

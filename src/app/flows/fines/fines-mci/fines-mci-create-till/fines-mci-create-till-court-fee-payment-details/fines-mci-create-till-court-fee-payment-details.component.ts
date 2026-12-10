@@ -24,9 +24,12 @@ import { FinesMciCreateTillCourtFeePaymentDetailsFormComponent } from './fines-m
 import { IFinesMciCourtFeePaymentDetails } from '../../stores/interfaces/fines-mci-court-fee-payment-details.interface';
 import { FinesMciPaymentMappingsService } from '../../services/fines-mci-payment-mappings.service';
 
+import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
+
 @Component({
   selector: 'app-fines-mci-create-till-court-fee-payment-details',
   imports: [
+    PageBackLinkDirective,
     FinesMciCreateTillCourtFeePaymentDetailsFormComponent,
     GovukBackLinkComponent,
     GovukCancelLinkComponent,

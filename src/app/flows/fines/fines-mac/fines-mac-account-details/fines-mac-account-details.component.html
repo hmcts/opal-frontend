@@ -1,5 +1,7 @@
 <div class="govuk-grid-column-two-thirds">
-  <opal-lib-govuk-back-link (clickEvent)="navigateBack()"></opal-lib-govuk-back-link>
+  <ng-template appPageBackLink>
+    <opal-lib-govuk-back-link (clickEvent)="navigateBack()"></opal-lib-govuk-back-link>
+  </ng-template>
   @if (finesDraftStore.amend()) {
     <app-fines-mac-review-account-history
       [defendantName]="

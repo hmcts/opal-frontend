@@ -9,9 +9,11 @@ import { FinesMciStore } from '../stores/fines-mci.store';
 import { IFinesMciCriminalPayment } from '../stores/interfaces/fines-mci.interface';
 import { FinesMciPaymentCategoryCriminalPaymentDetailsFormComponent } from './fines-mci-payment-category-criminal-payment-details-form/fines-mci-payment-category-criminal-payment-details-form.component';
 
+import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
+
 @Component({
   selector: 'app-fines-mci-payment-category-criminal-payment-details',
-  imports: [FinesMciPaymentCategoryCriminalPaymentDetailsFormComponent, GovukBackLinkComponent],
+  imports: [PageBackLinkDirective, FinesMciPaymentCategoryCriminalPaymentDetailsFormComponent, GovukBackLinkComponent],
   templateUrl: './fines-mci-payment-category-criminal-payment-details.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

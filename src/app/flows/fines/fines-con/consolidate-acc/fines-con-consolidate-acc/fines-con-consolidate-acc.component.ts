@@ -23,10 +23,13 @@ import { IOpalFinesBusinessUnit } from '@services/fines/opal-fines-service/inter
 import { FinesConSearchResultComponent } from '@app/flows/fines/fines-con/consolidate-acc/fines-con-search-result/fines-con-search-result.component';
 import { IOpalFinesDefendantAccountSearchParams } from '@services/fines/opal-fines-service/interfaces/opal-fines-defendant-account-search-params.interface';
 
+import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
+
 @Component({
   selector: 'app-fines-con-consolidate-acc',
   standalone: true,
   imports: [
+    PageBackLinkDirective,
     CommonModule,
     MojSubNavigationComponent,
     MojSubNavigationItemComponent,

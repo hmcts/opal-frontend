@@ -12,9 +12,12 @@ import { IOpalFinesSearchOffences } from '@services/fines/opal-fines-service/int
 import { IOpalFinesSearchOffencesData } from '@services/fines/opal-fines-service/interfaces/opal-fines-search-offences.interface';
 import { FINES_MAC_OFFENCE_DETAILS_SEARCH_OFFENCES_RESULTS_NO_RESULTS_ANNOUNCEMENT } from './constants/fines-mac-offence-details-search-offences-results-no-results-announcement.constant';
 
+import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
+
 @Component({
   selector: 'app-fines-mac-offence-details-search-offences-results',
   imports: [
+    PageBackLinkDirective,
     RouterModule,
     GovukBackLinkComponent,
     FinesMacOffenceDetailsSearchOffencesResultsTableWrapperComponent,

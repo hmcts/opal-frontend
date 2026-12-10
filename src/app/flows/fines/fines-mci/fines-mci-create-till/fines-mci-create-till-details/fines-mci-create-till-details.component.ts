@@ -17,9 +17,17 @@ import {
 } from '../../stores/interfaces/fines-mci.interface';
 import { formatPoundsFromDecimal } from '../utils/fines-mci-currency.utils';
 
+import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
+
 @Component({
   selector: 'app-fines-mci-create-till-details',
-  imports: [GovukBackLinkComponent, GovukButtonComponent, GovukSummaryListComponent, GovukSummaryListRowComponent],
+  imports: [
+    PageBackLinkDirective,
+    GovukBackLinkComponent,
+    GovukButtonComponent,
+    GovukSummaryListComponent,
+    GovukSummaryListRowComponent,
+  ],
   templateUrl: './fines-mci-create-till-details.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

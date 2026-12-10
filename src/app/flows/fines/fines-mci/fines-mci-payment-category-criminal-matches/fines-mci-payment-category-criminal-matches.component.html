@@ -1,5 +1,7 @@
 @if (!isSearchCriteriaCannotBeCombinedResults()) {
-  <opal-lib-govuk-back-link (clickEvent)="navigateBack()"></opal-lib-govuk-back-link>
+  <ng-template appPageBackLink>
+    <opal-lib-govuk-back-link (clickEvent)="navigateBack()"></opal-lib-govuk-back-link>
+  </ng-template>
 }
 
 @if (isMatchesResults()) {

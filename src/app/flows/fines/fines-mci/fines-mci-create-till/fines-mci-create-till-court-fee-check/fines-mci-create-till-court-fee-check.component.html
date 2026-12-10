@@ -1,6 +1,8 @@
-<div class="govuk-grid-column-full govuk-!-margin-bottom-4" [hidden]="isNavigating()">
-  <opal-lib-govuk-back-link (clickEvent)="handleBack()"></opal-lib-govuk-back-link>
-</div>
+<ng-template appPageBackLink>
+  <div [hidden]="isNavigating()">
+    <opal-lib-govuk-back-link (clickEvent)="handleBack()"></opal-lib-govuk-back-link>
+  </div>
+</ng-template>
 <div class="govuk-grid-column-two-thirds">
   <opal-lib-govuk-heading-with-caption
     [captionText]="finesMciStore.businessUnit()?.business_unit_name ?? ''"

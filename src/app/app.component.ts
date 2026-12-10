@@ -51,6 +51,8 @@ import { HIDE_PRIMARY_NAV_ROUTE_DATA_KEY } from './constants/route-data.constant
 import { FINES_ACC_ROUTING_PATHS } from './flows/fines/fines-acc/routing/constants/fines-acc-routing-paths.constant';
 import { FINES_ACC_DEFENDANT_ROUTING_PATHS } from './flows/fines/fines-acc/routing/constants/fines-acc-defendant-routing-paths.constant';
 import { FINES_ACC_MINOR_CREDITOR_ROUTING_PATHS } from './flows/fines/fines-acc/routing/constants/fines-acc-minor-creditor-routing-paths.constant';
+import { PageBackLinkOutletDirective } from './layout/page-back-link/page-back-link-outlet.directive';
+import { PageBackLinkService } from './layout/page-back-link/page-back-link.service';
 
 @Component({
   selector: 'app-root',
@@ -70,7 +72,9 @@ import { FINES_ACC_MINOR_CREDITOR_ROUTING_PATHS } from './flows/fines/fines-acc/
     MojPrimaryNavigationComponent,
     MojPrimaryNavigationItemComponent,
     CustomDeferredLiveRegionAnnouncement,
+    PageBackLinkOutletDirective,
   ],
+  providers: [PageBackLinkService],
   templateUrl: './app.component.html',
 })
 export class AppComponent implements OnInit, OnDestroy {

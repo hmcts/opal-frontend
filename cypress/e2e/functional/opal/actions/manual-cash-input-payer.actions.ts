@@ -114,9 +114,11 @@ export class ManualCashInputPayerActions {
       return response === 'confirm';
     };
     cy.once('window:confirm', confirm);
-    cy.get(Mci.payerPage)
-      .find(action === 'Back' ? Mci.backLink : Mci.cancelLink)
-      .click();
+    if (action === 'Back') {
+      cy.get(Mci.backLink).click();
+    } else {
+      cy.get(Mci.payerPage).find(Mci.cancelLink).click();
+    }
     cy.then(() => {
       expect(confirmationRaised, 'payer data-loss confirmation').to.equal(response !== 'none');
       cy.removeListener('window:confirm', confirm);

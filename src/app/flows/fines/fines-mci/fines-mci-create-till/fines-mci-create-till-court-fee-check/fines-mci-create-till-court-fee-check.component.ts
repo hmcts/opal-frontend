@@ -5,9 +5,11 @@ import { GovukHeadingWithCaptionComponent } from '@hmcts/opal-frontend-common/co
 import { FINES_MCI_ROUTING_PATHS } from '../../routing/constants/fines-mci-routing-paths.constant';
 import { FinesMciStore } from '../../stores/fines-mci.store';
 
+import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
+
 @Component({
   selector: 'app-fines-mci-create-till-court-fee-check',
-  imports: [GovukBackLinkComponent, GovukHeadingWithCaptionComponent],
+  imports: [PageBackLinkDirective, GovukBackLinkComponent, GovukHeadingWithCaptionComponent],
   templateUrl: './fines-mci-create-till-court-fee-check.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

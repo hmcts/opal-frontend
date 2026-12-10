@@ -33,6 +33,7 @@
 
   <div class="content-wrapper">
     <div class="govuk-width-container">
+      <div id="page-back-link"><ng-container appPageBackLinkOutlet></ng-container></div>
       <main class="govuk-main-wrapper" id="main-content" role="main">
         @if (minutesRemaining$ | async; as minutes) {
           @if (thresholdInMinutes >= minutes && minutes > 0) {

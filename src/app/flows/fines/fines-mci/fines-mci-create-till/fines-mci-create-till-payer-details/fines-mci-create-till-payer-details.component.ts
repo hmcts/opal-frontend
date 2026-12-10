@@ -10,9 +10,11 @@ import { FinesMciStore } from '../../stores/fines-mci.store';
 import { IFinesMciSuspensePayerDetails } from '../../stores/interfaces/fines-mci.interface';
 import { FinesMciCreateTillPayerDetailsFormComponent } from './fines-mci-create-till-payer-details-form/fines-mci-create-till-payer-details-form.component';
 
+import { PageBackLinkDirective } from '@app/layout/page-back-link/page-back-link.directive';
+
 @Component({
   selector: 'app-fines-mci-create-till-payer-details',
-  imports: [FinesMciCreateTillPayerDetailsFormComponent, GovukBackLinkComponent],
+  imports: [PageBackLinkDirective, FinesMciCreateTillPayerDetailsFormComponent, GovukBackLinkComponent],
   templateUrl: './fines-mci-create-till-payer-details.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
