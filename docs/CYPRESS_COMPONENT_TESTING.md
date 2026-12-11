@@ -167,21 +167,13 @@ the same browser, source conditions, retries and workers, and retain complete ra
 
 Use Yarn 4 through Corepack and the versions declared by the repository.
 
-Jenkins runs the default component suite with `corepack yarn test:component:ci`. The shared
-runner distributes specs across its configured workers (three in the published 0.0.6
-package). Each worker compiles its assigned specs together and Cypress opens a fresh tab
-for each spec. The parent checks that every worker finished and every selected spec
-reported exactly once, and merges the reports for Jenkins.
+Jenkins runs `test:component` in a single worker. That command builds the selected spec files
+together at startup so Webpack can reuse their shared Angular modules. Cypress still opens a
+fresh tab for each spec. Interactive component testing uses on-demand compilation.
 
-On the first run the scheduler gives each spec equal weight. After a successful default
-run, Jenkins archives the weights calculated from Cypress’s per-spec durations. When
-comparing worker counts, check whether both builds restored weights or both started with
-equal weights.
-
-Use `corepack yarn test:component` for a single-worker comparison. Release-scoped Jenkins
-runs retain their configured component command. Compare elapsed time through report generation
-on the same revision and agent type, with matching browser, filters, retries and test identities.
-Interactive component testing uses on-demand compilation.
+For a local three-worker comparison, run `corepack yarn test:component:ci`. It verifies
+that all selected specs reported results and writes per-spec weights for subsequent parallel
+runs. Use the same browser, filters and retries when comparing with the serial run.
 
 Component Webpack uses named module IDs to keep references stable as Cypress recompiles changing spec graphs.
 Caching remains enabled; preserve the configured isolation and retry policy when comparing runs.

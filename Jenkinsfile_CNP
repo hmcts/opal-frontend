@@ -846,6 +846,26 @@ withPipeline(type, product, component) {
         }
     }
 
+    // Persist updated component weights after component test stage
+    afterSuccess(stageTest) {
+        script {
+            String sourceJobName = env.JOB_NAME
+            sh "${mkdirPipelineCmd}"
+            sh '''
+          if [ -f cypress/parallel/weights/component-parallel-weights.json ]; then
+            cp -r cypress/parallel/weights/component-parallel-weights.json cypress/parallel/weights/pipeline/
+          else
+            echo "component-parallel-weights.json not found, skipping copy"
+          fi
+          '''
+            sh"echo 'Archiving weight files in ${sourceJobName}'"
+            archiveArtifacts(
+          artifacts: "${pipelineWeightsDir}/${componentWeights}",
+          allowEmptyArchive: true
+        )
+        }
+    }
+
     // Always run component suite unless explicitly skipped; publish artifacts
     afterAlways(stageTest) {
         script {
@@ -858,16 +878,11 @@ withPipeline(type, product, component) {
             } else {
                 String componentCommand = releaseSuiteSelection
                   ? releaseSuiteComponentScript(releaseSuiteSelection)
-                  : 'test:component:ci'
+                  : componentTestScript
                 echo "Running opal component tests via yarn ${componentCommand}"
                 catchError(buildResult: 'FAILURE', stageResult: 'FAILURE', message: 'Component tests failed') {
                     try {
                         yarnBuilder.yarn(componentCommand)
-                        if (!releaseSuiteSelection && fileExists("${weightsRoot}/${componentWeights}")) {
-                            sh "${mkdirPipelineCmd}"
-                            sh "cp ${weightsRoot}/${componentWeights} ${pipelineWeightsDir}/${componentWeights}"
-                            archiveArtifact("${pipelineWeightsDir}/${componentWeights}")
-                        }
                     } finally {
                         archiveZephyrReports(functionalOutputRoot)
                         archiveArtifact(functionalArtifactsGlob)
