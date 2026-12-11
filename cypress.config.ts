@@ -3,9 +3,11 @@
  * @description Cypress configuration, plugin wiring, and reporting setup for Opal.
  */
 import { defineConfig } from 'cypress';
+import createBundler from '@bahmutov/cypress-esbuild-preprocessor';
+import { createEsbuildPlugin } from '@badeball/cypress-cucumber-preprocessor/esbuild';
 import { applyExtendedTestSelection } from '@hmcts/opal-frontend-common-cypress';
 import { mergeZephyrReports, cleanZephyrReports } from '@hmcts/zephyr-automation-nodejs';
-import { readFileSync } from 'node:fs';
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 import {
@@ -163,6 +165,28 @@ async function setupNodeEvents(
 ): Promise<Cypress.PluginConfigOptions> {
   applyExtendedTestSelection(config);
   const e2eTsconfigPath = path.resolve(__dirname, 'e2e.tsconfig.json');
+  const useFunctionalBundler = process.env.TEST_STAGE === 'functional' && config.isTextTerminal;
+  const worker = process.env.CYPRESS_THREAD;
+  const workerFolder = useFunctionalBundler && worker && /^\d+$/.test(worker) ? `worker-${worker}` : undefined;
+  if (workerFolder && typeof config.screenshotsFolder === 'string' && config.screenshotsFolder) {
+    // Each Cypress process clears its screenshots folder at startup.
+    const root = path.resolve(config.projectRoot, config.screenshotsFolder);
+    config.screenshotsFolder = path.join(root, workerFolder);
+    const markers = process.env.OPAL_FUNCTIONAL_SCREENSHOT_WORKERS;
+    const screenshotsBase = path.resolve(config.projectRoot, 'functional-output', 'screenshots');
+    const relative = path.relative(screenshotsBase, root);
+    if (
+      markers &&
+      config.trashAssetsBeforeRuns &&
+      relative &&
+      !relative.startsWith('..') &&
+      !path.isAbsolute(relative)
+    ) {
+      const marker = path.join(markers, workerFolder);
+      writeFileSync(marker + '.tmp', config.screenshotsFolder);
+      renameSync(marker + '.tmp', marker);
+    }
+  }
 
   await addCucumberPreprocessorPlugin(on, config, {
     omitAfterScreenshotHandler: true,
@@ -208,8 +232,7 @@ async function setupNodeEvents(
     },
   });
 
-  on(
-    'file:preprocessor',
+  const createWebpackPreprocessor = () =>
     webpackPreprocessor({
       webpackOptions: {
         // IMPORTANT: use a valid sourcemap mode, not false,
@@ -261,8 +284,24 @@ async function setupNodeEvents(
           ],
         },
       },
-    }),
-  );
+    });
+
+  const preprocess = useFunctionalBundler
+    ? createBundler({
+        absWorkingDir: config.projectRoot,
+        tsconfig: e2eTsconfigPath,
+        target: 'es2022',
+        plugins: [createEsbuildPlugin(config, { prettySourceMap: true })],
+      })
+    : createWebpackPreprocessor();
+
+  on('file:preprocessor', (file) => {
+    if (workerFolder) {
+      // Workers bundle the same support file. Give each source-map writer its own directory.
+      file.outputPath = path.join(path.dirname(file.outputPath), workerFolder, path.basename(file.outputPath));
+    }
+    return preprocess(file);
+  });
 
   setupBrowserLaunch(on);
 
@@ -280,7 +319,7 @@ async function setupNodeEvents(
       await afterRunHandler(config, results);
     } finally {
       await releaseEvidenceResetLock();
-      await cleanupEmptyScreenshotDirs(config.screenshotsFolder as string | undefined);
+      await cleanupEmptyScreenshotDirs(config.screenshotsFolder);
     }
   });
 
@@ -290,7 +329,7 @@ async function setupNodeEvents(
       await afterSpecHandler(config, spec, results);
     } finally {
       await releaseEvidenceResetLock();
-      await cleanupEmptyScreenshotDirs(config.screenshotsFolder as string | undefined);
+      await cleanupEmptyScreenshotDirs(config.screenshotsFolder);
     }
   });
 
@@ -359,7 +398,7 @@ export default defineConfig({
     TAGS: process.env.TAGS || '',
     DEV_DEFAULT_APP_MODE: process.env.DEV_DEFAULT_APP_MODE || '',
     DEFAULT_APP_MODE: process.env.DEFAULT_APP_MODE || '',
-    LEGACY_ENABLED: process.env.LEGACY_ENABLED || false,
+    LEGACY_ENABLED: process.env.LEGACY_ENABLED === 'true',
     JCDE_OVERRIDE: process.env.JCDE_OVERRIDE || 'false',
     omitFiltered: true,
     filterSpecs: true,

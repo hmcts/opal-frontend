@@ -145,6 +145,89 @@ Then('I see Suspense Details', () => {
   manualCashInputFlow().assertPaymentCategoryDetailsAreDisplayed('suspense');
 });
 
+When('I submit an unidentified credit transfer suspense payment', () => {
+  manualCashInputFlow().submitUnidentifiedCreditTransferSuspensePayment();
+});
+
+Then('I see Check Suspense Payment', () => {
+  manualCashInputFlow().assertCheckSuspensePaymentIsDisplayed();
+});
+
+Then(
+  'a suspense note is required before I can {string}',
+  (saveAction: 'save and review till' | 'save and add another payment') => {
+    manualCashInputFlow().assertSuspenseNoteIsRequired(
+      saveAction === 'save and review till' ? 'reviewTill' : 'addAnother',
+    );
+  },
+);
+
+Then('a whitespace-only suspense note is rejected', () => {
+  manualCashInputFlow().assertWhitespaceSuspenseNoteIsRejected();
+});
+
+When('I save the suspense payment and review the till', () => {
+  manualCashInputFlow().saveSuspensePaymentAndReviewTill();
+});
+
+When('I save the suspense payment and add another payment', () => {
+  manualCashInputFlow().saveSuspensePaymentAndAddAnotherPayment();
+});
+
+When('I change the saved suspense payment', () => {
+  manualCashInputFlow().changeSavedSuspensePayment();
+});
+
+When('I update the saved suspense payment', () => {
+  manualCashInputFlow().updateSavedSuspensePayment();
+});
+
+When('I change the suspense payment details', () => {
+  manualCashInputFlow().changeSuspensePaymentDetails();
+});
+
+When('I follow the Change link for payment detail {string}', (changeLabel: string) => {
+  manualCashInputFlow().openPaymentDetailChangeLink(changeLabel);
+});
+
+When('I change the credit-transfer source to {string}', (source: string) => {
+  manualCashInputFlow().changeCreditTransferSource(source);
+});
+
+When(
+  'I change the payment method to {string} displayed as {string} with reference {string}',
+  (method: string, methodLabel: string, reference: string) => {
+    manualCashInputFlow().changeSuspensePaymentMethod(method, methodLabel, reference);
+  },
+);
+
+When('I amend the suspense payment with identified payer details', () => {
+  manualCashInputFlow().amendSuspensePaymentWithPayerDetails();
+});
+
+When(
+  'I amend the suspense payment with reason {string} displayed as {string}',
+  (reason: string, reasonLabel: string) => {
+    manualCashInputFlow().amendSuspensePaymentWithReason(reason, reasonLabel);
+  },
+);
+
+When('I change the suspense payer details', () => {
+  manualCashInputFlow().changeSuspensePayerDetails();
+});
+
+When('I follow the Change link for payer detail {string}', (changeLabel: string) => {
+  manualCashInputFlow().openPayerDetailChangeLink(changeLabel);
+});
+
+When('I cancel the suspense payment and {string} the leave-page warning', (response: 'accept' | 'decline') => {
+  manualCashInputFlow().cancelSuspensePayment(response === 'accept');
+});
+
+When('I save a suspense payment with a 1000-character note', () => {
+  manualCashInputFlow().saveMaximumLengthSuspenseNote();
+});
+
 Then('I remain on Payment Category', () => {
   manualCashInputFlow().assertPaymentCategoryIsDisplayed();
 });
@@ -191,4 +274,56 @@ When('I sort Manual Cash Input tills and refresh the page', () => {
 
 Then('Manual Cash Input till sorting is reset', () => {
   manualCashInputFlow().assertTillSortingIsReset();
+});
+
+When('I complete court fee payment details for company {string}', (companyName: string) => {
+  manualCashInputFlow().completeCourtFeePayer(companyName);
+});
+
+Then('I see Check Court Fee', () => {
+  manualCashInputFlow().assertCourtFeeCheck();
+});
+
+Then('the court fee review shows an overpayment of {string}', (amount: string) => {
+  manualCashInputFlow().assertCourtFeeReviewOverpayment(amount);
+});
+
+Then('the court fee review field {string} shows {string}', (row: string, value: string) => {
+  manualCashInputFlow().assertCourtFeeReviewValue(row, value);
+});
+
+When('I enter court fee suspense note {string}', (note: string) => {
+  manualCashInputFlow().enterCourtFeeNote(note);
+});
+
+When('I save the court fee payment and {string}', (destination: 'review' | 'add') => {
+  manualCashInputFlow().saveCourtFee(destination);
+});
+
+Then('the court fee suspense note is required', () => {
+  manualCashInputFlow().assertCourtFeeNoteValidation();
+});
+
+Then('the till contains {int} court fee payments including amount {string}', (count: number, amount: string) => {
+  manualCashInputFlow().assertCourtFeeOnTill(count, amount);
+});
+
+When('I change the saved court fee payment', () => {
+  manualCashInputFlow().changeSavedCourtFee();
+});
+
+When('I change court fee review field {string}', (row: string) => {
+  manualCashInputFlow().changeCourtFeeReviewField(row);
+});
+
+Then('the court fee suspense note remains {string}', (note: string) => {
+  manualCashInputFlow().assertCourtFeeNote(note);
+});
+
+When('I cancel Check Court Fee and {string} the warning', (choice: string) => {
+  manualCashInputFlow().cancelCourtFeeReview(choice);
+});
+
+Then('the court fee payer details are blank', () => {
+  manualCashInputFlow().assertCourtFeePayerFormIsBlank();
 });

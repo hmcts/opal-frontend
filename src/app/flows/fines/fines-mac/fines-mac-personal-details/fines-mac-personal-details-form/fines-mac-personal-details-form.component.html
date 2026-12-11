@@ -154,6 +154,7 @@
     inputName="fm_personal_details_national_insurance_number"
     inputClasses="govuk-input--width-10"
     labelClasses="govuk-label--s"
+    [hintText]="release1a1_3Enabled() ? nationalInsuranceNumberHintText : ''"
     [control]="form.get('fm_personal_details_national_insurance_number')"
     [errors]="formControlErrorMessages['fm_personal_details_national_insurance_number']"
     [opalLibCapitaliseAllCharacters]="form.get('fm_personal_details_national_insurance_number')!"

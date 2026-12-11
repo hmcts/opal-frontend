@@ -8,6 +8,11 @@ import { PRIMARY_NAV_HIDDEN_ROUTE_DATA } from '@app/constants/route-data.constan
 import { fetchBusinessUnitsResolver } from '@app/flows/fines/routing/resolvers/fetch-business-units-resolver/fetch-business-units.resolver';
 import { FINES_MCI_ROUTING_PATHS } from './constants/fines-mci-routing-paths.constant';
 import { FINES_MCI_ROUTING_TITLES } from './constants/fines-mci-routing-titles.constant';
+import {
+  finesMciCriminalCheckPaymentGuard,
+  finesMciCriminalCheckPaymentHistoryGuard,
+} from './guards/fines-mci-criminal-check-payment.guard';
+import { finesMciCriminalPaymentAccountGuard } from './guards/fines-mci-criminal-payment-account.guard';
 import { finesMciCriminalAccountStateGuard } from './guards/fines-mci-criminal-account-state.guard';
 import { finesMciFlowStateGuard } from './guards/fines-mci-flow-state.guard';
 import { finesMciCourtFeeDraftGuard } from './guards/fines-mci-court-fee-draft.guard';
@@ -161,12 +166,17 @@ export const routing: Routes = [
                       {
                         path: `${FINES_MCI_ROUTING_PATHS.children.paymentDetails}/:accountId`,
                         loadComponent: () =>
-                          import('../fines-mci-placeholder/fines-mci-placeholder.component').then(
-                            (c) => c.FinesMciPlaceholderComponent,
+                          import('../fines-mci-payment-category-criminal-payment-details/fines-mci-payment-category-criminal-payment-details.component').then(
+                            (c) => c.FinesMciPaymentCategoryCriminalPaymentDetailsComponent,
                           ),
-                        canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+                        canActivate: [
+                          authGuard,
+                          routePermissionsGuard,
+                          finesMciFlowStateGuard,
+                          finesMciCriminalPaymentAccountGuard,
+                        ],
+                        canDeactivate: [canDeactivateGuard],
                         data: {
-                          heading: FINES_MCI_ROUTING_TITLES.children.paymentCategoryCriminalPaymentDetails,
                           routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
                           title: FINES_MCI_ROUTING_TITLES.children.paymentCategoryCriminalPaymentDetails,
                         },
@@ -191,23 +201,6 @@ export const routing: Routes = [
                 ],
               },
             ],
-          },
-          {
-            path: FINES_MCI_ROUTING_PATHS.children.searchAccount,
-            loadComponent: () =>
-              import('../fines-mci-placeholder/fines-mci-placeholder.component').then(
-                (c) => c.FinesMciPlaceholderComponent,
-              ),
-            canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
-            data: {
-              heading: FINES_MCI_ROUTING_TITLES.children.createTillSearchAccount,
-              permission: 'PROCESS_AND_ALLOCATE_PAYMENTS',
-              routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
-              title: FINES_MCI_ROUTING_TITLES.children.createTillSearchAccount,
-            },
-            resolve: {
-              title: TitleResolver,
-            },
           },
           {
             path: FINES_MCI_ROUTING_PATHS.children.payerDetails,
@@ -242,23 +235,36 @@ export const routing: Routes = [
               title: TitleResolver,
             },
           },
-          ...[[FINES_MCI_ROUTING_PATHS.children.checkSuspensePayment, 'Check suspense payment']].map(
-            ([path, heading]) => ({
-              path,
-              loadComponent: () =>
-                import('../fines-mci-placeholder/fines-mci-placeholder.component').then(
-                  (c) => c.FinesMciPlaceholderComponent,
-                ),
-              canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
-              data: {
-                heading,
-                permission: 'PROCESS_AND_ALLOCATE_PAYMENTS',
-                routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
-                title: heading,
-              },
-              resolve: { title: TitleResolver },
-            }),
-          ),
+          {
+            path: FINES_MCI_ROUTING_PATHS.children.checkPayment,
+            loadComponent: () =>
+              import('../fines-mci-payment-category-criminal-check-payment/fines-mci-payment-category-criminal-check-payment.component').then(
+                (c) => c.FinesMciPaymentCategoryCriminalCheckPaymentComponent,
+              ),
+            canMatch: [finesMciCriminalCheckPaymentHistoryGuard],
+            canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard, finesMciCriminalCheckPaymentGuard],
+            canDeactivate: [canDeactivateGuard],
+            data: {
+              routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
+              title: FINES_MCI_ROUTING_TITLES.children.createTillCheckPayment,
+            },
+            resolve: { title: TitleResolver },
+          },
+          {
+            path: FINES_MCI_ROUTING_PATHS.children.checkSuspensePayment,
+            loadComponent: () =>
+              import('../fines-mci-create-till/fines-mci-create-till-check-suspense-payment/fines-mci-create-till-check-suspense-payment.component').then(
+                (c) => c.FinesMciCreateTillCheckSuspensePaymentComponent,
+              ),
+            canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+            canDeactivate: [canDeactivateGuard],
+            data: {
+              permission: 'PROCESS_AND_ALLOCATE_PAYMENTS',
+              routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
+              title: 'Check suspense payment',
+            },
+            resolve: { title: TitleResolver },
+          },
           {
             path: FINES_MCI_ROUTING_PATHS.children.courtFeeDetails,
             loadComponent: () =>
@@ -311,7 +317,11 @@ export const routing: Routes = [
               routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
               title: FINES_MCI_ROUTING_TITLES.children.createTillCheckCourtFee,
             },
-            resolve: { title: TitleResolver },
+            resolve: {
+              courtFees: finesMciCourtFeesResolver,
+              paymentMappings: finesMciPaymentMappingsResolver,
+              title: TitleResolver,
+            },
           },
           {
             path: FINES_MCI_ROUTING_PATHS.children.overUnderpaymentConfirmation,

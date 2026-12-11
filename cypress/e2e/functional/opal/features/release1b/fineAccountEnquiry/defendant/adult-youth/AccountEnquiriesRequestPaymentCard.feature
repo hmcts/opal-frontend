@@ -28,7 +28,7 @@ Feature: Account Enquiries Request Payment Card
       Then I should see the page header contains "Mr Jamie PAYCARDREQUEST{uniqUpper}"
       When I go to the Payment terms section
 
-    @JIRA-EPIC:PO-977 @R1BDrop1 @JIRA-STORY:PO-1803 @JIRA-TEST-KEY:PO-5468 @JIRA-NFR:PO-2324 @JIRA-DEFECT:PO-9151
+    @JIRA-EPIC:PO-977 @R1BDrop1 @JIRA-STORY:PO-1803 @JIRA-TEST-KEY:PO-5468 @JIRA-NFR:PO-2324 @JIRA-DEFECT:PO-9151 @JIRA-DEFECT:PO-11120
     Scenario: Confirming a payment card request shows success and updates the last requested date
       #AC1bii/AC1biii - Successfully requesting a payment card shows a success message and updates the last requested date
       When I start a payment card request
@@ -36,7 +36,8 @@ Feature: Account Enquiries Request Payment Card
       Then I should see the payment card request success message
       And the payment card last requested date should be today date
 
-      #AC1biiii - Requesting a payment card when one already exists shows an error
+      # PO-11120: Legacy allows another request and warns (Release 1B 1.1 enabled).
+      # Opal retains AC1biiii: an outstanding request shows the already-exists error.
       When I start a payment card request
       And I confirm the payment card request
-      Then I should see the payment card request already exists error
+      Then the repeat payment card request outcome should match the application mode

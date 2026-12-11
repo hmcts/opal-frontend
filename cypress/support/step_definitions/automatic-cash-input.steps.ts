@@ -7,6 +7,34 @@ When('I open Automatic Cash Input Select Business Units', () => {
   automaticCashInputFlow().openSelectBusinessUnits();
 });
 
+When('I allocate one available till', () => {
+  automaticCashInputFlow().allocateOneTill();
+});
+
+When('I request allocation without selecting a till', () => {
+  automaticCashInputFlow().submitAllocationWithoutSelection();
+});
+
+When('allocation of an available till fails', () => {
+  automaticCashInputFlow().submitAllocationWithFailure();
+});
+
+When('I select and allocate all five available tills', () => {
+  automaticCashInputFlow().allocateFiveTills();
+});
+
+Then('the till is acknowledged as allocated and no longer available', () => {
+  automaticCashInputFlow().assertTillAllocated();
+});
+
+Then('all five tills are acknowledged as being allocated and no longer available', () => {
+  automaticCashInputFlow().assertFiveTillsAllocated();
+});
+
+Then('I can open the Cash List report summary list', () => {
+  automaticCashInputFlow().openCashListReport();
+});
+
 Then('only business units with Process and allocate payments permission are displayed', () => {
   automaticCashInputFlow().assertOnlyPermittedBusinessUnitsAreDisplayed();
 });

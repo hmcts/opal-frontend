@@ -207,6 +207,50 @@ Feature: Check And Validate
       | Employer telephone | 01234567890 |
     And the draft review history contains the status "Submitted"
 
+  @JIRA-EPIC:PO-2220 @R1A @JIRA-STORY:PO-11611
+  Scenario: Rejected Fine can be resubmitted after changing a hold to custody
+    Given I create a "adultOrYouthOnly" draft account with the following details and set status "Submitted":
+      | account.defendant.surname          | TEST{uniq}                                                                                                       |
+      | account.defendant.forenames        | Custody                                                                                                          |
+      | account.defendant.dob              | 1990-01-01                                                                                                       |
+      | account.collection_order_made      | false                                                                                                            |
+      | account.payment_terms.enforcements | [{"result_id":"NOENF","enforcement_result_responses":[{"parameter_name":"reason","response":"Review pending"}]}] |
+    And I am logged in with email "opal-test-10@dev.platform.hmcts.net"
+    When I open Check and Validate Draft Accounts
+    And I open the draft account for "TEST{uniq}, Custody" and see header "Mr Custody TEST{uniq}"
+    And I record the following decision on the draft account:
+      | Decision | Reject                     |
+      | Reason   | Update enforcement details |
+    And I am logged in with email "opal-test@dev.platform.hmcts.net"
+    And I open Create and Manage Draft Accounts
+    And I view the "Rejected" tab on the Create and Manage Draft Accounts page
+    And I open the draft account for defendant "TEST{uniq}, Custody"
+    And I view the "Payment terms" task for "Custody TEST{uniq}"
+    And I complete manual payment terms:
+      | Enforcement action option   | Defendant is in custody (PRIS) |
+      | Earliest release date (EDR) | 12/10/2027                     |
+      | Prison and prison number    | HMP Example A1234BC            |
+    And I return to account details
+    And I check the manual account details for account header "Custody TEST{uniq}"
+    Then I see the manual review "Payment terms" summary:
+      | Enforcement action          | Defendant is in custody (PRIS) |
+      | Earliest release date (EDR) | 12 October 2027                |
+      | Prison and prison number    | HMP Example A1234BC            |
+
+    When I submit the manual account for review
+    Then I should see the header containing text "Create accounts"
+    When I am logged in with email "opal-test-10@dev.platform.hmcts.net"
+    And I open Check and Validate Draft Accounts
+    And I open the draft account for "TEST{uniq}, Custody" and see header "Mr Custody TEST{uniq}"
+    Then the draft review history item 1 is:
+      | title | Submitted |
+    And the draft review history item 2 is:
+      | title | Rejected |
+    And I see the manual review "Payment terms" summary:
+      | Enforcement action          | Defendant is in custody (PRIS) |
+      | Earliest release date (EDR) | 12 October 2027                |
+      | Prison and prison number    | HMP Example A1234BC            |
+
   @JIRA-EPIC:PO-2220 @R1A @JIRA-STORY:PO-11446
   Scenario: Checker-rejected adult account retains days in default when date of birth changes
     Given I create a "adultOrYouthOnly" draft account with the following details and set status "Submitted":
@@ -420,7 +464,7 @@ Feature: Check And Validate
     And the approved draft account number "FP123456" is shown as text
     And the approved draft account number "FINE123456" is shown as text
 
-  @JIRA-EPIC:PO-855 @R1A @JIRA-STORY:PO-1804 @JIRA-TEST-KEY:PO-3884
+  @JIRA-EPIC:PO-855 @JIRA-EPIC:PO-10769 @R1A @JIRA-STORY:PO-1804 @JIRA-STORY:PO-11031 @JIRA-TEST-KEY:PO-3884
   Scenario: Fixed penalty individual accounts are accessible from In Review drafts
     Given I create a "fixedPenalty" draft account with the following details and set status "In review":
       | account.defendant.forenames | FakeFixed      |
@@ -430,7 +474,7 @@ Feature: Check And Validate
     When I open the draft account in row containing "FAKELAST{uniq}, FakeFixed" in the manual draft column "Defendant"
     Then I should see the header containing text "Mr FakeFixed FAKELAST{uniq}"
 
-  @JIRA-EPIC:PO-855 @R1A @JIRA-STORY:PO-1804 @JIRA-TEST-KEY:PO-3885
+  @JIRA-EPIC:PO-855 @JIRA-EPIC:PO-10769 @R1A @JIRA-STORY:PO-1804 @JIRA-STORY:PO-11031 @JIRA-TEST-KEY:PO-3885
   Scenario: Fixed penalty company accounts are accessible from In Review drafts
     Given I create a "fixedPenaltyCompany" draft account with the following details and set status "In review":
       | account.defendant.company_name | TestFixedPenaltyCompany{uniq} |

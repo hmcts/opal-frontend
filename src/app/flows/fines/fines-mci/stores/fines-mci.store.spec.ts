@@ -1,10 +1,11 @@
+import { patchState, WritableStateSource } from '@ngrx/signals';
+import { unprotected } from '@ngrx/signals/testing';
 import { TestBed } from '@angular/core/testing';
 import { OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-business-unit-ref-data.mock';
 import { OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-defendant-account-response-individual.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FinesMciStore } from './fines-mci.store';
-import { IFinesMciSuspensePayment } from './interfaces/fines-mci.interface';
-
+import { IFinesMciSuspensePayment, IFinesMciCriminalPayment, IFinesMciTill } from './interfaces/fines-mci.interface';
 import { IFinesMciCriminalSearch } from './interfaces/fines-mci-criminal-search.interface';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-at-a-glance.mock';
 import { FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK } from '../../fines-acc/fines-acc-defendant-details/mocks/fines-acc-defendant-details-header.mock';
@@ -24,9 +25,49 @@ describe('FinesMciStore', () => {
   let store: InstanceType<typeof FinesMciStore>;
 
   beforeEach(() => {
+    vi.restoreAllMocks();
     TestBed.configureTestingModule({ providers: [FinesMciStore] });
     store = TestBed.inject(FinesMciStore);
   });
+
+  it.each(['account selection', 'search results', 'search reset', 'business unit', 'journey', 'reset'])(
+    'clears the criminal payment draft when changing %s',
+    (action) => {
+      store.setBusinessUnit(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
+      const draft: IFinesMciCriminalPayment = {
+        amount: '10.01',
+        payerType: 'defendant',
+        thirdPartyName: '',
+        methodOfPayment: 'notesCoins',
+        paymentReferencePostalOrder: '',
+        paymentReferenceCheque: '',
+        paymentReferenceCreditTransfer: '',
+        source: null,
+      };
+      store.setCriminalPayment(draft);
+      expect(store.criminalPayment()).toEqual(draft);
+      switch (action) {
+        case 'account selection':
+          store.setSelectedCriminalAccount(OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0]);
+          break;
+        case 'search results':
+          store.setCriminalSearchResults(null);
+          break;
+        case 'search reset':
+          store.resetCriminalSearch();
+          break;
+        case 'business unit':
+          store.setBusinessUnit(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[1]);
+          break;
+        case 'journey':
+          store.setDraftJourney('suspense');
+          break;
+        default:
+          store.reset();
+      }
+      expect(store.criminalPayment()).toBeNull();
+    },
+  );
 
   it.each(['cancel', 'clear fee', 'change business unit', 'reset'] as const)(
     'clears stored court fee payment details and origin on %s',
@@ -36,6 +77,7 @@ describe('FinesMciStore', () => {
       store.setDraftJourney('courtFee');
       store.setCourtFeeDraft({ courtFeeId: 1, amountPaid: '25', numberOfItems: '2' });
       store.setCourtFeePaymentOrigin('over-underpayment-confirmation');
+      store.setCourtFeeSuspenseNote('A note');
       store.setCourtFeePaymentDetails({
         paymentReceivedFrom: 'applicant',
         paymentMethod: 'NC',
@@ -46,12 +88,15 @@ describe('FinesMciStore', () => {
         addressLine3: null,
         postcode: null,
       });
+      store.startCourtFeeReview();
       if (action === 'cancel') store.setDraftJourney(null);
       else if (action === 'clear fee') store.setCourtFeeDraft(null);
       else if (action === 'change business unit') store.setBusinessUnit(nextUnit);
       else store.reset();
       expect(store.courtFeePaymentDetails()).toBeNull();
       expect(store.courtFeePaymentOrigin()).toBeNull();
+      expect(store.courtFeeSuspenseNote()).toBe('');
+      expect(store.courtFeeReviewStarted()).toBe(false);
     },
   );
 
@@ -75,6 +120,32 @@ describe('FinesMciStore', () => {
     store.setCourtFeeDraft({ ...fee, amountPaid: '30' });
     expect(store.courtFeePaymentDetails()).toBeNull();
     expect(store.courtFeePaymentOrigin()).toBeNull();
+  });
+
+  it('retains payment details when a court fee is edited from the check screen', () => {
+    const fee = { courtFeeId: 1, amountPaid: '25', numberOfItems: '2' };
+    const details = {
+      paymentReceivedFrom: 'applicant',
+      paymentMethod: 'NC',
+      payerType: 'company',
+      companyName: 'Example Ltd',
+      addressLine1: null,
+      addressLine2: null,
+      addressLine3: null,
+      postcode: null,
+    };
+    store.setCourtFeeDraft(fee);
+    store.setCourtFeePaymentDetails(details);
+    store.setCourtFeeSuspenseNote('Review note');
+    store.startCourtFeeReview();
+    store.setCourtFeeDraft({ ...fee, amountPaid: '30' });
+    store.setCourtFeeDraft({ ...fee, amountPaid: '40' });
+    expect(store.courtFeePaymentDetails()).toEqual(details);
+    expect(store.courtFeeSuspenseNote()).toBe('Review note');
+    expect(store.courtFeeReviewStarted()).toBe(true);
+    store.setCourtFeeDraft(null);
+    expect(store.courtFeeReviewStarted()).toBe(false);
+    expect(store.courtFeePaymentDetails()).toBeNull();
   });
 
   it.each(['business unit change', 'reset'] as const)(
@@ -170,6 +241,94 @@ describe('FinesMciStore', () => {
     expect(store.suspensePayment()).toBeNull();
   });
 
+  describe('saving criminal payments', () => {
+    const account = OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0];
+    const payment: IFinesMciCriminalPayment = {
+      amount: '10.01',
+      payerType: 'thirdParty',
+      thirdPartyName: 'Test Payer',
+      methodOfPayment: 'creditTransfer',
+      paymentReferencePostalOrder: '',
+      paymentReferenceCheque: '',
+      paymentReferenceCreditTransfer: 'TEST-REFERENCE',
+      source: 'NatWest',
+    };
+
+    function prepare() {
+      store.setBusinessUnit(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
+      store.setSelectedCriminalAccount(account);
+      store.setDraftJourney('criminal');
+      store.setCriminalPayment(payment);
+    }
+
+    it('saves all payment details with the defendant and creates the till when needed', () => {
+      prepare();
+      const paymentId = store.saveCriminalPayment();
+      expect(store.tills()).toEqual([
+        {
+          tillId: expect.any(String),
+          payments: [{ paymentId, journey: 'criminal', criminalPayment: payment, criminalAccount: account }],
+        },
+      ]);
+      expect(store.criminalPayment()).toBeNull();
+      expect(store.draftJourney()).toBeNull();
+      store.setCriminalPayment({ ...payment, amount: '20.00' });
+      expect(store.tills()[0].payments[0].criminalPayment).toEqual(payment);
+    });
+
+    it('adds the criminal payment to the current till while preserving another till', () => {
+      prepare();
+      const tillId = store.ensureTill();
+      const otherTill = {
+        tillId: 'other-till',
+        payments: [{ paymentId: 'existing-payment', journey: 'suspense' as const }],
+      };
+      patchState(unprotected(store), { tills: [...store.tills(), otherTill] });
+      store.saveCriminalPayment();
+      expect(store.tills()[0].tillId).toBe(tillId);
+      expect(store.tills()[0].payments[0].criminalPayment).toEqual(payment);
+      expect(store.tills()[1]).toEqual(otherTill);
+    });
+
+    it('restores a failed save without changing previous payments or other tills', () => {
+      prepare();
+      store.addPayment(store.ensureTill(), 'suspense');
+      const otherTill = { tillId: 'other-till', payments: [] };
+      patchState(unprotected(store), { tills: [...store.tills(), otherTill] });
+      const originalTills = store.tills();
+      const id = store.saveCriminalPayment()!;
+      store.undoCriminalPaymentSave(id);
+      expect(store.tills()).toEqual(originalTills);
+      expect(store.criminalPayment()).toEqual(payment);
+      expect(store.draftJourney()).toBe('criminal');
+      expect(store.selectedCriminalAccount()).toEqual(account);
+    });
+
+    it.each(['missing', 'non-criminal'])('does not restore an unrelated saved entry: %s', (kind) => {
+      prepare();
+      const id = store.addPayment(store.ensureTill(), 'suspense');
+      const originalTills = store.tills();
+      store.undoCriminalPaymentSave(kind === 'missing' ? 'unknown-payment' : id);
+      expect(store.tills()).toEqual(originalTills);
+      expect(store.criminalPayment()).toEqual(payment);
+    });
+
+    it('does not save a second payment after the draft has been submitted', () => {
+      prepare();
+      store.saveCriminalPayment();
+      expect(store.saveCriminalPayment()).toBeNull();
+      expect(store.tills()[0].payments).toHaveLength(1);
+    });
+
+    it.each(['business unit', 'account', 'payment'])('does not save without the %s', (missing) => {
+      if (missing !== 'business unit') store.setBusinessUnit(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
+      if (missing !== 'account') store.setSelectedCriminalAccount(account);
+      if (missing !== 'payment') store.setCriminalPayment(payment);
+      expect(store.saveCriminalPayment()).toBeNull();
+      expect(store.tills()).toEqual([]);
+    });
+  });
+
   it('should store suspense payment details', () => {
     store.setSuspensePayment(SUSPENSE_PAYMENT);
 
@@ -235,6 +394,56 @@ describe('FinesMciStore', () => {
 
     expect(store.ensureTill()).toBe('00000000-0000-4000-8000-000000000001');
     expect(store.tills()).toEqual([{ tillId: '00000000-0000-4000-8000-000000000001', payments: [] }]);
+  });
+
+  it('restores an existing court fee and updates the same entry when saved', () => {
+    const tillId = store.ensureTill();
+    const payment = {
+      courtFeeId: 1,
+      amountPaid: '25',
+      numberOfItems: '2',
+      courtFeeLabel: 'C01 – Court fee (£12.50)',
+      amountLabel: '£25.00',
+      paymentDetails: {
+        paymentReceivedFrom: 'applicant',
+        paymentMethod: 'NC',
+        payerType: 'company',
+        companyName: 'Example Ltd',
+        addressLine1: null,
+        addressLine2: null,
+        addressLine3: null,
+        postcode: null,
+      },
+      suspenseNote: 'Original note',
+    };
+    expect(store.saveCourtFeePayment(tillId, payment)).toBe(true);
+    const paymentId = store.tills()[0].payments[0].paymentId;
+    expect(store.beginCourtFeePaymentEdit(tillId, paymentId)).toBe(true);
+    expect(store.courtFeeDraft()).toEqual({ courtFeeId: 1, amountPaid: '25', numberOfItems: '2' });
+    expect(store.courtFeePaymentDetails()).toEqual(payment.paymentDetails);
+    expect(store.courtFeeSuspenseNote()).toBe('Original note');
+    expect(store.editingCourtFeePaymentId()).toBe(paymentId);
+    expect(store.courtFeeReviewStarted()).toBe(true);
+    store.setCourtFeeDraft({ courtFeeId: 1, amountPaid: '30', numberOfItems: '2' });
+    expect(store.editingCourtFeePaymentId()).toBe(paymentId);
+    expect(store.courtFeeSuspenseNote()).toBe('Original note');
+    expect(store.courtFeePaymentDetails()).toEqual(payment.paymentDetails);
+    const updated = { ...payment, suspenseNote: 'Updated note' };
+    expect(store.saveCourtFeePayment(tillId, updated, 'missing')).toBe(false);
+    expect(store.tills()[0].payments).toEqual([{ paymentId, journey: 'courtFee', courtFee: payment }]);
+    expect(store.saveCourtFeePayment(tillId, updated, paymentId)).toBe(true);
+    expect(store.tills()[0].payments).toEqual([{ paymentId, journey: 'courtFee', courtFee: updated }]);
+    expect(store.editingCourtFeePaymentId()).toBeNull();
+    expect(store.courtFeeReviewStarted()).toBe(false);
+  });
+
+  it('does not alter drafts or add a payment when the requested saved payment is missing', () => {
+    const tillId = store.ensureTill();
+    const draft = { courtFeeId: 1, amountPaid: '25', numberOfItems: '2' };
+    store.setCourtFeeDraft(draft);
+    expect(store.beginCourtFeePaymentEdit(tillId, 'missing')).toBe(false);
+    expect(store.courtFeeDraft()).toEqual(draft);
+    expect(store.tills()[0].payments).toEqual([]);
   });
 
   it('should reuse the in-progress till when ensuring a till exists', () => {
@@ -332,5 +541,60 @@ describe('FinesMciStore', () => {
     expect(store.selectedCriminalAccount()).toBeNull();
     expect(store.businessUnit()).toEqual(businessUnit);
     expect(store.tills()).toEqual(tills);
+  });
+
+  it('does not save or edit a suspense payment that does not exist', () => {
+    store.saveSuspensePayment();
+    expect(store.tills()).toEqual([]);
+
+    store.setSuspensePayment(SUSPENSE_PAYMENT);
+    store.saveSuspensePayment();
+    const saved = store.tills();
+    store.editSuspensePayment('missing-payment');
+    expect(store.tills()).toEqual(saved);
+    expect(store.editingPaymentId()).toBeNull();
+  });
+
+  it('restores an older saved suspense payment without optional payer details or note', () => {
+    patchState(store as unknown as WritableStateSource<{ tills: IFinesMciTill[] }>, {
+      tills: [
+        {
+          tillId: 'existing-till',
+          payments: [{ paymentId: 'existing-payment', journey: 'suspense', suspensePayment: SUSPENSE_PAYMENT }],
+        },
+      ],
+    });
+
+    store.editSuspensePayment('existing-payment');
+
+    expect(store.suspensePayment()).toEqual(SUSPENSE_PAYMENT);
+    expect(store.suspensePayerDetails()).toBeNull();
+    expect(store.suspenseNote()).toBe('');
+  });
+
+  it('updates only the selected suspense payment in its till', () => {
+    store.setSuspensePayment(SUSPENSE_PAYMENT);
+    store.saveSuspensePayment();
+    const firstPaymentId = store.tills()[0].payments[0].paymentId;
+    store.setSuspensePayment({ ...SUSPENSE_PAYMENT, amount: '20.00' });
+    store.saveSuspensePayment();
+    const [firstTill] = store.tills();
+    const secondPaymentId = firstTill.payments[1].paymentId;
+    patchState(store as unknown as WritableStateSource<{ tills: IFinesMciTill[] }>, {
+      tills: [firstTill, { tillId: 'another-till', payments: [] }],
+    });
+
+    store.editSuspensePayment(firstPaymentId);
+    store.setSuspensePayment({ ...SUSPENSE_PAYMENT, amount: '30.00' });
+    store.setSuspenseNote('Updated payment');
+    store.saveSuspensePayment();
+
+    expect(store.tills()[0].payments).toHaveLength(2);
+    expect(store.tills()[0].payments[0]).toMatchObject({ paymentId: firstPaymentId, suspenseNote: 'Updated payment' });
+    expect(store.tills()[0].payments[1]).toMatchObject({
+      paymentId: secondPaymentId,
+      suspensePayment: { amount: '20.00' },
+    });
+    expect(store.tills()[1]).toEqual({ tillId: 'another-till', payments: [] });
   });
 });
