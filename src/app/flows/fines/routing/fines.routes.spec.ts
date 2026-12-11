@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FINES_DASHBOARD_ROUTING_PATHS } from '../constants/fines-dashboard-routing-paths.constant';
 import { FINES_ROUTING_PATHS } from './constants/fines-routing-paths.constant';
+import { FINES_SUSPENSE_ITEM_ROUTING_PATHS } from '../fines-suspense-item/routing/constants/fines-suspense-item-routing-paths.constant';
 import { PRIMARY_NAV_HIDDEN_ROUTE_DATA } from '@app/constants/route-data.constant';
 import {
   RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG,
@@ -191,8 +192,14 @@ describe('fines routes', () => {
 
     expect(suspenseRoute).toBeDefined();
     expect(suspenseRoute?.children).toBe(suspenseItemRouting);
-    expect(suspenseRoute?.canActivate).toEqual([authGuard, release1cSuspenseFeatureFlagGuard, routePermissionsGuard]);
-    expect(suspenseRoute?.data?.['routePermissionId']).toEqual([25, 26]);
+    expect(suspenseRoute?.canActivate).toEqual([authGuard, release1cSuspenseFeatureFlagGuard]);
+
+    const searchRoute = suspenseRoute?.children?.find(
+      (route) => route.path === FINES_SUSPENSE_ITEM_ROUTING_PATHS.children.search,
+    );
+    expect(searchRoute).toBeDefined();
+    expect(searchRoute?.canActivate).toEqual([routePermissionsGuard]);
+    expect(searchRoute?.data?.['routePermissionId']).toEqual([25, 26]);
   });
 
   it('should guard the draft root as an Accounts section entry route', () => {
