@@ -12,7 +12,10 @@ import {
 import { FinesMacAbstractAliasFormComponent } from '../../abstracts/fines-mac-abstract-alias-form.component';
 import { FormArray, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
-import { RELEASE_1A_1_2_FEATURE_FLAG } from '../../../constants/release-feature-flags.constant';
+import {
+  RELEASE_1A_1_2_FEATURE_FLAG,
+  RELEASE_1A_1_3_FEATURE_FLAG,
+} from '../../../constants/release-feature-flags.constant';
 import { getFeatureFlagReleaseState } from '../../../utils/fines-section-permissions.utils';
 import { FinesVehicleRegistrationConfigService } from '@services/fines/fines-vehicle-registration-config.service';
 import { IFinesMacParentGuardianDetailsFieldErrors } from '../interfaces/fines-mac-parent-guardian-details-field-errors.interface';
@@ -93,6 +96,11 @@ export class FinesMacParentGuardianDetailsFormComponent
   public readonly release1a1_2Enabled = computed(
     () => getFeatureFlagReleaseState(this.globalStore.featureFlags())[RELEASE_1A_1_2_FEATURE_FLAG] === true,
   );
+  public readonly release1a1_3Enabled = computed(
+    () => getFeatureFlagReleaseState(this.globalStore.featureFlags())[RELEASE_1A_1_3_FEATURE_FLAG] === true,
+  );
+  public readonly nationalInsuranceNumberHintText =
+    "Enter a National Insurance number that is 2 letters, 6 numbers, then A, B, C or D, for example 'QQ 12 34 56 C’";
 
   override fieldErrors: IFinesMacParentGuardianDetailsFieldErrors = {
     ...FINES_MAC_PARENT_GUARDIAN_DETAILS_FIELD_ERRORS,
@@ -144,7 +152,9 @@ export class FinesMacParentGuardianDetailsFormComponent
       fm_parent_guardian_details_aliases: new FormArray([]),
       fm_parent_guardian_details_add_alias: new FormControl(null),
       fm_parent_guardian_details_dob: new FormControl(null, [optionalValidDateValidator(), dateOfBirthValidator()]),
-      fm_parent_guardian_details_national_insurance_number: new FormControl(null, [nationalInsuranceNumberValidator()]),
+      fm_parent_guardian_details_national_insurance_number: new FormControl(null, [
+        this.release1a1_3Enabled() ? nationalInsuranceNumberValidator(true) : nationalInsuranceNumberValidator(),
+      ]),
       fm_parent_guardian_details_address_line_1: new FormControl(null, [
         Validators.required,
         Validators.maxLength(25),
@@ -169,6 +179,40 @@ export class FinesMacParentGuardianDetailsFormComponent
     });
   }
 
+  /** Removes NI number spaces before the base form emits it when R1A-1-3 is enabled. */
+  private normalizeNationalInsuranceNumberInput(): void {
+    if (!this.release1a1_3Enabled()) {
+      return;
+    }
+
+    const nationalInsuranceNumberControl = this.form.get('fm_parent_guardian_details_national_insurance_number');
+    const nationalInsuranceNumber = nationalInsuranceNumberControl?.value;
+
+    if (typeof nationalInsuranceNumber === 'string') {
+      nationalInsuranceNumberControl?.setValue(nationalInsuranceNumber.replace(/\s+/g, ''));
+    }
+  }
+
+  /** Sets the NI number validation message for the active release. */
+  private setNationalInsuranceNumberErrorMessage(): void {
+    const fieldName = 'fm_parent_guardian_details_national_insurance_number';
+    const nationalInsuranceNumberErrors = this.fieldErrors[fieldName];
+    const nationalInsuranceNumberPatternError = nationalInsuranceNumberErrors['nationalInsuranceNumberPattern'];
+
+    this.fieldErrors = {
+      ...this.fieldErrors,
+      [fieldName]: {
+        ...nationalInsuranceNumberErrors,
+        nationalInsuranceNumberPattern: {
+          ...nationalInsuranceNumberPatternError,
+          message: this.release1a1_3Enabled()
+            ? "Enter a National Insurance number that is 2 letters, 6 numbers, then A, B, C or D, for example 'QQ 12 34 56 C'"
+            : 'Enter a National Insurance number in the format AANNNNNNA',
+        },
+      },
+    };
+  }
+
   /**
    * Sets up the alias configuration for the parent or guardian details form.
    * The alias configuration includes the alias fields and controls validation.
@@ -186,6 +230,7 @@ export class FinesMacParentGuardianDetailsFormComponent
    */
   private initialParentGuardianDetailsSetup(): void {
     const { formData } = this.finesMacStore.parentGuardianDetails();
+    this.setNationalInsuranceNumberErrorMessage();
     this.setupParentGuardianDetailsForm();
     this.setupAliasConfiguration();
     this.setupAliasFormControls(
@@ -201,5 +246,10 @@ export class FinesMacParentGuardianDetailsFormComponent
   public override ngOnInit(): void {
     this.initialParentGuardianDetailsSetup();
     super.ngOnInit();
+  }
+
+  public override handleFormSubmit(event: SubmitEvent): void {
+    this.normalizeNationalInsuranceNumberInput();
+    super.handleFormSubmit(event);
   }
 }
