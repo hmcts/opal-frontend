@@ -1,3 +1,5 @@
+import { FINES_SUSPENSE_ITEM_ROUTING_PATHS } from 'src/app/flows/fines/fines-suspense-item/routing/constants/fines-suspense-item-routing-paths.constant';
+import { FINES_ROUTING_PATHS } from 'src/app/flows/fines/routing/constants/fines-routing-paths.constant';
 import { FinesSuspenseItemStore } from 'src/app/flows/fines/fines-suspense-item/stores/fines-suspense-item.store';
 import { SuspenseSearchLocators as L } from '../../../../shared/selectors/suspense-search.locators';
 import { SEARCH_COPY } from './constants/search.constant';
@@ -20,18 +22,27 @@ const selectBusinessUnit = (name: string): void => {
   cy.get(L.businessUnit).should('have.value', name);
 };
 
-const assertSummaryRequest = (businessUnitId: number, reference: string): void => {
-  cy.wait('@summary')
-    .its('request.url')
-    .should((url) => {
-      expect(new URL(String(url)).pathname).to.equal(
-        `/opal-fines-service/suspense-accounts/${businessUnitId}/suspense-items/${reference}/summary`,
-      );
+const assertResultsNavigation = (businessUnitId: number, reference: string): void => {
+  cy.get('@suspenseStore').should((store) => {
+    expect((store as InstanceType<typeof FinesSuspenseItemStore>).searchCriteria()).to.include({
+      businessUnitId,
+      reference,
     });
+  });
+  cy.get('@navigateToResults').should(
+    'have.been.calledWith',
+    [
+      '/',
+      FINES_ROUTING_PATHS.root,
+      FINES_SUSPENSE_ITEM_ROUTING_PATHS.root,
+      ...FINES_SUSPENSE_ITEM_ROUTING_PATHS.children.results.replace(':suspenseItemId', reference).split('/'),
+    ],
+    { onSameUrlNavigation: 'reload' },
+  );
 };
 
 const expectNoLookup = (): void => {
-  cy.get('@summary.all').should('have.length', 0);
+  cy.get('@navigateToResults').should('not.have.been.called');
 };
 
 const assertReferenceError = (message: string): void => {
@@ -58,9 +69,7 @@ describe('Suspense item search', () => {
     cy.get(L.businessUnit).should('not.exist');
     cy.get(L.reference).type('1234');
     cy.get(L.continueButton).click();
-    cy.wait('@summary')
-      .its('request.url')
-      .should('match', /\/suspense-accounts\/73\/suspense-items\/1234\/summary$/);
+    assertResultsNavigation(73, '1234');
   });
 
   it('AC5, AC10f. should restore a retained BU with an empty reference on arrival', { tags: buildTags() }, () => {
@@ -88,7 +97,7 @@ describe('Suspense item search', () => {
       setupSuspenseSearch({ businessUnits: SINGLE_SEARCH_BUSINESS_UNIT });
       cy.get(L.reference).type(input);
       cy.get(L.continueButton).click();
-      assertSummaryRequest(73, expected);
+      assertResultsNavigation(73, expected);
       cy.get(L.reference).should('have.value', expected);
       cy.get(L.errorSummary).should('not.exist');
     });
@@ -123,10 +132,10 @@ describe('Suspense item search', () => {
     selectBusinessUnit('West London');
     cy.get(L.reference).type('1234');
     cy.get(L.continueButton).click();
-    assertSummaryRequest(73, '1234');
+    assertResultsNavigation(73, '1234');
     selectBusinessUnit('Camberwell Green');
     cy.get(L.continueButton).click();
-    assertSummaryRequest(77, '1234');
+    assertResultsNavigation(77, '1234');
   });
 
   it('AC5, AC7. should allow successive references without selecting the BU again', { tags: buildTags() }, () => {
@@ -134,10 +143,10 @@ describe('Suspense item search', () => {
     selectBusinessUnit('West London');
     cy.get(L.reference).type('1234');
     cy.get(L.continueButton).click();
-    assertSummaryRequest(73, '1234');
+    assertResultsNavigation(73, '1234');
     cy.get(L.reference).clear().type('1234567');
     cy.get(L.continueButton).click();
-    assertSummaryRequest(73, '1234567');
+    assertResultsNavigation(73, '1234567');
     cy.get(L.businessUnit).should('have.value', 'West London');
   });
 
@@ -153,24 +162,23 @@ describe('Suspense item search', () => {
       cy.get(L.reference).should('be.focused').type('1234');
       cy.press(Cypress.Keyboard.Keys.TAB);
       cy.get(L.continueButton).should('be.focused').type('{enter}');
-      assertSummaryRequest(73, '1234');
+      assertResultsNavigation(73, '1234');
       cy.get(L.errorSummary).should('not.exist');
     },
   );
 
-  it('AC7. should allow another lookup after a summary service failure', { tags: buildTags() }, () => {
+  it('AC7. should allow another search after results navigation is cancelled', { tags: buildTags() }, () => {
     setupSuspenseSearch({ businessUnits: SINGLE_SEARCH_BUSINESS_UNIT });
-    cy.intercept(
-      { method: 'GET', url: '**/suspense-accounts/*/suspense-items/*/summary', times: 1 },
-      {
-        statusCode: 500,
-      },
-    ).as('failedSummary');
+    cy.get('@navigateToResults').invoke('resolves', false);
     cy.get(L.reference).type('1234');
     cy.get(L.continueButton).click();
-    cy.wait('@failedSummary').its('response.statusCode').should('eq', 500);
+    cy.get('@suspenseStore').should((store) => {
+      expect((store as InstanceType<typeof FinesSuspenseItemStore>).unsavedChanges()).to.be.true;
+    });
     cy.get(L.reference).should('have.value', '1234');
+    cy.get('@navigateToResults').invoke('resolves', true);
     cy.get(L.continueButton).click();
-    cy.wait('@summary').its('response.statusCode').should('eq', 200);
+    cy.get('@navigateToResults').should('have.been.calledTwice');
+    assertResultsNavigation(73, '1234');
   });
 });
