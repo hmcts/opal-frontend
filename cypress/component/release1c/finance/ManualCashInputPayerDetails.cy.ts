@@ -1,6 +1,7 @@
 import { Router } from '@angular/router';
 import { FinesMciStore } from 'src/app/flows/fines/fines-mci/stores/fines-mci.store';
 import { IFinesMciSuspensePayment } from 'src/app/flows/fines/fines-mci/stores/interfaces/fines-mci.interface';
+import { OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK } from 'src/app/flows/fines/services/opal-fines-service/mocks/opal-fines-business-unit-ref-data.mock';
 import { ManualCashInputLocators as Mci } from '../../../shared/selectors/finance.locators';
 import { setupFinancePageComponent } from './setup/SetupComponent';
 
@@ -59,6 +60,23 @@ const openPayer = (reason: IFinesMciSuspensePayment['reason'] = 'overpayment'): 
   cy.get(Mci.continueButton).click();
   cy.get(Mci.suspensePage).should('be.visible');
   cy.get(Mci.continueButton).click();
+};
+const openPayerForFieldValidation = (): void => {
+  setupFinancePageComponent();
+  cy.get('@finesMciStore').then((store) => {
+    const finesMciStore = store as InstanceType<typeof FinesMciStore>;
+    finesMciStore.setBusinessUnit({
+      ...OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0],
+      business_unit_id: 77,
+      business_unit_name: 'Camden and Islington',
+    });
+    finesMciStore.ensureTill();
+    finesMciStore.setDraftJourney('suspense');
+    finesMciStore.setSuspensePayment({ ...PAYMENT });
+  });
+  cy.get('@financeRouter')
+    .then((router) => (router as Router).navigateByUrl(`${PATH}payer-details`))
+    .should('be.true');
 };
 const selectType = (type: string): void => {
   cy.get(Mci.payerType(type)).check();
@@ -160,7 +178,7 @@ describe('Manual Cash Input - Payer Details (Suspense)', () => {
 
   FIELDS.forEach(({ field, label, max, type, namesOnly }) => {
     it(`(AC2d, AC2e) rejects invalid characters in ${field} and accepts permitted characters`, { tags: TAGS }, () => {
-      openPayer();
+      openPayerForFieldValidation();
       fillRequired(type);
       const suffix =
         field === 'postcode'
@@ -182,7 +200,7 @@ describe('Manual Cash Input - Payer Details (Suspense)', () => {
     });
 
     it(`(AC2f) rejects ${max + 1} characters and accepts ${max} in ${field}`, { tags: TAGS }, () => {
-      openPayer();
+      openPayerForFieldValidation();
       fillRequired(type);
       cy.get(Mci.payerField(field))
         .clear()
