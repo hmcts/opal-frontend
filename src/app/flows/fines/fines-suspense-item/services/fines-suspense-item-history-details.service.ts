@@ -1,14 +1,8 @@
 import { inject, Injectable } from '@angular/core';
+import { OpalFinesSuspenseItemHistoryDetails } from '@services/fines/opal-fines-service/types/opal-fines-suspense-item-history-details.type';
 import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
 import { IOpalFinesSourceMapping } from '@services/fines/opal-fines-service/interfaces/opal-fines-source-mapping.interface';
 import { IOpalFinesSuspenseItemHistoryTransaction } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-item-history-transaction.interface';
-import { OpalFinesSuspenseManualPaymentDetails } from '@services/fines/opal-fines-service/types/opal-fines-suspense-item-history-details.type';
-import { IOpalFinesSuspensePaymentDetails } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-payment-details.interface';
-import { IOpalFinesSuspensePayerDetails } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-payer-details.interface';
-import { IOpalFinesSuspenseDefendantDetails } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-defendant-details.interface';
-import { IOpalFinesSuspenseAutomaticPaymentDetails } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-automatic-payment-details.interface';
-import { IOpalFinesSuspenseRepaymentDetails } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-repayment-details.interface';
-import { IOpalFinesSuspenseAdjustmentDetails } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-adjustment-details.interface';
 import { IOpalFinesAccountDefendantDetailsImposition } from '@services/fines/opal-fines-service/interfaces/opal-fines-account-defendant-details-imposition.interface';
 import { IOpalFinesDefendantAccountAddress } from '@services/fines/opal-fines-service/interfaces/opal-fines-defendant-account-address.interface';
 import { FINES_ACCOUNT_HISTORY_TABLE_DISPLAY } from '../../fines-acc/fines-account-history-table/constants/fines-account-history-table-display.constant';
@@ -16,12 +10,22 @@ import { FINES_SUSPENSE_ITEM_HISTORY_LABELS as LABELS } from '../constants/fines
 import { FINES_SUSPENSE_ITEM_HISTORY_API_VALUES as API_VALUES } from '../constants/fines-suspense-item-history-api-values.constant';
 import { FINES_SUSPENSE_ITEM_HISTORY_FORMATTING as FORMATTING } from '../constants/fines-suspense-item-history-formatting.constant';
 
+// Select the layouts each formatter uses from the single public Details union.
+// Extract keeps members with the named property; these aliases do not copy their fields.
+type ManualPaymentDetails = Extract<OpalFinesSuspenseItemHistoryDetails, { payment_details: unknown }>;
+type AutomaticPaymentDetails = Extract<OpalFinesSuspenseItemHistoryDetails, { payment_source: unknown }>;
+type DefendantDetails = Extract<OpalFinesSuspenseItemHistoryDetails, { defendant_name: unknown }>;
+type RepaymentDetails = Extract<OpalFinesSuspenseItemHistoryDetails, { creditor_payment_method: unknown }>;
+type AdjustmentDetails = Extract<OpalFinesSuspenseItemHistoryDetails, { imposition_id: unknown }>;
+type PaymentDetails = ManualPaymentDetails['payment_details'];
+type PayerDetails = Extract<ManualPaymentDetails, { payer_details: unknown }>['payer_details'];
+
 @Injectable({ providedIn: 'root' })
 export class FinesSuspenseItemHistoryDetailsService {
   private readonly utilsService = inject(UtilsService);
 
   private formatAutomaticPayment(
-    details: IOpalFinesSuspenseAutomaticPaymentDetails,
+    details: AutomaticPaymentDetails,
     code: string,
     sources: IOpalFinesSourceMapping[],
   ): string {
@@ -34,18 +38,18 @@ export class FinesSuspenseItemHistoryDetailsService {
     ]);
   }
 
-  private getDefendantDetailsParts(details: IOpalFinesSuspenseDefendantDetails): (string | null)[] {
+  private getDefendantDetailsParts(details: DefendantDetails): (string | null)[] {
     return [
       this.formatLabelValue(LABELS.fields.defendant, details.defendant_account_number),
       this.formatPartyName(details.defendant_name),
     ];
   }
 
-  private formatDefendantTransfer(details: IOpalFinesSuspenseDefendantDetails): string {
+  private formatDefendantTransfer(details: DefendantDetails): string {
     return this.joinParts(this.getDefendantDetailsParts(details));
   }
 
-  private formatAdjustment(details: IOpalFinesSuspenseAdjustmentDetails): string {
+  private formatAdjustment(details: AdjustmentDetails): string {
     return this.joinParts([
       ...this.getDefendantDetailsParts(details),
       this.formatLabelValue(LABELS.fields.imposition, details.imposition_id),
@@ -53,7 +57,7 @@ export class FinesSuspenseItemHistoryDetailsService {
     ]);
   }
 
-  private formatRepayment(details: IOpalFinesSuspenseRepaymentDetails): string {
+  private formatRepayment(details: RepaymentDetails): string {
     const method =
       details.creditor_payment_method === API_VALUES.paymentMethod.cheque
         ? LABELS.cheque
@@ -94,7 +98,7 @@ export class FinesSuspenseItemHistoryDetailsService {
       .join(FORMATTING.addressSeparator);
   }
 
-  private formatPartyName(party: IOpalFinesSuspenseDefendantDetails['defendant_name']): string {
+  private formatPartyName(party: DefendantDetails['defendant_name']): string {
     if (party.organisation_flag) return party.organisation_details?.organisation_name ?? '';
     const individual = party.individual_details;
     return individual === null
@@ -123,10 +127,7 @@ export class FinesSuspenseItemHistoryDetailsService {
     return [this.formatLabelValue(LABELS.fields.creditorType, type), name, this.formatAddress(address)];
   }
 
-  private getPaymentDetailsParts(
-    payment: IOpalFinesSuspensePaymentDetails,
-    sources: IOpalFinesSourceMapping[],
-  ): (string | null)[] {
+  private getPaymentDetailsParts(payment: PaymentDetails, sources: IOpalFinesSourceMapping[]): (string | null)[] {
     const receivedFrom =
       payment.received_from === API_VALUES.receivedFrom.thirdParty ? LABELS.thirdParty : payment.received_from;
     const parts = [
@@ -147,7 +148,7 @@ export class FinesSuspenseItemHistoryDetailsService {
     return parts;
   }
 
-  private getPayerDetailsParts(payer: IOpalFinesSuspensePayerDetails | null): (string | null)[] {
+  private getPayerDetailsParts(payer: PayerDetails): (string | null)[] {
     if (payer === null) return [];
     const type = payer.payer_type === API_VALUES.payer.organisation ? LABELS.company : payer.payer_type;
     const defendant = payer.defendant_details;
@@ -164,10 +165,7 @@ export class FinesSuspenseItemHistoryDetailsService {
     return [this.formatLabelValue(LABELS.fields.payer, type), name, address];
   }
 
-  private formatManualPayment(
-    details: OpalFinesSuspenseManualPaymentDetails,
-    sources: IOpalFinesSourceMapping[],
-  ): string {
+  private formatManualPayment(details: ManualPaymentDetails, sources: IOpalFinesSourceMapping[]): string {
     const parts: (string | null)[] = [LABELS.manualPayment];
     if ('court_fee_code' in details)
       parts.push(this.formatLabelValue(LABELS.fields.courtFeeCode, details.court_fee_code));
