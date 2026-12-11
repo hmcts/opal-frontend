@@ -3,7 +3,7 @@ import { type FeatureFlagReleaseName } from '../types/feature-flag-release-name.
 export const RELEASE_1A_FEATURE_FLAG = 'release-1a' satisfies FeatureFlagReleaseName;
 export const RELEASE_1A_1_1_FEATURE_FLAG = 'release-1a-1-1' satisfies FeatureFlagReleaseName;
 export const RELEASE_1A_1_2_FEATURE_FLAG = 'release-1a-1-2' satisfies FeatureFlagReleaseName;
-export const RELEASE_1A_1_3_FEATURE_FLAG = 'release-1a-1-3' satisfies FeatureFlagReleaseName;
+export const RELEASE_1A_1_3_FEATURE_FLAG = 'release-1-a-1-3' satisfies FeatureFlagReleaseName;
 export const RELEASE_1B_FEATURE_FLAG = 'release-1b' satisfies FeatureFlagReleaseName;
 export const RELEASE_1B_1_1_FEATURE_FLAG = 'release-1b-1-1' satisfies FeatureFlagReleaseName;
 export const RELEASE_1C_WRITE_OFF_FEATURE_FLAG = 'release-1c-write-off' satisfies FeatureFlagReleaseName;
