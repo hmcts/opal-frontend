@@ -3,6 +3,7 @@ import { mapAllocateRequest } from './fines-api-payload-map-allocate-request.uti
 import { IFinesApiAllocateTillsTableWrapperTableData } from '../../fines-api-process-allocate/fines-api-allocate-tab/fines-api-allocate-tills-table-wrapper/interfaces/fines-api-allocate-tills-table-wrapper-table-data.interface';
 
 const rows: IFinesApiAllocateTillsTableWrapperTableData[] = [77, 78].map((businessUnitId, index) => ({
+  interfaceJobId: null,
   tillId: String(101 + index),
   businessUnitId,
   'Till number': 7,

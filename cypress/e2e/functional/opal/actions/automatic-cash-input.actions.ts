@@ -1,3 +1,4 @@
+import { ignoredSummaryResponse } from 'src/app/flows/fines/fines-api/fines-api-summary-report/mocks/summary-response.mock';
 import { AutomaticCashInputLocators } from '../../../../shared/selectors/automatic-cash-input.locators';
 import { FinanceLocators } from '../../../../shared/selectors/finance.locators';
 import { CommonLocators } from '../../../../shared/selectors/common.locators';
@@ -482,8 +483,14 @@ export class AutomaticCashInputActions {
         expect($cell.text().trim()).to.eq(businessUnitName);
       });
     });
+    cy.intercept('GET', '/opal-fines-service/interface-jobs/2002/processed-file-summary', {
+      ...ignoredSummaryResponse({ file_name: 'camden-ignored.xml', business_unit_name: 'Camden and Islington' }),
+      source: 'ALLPAY',
+    }).as('ignoredFileSummary');
     cy.get(AutomaticCashInputLocators.ignoredFileNameLink(2002)).click();
+    cy.wait('@ignoredFileSummary').its('response.statusCode').should('eq', 200);
     cy.location('pathname').should('eq', '/fines/auto-payment-in/file-summary/2002');
-    cy.contains('h1', 'Till/File summary report').should('be.visible');
+    cy.contains(AutomaticCashInputLocators.heading, 'camden-ignored.xml').should('be.visible');
+    cy.contains(AutomaticCashInputLocators.summaryBreakdown, 'Unavailable').should('be.visible');
   }
 }

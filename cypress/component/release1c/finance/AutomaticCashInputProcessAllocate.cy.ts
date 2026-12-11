@@ -1,4 +1,5 @@
 import { FINES_DASHBOARD_ROUTING_PATHS } from 'src/app/flows/fines/constants/fines-dashboard-routing-paths.constant';
+import { ignoredSummaryResponse } from 'src/app/flows/fines/fines-api/fines-api-summary-report/mocks/summary-response.mock';
 import { FINES_API_ROUTING_PATHS } from 'src/app/flows/fines/fines-api/routing/constants/fines-api-routing-paths.constant';
 import { FINES_ROUTING_PATHS } from 'src/app/flows/fines/routing/constants/fines-routing-paths.constant';
 import { FinesApiStore } from 'src/app/flows/fines/fines-api/stores/fines-api.store';
@@ -561,6 +562,7 @@ describe('Automatic Cash Input - Process files and allocate tills', () => {
         tills: [
           {
             till_id: 123,
+            interface_job_id: 1401,
             till_number: 456,
             errors: 0,
             file_name: 'payments.xml',
@@ -572,6 +574,16 @@ describe('Automatic Cash Input - Process files and allocate tills', () => {
           },
         ],
       }).as('getTills');
+      cy.intercept('GET', '/opal-fines-service/interface-jobs/1401/processed-file-summary', {
+        file_name: 'payments.xml',
+        source: 'ALLPAY',
+        business_unit_name: 'Camden and Islington',
+        till_number: 456,
+        total_amount: 125.5,
+        total_records: 2,
+        total_errors: 0,
+        interface_messages: [],
+      }).as('getTillSummary');
       setupFinancePageComponent({ dashboardType: FINES_DASHBOARD_ROUTING_PATHS.children.finance });
 
       cy.get(FinanceLocators.automaticCashInputLink).click();
@@ -584,8 +596,9 @@ describe('Automatic Cash Input - Process files and allocate tills', () => {
       cy.wait('@getTills');
 
       cy.get(AutomaticCashInputLocators.allocateTillNumberLink(123)).should('have.text', '456').click();
-      cy.get('@financeRouter').its('url').should('contain', `${FINES_API_ROUTING_PATHS.children.tillSummary}/123`);
-      cy.contains('h1', 'Till/File summary report').should('be.visible');
+      cy.wait('@getTillSummary').its('response.statusCode').should('eq', 200);
+      cy.get('@financeRouter').its('url').should('contain', `${FINES_API_ROUTING_PATHS.children.tillSummary}/1401`);
+      cy.contains(AutomaticCashInputLocators.heading, '456').should('be.visible');
     },
   );
 
@@ -1332,6 +1345,11 @@ describe('Automatic Cash Input - Process files and allocate tills', () => {
         request.alias = 'getProcessFiles';
         request.reply(PROCESS_INTERFACE_JOBS_SUMMARY_MOCK);
       });
+      cy.intercept(
+        'GET',
+        '/opal-fines-service/interface-jobs/2001/processed-file-summary',
+        ignoredSummaryResponse({ file_name: 'camberwell-newer-ignored.xml', business_unit_name: 'Camberwell Green' }),
+      ).as('getIgnoredFileSummary');
       setupFinancePageComponent({ dashboardType: FINES_DASHBOARD_ROUTING_PATHS.children.finance });
 
       cy.get(FinanceLocators.automaticCashInputLink).click();
@@ -1393,8 +1411,18 @@ describe('Automatic Cash Input - Process files and allocate tills', () => {
       assertTrimmedText(AutomaticCashInputLocators.ignoredFileCell(2002, 2), 'Camden and Islington');
       assertTrimmedText(AutomaticCashInputLocators.ignoredFileCell(2002, 3), '11 October 2026 at 12:17');
       cy.get(AutomaticCashInputLocators.ignoredFileNameLink(2001)).click();
+      cy.wait('@getIgnoredFileSummary').its('response.statusCode').should('eq', 200);
       cy.get('@financeRouter').its('url').should('contain', `${FINES_API_ROUTING_PATHS.children.fileSummary}/2001`);
-      cy.contains('h1', 'Till/File summary report').should('be.visible');
+      cy.contains(AutomaticCashInputLocators.heading, 'camberwell-newer-ignored.xml').should('be.visible');
+      cy.contains('dd', '£50.00').should('be.visible');
+      cy.get(AutomaticCashInputLocators.summaryBreakdown)
+        .find('td')
+        .should(($cells) => {
+          expect($cells).to.have.length(8);
+          expect([...$cells].every((cell) => cell.textContent?.trim() === 'Unavailable')).to.equal(true);
+        });
+      cy.injectAxe({ axeCorePath: 'node_modules/axe-core/axe.min.js' });
+      cy.checkA11y(AutomaticCashInputLocators.summaryBreakdown);
     },
   );
 

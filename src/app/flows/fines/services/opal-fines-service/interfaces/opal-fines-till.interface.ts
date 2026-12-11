@@ -1,4 +1,5 @@
 export interface IOpalFinesTill {
+  interface_job_id?: number | string | null;
   till_id: number | string;
   business_unit_id: number;
   till_number: number;

@@ -50,6 +50,7 @@ import { FinesMciStore } from 'src/app/flows/fines/fines-mci/stores/fines-mci.st
 import { FinesApiStore } from 'src/app/flows/fines/fines-api/stores/fines-api.store';
 import { OpalFines } from 'src/app/flows/fines/services/opal-fines-service/opal-fines.service';
 import { FINES_API_ROUTING_PATHS } from 'src/app/flows/fines/fines-api/routing/constants/fines-api-routing-paths.constant';
+import { finesApiSummaryReportResolver } from 'src/app/flows/fines/fines-api/routing/resolvers/fines-api-summary-report.resolver';
 import { FINES_MCI_ROUTING_PATHS } from 'src/app/flows/fines/fines-mci/routing/constants/fines-mci-routing-paths.constant';
 import { FinesMciComponent } from 'src/app/flows/fines/fines-mci/fines-mci.component';
 import { finesMciCourtFeesResolver } from 'src/app/flows/fines/fines-mci/routing/resolvers/fines-mci-court-fees.resolver';
@@ -123,12 +124,14 @@ const FINANCE_COMPONENT_ROUTES: Routes = [
         component: FinesApiConfirmProcessComponent,
       },
       {
-        path: `${FINES_API_ROUTING_PATHS.children.tillSummary}/:tillId`,
+        path: `${FINES_API_ROUTING_PATHS.children.tillSummary}/:interfaceJobId`,
         component: FinesApiSummaryReportComponent,
+        resolve: { report: finesApiSummaryReportResolver },
       },
       {
-        path: `${FINES_API_ROUTING_PATHS.children.fileSummary}/:fileId`,
+        path: `${FINES_API_ROUTING_PATHS.children.fileSummary}/:interfaceJobId`,
         component: FinesApiSummaryReportComponent,
+        resolve: { report: finesApiSummaryReportResolver },
       },
     ],
   },
