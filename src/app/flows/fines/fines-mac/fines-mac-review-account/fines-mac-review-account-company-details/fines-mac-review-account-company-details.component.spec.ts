@@ -131,7 +131,7 @@ describe('FinesMacReviewAccountCompanyDetailsComponent', () => {
       expect(nativeElement.textContent).toContain('AB12CDE');
     });
 
-    it('should hide vehicle details when release-1a-1-3 is disabled', () => {
+    it('should hide vehicle details when release-1-a-1-3 is disabled', () => {
       fixture.componentRef.setInput('release1a1_3Enabled', false);
       fixture.detectChanges();
 
@@ -141,7 +141,7 @@ describe('FinesMacReviewAccountCompanyDetailsComponent', () => {
       expect(rows.some((row) => row.textContent?.includes('Registration number'))).toBe(false);
     });
 
-    it('should hide vehicle details for fixed penalty accounts when release-1a-1-3 is enabled', () => {
+    it('should hide vehicle details for fixed penalty accounts when release-1-a-1-3 is enabled', () => {
       fixture.componentRef.setInput('release1a1_3Enabled', true);
       fixture.componentRef.setInput('accountType', component.accountTypesKeys['Fixed Penalty']);
       fixture.detectChanges();

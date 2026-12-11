@@ -255,7 +255,7 @@ describe('FinesMacCompanyDetailsFormComponent', () => {
       expect(control?.invalid).toBe(true);
     });
 
-    it('should display vehicle details when release-1a-1-3 is enabled', () => {
+    it('should display vehicle details when release-1-a-1-3 is enabled', () => {
       globalStore.setFeatureFlags({
         [RELEASE_1A_1_2_FEATURE_FLAG]: false,
         [RELEASE_1A_1_3_FEATURE_FLAG]: true,
@@ -269,7 +269,7 @@ describe('FinesMacCompanyDetailsFormComponent', () => {
       expect(nativeElement.querySelector('#fm_company_details_vehicle_registration_mark')).not.toBeNull();
     });
 
-    it('should hide vehicle details when release-1a-1-3 is disabled', () => {
+    it('should hide vehicle details when release-1-a-1-3 is disabled', () => {
       globalStore.setFeatureFlags({
         [RELEASE_1A_1_2_FEATURE_FLAG]: false,
         [RELEASE_1A_1_3_FEATURE_FLAG]: false,
@@ -283,7 +283,7 @@ describe('FinesMacCompanyDetailsFormComponent', () => {
       expect(nativeElement.querySelector('#fm_company_details_vehicle_registration_mark')).toBeNull();
     });
 
-    it('should not validate hidden vehicle controls when release-1a-1-3 is disabled', () => {
+    it('should not validate hidden vehicle controls when release-1-a-1-3 is disabled', () => {
       globalStore.setFeatureFlags({
         [RELEASE_1A_1_2_FEATURE_FLAG]: false,
         [RELEASE_1A_1_3_FEATURE_FLAG]: false,
