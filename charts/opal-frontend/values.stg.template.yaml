@@ -5,7 +5,7 @@ nodejs:
   environment:
     FRONTEND_HOSTNAME: https://${SERVICE_FQDN}
     OPAL_FINES_SERVICE_API_URL: http://${SERVICE_NAME}-opal-fines-service
-    OPAL_USER_SERVICE_API_URL: https://opal-user-service.staging.platform.hmcts.net
+    OPAL_USER_SERVICE_API_URL: https://opal-user-service{{ include `opal.envSuffix` . }}.staging.platform.hmcts.net
     DYNATRACE_ENABLED: "${DYNATRACE_ENABLED}"
     DYNATRACE_SCRIPT_URL: "${DYNATRACE_SCRIPT_URL}"
     FEATURES_LAUNCH_DARKLY_ENABLED: true
@@ -55,7 +55,7 @@ opal-fines-service:
       OPAL_FINES_DB_OPTIONS: "?stringtype=unspecified"
       OPAL_FINES_DB_PORT: 5432
       RUN_DB_MIGRATION_ON_STARTUP: true
-      OPAL_USER_SERVICE_API_URL: https://opal-user-service.staging.platform.hmcts.net
+      OPAL_USER_SERVICE_API_URL: https://opal-user-service{{ include `opal.envSuffix` . }}.staging.platform.hmcts.net
       OPAL_LEGACY_GATEWAY_URL: ${STG_OPAL_LEGACY_GATEWAY_URL}
       OPAL_FRONTEND_URL: https://${SERVICE_FQDN}
       FLYWAY_LOCATIONS: classpath:db/migration/ddl, classpath:db/migration/data/allEnvs, classpath:db/migration/data/nle, classpath:db/migration/data/stg
