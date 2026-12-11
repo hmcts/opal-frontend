@@ -1,5 +1,6 @@
 import { AutomaticCashInputLocators } from '../../../../shared/selectors/automatic-cash-input.locators';
 import { FinanceLocators } from '../../../../shared/selectors/finance.locators';
+import { CommonLocators } from '../../../../shared/selectors/common.locators';
 import { createScopedLogger } from '../../../../support/utils/log.helper';
 import { requestLoggedInUserState, UserStateRecord } from './user-state.actions';
 
@@ -8,6 +9,9 @@ const OUTSTANDING_AUTO_PAYMENT_COUNTS_ENDPOINT = '/opal-fines-service/business-u
 const OUTSTANDING_AUTO_PAYMENT_COUNTS_ALIAS = 'outstandingAutoPaymentCounts';
 const INTERFACE_JOBS_SUMMARY_ENDPOINT = '/opal-fines-service/interface-jobs/summary';
 const INTERFACE_JOBS_SUMMARY_ALIAS = 'interfaceJobsSummary';
+const ALLOCATE_TILLS_ALIAS = 'allocateTills';
+const ALLOCATE_TILLS_ENDPOINT = '/opal-fines-service/tills/allocate';
+const TILLS_ALIAS = 'tillsReadyToAllocate';
 const IGNORED_INTERFACE_JOBS_SUMMARY_ALIAS = 'ignoredInterfaceJobsSummary';
 const PROCESS_AND_ALLOCATE_PAYMENTS_PERMISSION_ID = 16;
 const ELIGIBLE_PROCESS_STATUSES = ['CREATED', 'FAILED'];
@@ -108,6 +112,128 @@ export class AutomaticCashInputActions {
     log('action', 'Opening Automatic Cash Input Select Business Units');
     cy.intercept('GET', OUTSTANDING_AUTO_PAYMENT_COUNTS_ENDPOINT).as(OUTSTANDING_AUTO_PAYMENT_COUNTS_ALIAS);
     cy.get(FinanceLocators.automaticCashInputLink).should('be.visible').click();
+  }
+
+  /**
+   * Selects one permitted BU and submits deterministic tills for allocation.
+   * The allocation endpoint is stubbed: no environment records or reports are created by this functional test.
+   * @param tillCount Number of available tills to select.
+   * @param outcome Allocation response or selection validation scenario.
+   */
+  public allocateTills(tillCount = 1, outcome: 'success' | 'no-selection' | 'failure' = 'success'): void {
+    let businessUnitId = 0;
+    const tillIds = Array.from({ length: tillCount }, (_, index) => 901 + index);
+
+    cy.intercept('GET', `${INTERFACE_JOBS_SUMMARY_ENDPOINT}*`, { interface_jobs: [] }).as(INTERFACE_JOBS_SUMMARY_ALIAS);
+    cy.intercept('GET', '/opal-fines-service/tills*', (request) => {
+      request.reply({
+        tills: tillIds.map((tillId, index) => ({
+          till_id: tillId,
+          till_number: 9901 + index,
+          business_unit_id: businessUnitId,
+          errors: 0,
+          file_name: 'allocate-e2e.xml',
+          source: 'ALLPAY',
+          amount: '12.34',
+          business_unit_name: 'E2E allocation business unit',
+          processed_by: 'Cypress',
+          date_processed: '2026-01-10T13:30:00.000Z',
+        })),
+      });
+    }).as(TILLS_ALIAS);
+    cy.intercept(
+      'POST',
+      ALLOCATE_TILLS_ENDPOINT,
+      outcome === 'failure'
+        ? {
+            statusCode: 500,
+            body: {
+              retriable: true,
+              title: 'Temporary System Issue',
+              detail: 'Please try again later or contact the help desk.',
+              operation_id: 'OP12345',
+            },
+          }
+        : { statusCode: 204 },
+    ).as(ALLOCATE_TILLS_ALIAS);
+
+    cy.get(AutomaticCashInputLocators.businessUnitCheckboxes)
+      .first()
+      .invoke('attr', 'id')
+      .then((id) => {
+        businessUnitId = Number(id?.replace('fines-api-business-unit-', ''));
+        expect(businessUnitId, 'selected business-unit ID').to.be.a('number').and.to.be.greaterThan(0);
+        cy.get(`#${id}`).check({ force: true });
+      });
+    cy.get(AutomaticCashInputLocators.continueButton).click();
+    cy.wait(`@${INTERFACE_JOBS_SUMMARY_ALIAS}`);
+    cy.get(AutomaticCashInputLocators.allocateTabLink).click();
+    cy.wait(`@${INTERFACE_JOBS_SUMMARY_ALIAS}`);
+    cy.wait(`@${TILLS_ALIAS}`);
+    if (outcome === 'no-selection') {
+      cy.get(AutomaticCashInputLocators.allocateSubmitButton).click();
+      cy.get(AutomaticCashInputLocators.allocateErrorSummary).should(
+        'contain.text',
+        'Select at least 1 till to allocate.',
+      );
+      cy.get(`@${ALLOCATE_TILLS_ALIAS}.all`).should('have.length', 0);
+      return;
+    }
+    if (tillCount === 1) {
+      cy.get(AutomaticCashInputLocators.allocateTillCheckbox(901)).check({ force: true });
+    } else {
+      cy.get(AutomaticCashInputLocators.allocateSelectAllCheckbox).check({ force: true });
+      cy.get(AutomaticCashInputLocators.allocateSelectedCount).should(
+        'contain.text',
+        `${tillCount} of ${tillCount} tills selected`,
+      );
+      tillIds.forEach((tillId) => cy.get(AutomaticCashInputLocators.allocateTillCheckbox(tillId)).should('be.checked'));
+    }
+    cy.get(AutomaticCashInputLocators.allocateSubmitButton).click();
+
+    // AC2a: The request contains the selected till and its business unit.
+    cy.wait(`@${ALLOCATE_TILLS_ALIAS}`).then((interception) => {
+      expect(interception.request.body).to.have.all.keys('tills');
+      expect(interception.request.body.tills, 'Allocate Tills request payload').to.have.deep.members(
+        tillIds.map((tillId) => ({ till_id: tillId, business_unit_id: businessUnitId })),
+      );
+      expect(interception.request.body.tills).to.have.length(tillCount);
+      if (outcome === 'failure') {
+        expect(interception.response?.statusCode).to.eq(500);
+      }
+    });
+    if (outcome === 'failure') {
+      cy.get(CommonLocators.globalErrorBanner).should('be.visible');
+      cy.get(CommonLocators.globalErrorBannerHeading).should('have.text', 'Temporary System Issue');
+      cy.get(AutomaticCashInputLocators.allocateTillCheckbox(901)).should('be.checked');
+      cy.get(AutomaticCashInputLocators.allocateSuccessBanner).should('not.exist');
+    }
+  }
+
+  /**
+   * Verifies the Allocate acknowledgement, Cash List route and final-till empty state.
+   * @param tillCount Number of tills submitted.
+   */
+  public assertTillAllocated(tillCount = 1): void {
+    // AC3a: The acknowledgement displays the count and Cash List report link.
+    cy.get(AutomaticCashInputLocators.allocateSuccessBanner).should(
+      'contain.text',
+      `${tillCount} ${tillCount === 1 ? 'till is' : 'tills are'} being allocated. View the cash list report.`,
+    );
+    cy.get(AutomaticCashInputLocators.allocateCashListReportLink)
+      .should('have.attr', 'href')
+      .and('eq', '/fines/reports/cash_list/summary-list');
+    // AC3b and AC3bi: The submitted final till is removed and the empty message is displayed.
+    cy.get(AutomaticCashInputLocators.allocateEmptyState).should('have.text', 'There are no tills ready to allocate');
+    cy.get(AutomaticCashInputLocators.allocateTable).should('not.exist');
+  }
+
+  /** Follows the Cash List link to the report summary list. */
+  public openCashListReport(): void {
+    // AC3ai: Following the link opens the Cash List Report Summary List screen.
+    cy.get(AutomaticCashInputLocators.allocateCashListReportLink).click();
+    cy.location('pathname').should('eq', '/fines/reports/cash_list/summary-list');
+    cy.contains('h1', 'Cash List report').should('be.visible');
   }
 
   /**
