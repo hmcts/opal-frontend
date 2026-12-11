@@ -47,6 +47,8 @@ import { IOpalFinesAccountDefendantDetailsHeader } from '@app/flows/fines/fines-
 import { IOpalFinesResultsRefData } from '@services/fines/opal-fines-service/interfaces/opal-fines-results-ref-data.interface';
 import { OPAL_FINES_NEXT_PERMITTED_ENFORCEMENT_ACTIONS_MOCK } from 'cypress/component/CommonIntercepts/referenceData/results/NextPermittedEnforcementActionsIntercept.mocks';
 import { INACTIVE_ENFORCEMENT_ACTIONS_MOCK } from './mocks/inactive_enforcement_actions.mock';
+import { FINES_PAYMENT_TERMS_OPTIONS } from '@app/flows/fines/constants/fines-payment-terms-options.constant';
+import { FINES_PAYMENT_TERMS_FREQUENCY_OPTIONS } from '@app/flows/fines/constants/fines-payment-terms-frequency-options.constant';
 
 type EnforcementMock = typeof OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK;
 type EnforcementTabRouteData = {
@@ -221,6 +223,44 @@ function setupAddEnforcementActionDetailsRoute(
         ...accountStateOverrides,
       }),
   });
+}
+
+function setupCollectionOrderDetails(): string {
+  const headerMock = structuredClone(createDefendantHeaderMockWithName('Robert', 'Thomson'));
+  headerMock.debtor_type = 'Defendant';
+  headerMock.account_status_reference.account_status_code = 'L';
+
+  const enforcementMock = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
+  enforcementMock.last_enforcement_action!.enforcement_action.result_id = 'COLLO';
+  enforcementMock.last_enforcement_action!.enforcement_action.result_title = 'Collection order';
+  enforcementMock.next_enforcement_action_data = 'COLLO';
+
+  const accountId = headerMock.defendant_account_party_id;
+
+  interceptAuthenticatedUser();
+  interceptUserState(USER_STATE_MOCK_PERMISSION_BU77);
+  interceptDefendantHeader(accountId, headerMock, '123');
+  interceptEnforcementStatus(accountId, enforcementMock, '123');
+  interceptEnforcers();
+
+  cy.intercept(
+    {
+      method: 'GET',
+      pathname: '/opal-fines-service/results/COLLO',
+    },
+    {
+      statusCode: 200,
+      body: FINES_ACC_ENF_ACTION_ADD_RESULT_MOCK,
+    },
+  ).as('getCollectionOrderResult');
+
+  setupAddEnforcementActionDetailsRoute(
+    accountId,
+    `/fines/account/defendant/${accountId}/enforcement/action/add?resultId=COLLO`,
+  );
+
+  cy.wait('@getCollectionOrderResult');
+  return accountId;
 }
 
 function reachAddAnotherEnforcementActionPrompt(
@@ -1215,40 +1255,7 @@ describe(
       'AC2d, AC2di. COLLO add enforcement action details screen displays payment terms section and days in default fields',
       { tags: ['@JIRA-STORY:PO-1782', '@JIRA-EPIC:PO-2630', '@R1B'] },
       () => {
-        let headerMock = structuredClone(createDefendantHeaderMockWithName('Robert', 'Thomson'));
-        headerMock.debtor_type = 'Defendant';
-        headerMock.account_status_reference.account_status_code = 'L';
-
-        let enforcementMock = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
-        enforcementMock.last_enforcement_action!.enforcement_action.result_id = 'COLLO';
-        enforcementMock.last_enforcement_action!.enforcement_action.result_title = 'Collection order';
-        enforcementMock.next_enforcement_action_data = 'COLLO';
-
-        const accountId = headerMock.defendant_account_party_id;
-
-        interceptAuthenticatedUser();
-        interceptUserState(USER_STATE_MOCK_PERMISSION_BU77);
-        interceptDefendantHeader(accountId, headerMock, '123');
-        interceptEnforcementStatus(accountId, enforcementMock, '123');
-        interceptEnforcers();
-
-        cy.intercept(
-          {
-            method: 'GET',
-            pathname: '/opal-fines-service/results/COLLO',
-          },
-          {
-            statusCode: 200,
-            body: FINES_ACC_ENF_ACTION_ADD_RESULT_MOCK,
-          },
-        ).as('getCollectionOrderResult');
-
-        setupAddEnforcementActionDetailsRoute(
-          accountId,
-          `/fines/account/defendant/${accountId}/enforcement/action/add?resultId=COLLO`,
-        );
-
-        cy.wait('@getCollectionOrderResult');
+        setupCollectionOrderDetails();
 
         cy.contains(
           ENF_ACTION_ADD.changeExistingPaymentTermsLegend,
@@ -1263,6 +1270,207 @@ describe(
           'be.visible',
         );
         cy.get(ENF_ACTION_ADD.daysInDefaultInput).should('exist');
+      },
+    );
+
+    const instalmentPaymentTerms = ['instalmentsOnly', 'lumpSumPlusInstalments'] as const;
+
+    instalmentPaymentTerms.forEach((paymentTerm, index) => {
+      it(
+        `AC1. shows the selected Collection Order frequency for ${FINES_PAYMENT_TERMS_OPTIONS[paymentTerm]}`,
+        { tags: ['@JIRA-DEFECT:PO-11814', '@JIRA-EPIC:PO-11478', '@R1B'] },
+        () => {
+          setupCollectionOrderDetails();
+          cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsYesRadio).check({ force: true });
+          cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel(paymentTerm)).click();
+
+          Object.keys(FINES_PAYMENT_TERMS_FREQUENCY_OPTIONS).forEach((frequency) => {
+            const radioId = ENF_ACTION_ADD.frequencyRadioId(paymentTerm, frequency);
+            const radioLabel = `label[for="${radioId}"]`;
+            cy.get(radioLabel).click();
+            cy.get(`#${radioId}`).should('be.checked').and('be.focused');
+            cy.get(radioLabel).should(($label) => {
+              const window = $label[0].ownerDocument.defaultView!;
+              expect(window.getComputedStyle($label[0], '::after').opacity, 'filled centre dot').to.equal('1');
+            });
+          });
+
+          cy.press(Cypress.Keyboard.Keys.UP);
+          cy.get(`#${ENF_ACTION_ADD.frequencyRadioId(paymentTerm, 'F')}`)
+            .should('be.checked')
+            .and('be.focused');
+
+          const otherPaymentTerm = instalmentPaymentTerms[1 - index];
+          cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel(otherPaymentTerm)).click();
+          const carriedFrequencyId = ENF_ACTION_ADD.frequencyRadioId(otherPaymentTerm, 'F');
+          cy.get(`label[for="${carriedFrequencyId}"]`).should('be.visible');
+          cy.get(`#${carriedFrequencyId}`).should('be.checked');
+        },
+      );
+    });
+
+    it(
+      'AC2, AC3, AC5. mounts only the active Collection Order fields and preserves the instalment values when switching',
+      { tags: ['@JIRA-DEFECT:PO-12668', '@JIRA-EPIC:PO-11478', '@R1B'] },
+      () => {
+        setupCollectionOrderDetails();
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsYesRadio).check({ force: true });
+        cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel('instalmentsOnly')).click();
+
+        cy.get(ENF_ACTION_ADD.lumpSumInput).should('not.exist');
+        cy.get(ENF_ACTION_ADD.payByDateInput).should('not.be.visible');
+        cy.get(`#${ENF_ACTION_ADD.frequencyRadioId('lumpSumPlusInstalments', 'W')}`).should('not.exist');
+        cy.get(ENF_ACTION_ADD.paymentTermsSection)
+          .find('[id]')
+          .should(($elements) => {
+            const ids = $elements.toArray().map((element) => element.id);
+            expect(ids, 'payment terms IDs').to.have.members([...new Set(ids)]);
+          });
+
+        cy.get(ENF_ACTION_ADD.instalmentAmountInput)
+          .closest('fieldset')
+          .as('instalmentGroup', { type: 'static' })
+          .children('legend')
+          .should(($legend) => expect($legend.text().trim()).to.equal('Instalments only'));
+        cy.get('@instalmentGroup')
+          .invoke('attr', 'id')
+          .then((groupId) => {
+            cy.get(ENF_ACTION_ADD.paymentTermsSection)
+              .find<HTMLInputElement>(`input[type="radio"][aria-controls="${groupId}"]`)
+              .should(($radios) => {
+                expect($radios.toArray().map((radio) => radio.value)).to.have.members([
+                  'instalmentsOnly',
+                  'lumpSumPlusInstalments',
+                ]);
+              });
+          });
+
+        cy.get(ENF_ACTION_ADD.instalmentAmountInput).type('10.00');
+        cy.get(ENF_ACTION_ADD.instalmentStartDateInput).as('originalStartDate', { type: 'static' });
+        cy.get(ENF_ACTION_ADD.payByDateInput).as('originalPayByDate', { type: 'static' });
+        cy.get(ENF_ACTION_ADD.instalmentStartDateInput).type('14/06/2030').blur();
+        cy.get(`label[for="${ENF_ACTION_ADD.frequencyRadioId('instalmentsOnly', 'W')}"]`).click();
+
+        cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel('lumpSumPlusInstalments')).click();
+        cy.get('@instalmentGroup')
+          .children('legend')
+          .should(($legend) => expect($legend.text().trim()).to.equal('Lump sum plus instalments'));
+        cy.get(ENF_ACTION_ADD.lumpSumInput).should('be.visible');
+        cy.get(ENF_ACTION_ADD.payByDateInput).should('not.be.visible');
+        cy.get(`#${ENF_ACTION_ADD.frequencyRadioId('instalmentsOnly', 'W')}`).should('not.exist');
+        cy.get(ENF_ACTION_ADD.paymentTermsSection)
+          .find('[id]')
+          .should(($elements) => {
+            const ids = $elements.toArray().map((element) => element.id);
+            expect(ids, 'payment terms IDs').to.have.members([...new Set(ids)]);
+          });
+
+        cy.get(ENF_ACTION_ADD.instalmentAmountInput).should('have.value', '10.00');
+        cy.get(ENF_ACTION_ADD.instalmentStartDateInput).should('have.value', '14/06/2030');
+        cy.get(`#${ENF_ACTION_ADD.frequencyRadioId('lumpSumPlusInstalments', 'W')}`).should('be.checked');
+
+        cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel('payInFull')).click();
+        cy.get(ENF_ACTION_ADD.payByDateInput).should('be.visible');
+        cy.get(ENF_ACTION_ADD.lumpSumInput).should('not.exist');
+        cy.get(ENF_ACTION_ADD.instalmentAmountInput).should('not.exist');
+        cy.get(ENF_ACTION_ADD.instalmentStartDateInput).should('not.be.visible');
+        cy.contains('legend', 'Frequency').should('not.exist');
+        cy.get('@originalPayByDate').should('be.visible');
+        cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel('instalmentsOnly')).click();
+        cy.get('@originalStartDate').should('be.visible').and('have.value', '14/06/2030');
+        cy.get('@originalPayByDate').should('not.be.visible');
+      },
+    );
+
+    it(
+      'AC2. clears the calendar announcement when Collection Order payment terms are cleared',
+      { tags: ['@JIRA-DEFECT:PO-12668', '@JIRA-EPIC:PO-11478', '@R1B'] },
+      () => {
+        setupCollectionOrderDetails();
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsNoRadio).check({ force: true });
+        cy.get(ENF_ACTION_ADD.payByDateInput).should('not.exist');
+        cy.get(ENF_ACTION_ADD.instalmentStartDateInput).should('not.exist');
+        cy.get(ENF_ACTION_ADD.dateDaysInDefaultImposedInput).should('not.exist');
+
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsYesRadio).check({ force: true });
+        cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel('payInFull')).click();
+        cy.get(ENF_ACTION_ADD.payByDateInput).closest('opal-lib-moj-date-picker').as('payByPicker', { type: 'static' });
+        cy.get('@payByPicker').find(ENF_ACTION_ADD.hearingDateToggle).click();
+        cy.get('@payByPicker').find('.moj-datepicker__calendar button[tabindex="0"]').click();
+        cy.get(ENF_ACTION_ADD.payByDateInput).should('not.have.value', '');
+        cy.get('@payByPicker').find(ENF_ACTION_ADD.hearingDateToggle).should('contain.text', 'Selected date is');
+
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsNoRadio).check({ force: true });
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsYesRadio).check({ force: true });
+        cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel('payInFull')).click();
+
+        cy.get(ENF_ACTION_ADD.payByDateInput).should('have.value', '');
+        cy.get('@payByPicker')
+          .find(ENF_ACTION_ADD.hearingDateToggle)
+          .should('be.visible')
+          .find('.govuk-visually-hidden')
+          .should('have.text', 'Choose date');
+      },
+    );
+
+    it(
+      'AC2. resets the days-in-default calculator when Collection Order payment terms are cleared',
+      { tags: ['@JIRA-DEFECT:PO-12668', '@JIRA-EPIC:PO-11478', '@R1B'] },
+      () => {
+        setupCollectionOrderDetails();
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsYesRadio).check({ force: true });
+        cy.get(ENF_ACTION_ADD.dateDaysInDefaultImposedInput).as('imposedDate', { type: 'static' });
+        cy.get('@imposedDate').type('14/06/2030').blur();
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator).find('summary').click();
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator).find(ENF_ACTION_ADD.daysInDefaultCalculatorWeeks).type('2');
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator).contains('14 days').should('be.visible');
+
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsNoRadio).check({ force: true });
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsYesRadio).check({ force: true });
+
+        cy.get('@imposedDate').should('be.visible').and('have.value', '');
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator)
+          .find(ENF_ACTION_ADD.daysInDefaultCalculatorWeeks)
+          .should('have.value', '');
+
+        cy.get('@imposedDate').type('15/06/2030').blur();
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator).find('summary').click();
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator).contains('Total time in days').should('not.exist');
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator).find(ENF_ACTION_ADD.daysInDefaultCalculatorWeeks).type('1');
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator).contains('7 days').should('be.visible');
+      },
+    );
+
+    it(
+      'AC4. sends the selected weekly payment terms when adding a Collection Order',
+      { tags: ['@JIRA-DEFECT:PO-12668', '@JIRA-EPIC:PO-11478', '@R1B'] },
+      () => {
+        const accountId = setupCollectionOrderDetails();
+        cy.intercept(
+          { method: 'POST', pathname: `/opal-fines-service/defendant-accounts/${accountId}/enforcements` },
+          { statusCode: 200, body: {} },
+        ).as('saveCollectionOrder');
+
+        cy.get(ENF_ACTION_ADD.reasonInput).type('Collection order with revised terms');
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsYesRadio).check({ force: true });
+        cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel('instalmentsOnly')).click();
+        cy.get(ENF_ACTION_ADD.instalmentAmountInput).type('10.00');
+        cy.get(`label[for="${ENF_ACTION_ADD.frequencyRadioId('instalmentsOnly', 'W')}"]`).click();
+        cy.get(ENF_ACTION_ADD.instalmentStartDateInput).type('14/06/2030').blur();
+        cy.get(ENF_ACTION_ADD.addEnforcementActionButton).click();
+
+        cy.wait('@saveCollectionOrder')
+          .its('request.body')
+          .should((body) => {
+            expect(body.result_id).to.equal('COLLO');
+            expect(body.payment_terms).to.deep.include({
+              effective_date: '2030-06-14',
+              instalment_amount: 10,
+              instalment_period: { instalment_period_code: 'W', instalment_period_display_name: 'Weekly' },
+              lump_sum_amount: null,
+            });
+            expect(body.payment_terms.payment_terms_type.payment_terms_type_code).to.equal('I');
+          });
       },
     );
 

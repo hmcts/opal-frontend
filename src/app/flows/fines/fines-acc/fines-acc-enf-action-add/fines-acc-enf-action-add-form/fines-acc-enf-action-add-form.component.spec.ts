@@ -90,8 +90,7 @@ describe('FinesAccEnfActionAddFormComponent', () => {
 
     const noRadio = element.querySelector('#fines-acc-enf-action-add_add_payment_terms-no')!;
     const paymentTermsFieldset = element.querySelector('#fines-acc-enf-action-add_payment_terms')!;
-
-    expect(paymentTermsFieldset).toBeTruthy();
+    expect(paymentTermsFieldset.closest('[hidden]')).toBeNull();
     expect(noRadio.compareDocumentPosition(paymentTermsFieldset) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -451,6 +450,29 @@ describe('FinesAccEnfActionAddFormComponent', () => {
     expect(component.form.get(controlNames.paymentTerms)?.value).toBeNull();
     expect(component.form.get(controlNames.lumpSumAmount)?.value).toBeNull();
     expect(component.form.get(controlNames.instalmentAmount)?.value).toBeNull();
+  });
+
+  it('should reset the selected date announcement when payment terms are cleared', () => {
+    createComponent();
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLInputElement>(`#${controlNames.addPaymentTerms}-yes`)!.click();
+    component.form.get(controlNames.paymentTerms)!.setValue(FINES_ACC_ENF_ACTION_ADD_PAYMENT_TERM_KEYS.payInFull);
+    component.form.get(controlNames.payByDate)!.setValue('28/05/2026');
+    fixture.detectChanges();
+
+    const datePicker = element.querySelector(`#${controlNames.payByDate}`)!.closest('opal-lib-moj-date-picker')!;
+    // Supply the toggle markup that MoJ adds in the browser after selecting a date.
+    datePicker.insertAdjacentHTML(
+      'beforeend',
+      '<button type="button" class="moj-datepicker__toggle">' +
+        '<span class="govuk-visually-hidden">Choose date. Selected date is 28 May 2026</span></button>',
+    );
+    const calendarLabel = datePicker.querySelector('.moj-datepicker__toggle .govuk-visually-hidden')!;
+
+    element.querySelector<HTMLInputElement>(`#${controlNames.addPaymentTerms}-no`)!.click();
+
+    expect(component.form.get(controlNames.payByDate)?.value).toBeNull();
+    expect(calendarLabel.textContent).toBe('Choose date');
   });
 
   it('should set date picker values when the target control exists', () => {
