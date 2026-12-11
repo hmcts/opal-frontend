@@ -31,6 +31,7 @@ String skipLabelComponent = 'skip_opal_component'
 @Field String pipelineWeightsDir = "${weightsRoot}/pipeline"
 @Field String smokeWeights = 'smoke-parallel-weights.json'
 @Field String functionalWeights = 'functional-parallel-weights.json'
+@Field String defaultFunctionalWeights = 'default-functional-parallel-weights.json'
 @Field String componentWeights = 'component-parallel-weights.json'
 @Field String functionalOutputRoot = 'functional-output'
 @Field String functionalArtifactsGlob = 'functional-output/**'
@@ -39,7 +40,7 @@ String skipLabelComponent = 'skip_opal_component'
 @Field String weightsPipelineArtifactsFilter = '**/cypress/parallel/weights/pipeline/*'
 @Field String mkdirPipelineCmd = "mkdir -p ${pipelineWeightsDir}"
 @Field String copySmokeToPipelineCmd = "cp -r ${weightsRoot}/${smokeWeights} ${pipelineWeightsDir}/"
-@Field String copyFunctionalToPipelineCmd = "cp -r ${weightsRoot}/${functionalWeights} ${pipelineWeightsDir}/"
+@Field String copyFunctionalToPipelineCmd = "cp ${weightsRoot}/${functionalWeights} ${pipelineWeightsDir}/${defaultFunctionalWeights}"
 String smokeXmlReport = 'cypress/reports/smokeXmlReport.html'
 String functionalXmlReport = 'cypress/reports/functionalXmlReport.html'
 @Field String runReleasePrefix = 'run_release:'
@@ -84,6 +85,7 @@ String functionalXmlReport = 'cypress/reports/functionalXmlReport.html'
   '@R1A1_3',
   '@R1BDrop1',
   '@R1BDrop2',
+  '@R1BDrop3',
   '@R1CFinance',
   '@R1CWriteOff',
   '@R1CEnforcementOperationalReporting',
@@ -92,7 +94,7 @@ String functionalXmlReport = 'cypress/reports/functionalXmlReport.html'
 @Field String defaultFunctionalTagExpression =
   "not (${defaultFunctionalUatTechExclusions.join(orTagSeparator)}) and not @skip" + andTagSeparator +
   'not (@R1AOff or @R1A1_1Off or @R1A1_2Off or @R1A1_3Off or @R1BOff or @R1CWriteOffOff or ' +
-  '@R1CEnforcementOperationalReportingOff or @R1CAdministrationOff or @R1CFinancialMovementsOff or ' +
+    '@R1CEnforcementOperationalReportingOff or @R1CAdministrationOff or @R1CFinancialMovementsOff or ' +
   '@R1CBankingInterfacesOff)'
 @Field String componentExcludeGrepTags = '-@R1AOff+-@R1A1_1Off+-@R1A1_2Off+-@R1A1_3Off+-@R1BOff'
 @Field String macPopulateAndSubmitFeatureGlob =
@@ -498,11 +500,12 @@ void performArtifactOperations() {
         else
             echo "smoke-parallel-weights.json not found, skipping move"
         fi
-        if [ -f ${pipelineWeightsDir}/${functionalWeights} ]; then
-            mv ${pipelineWeightsDir}/${functionalWeights} ${weightsRoot}/${functionalWeights}
-            echo "Moved functional-parallel-weights.json"
+        if [ -f ${pipelineWeightsDir}/${defaultFunctionalWeights} ]; then
+            cp ${pipelineWeightsDir}/${defaultFunctionalWeights} ${weightsRoot}/${functionalWeights}
+            echo "Restored functional weights from the last default selection"
         else
-            echo "functional-parallel-weights.json not found, skipping move"
+            cp ${weightsRoot}/${functionalWeights} ${pipelineWeightsDir}/${defaultFunctionalWeights}
+            echo "Using checked-in functional weights"
         fi
         if [ -f ${pipelineWeightsDir}/${componentWeights} ]; then
             mv ${pipelineWeightsDir}/${componentWeights} ${weightsRoot}/${componentWeights}
@@ -520,6 +523,20 @@ void performArtifactOperations() {
     ls -l1a ${weightsRoot}/
     ls -l1a ${pipelineWeightsDir}/
     """
+}
+
+// A focused run measures only its selected scenarios and can omit entire features.
+void saveDefaultFunctionalWeights() {
+    if (env.TEST_SPECS == functionalFeatureGlob &&
+        env.CYPRESS_TAGS == defaultFunctionalTagExpression &&
+        env.EXCLUDE_EXTENDED_TESTS == stringTrue) {
+        sh "${copyFunctionalToPipelineCmd}"
+    } else {
+        echo 'Keeping the default functional weights for the next build'
+    }
+    // Older branches restore the original artifact name.
+    sh "cp ${pipelineWeightsDir}/${defaultFunctionalWeights} ${pipelineWeightsDir}/${functionalWeights}"
+    archiveArtifact("${pipelineWeightsDir}/${defaultFunctionalWeights}")
 }
 
 // Set TEST_SPECS based on labels or default to all
@@ -715,8 +732,8 @@ if (releaseSuite && legacyEnabled && isPR) {
 // Guard: legacy mode must explicitly scope tests via run_tag:<expression>
 if (legacyEnabled && isPR && !baseTags) {
     error 'Legacy mode requires a populated run_tag:<expression> label ' +
-      "(e.g. run_tag:@UAT-Technical, run_tag:${r1bDrop1UatTechJcdeTag}, or " +
-      "run_tag:${r1bDrop2UatTechJcdeTag}) " +
+      "(e.g. run_tag:@UAT-Technical, run_tag:${r1bDrop1UatTechJcdeTag}, " +
+      "run_tag:${r1bDrop2UatTechJcdeTag}, or run_tag:${r1bDrop3UatTechJcdeTag}) " +
       'to avoid running the full suite.'
 }
 
@@ -886,7 +903,7 @@ withPipeline(type, product, component) {
             String sourceJobName = env.JOB_NAME
             sh "${mkdirPipelineCmd}"
             sh "${copySmokeToPipelineCmd}"
-            sh "${copyFunctionalToPipelineCmd}"
+            saveDefaultFunctionalWeights()
 
             sh"echo 'Archiving weight files in ${sourceJobName}'"
             archiveArtifact("${pipelineWeightsDir}/${smokeWeights}")
@@ -902,7 +919,7 @@ withPipeline(type, product, component) {
             String sourceJobName = env.JOB_NAME
             sh "${mkdirPipelineCmd}"
             sh "${copySmokeToPipelineCmd}"
-            sh "${copyFunctionalToPipelineCmd}"
+            saveDefaultFunctionalWeights()
 
             sh"echo 'Archiving weight files in ${sourceJobName}'"
             archiveArtifact("${pipelineWeightsDir}/${smokeWeights}")

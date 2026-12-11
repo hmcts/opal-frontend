@@ -3,6 +3,8 @@
  */
 export const FinanceLocators = {
   cashHeading: 'h2',
+  suspenseHeading: 'h2',
+  manageSuspenseItemsLink: '#manageSuspenseItems',
   automaticCashInputLink: '#automaticCashInputLink',
   manualCashInputLink: '#manualCashInput',
   inboundFilesLink: '#finesFinanceInboundFilesLink',
@@ -10,6 +12,8 @@ export const FinanceLocators = {
   uploadVariantBankingFilesLink: '#finesFinanceUploadVariantBankingFilesLink',
   labels: {
     cash: 'Cash',
+    suspense: 'Suspense',
+    manageSuspenseItems: 'Manage Suspense Items',
     automaticCashInput: 'Automatic Cash Input',
     manualCashInput: 'Manual cash input',
     bankingInterfaces: 'External banking interfaces',
@@ -82,7 +86,29 @@ export const ManualCashInputLocators = {
   paymentCategoryHeading: '#fines-mci-create-till-payment-category h1',
   paymentCategoryForm: '#fines-mci-create-till-payment-category form',
   paymentCategoryRadio: (value: string): string => `input[name="paymentCategory"][value="${value}"]`,
+  courtFeeCheck: {
+    page: 'app-fines-mci-create-till-court-fee-check',
+    row: (id: string): string => `#fines-mci-court-fee-payment-summary${id.charAt(0).toUpperCase()}${id.slice(1)}`,
+    note: '#suspenseNote',
+    noteError: '#suspenseNote-error-message',
+    saveReview: '#save-and-review-till',
+    saveAdd: '#save-and-add-payment',
+    payments: '#fines-mci-payments tbody tr',
+  },
+  courtFeePayer: {
+    radioGroup: (name: string): string => `input[type="radio"][name="${name}"]`,
+    radio: (name: string, value: string): string => `input[name="${name}"][value="${value}"]`,
+    companyName: '#companyName',
+  },
   courtFeeDetailsPage: '#fines-mci-create-till-court-fee-details',
+  checkCourtFeeSummaryRowValue: (rowId: string): string =>
+    `#fines-mci-court-fee-payment-summary${rowId.charAt(0).toUpperCase()}${rowId.slice(1)}Value`,
+  checkCourtFeeSummaryRowActions: (rowId: string): string =>
+    `#fines-mci-court-fee-payment-summary${rowId.charAt(0).toUpperCase()}${rowId.slice(1)}Actions`,
+  checkCourtFeeOverpaymentBanner: '.moj-alert--information',
+  suspenseNoteError: '#suspenseNote-error-message',
+  saveAndReviewTill: '#save-and-review-till',
+  saveAndAddAnotherPayment: '#save-and-add-payment',
   courtFeePaymentDetailsBusinessUnit: '#fines-mci-create-till-court-fee-payment-details .govuk-caption-l',
   courtFeeOverUnderpaymentPage: '#fines-mci-create-till-over-underpayment-confirmation',
   courtFeeOverpaymentBanner: '#fines-mci-create-till-over-underpayment-confirmation .moj-alert--information',
