@@ -8,8 +8,9 @@ the ticket safely, but do not expand a change into unrelated remediation.
 ## Established patterns and shared capabilities
 
 - Before designing a new flow or materially changing an existing one, inspect comparable maintained code in this
-  repository and the relevant installed shared-library APIs. Use their established patterns unless a concrete
-  requirement or technical constraint justifies a departure.
+  repository and the relevant installed shared-library APIs. When comparing components, check which components own
+  state, decide whether actions are available, and handle navigation. Follow established patterns unless a concrete
+  requirement or technical constraint justifies a departure. Explain material departures in the PR.
 - When a task supplies a reference implementation, identify the patterns to reuse across architecture, data loading,
   state ownership, navigation, and error handling. Explain material deviations during planning and keep that record
   current when decisions change.
