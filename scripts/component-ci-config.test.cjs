@@ -3,6 +3,8 @@ const fs = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
+const Mocha = require('mocha');
+const { parseStringPromise } = require('xml2js');
 const component = require('../cypress.config.ts').default.component;
 
 function setupWorker(t, worker, runDir) {
@@ -22,6 +24,7 @@ function setupWorker(t, worker, runDir) {
     isTextTerminal: true,
     trashAssetsBeforeRuns: true,
     screenshotsFolder: 'functional-output/component/edge/screenshots',
+    reporterOptions: structuredClone(component.reporterOptions),
     env: {},
   });
   return { handlers, config };
@@ -49,10 +52,62 @@ for (const [description, worker, runDir] of [
   test(`${description} component runs retain their cleanup and reporting hooks`, (t) => {
     const { config, handlers } = setupWorker(t, worker, runDir);
     assert.equal(config.trashAssetsBeforeRuns, true);
+    assert.deepEqual(config.reporterOptions, component.reporterOptions);
     assert.equal(typeof handlers['before:run'], 'function');
     assert.equal(typeof handlers['after:run'], 'function');
   });
 }
+
+test('benchmark workers retain identical empty JUnit reports by full spec path', (t) => {
+  const dir = runDirectory(t);
+  const workers = ['1', '2'].map((id) => setupWorker(t, id, dir));
+  const stagingFiles = workers.map(({ config }) => config.reporterOptions.mochaJunitReporterReporterOptions.mochaFile);
+  assert.notEqual(stagingFiles[0], stagingFiles[1]);
+  const junitDir = path.dirname(stagingFiles[0]);
+  fs.mkdirSync(junitDir, { recursive: true });
+  const emptyReport = '<testsuites tests="0" />';
+  function finishSpec(workerIndex, folder) {
+    fs.writeFileSync(stagingFiles[workerIndex], emptyReport);
+    workers[workerIndex].handlers['after:spec']({ relative: `cypress/component/${folder}/Empty.cy.ts` });
+    assert.equal(fs.existsSync(stagingFiles[workerIndex]), false);
+  }
+  finishSpec(0, 'finance');
+  finishSpec(0, 'enquiry');
+  finishSpec(1, 'account');
+  const reports = fs.readdirSync(junitDir).sort();
+  assert.equal(reports.length, 3);
+  for (const report of reports) {
+    assert.match(report, /^component-test-output-.*\.xml$/);
+    assert.equal(fs.readFileSync(path.join(junitDir, report), 'utf8'), emptyReport);
+  }
+  finishSpec(1, 'finance');
+  assert.deepEqual(fs.readdirSync(junitDir).sort(), reports);
+});
+
+test('benchmark JUnit contains a testcase for each passing and pending test', async (t) => {
+  const { config, handlers } = setupWorker(t, '1', runDirectory(t));
+  const options = config.reporterOptions.mochaJunitReporterReporterOptions;
+  const mocha = new Mocha({ reporter: require('mocha-junit-reporter'), reporterOptions: options });
+  const suite = Mocha.Suite.create(mocha.suite, 'Component example');
+  suite.file = 'cypress/component/Example.cy.ts';
+  suite.addTest(new Mocha.Test('passes', () => {}));
+  suite.addTest(new Mocha.Test('pending'));
+  assert.equal(await new Promise((resolve) => mocha.run(resolve)), 0);
+  handlers['after:spec']({ relative: suite.file });
+
+  const junitDir = path.dirname(options.mochaFile);
+  const reports = fs.readdirSync(junitDir);
+  assert.equal(reports.length, 1);
+  const { testsuites } = await parseStringPromise(fs.readFileSync(path.join(junitDir, reports[0]), 'utf8'));
+  assert.equal(testsuites.$.tests, '2');
+  assert.equal(testsuites.$.skipped, '1');
+  const cases = testsuites.testsuite.flatMap((entry) => entry.testcase ?? []);
+  assert.equal(cases.length, 2);
+  assert.deepEqual(
+    cases.filter((entry) => entry.skipped).map((entry) => entry.$.name),
+    ['Component example pending'],
+  );
+});
 
 test('a CI worker preserves shared evidence and publishes every completed spec, including empty specs', (t) => {
   const dir = runDirectory(t);
