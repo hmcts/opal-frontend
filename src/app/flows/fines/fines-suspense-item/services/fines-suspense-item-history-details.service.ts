@@ -3,14 +3,12 @@ import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service
 import { IOpalFinesSourceMapping } from '@services/fines/opal-fines-service/interfaces/opal-fines-source-mapping.interface';
 import { IOpalFinesSuspenseItemHistoryTransaction } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-item-history-transaction.interface';
 import { OpalFinesSuspenseManualPaymentDetails } from '@services/fines/opal-fines-service/types/opal-fines-suspense-item-history-details.type';
-import {
-  IOpalFinesSuspensePaymentDetails,
-  IOpalFinesSuspensePayerDetails,
-  IOpalFinesSuspenseDefendantDetails,
-  IOpalFinesSuspenseAutomaticPaymentDetails,
-  IOpalFinesSuspenseRepaymentDetails,
-  IOpalFinesSuspenseAdjustmentDetails,
-} from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-item-history-details.interface';
+import { IOpalFinesSuspensePaymentDetails } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-payment-details.interface';
+import { IOpalFinesSuspensePayerDetails } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-payer-details.interface';
+import { IOpalFinesSuspenseDefendantDetails } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-defendant-details.interface';
+import { IOpalFinesSuspenseAutomaticPaymentDetails } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-automatic-payment-details.interface';
+import { IOpalFinesSuspenseRepaymentDetails } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-repayment-details.interface';
+import { IOpalFinesSuspenseAdjustmentDetails } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-adjustment-details.interface';
 import { IOpalFinesAccountDefendantDetailsImposition } from '@services/fines/opal-fines-service/interfaces/opal-fines-account-defendant-details-imposition.interface';
 import { IOpalFinesDefendantAccountAddress } from '@services/fines/opal-fines-service/interfaces/opal-fines-defendant-account-address.interface';
 import { FINES_ACCOUNT_HISTORY_TABLE_DISPLAY } from '../../fines-acc/fines-account-history-table/constants/fines-account-history-table-display.constant';
