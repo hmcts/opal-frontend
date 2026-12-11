@@ -712,6 +712,34 @@ describe('Suspense item navigation', () => {
     expect(getSuspenseItemSummary).toHaveBeenCalledOnce();
   });
 
+  it.each([25, 26])('allows search with only permission %s', async (permissionId) => {
+    const user = structuredClone(OPAL_USER_STATE_MOCK);
+    user.business_unit_users = [user.business_unit_users[0]];
+    user.business_unit_users[0].permissions = [{ permission_id: permissionId, permission_name: 'Suspense permission' }];
+    getLoggedInUserState.mockReturnValue(of(user));
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/fines/suspense-item/search');
+    expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/search');
+  });
+
+  it.each([{ permissionIds: [] }, { permissionIds: [24] }])(
+    'denies direct access with permissions %j before requesting business units',
+    async ({ permissionIds }) => {
+      const user = structuredClone(OPAL_USER_STATE_MOCK);
+      user.business_unit_users.forEach((unit) => {
+        unit.permissions = permissionIds.map((permissionId) => ({
+          permission_id: permissionId,
+          permission_name: 'Non-suspense permission',
+        }));
+      });
+      getLoggedInUserState.mockReturnValue(of(user));
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/fines/suspense-item/search');
+      expect(TestBed.inject(Router).url).toBe('/access-denied');
+      expect(getBusinessUnitsByPermission).not.toHaveBeenCalled();
+    },
+  );
+
   it('redirects the suspense root to the search screen', async () => {
     const harness = await RouterTestingHarness.create();
 
@@ -873,7 +901,7 @@ describe('Suspense item navigation', () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/fines/suspense-item/search');
     const reference = harness.routeNativeElement!.querySelector<HTMLInputElement>('#fsis_suspense_reference_number')!;
-    reference.value = '1234';
+    reference.value = '001234';
     reference.dispatchEvent(new Event('input'));
     harness.detectChanges();
 
@@ -887,7 +915,7 @@ describe('Suspense item navigation', () => {
       expect(clearCache).toHaveBeenCalledWith('suspenseItemSummaryCache$');
     } else {
       expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/search');
-      expect(reference.value).toBe('1234');
+      expect(reference.value).toBe('001234');
       expect(clearCache).not.toHaveBeenCalled();
     }
   });
