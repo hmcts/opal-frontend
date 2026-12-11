@@ -19,7 +19,6 @@ import {
 } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { TitleResolver } from '@hmcts/opal-frontend-common/resolvers/title';
-import { authGuard } from '@hmcts/opal-frontend-common/guards/auth';
 import { routePermissionsGuard } from '@hmcts/opal-frontend-common/guards/route-permissions';
 import { canDeactivateGuard } from '@hmcts/opal-frontend-common/guards/can-deactivate';
 import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
@@ -101,7 +100,7 @@ describe('finesMci routes', () => {
     expect(createAllocateRoute).toEqual(
       expect.objectContaining({
         path: FINES_MCI_ROUTING_PATHS.children.createAllocate,
-        canActivate: [authGuard, routePermissionsGuard],
+        canActivate: [routePermissionsGuard],
         data: {
           routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
           title: FINES_MCI_ROUTING_TITLES.children.createAllocate,
@@ -126,7 +125,7 @@ describe('finesMci routes', () => {
     expect(createTillSelectBusinessUnitRoute).toEqual(
       expect.objectContaining({
         path: FINES_MCI_ROUTING_PATHS.children.selectBusinessUnit,
-        canActivate: [authGuard, routePermissionsGuard],
+        canActivate: [routePermissionsGuard],
         data: {
           permission: 'PROCESS_AND_ALLOCATE_PAYMENTS',
           routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
@@ -285,7 +284,7 @@ describe('finesMci routes', () => {
     expect(childRoute).toEqual(
       expect.objectContaining({
         path,
-        canActivate: expect.arrayContaining([authGuard, routePermissionsGuard, finesMciFlowStateGuard]),
+        canActivate: expect.arrayContaining([routePermissionsGuard, finesMciFlowStateGuard]),
         data: expect.objectContaining({
           permission: 'PROCESS_AND_ALLOCATE_PAYMENTS',
           routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
@@ -307,7 +306,7 @@ describe('finesMci routes', () => {
     expect(criminalAccountSearchRoute).toEqual(
       expect.objectContaining({
         path: FINES_MCI_ROUTING_PATHS.children.search,
-        canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+        canActivate: [routePermissionsGuard, finesMciFlowStateGuard],
         canDeactivate: [canDeactivateGuard],
         data: {
           routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
@@ -329,7 +328,7 @@ describe('finesMci routes', () => {
     expect(criminalAccountMatchesRoute).toEqual(
       expect.objectContaining({
         path: FINES_MCI_ROUTING_PATHS.children.matches,
-        canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+        canActivate: [routePermissionsGuard, finesMciFlowStateGuard],
         data: {
           routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
           title: FINES_MCI_ROUTING_TITLES.children.paymentCategoryCriminalMatches,
@@ -349,7 +348,7 @@ describe('finesMci routes', () => {
       const accountRoute = criminalRoute!.children!.find(
         (route) => route.path === `${FINES_MCI_ROUTING_PATHS.children.account}/:accountId/:type`,
       )!;
-      expect(accountRoute.canActivate).toEqual([authGuard, routePermissionsGuard, finesMciFlowStateGuard]);
+      expect(accountRoute.canActivate).toEqual([routePermissionsGuard, finesMciFlowStateGuard]);
       expect(accountRoute.canMatch).toEqual([finesMciCriminalAccountStateGuard]);
       expect(accountRoute.data?.['routePermissionId']).toEqual([FINES_PERMISSIONS['process-and-allocate-payments']]);
       expect(accountRoute.resolve).toEqual({ title: TitleResolver });
@@ -382,7 +381,6 @@ describe('finesMci routes', () => {
   it('protects the payment details screen with the same guards as confirmation', async () => {
     const route = criminalRoute!.children!.find((route) => route.path === 'payment-details/:accountId')!;
     expect(route.canActivate).toEqual([
-      authGuard,
       routePermissionsGuard,
       finesMciFlowStateGuard,
       finesMciCriminalPaymentAccountGuard,
