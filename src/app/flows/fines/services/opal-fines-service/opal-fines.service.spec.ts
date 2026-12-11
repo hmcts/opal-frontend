@@ -1,3 +1,5 @@
+import { OPAL_FINES_SUSPENSE_ITEM_SUMMARY_EMPTY_MOCK } from './mocks/opal-fines-suspense-item-summary-empty.mock';
+import { OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK } from './mocks/opal-fines-suspense-item-summary.mock';
 import { OPAL_FINES_SOURCE_MAPPINGS_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-source-mappings.mock';
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -142,6 +144,66 @@ describe('OpalFines', () => {
 
   afterEach(() => {
     httpMock.verify();
+  });
+
+  it('requests a suspense summary with its BU and encoded reference, preserving the response', () => {
+    const received = vi.fn();
+    service.getSuspenseItemSummary(22, '001234/5').subscribe(received);
+    const request = httpMock.expectOne('/opal-fines-service/suspense-accounts/22/suspense-items/001234%2F5/summary');
+    expect(request.request.method).toBe('GET');
+    request.flush(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK);
+    expect(received).toHaveBeenCalledWith(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK);
+  });
+
+  it('preserves an empty HTTP 200 suspense summary without retrying', () => {
+    const received = vi.fn();
+    const failed = vi.fn();
+    const url = '/opal-fines-service/suspense-accounts/22/suspense-items/001234/summary';
+    service.getSuspenseItemSummary(22, '001234').subscribe({ next: received, error: failed });
+    httpMock.expectOne(url).flush(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_EMPTY_MOCK);
+    expect(received).toHaveBeenCalledExactlyOnceWith(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_EMPTY_MOCK);
+    expect(failed).not.toHaveBeenCalled();
+    httpMock.expectNone(url);
+  });
+
+  it('propagates a genuine suspense summary HTTP 404 failure', () => {
+    const failed = vi.fn();
+    service.getSuspenseItemSummary(22, '001234').subscribe({ error: failed });
+    httpMock
+      .expectOne('/opal-fines-service/suspense-accounts/22/suspense-items/001234/summary')
+      .flush({}, { status: 404, statusText: 'Not Found' });
+    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ status: 404 }));
+  });
+
+  it('reuses a summary for the same BU/reference and separates different searches', () => {
+    service.getSuspenseItemSummary(22, '001234').subscribe();
+    httpMock
+      .expectOne('/opal-fines-service/suspense-accounts/22/suspense-items/001234/summary')
+      .flush(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK);
+    const received = vi.fn();
+    service.getSuspenseItemSummary(22, '001234').subscribe(received);
+    httpMock.expectNone('/opal-fines-service/suspense-accounts/22/suspense-items/001234/summary');
+    expect(received).toHaveBeenCalledWith(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK);
+    service.getSuspenseItemSummary(11, '001234').subscribe();
+    httpMock
+      .expectOne('/opal-fines-service/suspense-accounts/11/suspense-items/001234/summary')
+      .flush(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK);
+    service.getSuspenseItemSummary(22, '5678').subscribe();
+    httpMock
+      .expectOne('/opal-fines-service/suspense-accounts/22/suspense-items/5678/summary')
+      .flush(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK);
+  });
+
+  it('fetches a fresh summary after its cache is cleared', () => {
+    const url = '/opal-fines-service/suspense-accounts/22/suspense-items/001234/summary';
+    service.getSuspenseItemSummary(22, '001234').subscribe();
+    httpMock.expectOne(url).flush(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK);
+    service.clearCache('suspenseItemSummaryCache$');
+    const received = vi.fn();
+    const freshSummary = { ...OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK, balance: '42.00' };
+    service.getSuspenseItemSummary(22, '001234').subscribe(received);
+    httpMock.expectOne(url).flush(freshSummary);
+    expect(received).toHaveBeenCalledWith(freshSummary);
   });
 
   it('should be created', () => {
@@ -599,6 +661,31 @@ describe('OpalFines', () => {
     });
   });
 
+  describe('allocateTills', () => {
+    it.each([200, 202])('posts one batch and accepts a bodyless %i response', (status) => {
+      const payload = {
+        tills: [
+          { till_id: 101, business_unit_id: 77 },
+          { till_id: 102, business_unit_id: 78 },
+        ],
+      };
+      const next = vi.fn();
+      service.allocateTills(payload).subscribe(next);
+      const request = httpMock.expectOne('/opal-fines-service/tills/allocate');
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual(payload);
+      request.flush(null, { status, statusText: status === 202 ? 'Accepted' : 'OK' });
+      expect(next).toHaveBeenCalledOnce();
+    });
+
+    it.each([400, 403, 409, 503])('propagates a failed mutation (%i) without retrying it', (status) => {
+      const error = vi.fn();
+      service.allocateTills({ tills: [{ till_id: 101, business_unit_id: 77 }] }).subscribe({ error });
+      httpMock.expectOne(OPAL_FINES_PATHS.allocateTills).flush(null, { status, statusText: 'Rejected' });
+      expect(error).toHaveBeenCalledOnce();
+      httpMock.expectNone(OPAL_FINES_PATHS.allocateTills);
+    });
+  });
   describe('getTills', () => {
     it('requests eligible auto-payment tills with CSV filters and preserves the response', () => {
       const response = {

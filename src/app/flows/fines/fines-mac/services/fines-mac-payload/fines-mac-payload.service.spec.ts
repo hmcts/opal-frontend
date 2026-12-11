@@ -54,6 +54,7 @@ describe('FinesMacPayloadService', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({});
     service = TestBed.inject(FinesMacPayloadService);
+    TestBed.inject(GlobalStore).setFeatureFlags({ [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: true });
 
     finesMacState = structuredClone(FINES_MAC_PAYLOAD_FINES_MAC_STATE);
     finesMacPayloadAddAccount = structuredClone(FINES_MAC_PAYLOAD_ADD_ACCOUNT);
@@ -93,16 +94,27 @@ describe('FinesMacPayloadService', () => {
     },
   );
 
-  it.each([true, false])('should submit MAC without a reference when banking interfaces is %s', (enabled) => {
+  it.each([true, false, undefined])('should retain the add payload when banking interfaces is %s', (enabled) => {
     if (!finesMacState || !service) {
       throw new Error('Required mock states are not properly initialised');
     }
 
-    TestBed.inject(GlobalStore).setFeatureFlags({ [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: enabled });
+    TestBed.inject(GlobalStore).setFeatureFlags(
+      enabled === undefined ? {} : { [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: enabled },
+    );
 
     const result = service.buildAddAccountPayload(finesMacState);
+    const expected = buildExpectedAddRequest(structuredClone(FINES_MAC_PAYLOAD_ADD_ACCOUNT));
+    expected.account.defendant.parent_guardian = null;
 
-    expect(result).toHaveProperty('source', 'MAC');
+    if (enabled) {
+      expect(result).toHaveProperty('source', 'MAC');
+    } else {
+      delete expected.source;
+      expect(result).not.toHaveProperty('source');
+    }
+
+    expect(result).toEqual(expected);
     expect(result).not.toHaveProperty('source_reference');
   });
 
@@ -186,6 +198,45 @@ describe('FinesMacPayloadService', () => {
     const result = service.buildReplaceAccountPayload(finesMacState);
     finesMacPayloadAddAccount.account.defendant.parent_guardian = null;
     expect(result).toEqual(buildExpectedReplaceRequest(finesMacPayloadAddAccount));
+  });
+
+  it('should resubmit a rejected fine with custody details after changing from hold enforcement', () => {
+    if (!service || !finesMacPayloadAddAccount) {
+      throw new Error('Required mock states are not properly initialised');
+    }
+
+    finesMacPayloadAddAccount.account_status = 'Rejected';
+    finesMacPayloadAddAccount.account_type = FINES_ACCOUNT_TYPES.Fine;
+    finesMacPayloadAddAccount.account.account_type = FINES_ACCOUNT_TYPES.Fine;
+    finesMacPayloadAddAccount.account.defendant_type = FINES_MAC_DEFENDANT_TYPES_KEYS.adultOrYouthOnly;
+    finesMacPayloadAddAccount.account.payment_terms.enforcements = [
+      { result_id: 'COLLO', enforcement_result_responses: null },
+      { result_id: 'NOENF', enforcement_result_responses: [{ parameter_name: 'reason', response: 'Review pending' }] },
+    ];
+
+    const state = service.mapAccountPayload(finesMacPayloadAddAccount, null, null);
+    const paymentTerms = state.paymentTerms.formData;
+    expect(paymentTerms.fm_payment_terms_enforcement_action).toBe('NOENF');
+    expect(paymentTerms.fm_payment_terms_add_enforcement_action).toBe(true);
+
+    paymentTerms.fm_payment_terms_enforcement_action = 'PRIS';
+    paymentTerms.fm_payment_terms_reason_account_is_on_noenf = null;
+    paymentTerms.fm_payment_terms_earliest_release_date = '12/10/2024';
+    paymentTerms.fm_payment_terms_prison_and_prison_number = 'HMP Leeds A1234BC';
+
+    const result = service.buildReplaceAccountPayload(state);
+
+    expect(result.account_status).toBe(FINES_MAC_PAYLOAD_STATUSES.resubmitted);
+    expect(result.account.payment_terms.enforcements).toEqual([
+      { result_id: 'COLLO', enforcement_result_responses: null },
+      {
+        result_id: 'PRIS',
+        enforcement_result_responses: [
+          { parameter_name: 'earliestreleasedate', response: '2024-10-12' },
+          { parameter_name: 'prisonandprisonnumber', response: 'HMP Leeds A1234BC' },
+        ],
+      },
+    ]);
   });
 
   it.each(

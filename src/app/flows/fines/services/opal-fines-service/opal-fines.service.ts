@@ -1,3 +1,4 @@
+import { IOpalFinesSuspenseItemSummary } from './interfaces/opal-fines-suspense-item-summary.interface';
 import { IOpalFinesDefendantAccountMaster } from './interfaces/opal-fines-defendant-account-master.interface';
 import { IOpalFinesAprPayload } from './interfaces/opal-fines-apr-payload.interface';
 import { IOpalFinesSourceMapping } from './interfaces/opal-fines-source-mapping.interface';
@@ -82,6 +83,7 @@ import { IOpalFinesAccountDefendantDetailsConsolidatedAccounts } from './interfa
 import { IOpalFinesReport } from './interfaces/opal-fines-report.interface';
 import { IOpalFinesReportInstancesParams } from './interfaces/opal-fines-report-instances-params.interface';
 import { IOpalFinesReportInstancesResponse } from './interfaces/opal-fines-report-instances-response.interface';
+import { IOpalFinesAllocateTillsRequest } from './interfaces/opal-fines-allocate-tills-request.interface';
 import { IOpalFinesTillsParams } from './interfaces/opal-fines-tills-params.interface';
 import { IOpalFinesTillsResponse } from './interfaces/opal-fines-tills-response.interface';
 import { IOpalFinesInterfaceJobsSummaryParams } from './interfaces/opal-fines-interface-jobs-summary-params.interface';
@@ -406,6 +408,23 @@ export class OpalFines {
       .pipe(shareReplay(1));
 
     return this.cache.businessUnitsCache$;
+  }
+
+  /**
+   * Looks up the user-facing reference within a BU. Keep the reference as text
+   * to avoid numeric precision loss; search forms remove leading zeroes before submission.
+   * Cached by BU/reference until a new search or journey exit clears it.
+   *
+   * @param businessUnitId - The selected business unit in which to look up the item.
+   * @param reference - The user-entered suspense reference, preserved as text and URL-encoded for the request.
+   * @returns An observable of the item summary, or an empty summary on HTTP 200 when no item matches.
+   */
+  public getSuspenseItemSummary(businessUnitId: number, reference: string): Observable<IOpalFinesSuspenseItemSummary> {
+    const url = `${OPAL_FINES_PATHS.suspenseAccounts}/${businessUnitId}/suspense-items/${encodeURIComponent(reference)}/summary`;
+    this.cache.suspenseItemSummaryCache$[url] ??= this.http
+      .get<IOpalFinesSuspenseItemSummary>(url, this.retrySafeReadOptions())
+      .pipe(shareReplay({ bufferSize: 1, refCount: true }));
+    return this.cache.suspenseItemSummaryCache$[url];
   }
 
   /**
@@ -793,6 +812,7 @@ export class OpalFines {
    * Clears all caches maintained by this service.
    */
   public clearAllCaches(): void {
+    this.clearCache('suspenseItemSummaryCache$');
     this.clearDraftAccountsCache();
     this.clearAccountDetailsCache();
     this.clearReferenceDataCaches();
@@ -1934,5 +1954,10 @@ export class OpalFines {
       OPAL_FINES_PATHS.tills,
       this.withRetrySafeReadOptions({ params: httpParams }),
     );
+  }
+
+  /** Submits a batch for asynchronous allocation without automatically retrying the mutation. */
+  public allocateTills(payload: IOpalFinesAllocateTillsRequest): Observable<void> {
+    return this.http.post<void>(OPAL_FINES_PATHS.allocateTills, payload);
   }
 }

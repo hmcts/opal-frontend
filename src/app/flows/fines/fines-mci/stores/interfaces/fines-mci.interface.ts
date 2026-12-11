@@ -1,3 +1,6 @@
+import { IFinesMciCourtFeePayment } from './fines-mci-court-fee-payment.interface';
+import { IFinesMciCriminalAccount } from '../../interfaces/fines-mci-criminal-account.interface';
+
 export type FinesMciJourney = 'criminal' | 'courtFee' | 'suspense';
 
 export interface IFinesMciCourtFeeDraft {
@@ -44,6 +47,9 @@ export interface IFinesMciSuspensePayerDetails {
 export interface IFinesMciPayment {
   paymentId: string;
   journey: FinesMciJourney;
+  courtFee?: IFinesMciCourtFeePayment;
+  criminalPayment?: IFinesMciCriminalPayment;
+  criminalAccount?: IFinesMciCriminalAccount;
   suspensePayment?: IFinesMciSuspensePayment;
   suspensePayerDetails?: IFinesMciSuspensePayerDetails | null;
   suspenseNote?: string;

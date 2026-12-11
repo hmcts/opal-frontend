@@ -275,3 +275,55 @@ When('I sort Manual Cash Input tills and refresh the page', () => {
 Then('Manual Cash Input till sorting is reset', () => {
   manualCashInputFlow().assertTillSortingIsReset();
 });
+
+When('I complete court fee payment details for company {string}', (companyName: string) => {
+  manualCashInputFlow().completeCourtFeePayer(companyName);
+});
+
+Then('I see Check Court Fee', () => {
+  manualCashInputFlow().assertCourtFeeCheck();
+});
+
+Then('the court fee review shows an overpayment of {string}', (amount: string) => {
+  manualCashInputFlow().assertCourtFeeReviewOverpayment(amount);
+});
+
+Then('the court fee review field {string} shows {string}', (row: string, value: string) => {
+  manualCashInputFlow().assertCourtFeeReviewValue(row, value);
+});
+
+When('I enter court fee suspense note {string}', (note: string) => {
+  manualCashInputFlow().enterCourtFeeNote(note);
+});
+
+When('I save the court fee payment and {string}', (destination: 'review' | 'add') => {
+  manualCashInputFlow().saveCourtFee(destination);
+});
+
+Then('the court fee suspense note is required', () => {
+  manualCashInputFlow().assertCourtFeeNoteValidation();
+});
+
+Then('the till contains {int} court fee payments including amount {string}', (count: number, amount: string) => {
+  manualCashInputFlow().assertCourtFeeOnTill(count, amount);
+});
+
+When('I change the saved court fee payment', () => {
+  manualCashInputFlow().changeSavedCourtFee();
+});
+
+When('I change court fee review field {string}', (row: string) => {
+  manualCashInputFlow().changeCourtFeeReviewField(row);
+});
+
+Then('the court fee suspense note remains {string}', (note: string) => {
+  manualCashInputFlow().assertCourtFeeNote(note);
+});
+
+When('I cancel Check Court Fee and {string} the warning', (choice: string) => {
+  manualCashInputFlow().cancelCourtFeeReview(choice);
+});
+
+Then('the court fee payer details are blank', () => {
+  manualCashInputFlow().assertCourtFeePayerFormIsBlank();
+});
