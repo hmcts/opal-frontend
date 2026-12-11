@@ -358,8 +358,8 @@ export const routing: Routes = [
           {
             path: FINES_MCI_ROUTING_PATHS.children.cancel,
             loadComponent: () =>
-              import('../fines-mci-create-till/fines-mci-create-till-cancel/fines-mci-create-till-cancel.component').then(
-                (c) => c.FinesMciCreateTillCancelComponent,
+              import('../fines-mci-placeholder/fines-mci-placeholder.component').then(
+                (c) => c.FinesMciPlaceholderComponent,
               ),
             canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
             data: {
