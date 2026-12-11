@@ -11,8 +11,6 @@ import { routing as autoPaymentInRouting } from '../fines-api/routing/fines-api.
 import { routing as financeRouting } from '../fines-finance/routing/fines-finance.routes';
 import { routing as suspenseItemRouting } from '../fines-suspense-item/routing/fines-suspense-item.routes';
 import { FINES_ROUTING_PATHS } from '@routing/fines/constants/fines-routing-paths.constant';
-import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
-import { routePermissionsGuard } from '@hmcts/opal-frontend-common/guards/route-permissions';
 import { authGuard } from '@hmcts/opal-frontend-common/guards/auth';
 import { canDeactivateGuard } from '@hmcts/opal-frontend-common/guards/can-deactivate';
 import { accountGuard } from '@hmcts/opal-frontend-common/guards/account';
@@ -131,11 +129,10 @@ export const finesRouting: Routes = [
       },
       {
         path: FINES_ROUTING_PATHS.children.suspenseItem.root,
+        loadComponent: () =>
+          import('../fines-suspense-item/fines-suspense-item.component').then((c) => c.FinesSuspenseItemComponent),
         children: suspenseItemRouting,
-        canActivate: [authGuard, release1cSuspenseFeatureFlagGuard, routePermissionsGuard],
-        data: {
-          routePermissionId: [FINES_PERMISSIONS['view-suspense-items'], FINES_PERMISSIONS['manage-suspense-items']],
-        },
+        canActivate: [authGuard, release1cSuspenseFeatureFlagGuard],
       },
       {
         path: FINES_ROUTING_PATHS.children.autoPaymentIn.root,
