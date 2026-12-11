@@ -3,7 +3,7 @@
 import groovy.transform.Field
 import uk.gov.hmcts.contino.GithubAPI
 
-@Library('Infrastructure@2.12.1')
+@Library('Infrastructure@2.19.0')
 
 // Pipeline identifiers
 String opalName = 'opal'
@@ -767,6 +767,7 @@ echo "Extended tests enabled: ${extendedTestsEnabled}"
 
 // Primary pipeline definition and lifecycle hooks
 withPipeline(type, product, component) {
+    functionalTestTimeout(60)
     // Inject KeyVault secrets required for login/setup
     loadVaultSecrets(secrets)
 
