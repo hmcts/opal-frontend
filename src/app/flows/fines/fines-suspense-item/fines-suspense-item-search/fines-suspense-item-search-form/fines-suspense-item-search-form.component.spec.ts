@@ -178,25 +178,6 @@ describe('FinesSuspenseItemSearchFormComponent', () => {
     expect(component.form.get('fsis_suspense_reference_number')?.hasError('required')).toBe(true);
   });
 
-  it.each(['0', '0000', '0'.repeat(100)])('treats all-zero reference %s as blank on submission', (reference) => {
-    fixture.detectChanges();
-    component.form.setValue({ fsis_business_unit_id: 11, fsis_suspense_reference_number: reference });
-    const submitted = vi.fn();
-    component['formSubmit'].subscribe(submitted);
-    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    fixture.detectChanges();
-
-    expect(submitted).not.toHaveBeenCalled();
-    expect(fixture.nativeElement.querySelector('#fsis_suspense_reference_number').value).toBe('');
-    expect(component.form.get('fsis_suspense_reference_number')?.hasError('required')).toBe(true);
-    expect(fixture.nativeElement.querySelector('.govuk-error-message').textContent).toContain(
-      'Enter suspense reference number',
-    );
-    expect(fixture.nativeElement.querySelector('.govuk-error-summary').textContent).toContain(
-      'Enter suspense reference number',
-    );
-  });
-
   it.each(['abc', '12a3', '12.3', '-1', '+1', '1e3', '12 34', ' 123', '123 ', ' ', 'a'.repeat(8)])(
     'rejects non-digit reference %s with the specified inline and summary message',
     (reference) => {
@@ -219,21 +200,47 @@ describe('FinesSuspenseItemSearchFormComponent', () => {
     },
   );
 
-  it.each(['7', '001234', '9'.repeat(7), '0'.repeat(100) + '9'.repeat(7)])(
-    'accepts a reference with at most 7 digits after leading zeroes: %s',
-    (reference) => {
-      fixture.detectChanges();
-      component.form.setValue({ fsis_business_unit_id: 11, fsis_suspense_reference_number: reference });
-      const submitted = vi.fn();
-      component['formSubmit'].subscribe(submitted);
-      component.handleFormSubmit(new SubmitEvent('submit'));
-      expect(component.form.valid).toBe(true);
-      expect(submitted).toHaveBeenCalledExactlyOnceWith({
-        formData: { fsis_business_unit_id: 11, fsis_suspense_reference_number: reference.replace(/^0+/, '') },
-        nestedFlow: false,
-      });
-    },
-  );
+  it.each([
+    ['7', '7'],
+    ['001234', '1234'],
+    ['100200', '100200'],
+    ['9'.repeat(7), '9'.repeat(7)],
+    ['0'.repeat(100) + '9'.repeat(7), '9'.repeat(7)],
+  ])('normalises %s before validating and submitting the reference', (reference, normalised) => {
+    fixture.detectChanges();
+    component.form.setValue({ fsis_business_unit_id: 11, fsis_suspense_reference_number: reference });
+    const submitted = vi.fn();
+    component['formSubmit'].subscribe(submitted);
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+
+    expect(submitted).toHaveBeenCalledExactlyOnceWith({
+      formData: { fsis_business_unit_id: 11, fsis_suspense_reference_number: normalised },
+      nestedFlow: false,
+    });
+    expect(fixture.nativeElement.querySelector('#fsis_suspense_reference_number').value).toBe(normalised);
+    expect(fixture.nativeElement.querySelector('.govuk-error-summary')).toBeNull();
+  });
+
+  it.each(['0', '0000', '0'.repeat(100)])('treats all-zero reference %s as a missing reference', (reference) => {
+    fixture.detectChanges();
+    component.form.setValue({ fsis_business_unit_id: 11, fsis_suspense_reference_number: reference });
+    const submitted = vi.fn();
+    component['formSubmit'].subscribe(submitted);
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+
+    expect(submitted).not.toHaveBeenCalled();
+    expect(component.form.get('fsis_suspense_reference_number')?.value).toBe('');
+    expect(fixture.nativeElement.querySelector('#fsis_suspense_reference_number').value).toBe('');
+    expect(component.form.get('fsis_suspense_reference_number')?.hasError('required')).toBe(true);
+    expect(fixture.nativeElement.querySelector('.govuk-error-summary').textContent).toContain(
+      'Enter suspense reference number',
+    );
+    expect(fixture.nativeElement.querySelector('.govuk-error-message').textContent).toContain(
+      'Enter suspense reference number',
+    );
+  });
 
   it.each(['9'.repeat(8), '0'.repeat(20) + '9'.repeat(8)])(
     'rejects a reference exceeding 7 digits after leading zeroes: %s',
