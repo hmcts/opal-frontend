@@ -7,6 +7,7 @@ import { OpalUserService } from '@hmcts/opal-frontend-common/services/opal-user-
 import { FINES_PERMISSIONS } from 'src/app/constants/fines-permissions.constant';
 import { OpalFines } from 'src/app/flows/fines/services/opal-fines-service/opal-fines.service';
 import { FinesReportsSummaryListComponent } from 'src/app/flows/fines/fines-reports/fines-reports-summary-list/fines-reports-summary-list.component';
+import { FinesReportsStore } from 'src/app/flows/fines/fines-reports/stores/fines-reports.store';
 import { FINES_REPORTS_SUMMARY_LIST_ROUTING_PATHS } from 'src/app/flows/fines/fines-reports/fines-reports-summary-list/routing/constants/fines-reports-summary-list-routing-paths.constant';
 import { FINES_REPORTS_ROUTING_PATHS } from 'src/app/flows/fines/fines-reports/routing/constants/fines-reports-routing-paths.constant';
 import { FINES_DASHBOARD_ROUTING_PATHS } from 'src/app/flows/fines/constants/fines-dashboard-routing-paths.constant';
@@ -160,6 +161,8 @@ describe(
 
       return mount(FinesReportsSummaryListComponent, {
         providers: [
+          provideRouter([]),
+          FinesReportsStore,
           {
             provide: ActivatedRoute,
             useValue: activatedRoute,

@@ -1,3 +1,5 @@
+import { FINES_MCI_CRIMINAL_SEARCH_MOCK } from '../mocks/fines-mci-criminal-search.mock';
+import { finesMciCriminalAccountsResolver } from '../routing/resolvers/fines-mci-criminal-accounts/fines-mci-criminal-accounts.resolver';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { getState } from '@ngrx/signals';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
@@ -9,7 +11,6 @@ import { OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK } from '@services/fines/o
 import { IOpalFinesAccountDefendantAtAGlance } from '@services/fines/opal-fines-service/interfaces/opal-fines-account-defendant-at-a-glance.interface';
 import { OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-business-unit-ref-data.mock';
 import { IFinesMciCriminalAccountsResult } from '../interfaces/fines-mci-criminal-accounts-result.interface';
-import { FinesMciCriminalSearchResults } from '../constants/fines-mci-criminal-search-results.constant';
 import { FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK } from '../../fines-acc/fines-acc-defendant-details/mocks/fines-acc-defendant-details-header.mock';
 import { FinesMciStore } from '../stores/fines-mci.store';
 import { IFinesMciCriminalSearch } from '../stores/interfaces/fines-mci-criminal-search.interface';
@@ -23,6 +24,7 @@ describe('FinesMciPaymentCategoryCriminalMatchesComponent', () => {
   let fixture: ComponentFixture<FinesMciPaymentCategoryCriminalMatchesComponent>;
   let routeDataSubject: BehaviorSubject<{ criminalAccounts: IFinesMciCriminalAccountsResult }>;
   let finesMciStore: InstanceType<typeof FinesMciStore>;
+  const criminalSearchPath = '/fines/manual-cash-input/create/till/payment/category/criminal/search';
   let opalFines: {
     clearCache: ReturnType<typeof vi.fn>;
     getDefendantAccountAtAGlance: ReturnType<typeof vi.fn>;
@@ -467,19 +469,67 @@ describe('FinesMciPaymentCategoryCriminalMatchesComponent', () => {
     expect(fixture.nativeElement.querySelector('.govuk-form-group--error')).toBeNull();
   });
 
-  it.each([
-    ['no-matches', 'No matching criminal accounts', 'PO-3528'],
-    ['too-many', 'More than 100 matching criminal accounts', 'PO-3528'],
-    ['search-criteria-cannot-be-combined', 'Search criteria cannot be combined', 'PO-3529'],
-  ])('should render placeholder content for %s', (results, heading, ticket) => {
-    routeDataSubject.next({ criminalAccounts: { results: results as FinesMciCriminalSearchResults, response: null } });
+  it('should render no matches content with a link back to the criminal search page', () => {
+    routeDataSubject.next({
+      criminalAccounts: { results: 'no-matches', response: { count: 0, defendant_accounts: [] } },
+    });
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
+    const link = fixture.nativeElement.querySelector('a.govuk-link') as HTMLAnchorElement;
 
     expect(text).toContain(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0].business_unit_name);
-    expect(text).toContain(heading);
-    expect(text).toContain(ticket);
+    expect(text).toContain('Search results');
+    expect(text).toContain('There are no matching results');
+    expect(fixture.nativeElement.querySelector('.govuk-back-link')).not.toBeNull();
+    expect(text).toContain('Check your search');
+    expect(text).toContain('and try again.');
+    expect(text).not.toContain('Placeholder for PO-3528');
+    expect(link.textContent?.trim()).toBe('Check your search');
+    expect(link.getAttribute('href')).toBe(criminalSearchPath);
+  });
+
+  it('should render too many results content with a link back to the criminal search page', () => {
+    routeDataSubject.next({
+      criminalAccounts: { results: 'too-many', response: { count: 101, defendant_accounts: [] } },
+    });
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    const link = fixture.nativeElement.querySelector('a.govuk-link') as HTMLAnchorElement;
+
+    expect(text).toContain(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0].business_unit_name);
+    expect(text).toContain('Search results');
+    expect(text).toContain('There are more than 100 results');
+    expect(fixture.nativeElement.querySelector('.govuk-back-link')).not.toBeNull();
+    expect(text).toContain('Try searching by account number or full name');
+    expect(text).not.toContain('Placeholder for PO-3528');
+    expect(link.textContent?.trim()).toBe('Try searching by account number or full name');
+    expect(link.getAttribute('href')).toBe(criminalSearchPath);
+  });
+
+  it('should render the search criteria cannot be combined problem page with a link back to the criminal search page', () => {
+    routeDataSubject.next({
+      criminalAccounts: { results: 'search-criteria-cannot-be-combined', response: null },
+    });
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    const link = fixture.nativeElement.querySelector('a.govuk-link') as HTMLAnchorElement;
+
+    expect(text).toContain('There is a problem');
+    expect(text).toContain(
+      'Reference data and account information cannot be entered together when searching for an account. Search using either:',
+    );
+    expect(text).toContain('account number, or');
+    expect(text).toContain('advanced search');
+    expect(text).toContain('Go back');
+    expect(fixture.nativeElement.querySelector('.govuk-caption-m')).toBeNull();
+    expect(text).not.toContain('Search criteria cannot be combined');
+    expect(text).not.toContain('PO-3529');
+    expect(fixture.nativeElement.querySelector('opal-lib-govuk-back-link')).toBeNull();
+    expect(link.textContent?.trim()).toBe('Go back');
+    expect(link.getAttribute('href')).toBe(criminalSearchPath);
     expect(
       fixture.nativeElement.querySelector('app-fines-mci-payment-category-criminal-matches-table-wrapper'),
     ).toBeNull();
@@ -712,62 +762,84 @@ describe('FinesMciPaymentCategoryCriminalMatchesComponent', () => {
 });
 
 describe('Criminal matches Continue navigation', () => {
-  it('should redirect account 23456789A to its account placeholder after both detail requests succeed', async () => {
-    const accountId = '99000000000002';
-    const routeRoot = 'fines/manual-cash-input/create/till/payment/category/criminal';
-    const account = {
-      ...OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0],
-      defendant_account_id: accountId,
-      account_number: '23456789A',
-      organisation: false,
-    };
-    const atAGlance = new Subject<IOpalFinesAccountDefendantAtAGlance>();
-    const header = new Subject<typeof FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK>();
-    const opalFines = {
-      clearCache: vi.fn(),
-      getDefendantAccountAtAGlance: vi.fn().mockReturnValue(atAGlance),
-      getDefendantAccountHeadingData: vi.fn().mockReturnValue(header),
-    };
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: OpalFines, useValue: opalFines },
-        provideRouter([
-          {
-            path: routeRoot,
-            children: [
-              {
-                path: 'matches',
-                component: FinesMciPaymentCategoryCriminalMatchesComponent,
-                data: {
-                  criminalAccounts: { results: 'matches', response: { count: 1, defendant_accounts: [account] } },
+  it.each(['L', 'WO', 'CS'])(
+    'preserves the previous search results when returning from a %s account',
+    async (status) => {
+      const accountId = '99000000000002';
+      const routeRoot = 'fines/manual-cash-input/create/till/payment/category/criminal';
+      const account = {
+        ...OPAL_FINES_DEFENDANT_ACCOUNT_RESPONSE_INDIVIDUAL_MOCK.defendant_accounts[0],
+        defendant_account_id: accountId,
+        account_number: '23456789A',
+        organisation: false,
+      };
+      const searchResponse = { count: 1, defendant_accounts: [account] };
+      const atAGlance = new Subject<IOpalFinesAccountDefendantAtAGlance>();
+      const header = new Subject<typeof FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK>();
+      const opalFines = {
+        getDefendantAccounts: vi.fn().mockReturnValue(of(searchResponse)),
+        clearCache: vi.fn(),
+        getDefendantAccountAtAGlance: vi.fn().mockReturnValue(atAGlance),
+        getDefendantAccountHeadingData: vi.fn().mockReturnValue(header),
+      };
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: OpalFines, useValue: opalFines },
+          provideRouter([
+            {
+              path: routeRoot,
+              children: [
+                {
+                  path: 'matches',
+                  component: FinesMciPaymentCategoryCriminalMatchesComponent,
+                  resolve: { criminalAccounts: finesMciCriminalAccountsResolver },
                 },
-              },
-              { path: 'account/:accountId/:type', component: FinesMciPaymentCategoryCriminalAccountComponent },
-            ],
-          },
-        ]),
-      ],
-    });
-    TestBed.inject(FinesMciStore).setBusinessUnit(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
-    const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl(`/${routeRoot}/matches`, FinesMciPaymentCategoryCriminalMatchesComponent);
-    (harness.routeNativeElement!.querySelector(`#fines-mci-criminal-account-${accountId}`) as HTMLInputElement).click();
-    harness.detectChanges();
-    (harness.routeNativeElement!.querySelector('button.govuk-button') as HTMLButtonElement).click();
+                { path: 'account/:accountId/:type', component: FinesMciPaymentCategoryCriminalAccountComponent },
+              ],
+            },
+          ]),
+        ],
+      });
+      const store = TestBed.inject(FinesMciStore);
+      store.setBusinessUnit(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
+      store.setCriminalSearch(FINES_MCI_CRIMINAL_SEARCH_MOCK);
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl(`/${routeRoot}/matches`, FinesMciPaymentCategoryCriminalMatchesComponent);
+      (
+        harness.routeNativeElement!.querySelector(`#fines-mci-criminal-account-${accountId}`) as HTMLInputElement
+      ).click();
+      harness.detectChanges();
+      (harness.routeNativeElement!.querySelector('button.govuk-button') as HTMLButtonElement).click();
 
-    expect(opalFines.getDefendantAccountAtAGlance).toHaveBeenCalledExactlyOnceWith(accountId);
-    expect(opalFines.getDefendantAccountHeadingData).toHaveBeenCalledExactlyOnceWith(accountId);
-    atAGlance.next({ ...OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK, defendant_account_id: accountId });
-    atAGlance.complete();
-    await harness.fixture.whenStable();
-    expect(TestBed.inject(Router).url).toBe(`/${routeRoot}/matches`);
+      expect(opalFines.getDefendantAccountAtAGlance).toHaveBeenCalledExactlyOnceWith(accountId);
+      expect(opalFines.getDefendantAccountHeadingData).toHaveBeenCalledExactlyOnceWith(accountId);
+      atAGlance.next({
+        ...OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK,
+        defendant_account_id: accountId,
+        account_status_code: status,
+      });
+      atAGlance.complete();
+      await harness.fixture.whenStable();
+      expect(TestBed.inject(Router).url).toBe(`/${routeRoot}/matches`);
 
-    header.next({ ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK, defendant_account_id: accountId });
-    header.complete();
-    await harness.fixture.whenStable();
-    harness.detectChanges();
+      header.next({ ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK, defendant_account_id: accountId });
+      header.complete();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
 
-    expect(TestBed.inject(Router).url).toBe(`/${routeRoot}/account/${accountId}/individual`);
-    expect(harness.routeNativeElement?.textContent).toContain('Successful confirm account');
-  });
+      expect(TestBed.inject(Router).url).toBe(`/${routeRoot}/account/${accountId}/individual`);
+      expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain(
+        status === 'L' ? 'Confirm account' : 'You cannot pay into this account',
+      );
+      opalFines.getDefendantAccounts.mockReturnValue(of({ count: 0, defendant_accounts: [] }));
+      harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.govuk-back-link')!.click();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      expect(TestBed.inject(Router).url).toBe(`/${routeRoot}/matches`);
+      expect(harness.routeNativeElement?.textContent).toContain(account.account_number);
+      expect(store.criminalSearchResults()).toBe(searchResponse);
+      expect(store.criminalSearch()).toBe(FINES_MCI_CRIMINAL_SEARCH_MOCK);
+      expect(opalFines.getDefendantAccounts).toHaveBeenCalledOnce();
+    },
+  );
 });

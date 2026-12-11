@@ -1,3 +1,5 @@
+import { OPAL_FINES_SUSPENSE_ITEM_SUMMARY_EMPTY_MOCK } from './mocks/opal-fines-suspense-item-summary-empty.mock';
+import { OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK } from './mocks/opal-fines-suspense-item-summary.mock';
 import { OPAL_FINES_SOURCE_MAPPINGS_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-source-mappings.mock';
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -37,6 +39,7 @@ import { IFinesMacReplaceAccountRequestPayload } from '../../fines-mac/services/
 import { OPAL_FINES_PATCH_DELETE_ACCOUNT_PAYLOAD_MOCK } from './mocks/opal-fines-patch-delete-account-payload.mock';
 import { OPAL_FINES_DRAFT_ACCOUNTS_PATCH_PAYLOAD_MOCK } from './mocks/opal-fines-draft-accounts-patch-payload.mock';
 import { OPAL_FINES_PROSECUTOR_REF_DATA_MOCK } from './mocks/opal-fines-prosecutor-ref-data.mock';
+import { IOpalFinesProsecutor } from './interfaces/opal-fines-prosecutor.interface';
 import { FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK } from '../../fines-acc/fines-acc-defendant-details/mocks/fines-acc-defendant-details-header.mock';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK } from './mocks/opal-fines-account-defendant-at-a-glance.mock';
 import { OPAL_FINES_ACCOUNT_MINOR_CREDITOR_AT_A_GLANCE_WITH_DEFENDANT_MOCK } from './mocks/opal-fines-account-minor-creditor-at-a-glance-with-defendant.mock';
@@ -63,6 +66,12 @@ import { FINES_ACC_MINOR_CREDITOR_DETAILS_HEADER_MOCK } from '../../fines-acc/fi
 import { IOpalFinesEnforcersRefData } from './interfaces/opal-fines-enforcers-ref-data.interface';
 import { IOpalFinesEnforcer } from './interfaces/opal-fines-enforcer.interface';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Router } from '@angular/router';
+import { httpErrorInterceptor } from '@hmcts/opal-frontend-common/interceptors/http-error';
+import { AppInsightsService } from '@hmcts/opal-frontend-common/services/app-insights-service';
+import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
+import { IS_LEGACY_MODE_FEATURE_FLAG } from '@app/flows/fines/constants/environment-feature-flags.constant';
+import { IOpalFinesApr } from './interfaces/opal-fines-apr.interface';
 import { OPAL_FINES_ENFORCER_MOCK } from './mocks/opal-fines-enforcer.mock';
 import { OPAL_FINES_MINOR_CREDITOR_UPDATE_PAYLOAD_MOCK } from './mocks/opal-fines-minor-creditor-update-payload.mock';
 import { OPAL_FINES_ACCOUNT_MINOR_CREDITOR_CREDITOR_MOCK } from './mocks/opal-fines-account-minor-creditor-creditor.mock';
@@ -137,6 +146,66 @@ describe('OpalFines', () => {
     httpMock.verify();
   });
 
+  it('requests a suspense summary with its BU and encoded reference, preserving the response', () => {
+    const received = vi.fn();
+    service.getSuspenseItemSummary(22, '001234/5').subscribe(received);
+    const request = httpMock.expectOne('/opal-fines-service/suspense-accounts/22/suspense-items/001234%2F5/summary');
+    expect(request.request.method).toBe('GET');
+    request.flush(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK);
+    expect(received).toHaveBeenCalledWith(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK);
+  });
+
+  it('preserves an empty HTTP 200 suspense summary without retrying', () => {
+    const received = vi.fn();
+    const failed = vi.fn();
+    const url = '/opal-fines-service/suspense-accounts/22/suspense-items/001234/summary';
+    service.getSuspenseItemSummary(22, '001234').subscribe({ next: received, error: failed });
+    httpMock.expectOne(url).flush(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_EMPTY_MOCK);
+    expect(received).toHaveBeenCalledExactlyOnceWith(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_EMPTY_MOCK);
+    expect(failed).not.toHaveBeenCalled();
+    httpMock.expectNone(url);
+  });
+
+  it('propagates a genuine suspense summary HTTP 404 failure', () => {
+    const failed = vi.fn();
+    service.getSuspenseItemSummary(22, '001234').subscribe({ error: failed });
+    httpMock
+      .expectOne('/opal-fines-service/suspense-accounts/22/suspense-items/001234/summary')
+      .flush({}, { status: 404, statusText: 'Not Found' });
+    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ status: 404 }));
+  });
+
+  it('reuses a summary for the same BU/reference and separates different searches', () => {
+    service.getSuspenseItemSummary(22, '001234').subscribe();
+    httpMock
+      .expectOne('/opal-fines-service/suspense-accounts/22/suspense-items/001234/summary')
+      .flush(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK);
+    const received = vi.fn();
+    service.getSuspenseItemSummary(22, '001234').subscribe(received);
+    httpMock.expectNone('/opal-fines-service/suspense-accounts/22/suspense-items/001234/summary');
+    expect(received).toHaveBeenCalledWith(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK);
+    service.getSuspenseItemSummary(11, '001234').subscribe();
+    httpMock
+      .expectOne('/opal-fines-service/suspense-accounts/11/suspense-items/001234/summary')
+      .flush(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK);
+    service.getSuspenseItemSummary(22, '5678').subscribe();
+    httpMock
+      .expectOne('/opal-fines-service/suspense-accounts/22/suspense-items/5678/summary')
+      .flush(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK);
+  });
+
+  it('fetches a fresh summary after its cache is cleared', () => {
+    const url = '/opal-fines-service/suspense-accounts/22/suspense-items/001234/summary';
+    service.getSuspenseItemSummary(22, '001234').subscribe();
+    httpMock.expectOne(url).flush(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK);
+    service.clearCache('suspenseItemSummaryCache$');
+    const received = vi.fn();
+    const freshSummary = { ...OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK, balance: '42.00' };
+    service.getSuspenseItemSummary(22, '001234').subscribe(received);
+    httpMock.expectOne(url).flush(freshSummary);
+    expect(received).toHaveBeenCalledWith(freshSummary);
+  });
+
   it('should be created', () => {
     expect(service).toBeTruthy();
   });
@@ -157,6 +226,71 @@ describe('OpalFines', () => {
 
     expect(next).toHaveBeenCalledWith(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK);
     expect(error).not.toHaveBeenCalled();
+  });
+
+  describe('getAprs', () => {
+    const url = '/opal-fines-service/defendant-accounts/77/alternate-payment-references';
+
+    it('maps a bare array and preserves the quoted account ETag', () => {
+      const result = vi.fn();
+      service.getAprs(77).subscribe(result);
+      const request = httpMock.expectOne(url);
+      expect(request.request.method).toBe('GET');
+      request.flush([], { headers: { ETag: '"7"' } });
+      expect(result).toHaveBeenCalledWith({ references: [], version: '"7"' });
+    });
+
+    it('does not cache across entries or accounts', () => {
+      const firstEntry = vi.fn();
+      const secondEntry = vi.fn();
+      const otherAccount = vi.fn();
+      const originalReference: IOpalFinesApr = {
+        alternate_payment_reference_id: 11,
+        defendant_account_id: 77,
+        relationship: 'APR',
+        category: 'APR',
+        business_unit_id: 1,
+        apr_text: 'Original reference',
+        created_at: '2026-06-01T12:00:00Z',
+        updated_at: null,
+      };
+      const updatedReference = {
+        ...originalReference,
+        apr_text: 'Updated reference',
+        updated_at: '2026-06-02T12:00:00Z',
+      };
+      const otherAccountReference = {
+        ...originalReference,
+        alternate_payment_reference_id: 12,
+        defendant_account_id: 78,
+        apr_text: 'Other account reference',
+      };
+
+      service.getAprs(77).subscribe(firstEntry);
+      httpMock.expectOne(url).flush([originalReference], { headers: { ETag: '"7"' } });
+      service.getAprs(77).subscribe(secondEntry);
+      httpMock.expectOne(url).flush([updatedReference], { headers: { ETag: '"8"' } });
+      service.getAprs(78).subscribe(otherAccount);
+      httpMock.expectOne(url.replace('/77/', '/78/')).flush([otherAccountReference], { headers: { ETag: '"3"' } });
+
+      expect(firstEntry).toHaveBeenCalledExactlyOnceWith({ references: [originalReference], version: '"7"' });
+      expect(secondEntry).toHaveBeenCalledExactlyOnceWith({ references: [updatedReference], version: '"8"' });
+      expect(otherAccount).toHaveBeenCalledExactlyOnceWith({ references: [otherAccountReference], version: '"3"' });
+    });
+
+    it('represents a missing response body as an empty reference list and preserves the account ETag', () => {
+      const result = vi.fn();
+      service.getAprs(77).subscribe(result);
+      httpMock.expectOne(url).flush(null, { headers: { ETag: '"7"' } });
+      expect(result).toHaveBeenCalledExactlyOnceWith({ references: [], version: '"7"' });
+    });
+
+    it('represents a missing ETag explicitly', () => {
+      const result = vi.fn();
+      service.getAprs(77).subscribe(result);
+      httpMock.expectOne(url).flush([]);
+      expect(result).toHaveBeenCalledWith({ references: [], version: null });
+    });
   });
 
   it('should retry selected account detail reads after transient timeout failures', () => {
@@ -244,6 +378,33 @@ describe('OpalFines', () => {
     minorCreditorSearchRequest.flush({ message: 'timed out' }, { status: 504, statusText: 'Gateway Timeout' });
     httpMock.expectNone(OPAL_FINES_PATHS.searchMinorCreditorAccounts);
     expect(minorCreditorSearchError).toHaveBeenCalledTimes(1);
+  });
+
+  describe('createApr', () => {
+    const url = '/opal-fines-service/defendant-accounts/77/alternate-payment-references';
+
+    it('creates the reference with its original text and account ETag, with no business unit header', () => {
+      const result = vi.fn();
+      const reference = { alternate_payment_reference_id: 11, apr_text: ' MiXeD-123 ' };
+      service.createApr(77, { apr_text: ' MiXeD-123 ' }, '"7"').subscribe(result);
+      const request = httpMock.expectOne(url);
+
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual({ apr_text: ' MiXeD-123 ' });
+      expect(request.request.headers.get('If-Match')).toBe('"7"');
+      expect(request.request.headers.keys()).toEqual(['If-Match']);
+      request.flush(reference, { status: 201, statusText: 'Created', headers: { ETag: '"8"' } });
+      expect(result).toHaveBeenCalledWith({ reference, version: '"8"' });
+    });
+
+    it.each([409, 412, 500, 503])('does not retry a failed create request with status %s', (status) => {
+      const error = vi.fn();
+      service.createApr(77, { apr_text: 'Reference' }, '"7"').subscribe({ error });
+      httpMock.expectOne(url).flush({ status }, { status, statusText: 'Failure' });
+
+      expect(error).toHaveBeenCalledOnce();
+      httpMock.expectNone(url);
+    });
   });
 
   it('should not retry mutation calls after transient timeout failures', () => {
@@ -384,6 +545,17 @@ describe('OpalFines', () => {
     secondReq.flush(mockBusinessUnitCounts);
   });
 
+  it('loads payment method mappings from the mappings API', () => {
+    const mappings = [{ code: 'NC', display_name: 'Notes and coins' }];
+    const received = vi.fn();
+    service.getMethodOfPaymentMappings().subscribe(received);
+
+    const request = httpMock.expectOne('/opal-fines-service/mappings/method-of-payment');
+    expect(request.request.method).toBe('GET');
+    request.flush(mappings);
+    expect(received).toHaveBeenCalledExactlyOnceWith(mappings);
+  });
+
   describe('getSourceMappings', () => {
     it('shares concurrent requests and replays the response to later callers', () => {
       const first = vi.fn();
@@ -450,6 +622,21 @@ describe('OpalFines', () => {
       httpMock.expectNone(OPAL_FINES_PATHS.sourceMappings);
     });
 
+    it('refreshes a cached empty source response when explicitly requested', () => {
+      service.getSourceMappings().subscribe();
+      httpMock.expectOne(OPAL_FINES_PATHS.sourceMappings).flush([]);
+
+      const refreshed = vi.fn();
+      service.getSourceMappings(true).subscribe(refreshed);
+      httpMock.expectOne(OPAL_FINES_PATHS.sourceMappings).flush(OPAL_FINES_SOURCE_MAPPINGS_MOCK);
+      expect(refreshed).toHaveBeenCalledExactlyOnceWith(OPAL_FINES_SOURCE_MAPPINGS_MOCK);
+
+      const later = vi.fn();
+      service.getSourceMappings().subscribe(later);
+      expect(later).toHaveBeenCalledExactlyOnceWith(OPAL_FINES_SOURCE_MAPPINGS_MOCK);
+      httpMock.expectNone(OPAL_FINES_PATHS.sourceMappings);
+    });
+
     it('allows a new request after a failure', () => {
       const failed = vi.fn();
       service.getSourceMappings().subscribe({ error: failed });
@@ -474,6 +661,31 @@ describe('OpalFines', () => {
     });
   });
 
+  describe('allocateTills', () => {
+    it.each([200, 202])('posts one batch and accepts a bodyless %i response', (status) => {
+      const payload = {
+        tills: [
+          { till_id: 101, business_unit_id: 77 },
+          { till_id: 102, business_unit_id: 78 },
+        ],
+      };
+      const next = vi.fn();
+      service.allocateTills(payload).subscribe(next);
+      const request = httpMock.expectOne('/opal-fines-service/tills/allocate');
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual(payload);
+      request.flush(null, { status, statusText: status === 202 ? 'Accepted' : 'OK' });
+      expect(next).toHaveBeenCalledOnce();
+    });
+
+    it.each([400, 403, 409, 503])('propagates a failed mutation (%i) without retrying it', (status) => {
+      const error = vi.fn();
+      service.allocateTills({ tills: [{ till_id: 101, business_unit_id: 77 }] }).subscribe({ error });
+      httpMock.expectOne(OPAL_FINES_PATHS.allocateTills).flush(null, { status, statusText: 'Rejected' });
+      expect(error).toHaveBeenCalledOnce();
+      httpMock.expectNone(OPAL_FINES_PATHS.allocateTills);
+    });
+  });
   describe('getTills', () => {
     it('requests eligible auto-payment tills with CSV filters and preserves the response', () => {
       const response = {
@@ -1488,6 +1700,94 @@ describe('OpalFines', () => {
     expect(result).toEqual(expectedPrettyName);
   });
 
+  it.each(['001X', '0998'])('should retrieve and display prosecutor code %s without an ID', (code) => {
+    TestBed.inject(GlobalStore).setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: false });
+    const prosecutor: IOpalFinesProsecutor = {
+      ...OPAL_FINES_PROSECUTOR_REF_DATA_MOCK.ref_data[0],
+      prosecutor_code: code,
+    };
+    delete prosecutor.prosecutor_id;
+    const response = { count: 1, ref_data: [prosecutor] };
+    let received: IOpalFinesProsecutor | undefined;
+
+    service.getProsecutors(77).subscribe((result) => {
+      received = result.ref_data[0];
+    });
+    const request = httpMock.expectOne(`${OPAL_FINES_PATHS.prosecutorRefData}?business_unit=77`);
+    expect(request.request.method).toBe('GET');
+    request.flush(response);
+
+    expect(received).toEqual(prosecutor);
+    expect(received).not.toHaveProperty('prosecutor_id');
+    expect(service.getProsecutorPrettyName(received!)).toBe(`Central ticket office (${code})`);
+  });
+
+  it('should display an ID-only Legacy prosecutor without an undefined code', () => {
+    TestBed.inject(GlobalStore).setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: true });
+    const prosecutor: IOpalFinesProsecutor = { ...OPAL_FINES_PROSECUTOR_REF_DATA_MOCK.ref_data[0] };
+    delete prosecutor.prosecutor_code;
+
+    expect(service.getProsecutorPrettyName(prosecutor)).toBe('Central ticket office (1865)');
+  });
+
+  it('should cache prosecutors independently for each application mode and business unit', () => {
+    const globalStore = TestBed.inject(GlobalStore);
+    const legacyProsecutor: IOpalFinesProsecutor = { ...OPAL_FINES_PROSECUTOR_REF_DATA_MOCK.ref_data[0] };
+    delete legacyProsecutor.prosecutor_code;
+    const opalProsecutor: IOpalFinesProsecutor = {
+      ...OPAL_FINES_PROSECUTOR_REF_DATA_MOCK.ref_data[0],
+      prosecutor_code: '0998',
+    };
+    delete opalProsecutor.prosecutor_id;
+    const responses = {
+      legacy: { count: 1, ref_data: [legacyProsecutor] },
+      opal: { count: 1, ref_data: [opalProsecutor] },
+    };
+
+    for (const appMode of ['legacy', 'opal'] as const) {
+      globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: appMode === 'legacy' });
+      for (const businessUnitId of [77, 78]) {
+        const received = vi.fn();
+        service.getProsecutors(businessUnitId).subscribe(received);
+        const request = httpMock.expectOne(`${OPAL_FINES_PATHS.prosecutorRefData}?business_unit=${businessUnitId}`);
+        expect(request.request.method).toBe('GET');
+        request.flush(responses[appMode]);
+        expect(received).toHaveBeenCalledWith(responses[appMode]);
+      }
+    }
+
+    for (const appMode of ['opal', 'legacy'] as const) {
+      globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: appMode === 'legacy' });
+      for (const businessUnitId of [77, 78]) {
+        const received = vi.fn();
+        service.getProsecutors(businessUnitId).subscribe(received);
+        httpMock.expectNone(`${OPAL_FINES_PATHS.prosecutorRefData}?business_unit=${businessUnitId}`);
+        expect(received).toHaveBeenCalledWith(responses[appMode]);
+      }
+    }
+  });
+
+  it.each([undefined, null, false, '', 'true', 'legacy', 'opal', 'unexpected'])(
+    'should reuse the Opal prosecutor cache when is-legacy-mode is %s',
+    (isLegacyMode) => {
+      const globalStore = TestBed.inject(GlobalStore);
+      const prosecutor: IOpalFinesProsecutor = { ...OPAL_FINES_PROSECUTOR_REF_DATA_MOCK.ref_data[0] };
+      delete prosecutor.prosecutor_id;
+      const response = { count: 1, ref_data: [prosecutor] };
+      const apiUrl = `${OPAL_FINES_PATHS.prosecutorRefData}?business_unit=77`;
+      globalStore.setFeatureFlags({ [IS_LEGACY_MODE_FEATURE_FLAG]: false });
+      service.getProsecutors(77).subscribe();
+      httpMock.expectOne(apiUrl).flush(response);
+      globalStore.setFeatureFlags(isLegacyMode === undefined ? {} : { [IS_LEGACY_MODE_FEATURE_FLAG]: isLegacyMode });
+      const received = vi.fn();
+
+      service.getProsecutors(77).subscribe(received);
+
+      httpMock.expectNone(apiUrl);
+      expect(received).toHaveBeenCalledWith(response);
+    },
+  );
+
   it.each([
     { caseName: 'quoted ETag header', headerName: 'ETag', headerValue: '"123"', expectedVersion: '"123"' },
     { caseName: 'unquoted Etag header', headerName: 'Etag', headerValue: '456', expectedVersion: '456' },
@@ -1536,6 +1836,16 @@ describe('OpalFines', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const result = service['buildIfMatchHeader'](null as any);
     expect(result).toEqual({});
+  });
+
+  it.each([456, '9007199254740993'])('resolves the master of account %s without caching the response', (accountId) => {
+    const response = { defendant_account_id: '9007199254740994' };
+    for (let request = 0; request < 2; request++) {
+      service.getDefendantAccountMaster(accountId).subscribe((master) => expect(master).toEqual(response));
+      const req = httpMock.expectOne(`${OPAL_FINES_PATHS.defendantAccounts}/${accountId}/master`);
+      expect(req.request.method).toBe('GET');
+      req.flush(response);
+    }
   });
 
   it.each([456, '9007199254740993'])('should getDefendantAccountHeader for account %s', (accountId) => {
@@ -2212,6 +2522,44 @@ describe('OpalFines', () => {
     req.flush({ message: errorMessage }, { status: 500, statusText: errorMessage });
   });
 
+  describe('updateApr', () => {
+    const url = '/opal-fines-service/defendant-accounts/141/alternate-payment-references/11';
+
+    it('patches only the selected reference with exact text, quoted account ETag', () => {
+      const result = vi.fn();
+      const reference = { alternate_payment_reference_id: 11, apr_text: ' MiXeD-123 ' };
+      service.updateApr(141, 11, { apr_text: ' MiXeD-123 ' }, '"7"').subscribe(result);
+      const request = httpMock.expectOne(url);
+
+      expect(request.request.method).toBe('PATCH');
+      expect(request.request.body).toEqual({ apr_text: ' MiXeD-123 ' });
+      expect(request.request.headers.keys()).toEqual(['If-Match']);
+      expect(request.request.headers.get('If-Match')).toBe('"7"');
+      request.flush(reference, { headers: { ETag: '"8"' } });
+      expect(result).toHaveBeenCalledWith({ reference, version: '"8"' });
+    });
+
+    it('returns a missing response ETag as null rather than reusing the submitted version', () => {
+      const result = vi.fn();
+      service.updateApr(141, 11, { apr_text: 'Changed' }, '"7"').subscribe(result);
+      httpMock.expectOne(url).flush({ alternate_payment_reference_id: 11, apr_text: 'Changed' });
+
+      expect(result).toHaveBeenCalledWith({
+        reference: { alternate_payment_reference_id: 11, apr_text: 'Changed' },
+        version: null,
+      });
+    });
+
+    it.each([403, 409, 422, 500, 503])('does not retry a failed PATCH with status %s', (status) => {
+      const error = vi.fn();
+      service.updateApr(141, 11, { apr_text: 'Changed' }, '"7"').subscribe({ error });
+      httpMock.expectOne(url).flush({ status }, { status, statusText: 'Failure' });
+
+      expect(error).toHaveBeenCalledOnce();
+      httpMock.expectNone(url);
+    });
+  });
+
   it('should return a mock response for patching defendant account', () => {
     const accountId = 123456;
     const updatePayload = {
@@ -2472,6 +2820,68 @@ describe('OpalFines', () => {
       expect(req.request.headers.has('Business-Unit-Id')).toBe(false);
 
       req.flush(expectedResponse);
+    });
+  });
+
+  describe('deleteApr', () => {
+    const url = '/opal-fines-service/defendant-accounts/141/alternate-payment-references/11';
+    const reference: IOpalFinesApr = {
+      alternate_payment_reference_id: 11,
+      defendant_account_id: 141,
+      business_unit_id: 77,
+      relationship: 'APR',
+      category: 'APR',
+      apr_text: 'TEST-REFERENCE',
+      created_at: '2026-06-01T12:00:00Z',
+      updated_at: null,
+    };
+    it('deletes the selected reference with the exact account If-Match and maps the HTTP 200 item and new ETag', () => {
+      const result = vi.fn();
+
+      service.deleteApr(141, 11, '"7"').subscribe(result);
+
+      const request = httpMock.expectOne(url);
+      expect(request.request.method).toBe('DELETE');
+      expect(request.request.headers.get('If-Match')).toBe('"7"');
+      expect(request.request.headers.has('Business-Unit-Id')).toBe(false);
+      expect(request.request.body).toBeNull();
+      request.flush(reference, { status: 200, statusText: 'OK', headers: { ETag: '"8"' } });
+      expect(result).toHaveBeenCalledExactlyOnceWith({ reference, version: '"8"' });
+    });
+
+    it.each(['APR', 'CONSOLIDATED', 'AMALGAMATED'] as const)(
+      'preserves the deleted %s reference returned by the service',
+      (relationship) => {
+        const result = vi.fn();
+        const deleted = { ...reference, relationship };
+
+        service.deleteApr(141, 11, '"7"').subscribe(result);
+        httpMock.expectOne(url).flush(deleted, { headers: { ETag: '"8"' } });
+
+        expect(result).toHaveBeenCalledWith({ reference: deleted, version: '"8"' });
+      },
+    );
+
+    it('represents a missing response ETag explicitly', () => {
+      const result = vi.fn();
+
+      service.deleteApr(141, 11, '"7"').subscribe(result);
+      httpMock.expectOne(url).flush(reference);
+
+      expect(result).toHaveBeenCalledWith({ reference, version: null });
+    });
+
+    it.each([409, 503, 504])('does not replay a DELETE after HTTP %s and propagates the error', (status) => {
+      const next = vi.fn();
+      const error = vi.fn();
+      service.deleteApr(141, 11, '"7"').subscribe({ next, error });
+      const failure = { status, title: 'Test request failure', retriable: status !== 409 };
+
+      httpMock.expectOne(url).flush(failure, { status, statusText: 'Test request failure' });
+
+      httpMock.expectNone(url);
+      expect(next).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ status, error: failure }));
     });
   });
 
@@ -2927,5 +3337,84 @@ describe('OpalFines', () => {
 
       req.flush(payload);
     });
+  });
+});
+
+describe('APR removal with standard global HTTP error handling', () => {
+  let service: OpalFines;
+  let http: HttpTestingController;
+  let router: { navigate: ReturnType<typeof vi.fn> };
+  let globalStore: { setBannerError: ReturnType<typeof vi.fn>; resetBannerError: ReturnType<typeof vi.fn> };
+  const url = '/opal-fines-service/defendant-accounts/141/alternate-payment-references/11';
+
+  beforeEach(() => {
+    router = { navigate: vi.fn().mockResolvedValue(true) };
+    globalStore = { setBannerError: vi.fn(), resetBannerError: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([httpErrorInterceptor, httpRetryInterceptor])),
+        provideHttpClientTesting(),
+        { provide: Router, useValue: router },
+        { provide: GlobalStore, useValue: globalStore },
+        { provide: AppInsightsService, useValue: { logException: vi.fn() } },
+      ],
+    });
+    service = TestBed.inject(OpalFines);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('retains the standard concurrency error redirect for a stale account version', () => {
+    const next = vi.fn();
+    const error = vi.fn();
+    service.deleteApr(141, 11, '"7"').subscribe({ next, error });
+
+    http
+      .expectOne(url)
+      .flush({ status: 409, title: 'Conflict', retriable: false }, { status: 409, statusText: 'Conflict' });
+
+    expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/error/concurrency-failure']);
+    expect(globalStore.setBannerError).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledOnce();
+    http.expectNone(url);
+  });
+
+  it('retains the global banner for a transient processing failure without replaying the deletion', () => {
+    const error = vi.fn();
+    service.deleteApr(141, 11, '"7"').subscribe({ error });
+
+    http
+      .expectOne(url)
+      .flush(
+        { status: 503, title: 'Test failure', detail: 'Test unavailable', retriable: true },
+        { status: 503, statusText: 'Service unavailable' },
+      );
+
+    expect(globalStore.setBannerError).toHaveBeenCalledWith(
+      expect.objectContaining({ error: true, title: 'Test failure', message: 'Test unavailable' }),
+    );
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledOnce();
+    http.expectNone(url);
+  });
+
+  it('retains the technical error redirect for an unexpected non-retriable failure', () => {
+    const error = vi.fn();
+    service.deleteApr(141, 11, '"7"').subscribe({ error });
+
+    http
+      .expectOne(url)
+      .flush(
+        { status: 500, title: 'Test failure', retriable: false },
+        { status: 500, statusText: 'Internal server error' },
+      );
+
+    expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/error/internal-server'], {
+      state: { operationId: null },
+    });
+    expect(error).toHaveBeenCalledOnce();
+    http.expectNone(url);
   });
 });

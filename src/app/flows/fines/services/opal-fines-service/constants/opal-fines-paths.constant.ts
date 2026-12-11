@@ -26,10 +26,12 @@ const tills = 'tills';
 const processInterfaceJobs = 'interface-jobs/process';
 
 export const OPAL_FINES_PATHS: IOpalFinesPaths = {
+  suspenseAccounts: `${baseUrl}suspense-accounts`,
   businessUnitRefData: `${baseUrl}${businessUnit}`,
   businessUnitOutstandingAutoPaymentCount: `${baseUrl}${businessUnit}${outstandingAutoPaymentCount}`,
   localJusticeAreaRefData: `${baseUrl}${localJusticeArea}`,
   courtRefData: `${baseUrl}${courtPath}`,
+  courtFees: `${baseUrl}court-fees`,
   offencesRefData: `${baseUrl}${offences}`,
   resultsRefData: `${baseUrl}${results}`,
   majorCreditorRefData: `${baseUrl}${majorCreditor}`,
@@ -47,7 +49,9 @@ export const OPAL_FINES_PATHS: IOpalFinesPaths = {
   reportInstances: `${baseUrl}${reportInstances}`,
   interfaceJobsSummary: `${baseUrl}${interfaceJobsSummary}`,
   tills: `${baseUrl}${tills}`,
+  allocateTills: `${baseUrl}${tills}/allocate`,
   sourceMappings: `${baseUrl}mappings/source`,
+  methodOfPaymentMappings: `${baseUrl}mappings/method-of-payment`,
   processInterfaceJobs: `${baseUrl}${processInterfaceJobs}`,
   defendantAccountParties,
   centralFunds: `${baseUrl}${centralFunds}`,

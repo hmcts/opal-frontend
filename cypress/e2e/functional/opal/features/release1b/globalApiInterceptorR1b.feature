@@ -27,7 +27,7 @@ Feature: Global Api Interceptor R1b
         | operation id | OP12345                                          |
       And the global banner clears after refresh on the "Search for an account" page
 
-    @JIRA-STORY:PO-2225  @JIRA-EPIC:PO-2239 @JIRA-TEST-KEY:PO-5281 @JIRA-NFR:PO-2542 @R1BDrop1
+    @JIRA-STORY:PO-2225 @JIRA-STORY:PO-11031 @JIRA-EPIC:PO-2239 @JIRA-EPIC:PO-10769 @JIRA-TEST-KEY:PO-5281 @JIRA-NFR:PO-2542 @R1BDrop1
     Scenario: Global warning banner is displayed when the fixed penalty details API receives no response
       Given a published non-vehicle fixed penalty account exists:
         | first name        | Robert                               |
