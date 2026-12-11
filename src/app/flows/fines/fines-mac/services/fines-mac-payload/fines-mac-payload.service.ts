@@ -32,6 +32,7 @@ import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import {
   RELEASE_1A_1_2_FEATURE_FLAG,
   RELEASE_1A_1_3_FEATURE_FLAG,
+  RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
 } from '../../../constants/release-feature-flags.constant';
 import { getFeatureFlagReleaseState } from '../../../utils/fines-section-permissions.utils';
 import { stripTelephoneNumberSpaces } from '../../../utils/fines-telephone-number.utils';
@@ -183,10 +184,14 @@ export class FinesMacPayloadService {
    * @returns The payload required to add an account in the fines MAC system.
    */
   public buildAddAccountPayload(finesMacState: IFinesMacState): IFinesMacAddAccountRequestPayload {
+    const bankingInterfacesEnabled = getFeatureFlagReleaseState(this.globalStore.featureFlags())[
+      RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG
+    ];
+
     return {
       ...this.buildAccountRequestPayload(structuredClone(finesMacState), FINES_MAC_PAYLOAD_STATUSES.submitted),
       status_message: null,
-      source: 'MAC',
+      ...(bankingInterfacesEnabled ? { source: 'MAC' as const } : {}),
     };
   }
 
