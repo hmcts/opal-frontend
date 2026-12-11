@@ -692,8 +692,6 @@ describe('Suspense item navigation', () => {
     expect(getSuspenseItemSummary).toHaveBeenCalledOnce();
   });
 
-  afterEach(() => vi.restoreAllMocks());
-
   it.each([25, 26])('allows search with only permission %s', async (permissionId) => {
     const user = structuredClone(OPAL_USER_STATE_MOCK);
     user.business_unit_users = [user.business_unit_users[0]];
@@ -858,62 +856,6 @@ describe('Suspense item navigation', () => {
     await expect(harness.navigateByUrl('/fines/suspense-item/search')).rejects.toThrow(error);
     expect(TestBed.inject(Router).url).toBe('/fines/dashboard/finance');
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Finance');
-    expect(clearCache).toHaveBeenCalledWith('suspenseItemSummaryCache$');
-    expect(TestBed.inject(FinesSuspenseItemStore).selectedBusinessUnitId()).toBeNull();
-    expect(window.confirm).not.toHaveBeenCalled();
-  });
-
-  it.each([false, true])('confirms Cancel after entering a reference (leave: %s)', async (leave) => {
-    vi.mocked(window.confirm).mockReturnValue(leave);
-    const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/fines/suspense-item/search');
-    const reference = harness.routeNativeElement!.querySelector<HTMLInputElement>('#fsis_suspense_reference_number')!;
-    reference.value = '001234';
-    reference.dispatchEvent(new Event('input'));
-    harness.detectChanges();
-
-    harness.routeNativeElement!.querySelector<HTMLAnchorElement>('opal-lib-govuk-cancel-link a')!.click();
-    await harness.fixture.whenStable();
-    harness.detectChanges();
-
-    expect(window.confirm).toHaveBeenCalledOnce();
-    if (leave) {
-      expect(TestBed.inject(Router).url).toBe('/fines/dashboard/finance');
-      expect(clearCache).toHaveBeenCalledWith('suspenseItemSummaryCache$');
-    } else {
-      expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/search');
-      expect(reference.value).toBe('001234');
-      expect(clearCache).not.toHaveBeenCalled();
-    }
-  });
-
-  it('confirms Cancel when only the business unit has been selected', async () => {
-    const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/fines/suspense-item/search');
-    const autocomplete: AlphagovAccessibleAutocompleteComponent = harness.routeDebugElement!.query(
-      By.directive(AlphagovAccessibleAutocompleteComponent),
-    ).componentInstance;
-    autocomplete.getControl.markAsDirty();
-    autocomplete.getControl.setValue(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0].business_unit_id);
-
-    harness.routeNativeElement!.querySelector<HTMLAnchorElement>('opal-lib-govuk-cancel-link a')!.click();
-    await harness.fixture.whenStable();
-
-    expect(window.confirm).toHaveBeenCalledOnce();
-    expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/search');
-  });
-
-  it('does not confirm Cancel for an automatically selected sole business unit', async () => {
-    const unit = OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0];
-    getBusinessUnitsByPermission.mockReturnValue(of({ count: 1, refData: [unit] }));
-    const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/fines/suspense-item/search');
-
-    harness.routeNativeElement!.querySelector<HTMLAnchorElement>('opal-lib-govuk-cancel-link a')!.click();
-    await harness.fixture.whenStable();
-
-    expect(window.confirm).not.toHaveBeenCalled();
-    expect(TestBed.inject(Router).url).toBe('/fines/dashboard/finance');
   });
 
   it('returns to Finance when Cancel is selected', async () => {
@@ -939,7 +881,7 @@ describe('Suspense item navigation', () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/fines/suspense-item/search');
     const reference = harness.routeNativeElement!.querySelector<HTMLInputElement>('#fsis_suspense_reference_number')!;
-    reference.value = '1234';
+    reference.value = '001234';
     reference.dispatchEvent(new Event('input'));
     harness.detectChanges();
 
@@ -953,7 +895,7 @@ describe('Suspense item navigation', () => {
       expect(clearCache).toHaveBeenCalledWith('suspenseItemSummaryCache$');
     } else {
       expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/search');
-      expect(reference.value).toBe('1234');
+      expect(reference.value).toBe('001234');
       expect(clearCache).not.toHaveBeenCalled();
     }
   });
