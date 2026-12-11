@@ -216,7 +216,7 @@ test('fails when the Zephyr library silently skips missing or invalid report inp
 
 test('the leaf forwards normal CLI arguments unchanged and records its actual exit only in CI', (t) => {
   const directory = fixture(t);
-  const forwarded = ['--spec', specs[0], '--config', 'retries=1'];
+  const forwarded = ['--spec', specs[0], '--reporter-options', 'configFile=parallel.json', '--config', 'retries=1'];
   const leaf = (args) => {
     assert.deepEqual(args, ['component', '--serial', '--no-reports', '--no-reset', ...forwarded]);
     return 7;

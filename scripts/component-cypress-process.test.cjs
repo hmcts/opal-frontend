@@ -5,13 +5,18 @@ const path = require('node:path');
 const { test } = require('node:test');
 const { runComponentCypressProcess } = require('./component-cypress-process.cjs');
 
-const assignedArgs = [
+const workerArgs = [
   '--spec',
   'cypress/component/a.cy.ts,cypress/component/b.cy.ts',
   '--reporter',
   'cypress-multi-reporters',
+];
+
+// cypress-parallel appends these two arguments after the selected spec and reporter.
+const assignedArgs = [
+  ...workerArgs,
   '--reporter-options',
-  'configFile=parallel.json',
+  `configFile=${path.join(os.tmpdir(), 'opal-component-parallel-edge.json')}`,
 ];
 
 function fixture(t) {
@@ -47,7 +52,7 @@ function workerEnv() {
 }
 
 for (const excludeExtended of ['true', 'false']) {
-  test(`preserves worker assignment, reporter and resolved selection with EXCLUDE_EXTENDED_TESTS=${excludeExtended}`, (t) => {
+  test(`uses the project reporter settings and preserves the assigned specs and selectors with EXCLUDE_EXTENDED_TESTS=${excludeExtended}`, (t) => {
     const cwd = fixture(t);
     const env = { ...workerEnv(), EXCLUDE_EXTENDED_TESTS: excludeExtended };
     const selectionArgs = ['--env', 'item=1', '--expose', 'grepTags=@R1B'];
@@ -61,7 +66,7 @@ for (const excludeExtended of ['true', 'false']) {
         '--component',
         '--config',
         'screenshotsFolder=functional-output/component/edge/screenshots',
-        ...assignedArgs,
+        ...workerArgs,
         ...(excludeExtended === 'true'
           ? ['--env', '{"item":1,"__opalExcludeExtendedTests":true}', '--expose', '{"keep":true,"grepTags":"@R1B"}']
           : selectionArgs),
