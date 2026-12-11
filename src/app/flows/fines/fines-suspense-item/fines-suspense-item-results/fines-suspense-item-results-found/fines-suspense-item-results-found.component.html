@@ -1,1 +1,56 @@
-<h1 class="govuk-heading-l">View suspense item</h1>
+<opal-lib-govuk-heading-with-caption
+  [captionText]="businessUnitName()"
+  [headingText]="itemReference()"
+></opal-lib-govuk-heading-with-caption>
+
+<div class="govuk-clearfix">
+  <opal-lib-custom-account-information>
+    <opal-lib-custom-account-information-item itemClasses="govuk-grid-column-one-quarter govuk-!-padding-left-0">
+      <h2 opal-lib-custom-account-information-item-label>Created</h2>
+      <div opal-lib-custom-account-information-item-value id="suspense-item-created">
+        <time [attr.datetime]="createdDate()">{{ createdDate() | date: 'dd MMMM yyyy' }}</time>
+      </div>
+    </opal-lib-custom-account-information-item>
+
+    <opal-lib-custom-account-information-item itemClasses="govuk-grid-column-one-quarter govuk-!-padding-left-0">
+      <h2 opal-lib-custom-account-information-item-label>Type</h2>
+      <div opal-lib-custom-account-information-item-value id="suspense-item-type">
+        {{ itemType() }}
+      </div>
+    </opal-lib-custom-account-information-item>
+
+    <opal-lib-custom-account-information-item itemClasses="govuk-grid-column-one-half govuk-!-padding-left-0">
+      <h2 opal-lib-custom-account-information-item-label>Details</h2>
+      <div opal-lib-custom-account-information-item-value id="suspense-item-details">
+        @if (creatingTransactionDetails(); as details) {
+          {{ details }}
+        } @else {
+          <app-fines-not-provided></app-fines-not-provided>
+        }
+      </div>
+    </opal-lib-custom-account-information-item>
+  </opal-lib-custom-account-information>
+</div>
+
+<hr class="govuk-section-break govuk-section-break--visible govuk-!-margin-bottom-3 govuk-!-margin-top-2" />
+
+<opal-lib-custom-summary-metric-bar>
+  <opal-lib-custom-summary-metric-bar-item
+    itemClasses="govuk-grid-column-one-quarter"
+    backgroundColour="govuk-lighter-blue-background-colour"
+  >
+    <h2 opal-lib-custom-summary-metric-bar-item-label textColour="govuk-dark-blue-text-colour">Balance</h2>
+    <div
+      opal-lib-custom-summary-metric-bar-item-value
+      textColour="govuk-dark-blue-text-colour"
+      id="suspense-item-balance"
+    >
+      <opal-lib-custom-accessible-monetary [value]="balance()" />
+    </div>
+  </opal-lib-custom-summary-metric-bar-item>
+</opal-lib-custom-summary-metric-bar>
+
+<section aria-labelledby="suspense-history-heading">
+  <h2 id="suspense-history-heading" class="govuk-heading-m govuk-!-margin-top-6">History and notes</h2>
+  <app-fines-account-history-table [rows]="historyRows()"></app-fines-account-history-table>
+</section>

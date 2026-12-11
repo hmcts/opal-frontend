@@ -12,8 +12,16 @@
   </div>
 </div>
 
-<div class="govuk-grid-column-two-thirds">
-  @if (summary() === null) {
+@if (results(); as itemResults) {
+  <div class="govuk-grid-column-full">
+    <app-fines-suspense-item-results-found
+      [summary]="itemResults.summary"
+      [historyRows]="itemResults.historyRows"
+      [creatingTransactionDetails]="itemResults.creatingTransactionDetails"
+    ></app-fines-suspense-item-results-found>
+  </div>
+} @else {
+  <div class="govuk-grid-column-two-thirds">
     <span class="govuk-caption-l">{{ businessUnitName() }}</span>
     <h1 class="govuk-heading-l">Suspense item not found</h1>
 
@@ -23,7 +31,5 @@
       <li>the reference number was entered incorrectly</li>
       <li>the suspense item does not exist in this business unit</li>
     </ul>
-  } @else {
-    <app-fines-suspense-item-results-found></app-fines-suspense-item-results-found>
-  }
-</div>
+  </div>
+}

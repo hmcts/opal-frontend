@@ -1,4 +1,4 @@
-import { finesSuspenseItemSummaryResolver } from './resolvers/fines-suspense-item-summary.resolver';
+import { finesSuspenseItemResultsResolver } from './resolvers/fines-suspense-item-results.resolver';
 import { finesSuspenseItemFlowStateGuard } from './guards/fines-suspense-item-flow-state.guard';
 import { canDeactivateGuard } from '@hmcts/opal-frontend-common/guards/can-deactivate';
 import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
@@ -47,7 +47,7 @@ export const routing: Routes = [
     },
     resolve: {
       title: TitleResolver,
-      summary: finesSuspenseItemSummaryResolver,
+      results: finesSuspenseItemResultsResolver,
     },
   },
 ];
