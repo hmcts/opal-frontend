@@ -156,7 +156,8 @@ export class FinesMacDeleteAccountConfirmationComponent extends AbstractFormPare
    * Resets the delete account check flag in the fines MAC store to ensure the correct cleanup
    * of the account deletion flow.
    */
-  public ngOnDestroy(): void {
+  public override ngOnDestroy(): void {
+    super.ngOnDestroy();
     this.finesMacStore.setDeleteFromCheckAccount(false);
   }
 }

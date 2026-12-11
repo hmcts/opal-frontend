@@ -211,7 +211,8 @@ mapping, follow [SONAR.md](SONAR.md#form-identifiers).
   a `hidden` signal when visibility depends on page state.
 - `AppComponent` renders the active Back link from `GlobalStore` after the header and primary navigation, before
   `<main id="main-content">`. Pages without a registration have no shell Back link. The base clears its own
-  registration on destruction. Inline return actions and trailing “Back to reports” links stay in page content.
+  registration on destruction. Components that override `ngOnDestroy()` must call `super.ngOnDestroy()` to run that
+  cleanup. Inline return actions and trailing “Back to reports” links stay in page content.
 - In isolated component tests, verify a page’s Back registration or invoke its registered callback. Use shell and
   routed browser tests for actual link placement, keyboard navigation and teardown. Scan the entire rendered page
   with Axe so the scan includes the Back link. The intentional `region` finding for `#page-back-link` may be

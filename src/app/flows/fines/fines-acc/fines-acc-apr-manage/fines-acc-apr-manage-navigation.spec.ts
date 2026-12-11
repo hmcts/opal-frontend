@@ -197,6 +197,7 @@ describe('APR Manage navigation from Payment terms', () => {
 
     expect(TestBed.inject(Router).url).toBe(`${detailsUrl}#payment-terms`);
     expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(PaymentTermsHostComponent);
+    expect(TestBed.inject(GlobalStore).pageBackLink()).toBeNull();
   });
 
   it('resolves the Manage URL directly for an authorised account', async () => {

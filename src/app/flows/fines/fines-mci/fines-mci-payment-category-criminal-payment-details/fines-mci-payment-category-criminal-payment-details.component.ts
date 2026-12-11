@@ -108,7 +108,8 @@ export class FinesMciPaymentCategoryCriminalPaymentDetailsComponent
   }
 
   /** Discards abandoned drafts, including browser-history exits, while preserving payments passed to Check Payment. */
-  public ngOnDestroy(): void {
+  public override ngOnDestroy(): void {
+    super.ngOnDestroy();
     if (!this.isContinuing) this.finesMciStore.setCriminalPayment(null);
   }
 }

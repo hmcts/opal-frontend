@@ -91,7 +91,8 @@ export class FinesAccNoteAddComponent extends AbstractFormParentBaseComponent im
     this.stateUnsavedChanges = unsavedChanges;
   }
 
-  public ngOnDestroy(): void {
+  public override ngOnDestroy(): void {
+    super.ngOnDestroy();
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();
   }

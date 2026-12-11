@@ -183,7 +183,8 @@ export class FinesAccAprAddChangeComponent extends AbstractFormParentBaseCompone
       .subscribe(() => this.resetFormContext());
   }
 
-  public ngOnDestroy(): void {
+  public override ngOnDestroy(): void {
+    super.ngOnDestroy();
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();
     this.contextChanged.complete();

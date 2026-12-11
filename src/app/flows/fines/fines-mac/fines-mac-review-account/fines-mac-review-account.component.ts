@@ -457,7 +457,8 @@ export class FinesMacReviewAccountComponent extends AbstractFormParentBaseCompon
     this.routerNavigate(route, nonRelative, event);
   }
 
-  public ngOnDestroy(): void {
+  public override ngOnDestroy(): void {
+    super.ngOnDestroy();
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();
 

@@ -450,7 +450,8 @@ export class FinesSaResultsComponent extends AbstractBackLinkBaseComponent imple
    * Cleans up any subscriptions by emitting a value and completing the `ngUnsubscribe` subject,
    * preventing memory leaks from ongoing subscriptions.
    */
-  public ngOnDestroy(): void {
+  public override ngOnDestroy(): void {
+    super.ngOnDestroy();
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();
   }

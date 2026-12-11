@@ -143,7 +143,8 @@ export class FinesMciCreateTillCourtFeePaymentDetailsComponent
   }
 
   /** Discards saved payment details only after a successful departure from the review journey. */
-  public ngOnDestroy(): void {
+  public override ngOnDestroy(): void {
+    super.ngOnDestroy();
     const navigation = this.navigationRouter.currentNavigation();
     if (!navigation) return;
     this.navigationRouter.events

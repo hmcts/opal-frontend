@@ -139,7 +139,8 @@ export class FinesAccEnfOverrideAddChangeComponent
   /**
    * Unsubscribes from all active subscriptions to prevent memory leaks when the component is destroyed.
    */
-  public ngOnDestroy(): void {
+  public override ngOnDestroy(): void {
+    super.ngOnDestroy();
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();
   }

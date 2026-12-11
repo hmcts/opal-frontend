@@ -328,7 +328,8 @@ export class FinesApiProcessAllocateComponent extends AbstractBackLinkBaseCompon
     return !this.isNavigatingToSelectBusinessUnits() || !this.finesApiStore.hasSelectedFiles();
   }
 
-  public ngOnDestroy(): void {
+  public override ngOnDestroy(): void {
+    super.ngOnDestroy();
     this.ignoredDataRefresh.complete();
     this.processDataRefresh.complete();
     this.allocateDataRefresh.complete();

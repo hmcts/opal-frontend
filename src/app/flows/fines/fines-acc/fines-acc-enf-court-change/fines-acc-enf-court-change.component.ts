@@ -136,7 +136,8 @@ export class FinesAccEnfCourtChangeComponent extends AbstractFormParentBaseCompo
   /**
    * Completes the destroy notifier used by active subscriptions.
    */
-  public ngOnDestroy(): void {
+  public override ngOnDestroy(): void {
+    super.ngOnDestroy();
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();
   }

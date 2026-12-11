@@ -201,7 +201,8 @@ export class FinesMciCreateTillSelectBuComponent extends AbstractFormParentBaseC
     return !this.hasSelectedBusinessUnit();
   }
 
-  public ngOnDestroy(): void {
+  public override ngOnDestroy(): void {
+    super.ngOnDestroy();
     if (!this.isContinuing) {
       this.finesMciStore.reset();
     }

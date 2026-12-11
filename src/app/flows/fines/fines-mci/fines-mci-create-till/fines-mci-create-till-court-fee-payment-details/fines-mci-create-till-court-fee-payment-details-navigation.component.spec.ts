@@ -7,6 +7,7 @@ import { NavigationEnd, provideRouter, ResolveStart, Router } from '@angular/rou
 import { RouterTestingHarness } from '@angular/router/testing';
 import { filter, firstValueFrom, of, Subject, take } from 'rxjs';
 import { canDeactivateGuard } from '@hmcts/opal-frontend-common/guards/can-deactivate';
+import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-business-unit-ref-data.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FinesMciStore } from '../../stores/fines-mci.store';
@@ -84,6 +85,7 @@ describe('Court fee payment details navigation', () => {
       expect(TestBed.inject(Router).url).toBe(previousUrl);
       expect(confirm).not.toHaveBeenCalled();
       expect(TestBed.inject(FinesMciStore).courtFeeDraft()).toEqual(draft);
+      expect(TestBed.inject(GlobalStore).pageBackLink()).toBeNull();
     },
   );
 
