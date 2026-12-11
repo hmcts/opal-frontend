@@ -9,13 +9,14 @@ import { IFinesMacPayloadAccountOffencesMinorCreditor } from '../interfaces/fine
 import { normalizeSortCode } from '../../../../../validators/sort-code.validator';
 
 /**
- * Determines if the payout is on hold based on the payment method.
+ * Determines whether the payout is on hold based on the payment method and R1A-1-3.
  *
- * @param payByBacs - A boolean indicating if the payment is made by BACS. If null, it will be treated as false.
- * @returns A boolean indicating if the payout is on hold.
+ * @param payByBacs - Whether payment is made by BACS; null is treated as false.
+ * @param isR1A13Enabled - Whether the R1A-1-3 feature flag is enabled.
+ * @returns Whether the payout is on hold.
  */
-const getPayoutOnHold = (payByBacs: boolean | null): boolean => {
-  return !!payByBacs;
+const getPayoutOnHold = (payByBacs: boolean | null, isR1A13Enabled: boolean): boolean => {
+  return isR1A13Enabled ? !payByBacs : !!payByBacs;
 };
 
 /**
@@ -33,6 +34,7 @@ const getCompanyFlag = (creditorType: string | null): boolean => {
  *
  * @param {IFinesMacOffenceDetailsMinorCreditorForm | null} childFormData - The form data containing details of the minor creditor offence.
  * @param isR1A12Enabled - Is feature flag R1A12 enabled
+ * @param isR1A13Enabled - Is feature flag R1A13 enabled
  * @returns {IFinesMacPayloadAccountOffencesMinorCreditor} The payload for account offences impositions for a minor creditor.
  *
  * @remarks
@@ -44,13 +46,14 @@ const getCompanyFlag = (creditorType: string | null): boolean => {
 const buildAccountOffencesImpositionsMinorCreditorPayload = (
   childFormData: IFinesMacOffenceDetailsMinorCreditorForm | null,
   isR1A12Enabled: boolean,
+  isR1A13Enabled: boolean,
 ): IFinesMacPayloadAccountOffencesMinorCreditor | null => {
   if (!childFormData) {
     return null;
   }
 
   const payByBacs = childFormData?.formData?.fm_offence_details_minor_creditor_pay_by_bacs ?? false;
-  const payoutOnHold = getPayoutOnHold(payByBacs);
+  const payoutOnHold = getPayoutOnHold(payByBacs, isR1A13Enabled);
   const creditorType = childFormData?.formData?.fm_offence_details_minor_creditor_creditor_type ?? null;
   const companyFlag = getCompanyFlag(creditorType);
 
@@ -85,12 +88,14 @@ const buildAccountOffencesImpositionsMinorCreditorPayload = (
  * @param impositions - An array of imposition state objects containing details about the offences.
  * @param childFormData - An array of form data objects for minor creditors associated with the offences.
  * @param isR1A12Enabled - Is the feature flag R1A12 enabled
+ * @param isR1A13Enabled - Is the feature flag R1A13 enabled
  * @returns An array of payload objects for account offences impositions.
  */
 const buildAccountOffencesImpositionsPayload = (
   impositions: IFinesMacOffenceDetailsImpositionsState[],
   childFormData: IFinesMacOffenceDetailsMinorCreditorForm[],
   isR1A12Enabled: boolean,
+  isR1A13Enabled: boolean,
 ): IFinesMacPayloadAccountOffencesImposition[] => {
   return impositions.map(
     ({
@@ -108,6 +113,7 @@ const buildAccountOffencesImpositionsPayload = (
       const minorCreditor = buildAccountOffencesImpositionsMinorCreditorPayload(
         impositionMinorCreditor,
         isR1A12Enabled,
+        isR1A13Enabled,
       );
 
       return {
@@ -129,7 +135,7 @@ const buildAccountOffencesImpositionsPayload = (
  * @param fixedPenaltyDetails - (Optional) The fixed penalty details store state, used to build a single offence payload.
  * @param accountType - (Optional) The type of account, used to determine if fixed penalty details should be used.
  * @param isR1A12Enabled - Is feature flag R1A12 enabled
- *
+ * @param isR1A13Enabled - Is feature flag R1A13 enabled
  * @returns An array of account offences payload objects. If fixed penalty details are provided and the account type
  *          matches "Fixed Penalty", a single offence payload is returned. Otherwise, the payload is built from the
  *          offence details state.
@@ -139,6 +145,7 @@ export const finesMacPayloadBuildAccountOffences = (
   fixedPenaltyDetails?: IFinesMacFixedPenaltyDetailsStoreState,
   accountType?: string | null,
   isR1A12Enabled = false,
+  isR1A13Enabled = false,
 ): IFinesMacPayloadAccountOffences[] => {
   // If fixed penalty details are provided, use them to build and return a single offence payload
   if (fixedPenaltyDetails && accountType && accountType === FINES_ACCOUNT_TYPES['Fixed Penalty']) {
@@ -168,6 +175,7 @@ export const finesMacPayloadBuildAccountOffences = (
       offence.formData.fm_offence_details_impositions,
       childFormData,
       isR1A12Enabled,
+      isR1A13Enabled,
     );
     return {
       date_of_sentence: offence.formData.fm_offence_details_date_of_sentence ?? null,

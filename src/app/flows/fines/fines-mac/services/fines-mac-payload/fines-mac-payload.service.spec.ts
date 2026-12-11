@@ -20,6 +20,7 @@ import { FINES_ACCOUNT_TYPES } from '../../../constants/fines-account-types.cons
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import {
   RELEASE_1A_1_2_FEATURE_FLAG,
+  RELEASE_1A_1_3_FEATURE_FLAG,
   RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
 } from '../../../constants/release-feature-flags.constant';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
@@ -483,4 +484,29 @@ describe('FinesMacPayloadService', () => {
     };
     expect(service.getDefendantName(payload)).toBe('undefined');
   });
+
+  it.each([
+    { payByBacs: true, expectedPayByBacs: true, expectedPayoutHold: false },
+    { payByBacs: false, expectedPayByBacs: false, expectedPayoutHold: true },
+    { payByBacs: null, expectedPayByBacs: false, expectedPayoutHold: true },
+  ])(
+    'applies the R1A-1-3 payout-hold rule when BACS is $payByBacs',
+    ({ payByBacs, expectedPayByBacs, expectedPayoutHold }) => {
+      if (!finesMacState || !service) {
+        throw new Error('Required mock states are not properly initialised');
+      }
+
+      finesMacState.offenceDetails = structuredClone([FINES_MAC_PAYLOAD_OFFENCE_DETAILS_MINOR_CREDITOR_STATE]);
+      finesMacState.offenceDetails[0].childFormData![0].formData.fm_offence_details_minor_creditor_pay_by_bacs =
+        payByBacs;
+
+      TestBed.inject(GlobalStore).setFeatureFlags({ [RELEASE_1A_1_3_FEATURE_FLAG]: true });
+
+      const result = service.buildAddAccountPayload(finesMacState);
+      const minorCreditor = result.account.offences?.[0].impositions?.[0].minor_creditor;
+
+      expect(minorCreditor?.pay_by_bacs).toBe(expectedPayByBacs);
+      expect(minorCreditor?.payout_hold).toBe(expectedPayoutHold);
+    },
+  );
 });
