@@ -65,4 +65,16 @@ describe('FinesMciCreateTillCancelComponent', () => {
     expect(store.businessUnit()).toEqual(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
     expect(store.tills()[0].payments.map((payment) => payment.paymentId)).toEqual([paymentId]);
   });
+
+  it('warns before browser refresh or tab close while the draft is on the confirmation page', () => {
+    const store = TestBed.inject(FinesMciStore);
+    const paymentId = seedTillWithPayment(store);
+    const fixture = TestBed.createComponent(FinesMciCreateTillCancelComponent);
+    fixture.detectChanges();
+    const beforeUnloadEvent = new Event('beforeunload', { cancelable: true });
+
+    expect(window.dispatchEvent(beforeUnloadEvent)).toBe(false);
+    expect(beforeUnloadEvent.defaultPrevented).toBe(true);
+    expect(store.tills()[0].payments.map((payment) => payment.paymentId)).toEqual([paymentId]);
+  });
 });

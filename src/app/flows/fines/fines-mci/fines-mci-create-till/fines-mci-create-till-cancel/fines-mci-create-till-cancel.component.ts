@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { FINES_ROUTING_PATHS } from '@app/flows/fines/routing/constants/fines-routing-paths.constant';
 import { FINES_MCI_ROUTING_PATHS } from '../../routing/constants/fines-mci-routing-paths.constant';
@@ -39,5 +39,11 @@ export class FinesMciCreateTillCancelComponent {
   protected async deleteTill(): Promise<void> {
     const navigated = await this.router.navigate([...this.basePath, FINES_MCI_ROUTING_PATHS.children.createAllocate]);
     if (navigated) this.store.reset();
+  }
+
+  /** Warns before a browser leave while the till and its payments are in memory. */
+  @HostListener('window:beforeunload')
+  public handleBeforeUnload(): boolean {
+    return false;
   }
 }
