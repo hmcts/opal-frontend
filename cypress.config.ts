@@ -473,6 +473,18 @@ export default defineConfig({
       if (config.isTextTerminal && runDirectory && worker && /^[1-9]\d*$/.test(worker)) {
         // The CI parent clears the shared evidence directories and merges reports once all workers exit.
         config.trashAssetsBeforeRuns = false;
+
+        // Mocha has no spec path for an empty suite. Cypress supplies it after the reporter finishes.
+        const junitOptions = config.reporterOptions.mochaJunitReporterReporterOptions;
+        const junitDirectory = path.resolve(config.projectRoot, path.dirname(junitOptions.mochaFile));
+        const workerXml = path.join(junitDirectory, `.worker-${worker}.xml`);
+        junitOptions.mochaFile = workerXml;
+        junitOptions.includePending = true;
+        on('after:spec', (spec) => {
+          const specHash = createHash('sha256').update(spec.relative.split(path.sep).join('/')).digest('hex');
+          renameSync(workerXml, path.join(junitDirectory, `component-test-output-${specHash}.xml`));
+        });
+
         on('after:run', (results) => {
           const runs = 'runs' in results ? results.runs : [];
           const failed =
