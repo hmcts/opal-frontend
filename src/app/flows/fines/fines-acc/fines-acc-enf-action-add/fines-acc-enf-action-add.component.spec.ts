@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AbstractFormParentBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-form-parent-base';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FINES_ACC_DEFENDANT_ROUTING_PATHS } from '../routing/constants/fines-acc-defendant-routing-paths.constant';
 import { FinesAccPayloadService } from '../services/fines-acc-payload.service';
@@ -310,6 +310,7 @@ describe('FinesAccEnfActionAddComponent', () => {
       '78',
     );
     expect(mockOpalFinesService.clearCache).toHaveBeenCalledWith('defendantAccountEnforcementCache$');
+    expect(mockFinesAccStore.setSuccessMessage).toHaveBeenCalledWith('Enforcement action added');
     expect(routerNavigateSpy).toHaveBeenCalledWith(
       FINES_ACC_DEFENDANT_ROUTING_PATHS.children.details,
       false,
@@ -359,7 +360,33 @@ describe('FinesAccEnfActionAddComponent', () => {
     });
 
     expect((component as unknown as { stateUnsavedChanges: boolean }).stateUnsavedChanges).toBe(true);
+    expect(mockFinesAccStore.setSuccessMessage).not.toHaveBeenCalled();
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
   });
+
+  it.each(['NOENF', 'WOC', 'COLLO', 'REM', 'SUMM', 'BWTD', 'CWN', 'REW'])(
+    'should show the success message for %s only after the save succeeds',
+    (resultId) => {
+      activatedRouteStub.snapshot.data.enforcementActionResult.result_id = resultId;
+      const response = new Subject<object>();
+      mockOpalFinesService.addEnforcementAction.mockReturnValue(response);
+      createComponent();
+
+      component.handleSubmit(structuredClone(FINES_ACC_ENF_ACTION_ADD_SUBMIT_FORM_MOCK));
+
+      expect(mockFinesAccStore.setSuccessMessage).not.toHaveBeenCalled();
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
+
+      response.next({});
+      response.complete();
+
+      expect(mockFinesAccStore.setSuccessMessage).toHaveBeenCalledExactlyOnceWith('Enforcement action added');
+      expect(mockRouter.navigate).toHaveBeenCalledWith(
+        [FINES_ACC_DEFENDANT_ROUTING_PATHS.children.details],
+        expect.objectContaining({ fragment: FINES_ACC_DEFENDANT_ROUTING_PATHS.children.enforcement }),
+      );
+    },
+  );
 
   it('should update unsaved changes and navigate back to the enforcement tab on cancel', () => {
     createComponent();
@@ -368,6 +395,7 @@ describe('FinesAccEnfActionAddComponent', () => {
     component.handleUnsavedChanges(true);
     component.handleCancel();
 
+    expect(mockFinesAccStore.setSuccessMessage).not.toHaveBeenCalled();
     expect((component as unknown as { stateUnsavedChanges: boolean }).stateUnsavedChanges).toBe(true);
     expect(routerNavigateSpy).toHaveBeenCalledWith(
       FINES_ACC_DEFENDANT_ROUTING_PATHS.children.details,
