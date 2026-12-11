@@ -3,7 +3,6 @@ Feature: Check And Validate
 
   Background:
     Given I am logged in with email "opal-test@dev.platform.hmcts.net"
-    And I open Create and Manage Draft Accounts
 
   @R1A @JIRA-STORY:PO-640 @JIRA-STORY:PO-618 @JIRA-EPIC:PO-2220 @JIRA-TEST-KEY:PO-3877
   Scenario: View all rejected accounts navigation
@@ -20,6 +19,7 @@ Feature: Check And Validate
 
   @JIRA-EPIC:PO-2750 @R1A @JIRA-STORY:PO-2762 @JIRA-TEST-KEY:PO-3878
   Scenario: Inputter can start a new account from Create accounts screen
+    Given I open Create and Manage Draft Accounts
     When I click the Create account button on Create and Manage Draft Accounts
     Then I should see the header containing text "Do you want to create a new account or transfer in?"
 
@@ -440,7 +440,8 @@ Feature: Check And Validate
 
   @JIRA-EPIC:PO-2220 @R1A @R1BOff @JIRA-STORY:PO-607 @JIRA-STORY:PO-3720
   Scenario: Approved tab lists recent accounts - Text
-    Given I create a "company" approved account with the following details:
+    Given I open Create and Manage Draft Accounts
+    And I create a "company" approved account with the following details:
       | account_snapshot.defendant_name | TEST New Company Ltd {uniq} |
     And I create a "adultOrYouthOnly" approved account with the following details:
       | account_snapshot.defendant_name | Smith{uniq}, James |
@@ -466,7 +467,8 @@ Feature: Check And Validate
 
   @JIRA-EPIC:PO-855 @JIRA-EPIC:PO-10769 @R1A @JIRA-STORY:PO-1804 @JIRA-STORY:PO-11031 @JIRA-TEST-KEY:PO-3884
   Scenario: Fixed penalty individual accounts are accessible from In Review drafts
-    Given I create a "fixedPenalty" draft account with the following details and set status "In review":
+    Given I open Create and Manage Draft Accounts
+    And I create a "fixedPenalty" draft account with the following details and set status "In review":
       | account.defendant.forenames | FakeFixed      |
       | account.defendant.surname   | FAKELAST{uniq} |
 
@@ -476,7 +478,8 @@ Feature: Check And Validate
 
   @JIRA-EPIC:PO-855 @JIRA-EPIC:PO-10769 @R1A @JIRA-STORY:PO-1804 @JIRA-STORY:PO-11031 @JIRA-TEST-KEY:PO-3885
   Scenario: Fixed penalty company accounts are accessible from In Review drafts
-    Given I create a "fixedPenaltyCompany" draft account with the following details and set status "In review":
+    Given I open Create and Manage Draft Accounts
+    And I create a "fixedPenaltyCompany" draft account with the following details and set status "In review":
       | account.defendant.company_name | TestFixedPenaltyCompany{uniq} |
 
     When I view the "In Review" tab on the Create and Manage Draft Accounts page
