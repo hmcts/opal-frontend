@@ -22,7 +22,10 @@ import { FINES_DRAFT_STATE } from 'src/app/flows/fines/fines-draft/constants/fin
 import { interceptOffences } from 'cypress/component/CommonIntercepts/CommonIntercepts';
 import { FINES_ACCOUNT_TYPES } from 'src/app/flows/fines/constants/fines-account-types.constant';
 import { GLOBAL_ERROR_STATE } from '@hmcts/opal-frontend-common/stores/global/constants';
-import { RELEASE_1A_1_1_FEATURE_FLAG } from 'src/app/flows/fines/constants/release-feature-flags.constant';
+import {
+  RELEASE_1A_1_1_FEATURE_FLAG,
+  RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
+} from 'src/app/flows/fines/constants/release-feature-flags.constant';
 
 const MANUAL_ACCOUNT_CREATION_JIRA_LABEL = '@JIRA-LABEL:manual-account-creation';
 
@@ -48,6 +51,7 @@ describe('FinesMacReviewAccountComponent', () => {
     amend: boolean = true,
     checker: boolean = false,
     draftAccountId: string | null = '42',
+    bankingInterfacesEnabled = false,
   ) => {
     finesDraftStateMock = structuredClone(finesDraftStateMock);
     activatedRouteMock = activatedRouteMock ? structuredClone(activatedRouteMock) : null;
@@ -85,7 +89,10 @@ describe('FinesMacReviewAccountComponent', () => {
             const store = new GlobalStore();
             store.setUserState(OPAL_USER_STATE_MOCK);
             store.setBannerError({ ...GLOBAL_ERROR_STATE, error: false, message: '' });
-            store.setFeatureFlags({ [RELEASE_1A_1_1_FEATURE_FLAG]: true });
+            store.setFeatureFlags({
+              [RELEASE_1A_1_1_FEATURE_FLAG]: true,
+              ...(bankingInterfacesEnabled ? { [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: true } : {}),
+            });
             return store;
           },
         },
@@ -1700,19 +1707,34 @@ describe('FinesMacReviewAccountComponent', () => {
 
   it(
     'should send originator_type as NEW in draft account payload for new journey',
-    { tags: [...buildTags('@JIRA-STORY:PO-2793'), '@JIRA-EPIC:PO-2750', '@JIRA-TEST-KEY:PO-5246'] },
+    {
+      tags: [
+        ...buildTags('@JIRA-STORY:PO-2793', '@JIRA-STORY:PO-10337'),
+        '@JIRA-EPIC:PO-2750',
+        '@JIRA-EPIC:PO-7459',
+        '@JIRA-TEST-KEY:PO-5246',
+      ],
+    },
     () => {
       finesMacState.originatorType = {
         nestedFlow: false,
         formData: { fm_originator_type_originator_type: 'NEW' },
       };
 
-      setupComponent(finesDraftState, null, false, false);
+      setupComponent(finesDraftState, null, false, false, '42', true);
       cy.get(DOM_ELEMENTS.submitButton).should('exist').click();
 
       cy.wait('@postDraftAccount')
         .its('request.body')
         .then((body) => {
+          expect(body).to.have.all.keys(
+            'business_unit_id',
+            'account',
+            'account_type',
+            'account_status',
+            'status_message',
+            'source',
+          );
           expect(body).to.have.property('source', 'MAC');
           expect(body).not.to.have.property('source_reference');
           expect(body.account).to.have.property('originator_type', 'NEW');
@@ -1722,19 +1744,34 @@ describe('FinesMacReviewAccountComponent', () => {
 
   it(
     'should send originator_type as TFO in draft account payload for transfer in journey',
-    { tags: [...buildTags('@JIRA-STORY:PO-2793'), '@JIRA-EPIC:PO-2750', '@JIRA-TEST-KEY:PO-5247'] },
+    {
+      tags: [
+        ...buildTags('@JIRA-STORY:PO-2793', '@JIRA-STORY:PO-10337'),
+        '@JIRA-EPIC:PO-2750',
+        '@JIRA-EPIC:PO-7459',
+        '@JIRA-TEST-KEY:PO-5247',
+      ],
+    },
     () => {
       finesMacState.originatorType = {
         nestedFlow: false,
         formData: { fm_originator_type_originator_type: 'TFO' },
       };
 
-      setupComponent(finesDraftState, null, false, false);
+      setupComponent(finesDraftState, null, false, false, '42', true);
       cy.get(DOM_ELEMENTS.submitButton).should('exist').click();
 
       cy.wait('@postDraftAccount')
         .its('request.body')
         .then((body) => {
+          expect(body).to.have.all.keys(
+            'business_unit_id',
+            'account',
+            'account_type',
+            'account_status',
+            'status_message',
+            'source',
+          );
           expect(body).to.have.property('source', 'MAC');
           expect(body).not.to.have.property('source_reference');
           expect(body.account).to.have.property('originator_type', 'TFO');

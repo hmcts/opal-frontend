@@ -9,7 +9,7 @@
 import { LoginLocators as L } from '../../../../shared/selectors/login.locators';
 import { createScopedLogger } from '../../../../support/utils/log.helper';
 import { isLocalOrPrEnvironment } from './auth-environment.actions';
-import { requestLoggedInUserState } from './user-state.actions';
+import { readSignedInUserEmail, requestLoggedInUserState } from './user-state.actions';
 
 const log = createScopedLogger('LoginActions');
 const AUTHENTICATED_ENDPOINT = '/sso/authenticated';
@@ -62,15 +62,12 @@ function assertSearchLandingDependenciesAvailable(): Cypress.Chainable<Cypress.R
 }
 
 /**
- * Performs the full login flow for the given user.
- *
- * @param email - The email address of the user to log in.
- * @param options - Optional post-session landing and validation settings.
+ * Restores or creates a validated session for authenticated API requests.
+ * @param email - Identity whose session Cypress should restore.
+ * @param validateSearchLandingDependencies - Whether to check business-unit availability during session validation.
  */
-export function performLogin(email: string, options: IPerformLoginOptions = {}): void {
+export function restoreLoginSession(email: string, validateSearchLandingDependencies = false): void {
   const password = Cypress.env('CYPRESS_TEST_PASSWORD') || '';
-  const landingPath = options.landingPath ?? DEFAULT_LANDING_PATH;
-  const validateSearchLandingDependencies = options.validateSearchLandingDependencies ?? false;
 
   log('action', 'Logging in', { email });
 
@@ -141,7 +138,16 @@ export function performLogin(email: string, options: IPerformLoginOptions = {}):
       },
     },
   );
+}
 
+/**
+ * Performs a validated login and opens the requested landing page.
+ * @param email - Identity to sign in.
+ * @param options - Landing path and optional Search dependency checks.
+ */
+export function performLogin(email: string, options: IPerformLoginOptions = {}): void {
+  restoreLoginSession(email, options.validateSearchLandingDependencies);
+  const landingPath = options.landingPath ?? DEFAULT_LANDING_PATH;
   log('navigate', `Navigating to ${landingPath} after session setup`);
   cy.visit(landingPath);
 }
@@ -234,9 +240,5 @@ export function assertSignOutLinkVisible(): void {
  */
 export function captureSignedInUserEmail(): Cypress.Chainable<string> {
   log('action', 'Capturing signed-in user email from global header');
-  return requestLoggedInUserState().then((body) => {
-    const username = body['username'];
-    expect(username, 'signed-in username').to.be.a('string').and.not.be.empty;
-    return username as string;
-  });
+  return requestLoggedInUserState().then(readSignedInUserEmail);
 }

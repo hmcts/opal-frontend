@@ -1,3 +1,4 @@
+import { OpalUserService } from '@hmcts/opal-frontend-common/services/opal-user-service';
 import { IOpalFinesSourceMapping } from 'src/app/flows/fines/services/opal-fines-service/interfaces/opal-fines-source-mapping.interface';
 import { fetchSourceMappingsResolver } from 'src/app/flows/fines/routing/resolvers/fetch-source-mappings-resolver/fetch-source-mappings.resolver';
 import { OPAL_FINES_SOURCE_MAPPINGS_MOCK } from 'src/app/flows/fines/services/opal-fines-service/mocks/opal-fines-source-mappings.mock';
@@ -12,7 +13,10 @@ import { SessionService } from '@hmcts/opal-frontend-common/services/session-ser
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { canDeactivateGuard } from '@hmcts/opal-frontend-common/guards/can-deactivate';
 import { mount } from 'cypress/angular';
-import { NEVER } from 'rxjs';
+import { routing as suspenseItemRouting } from 'src/app/flows/fines/fines-suspense-item/routing/fines-suspense-item.routes';
+import { NEVER, of } from 'rxjs';
+import { OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK } from 'src/app/flows/fines/services/opal-fines-service/mocks/opal-fines-business-unit-ref-data.mock';
+import { OPAL_FINES_PATHS } from 'src/app/flows/fines/services/opal-fines-service/constants/opal-fines-paths.constant';
 import { AppComponent } from 'src/app/app.component';
 import { ACCOUNTS_PERMISSIONS } from 'src/app/flows/fines/constants/accounts-permissions.constant';
 import { FINES_DASHBOARD_ROUTING_PATHS } from 'src/app/flows/fines/constants/fines-dashboard-routing-paths.constant';
@@ -91,6 +95,10 @@ const COURT_FEES_RESPONSE = {
 };
 
 const FINANCE_COMPONENT_ROUTES: Routes = [
+  {
+    path: [FINES_ROUTING_PATHS.root, FINES_ROUTING_PATHS.children.suspenseItem.root].join('/'),
+    children: suspenseItemRouting,
+  },
   {
     path: `${FINES_ROUTING_PATHS.root}/${FINES_DASHBOARD_ROUTING_PATHS.root}/:dashboardType`,
     component: DashboardComponent,
@@ -321,6 +329,13 @@ export const setupFinancePageComponent = ({
   ...options
 }: FinanceComponentSetupOptions = {}) => {
   cy.intercept('GET', '/opal-fines-service/mappings/source', sourceMappings).as('sourceMappings');
+  // The real search resolver loads business units separately for each Suspense permission.
+  for (const permission of ['VIEW_SUSPENSE_ITEMS', 'MANAGE_SUSPENSE_ITEMS']) {
+    cy.intercept(
+      { method: 'GET', pathname: OPAL_FINES_PATHS.businessUnitRefData, query: { permission } },
+      structuredClone(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK),
+    );
+  }
   cy.then(() => {
     const routes = FINANCE_COMPONENT_ROUTES.map((route) => ({
       ...route,
@@ -358,6 +373,13 @@ export const setupFinancePageComponent = ({
     mount(AppComponent, {
       providers: [
         provideHttpClient(withInterceptors([httpErrorInterceptor])),
+        {
+          provide: OpalUserService,
+          useFactory: (store: InstanceType<typeof GlobalStore>) => ({
+            getLoggedInUserState: () => of(store.userState()),
+          }),
+          deps: [GlobalStore],
+        },
         provideRouter(routes),
         {
           provide: GlobalStore,
