@@ -1,4 +1,8 @@
+import { DefaultUrlSerializer, provideRouter, Router } from '@angular/router';
+import { mount } from 'cypress/angular';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-details-impositions.mock';
+import { FinesAccDefendantDetailsImpositionsTabComponent } from 'src/app/flows/fines/fines-acc/fines-acc-defendant-details/fines-acc-defendant-details-impositions-tab/fines-acc-defendant-details-impositions-tab.component';
+import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from 'src/app/flows/fines/fines-acc/routing/constants/fines-acc-write-off-routing-paths.constant';
 import {
   ACCOUNT_ENQUIRY_IMPOSITIONS_ELEMENTS as IMPOSITIONS,
   getImpositionsCell,
@@ -21,6 +25,9 @@ import { RELEASE_1A_1_2_FEATURE_FLAG } from 'src/app/flows/fines/constants/relea
 const ACCOUNT_ENQUIRY_JIRA_LABEL = '@JIRA-LABEL:account-enquiry';
 const IMPOSITIONS_STORY_TAG = '@JIRA-STORY:PO-2079';
 const IMPOSITIONS_EPIC_TAG = '@JIRA-EPIC:PO-979';
+const WRITE_OFF_STORY_TAG = '@JIRA-STORY:PO-12522';
+const WRITE_OFF_EPIC_TAG = '@JIRA-EPIC:PO-3685';
+const WRITE_OFF_LABEL = /^\s*Write off\s*$/;
 
 const buildTags = (...tags: string[]): string[] => [...tags, ACCOUNT_ENQUIRY_JIRA_LABEL, '@R1B'];
 
@@ -33,6 +40,58 @@ const componentProperties: IComponentProperties = {
     return store;
   },
   interceptedRoutes: ['/access-denied', '../note/add', '../debtor/individual/amend', '../debtor/parentGuardian/amend'],
+};
+
+const buildWriteOffTags = (...tags: string[]): string[] => [
+  ...tags,
+  WRITE_OFF_STORY_TAG,
+  WRITE_OFF_EPIC_TAG,
+  ACCOUNT_ENQUIRY_JIRA_LABEL,
+  '@R1CWriteOff',
+];
+
+const { root: writeOffRoot, selectType } = FINES_ACC_WRITE_OFF_ROUTING_PATHS;
+const selectWriteOffTypePath = `../${writeOffRoot}/${selectType}`;
+const urlSerializer = new DefaultUrlSerializer();
+
+const mountImpositionsActions = (actionCount: 2 | 3) => {
+  const actions = [
+    { label: 'Test action A', destination: urlSerializer.parse('#test-action-a') },
+    { label: 'Test action B', destination: urlSerializer.parse('#test-action-b') },
+  ];
+  const tabData = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK);
+  tabData.impositions = tabData.impositions.slice(0, 3);
+
+  return mount(
+    `<main>
+      <h1>Account details</h1>
+      <a href="#impositions">Impositions tab</a>
+      <app-fines-acc-defendant-details-impositions-tab
+        id="impositions"
+        [tabData]="tabData"
+        [actions]="actions"
+        [writeOffDecision]="writeOffDecision"
+      />
+    </main>`,
+    {
+      imports: [FinesAccDefendantDetailsImpositionsTabComponent],
+      providers: [provideRouter([])],
+      componentProperties: {
+        actions: actions.slice(0, actionCount - 1),
+        tabData,
+        writeOffDecision: () => 'allowed',
+      },
+    },
+  ).then(({ fixture }) => {
+    cy.stub(fixture.debugElement.injector.get(Router), 'navigate').as('writeOffNavigate').resolves(true);
+  });
+};
+
+const expectSelectedWriteOffType = () => {
+  cy.get<ReturnType<typeof cy.stub>>('@writeOffNavigate').should((navigate) => {
+    expect(navigate).to.have.been.calledOnce;
+    expect(navigate.firstCall.args[0]).to.deep.equal([selectWriteOffTypePath]);
+  });
 };
 
 const normalizeText = (text: string): string =>
@@ -106,6 +165,7 @@ describe('Account Enquiry Impositions', () => {
       cy.get(IMPOSITIONS.tabName).should('have.attr', 'aria-current', 'page');
       cy.get(IMPOSITIONS.component).should('exist');
       cy.get(IMPOSITIONS.heading).should('contain.text', 'Impositions');
+      cy.get(IMPOSITIONS.actions).should('not.exist');
       cy.get(IMPOSITIONS.table).should('exist');
       cy.get(IMPOSITIONS.rows).should('have.length', 25);
       cy.get(IMPOSITIONS.component).within(() => {
@@ -219,6 +279,106 @@ describe('Account Enquiry Impositions', () => {
       cy.get(IMPOSITIONS.paginationText).should('contain', 'Showing 26 to 33 of 33 total results');
       expectCellText(getImpositionsCell('creditor', 0), 'Major Creditor 23');
       cy.get(IMPOSITIONS.component).should('not.contain.text', 'Central Funds');
+    },
+  );
+});
+
+describe('Account Enquiry Impositions actions', () => {
+  it('AC1. should render individual buttons for two available actions', { tags: buildWriteOffTags() }, () => {
+    mountImpositionsActions(2);
+
+    cy.get(IMPOSITIONS.standaloneActions).should('have.length', 2);
+    cy.contains(IMPOSITIONS.standaloneActions, WRITE_OFF_LABEL).should('be.visible');
+    cy.get(IMPOSITIONS.actionsMenuToggle).should('not.exist');
+  });
+
+  it('AC1. should render the Actions menu for three available actions', { tags: buildWriteOffTags() }, () => {
+    mountImpositionsActions(3);
+
+    cy.get(IMPOSITIONS.actionsMenu).should('not.be.visible');
+    cy.contains(IMPOSITIONS.actionsMenuToggle, /^\s*Actions\s*$/).should('have.attr', 'aria-expanded', 'false');
+    cy.get(IMPOSITIONS.actionsMenuToggle).should('not.have.attr', 'aria-haspopup');
+    cy.get(IMPOSITIONS.actionsMenuToggle).click().should('have.attr', 'aria-expanded', 'true');
+    cy.get(IMPOSITIONS.menuItems).should('have.length', 3);
+    cy.contains(IMPOSITIONS.menuItems, WRITE_OFF_LABEL).should('be.visible');
+    cy.get(IMPOSITIONS.standaloneActions).should('not.exist');
+  });
+
+  it(
+    'AC2, AC5. should navigate to the same destination using the keyboard in both presentations',
+    { tags: buildWriteOffTags('@JIRA-LABEL:accessibility') },
+    () => {
+      mountImpositionsActions(2);
+      cy.contains('a', 'Impositions tab').focus();
+      cy.press(Cypress.Keyboard.Keys.TAB);
+      // Cypress press(Enter) does not activate the focused button in headless Chrome.
+      cy.contains(IMPOSITIONS.standaloneActions, WRITE_OFF_LABEL).should('be.focused').type('{enter}');
+      expectSelectedWriteOffType();
+
+      cy.then(() => mountImpositionsActions(3));
+      cy.contains('a', 'Impositions tab').focus();
+      cy.press(Cypress.Keyboard.Keys.TAB);
+      cy.get(IMPOSITIONS.actionsMenuToggle).should('be.focused').type('{enter}');
+      cy.get(IMPOSITIONS.actionsMenu).should('be.visible');
+      cy.get(IMPOSITIONS.actionsMenuToggle).should('be.focused');
+      cy.press(Cypress.Keyboard.Keys.TAB);
+      cy.contains(IMPOSITIONS.menuItems, WRITE_OFF_LABEL).should('be.focused').type('{enter}');
+      expectSelectedWriteOffType();
+    },
+  );
+
+  it(
+    'AC2, AC5. should select Write off by pointer after a keyboard-opened menu loses focus without a target',
+    { tags: buildWriteOffTags('@JIRA-LABEL:accessibility') },
+    () => {
+      mountImpositionsActions(3);
+
+      cy.contains('a', 'Impositions tab').focus();
+      cy.press(Cypress.Keyboard.Keys.TAB);
+      cy.get(IMPOSITIONS.actionsMenuToggle).should('be.focused').type('{enter}');
+      cy.contains(IMPOSITIONS.menuItems, WRITE_OFF_LABEL).should('be.visible');
+
+      // Reproduce WebKit's null-target focusout before completing the pointer click.
+      cy.get(IMPOSITIONS.actionsMenuToggle).trigger('focusout', {
+        eventConstructor: 'FocusEvent',
+        relatedTarget: null,
+      });
+      cy.get(IMPOSITIONS.actionsMenuToggle).should('have.attr', 'aria-expanded', 'true');
+      cy.contains(IMPOSITIONS.menuItems, WRITE_OFF_LABEL).click();
+      expectSelectedWriteOffType();
+    },
+  );
+
+  it(
+    'AC5. should close the Actions menu when Tab moves focus back to the table',
+    { tags: buildWriteOffTags('@JIRA-LABEL:accessibility') },
+    () => {
+      mountImpositionsActions(3);
+
+      cy.get(IMPOSITIONS.actionsMenuToggle).click();
+      cy.contains(IMPOSITIONS.menuItems, 'Test action B').focus().should('be.focused');
+      cy.get(IMPOSITIONS.actionsMenuToggle).should('have.attr', 'aria-expanded', 'true');
+      cy.press(Cypress.Keyboard.Keys.TAB);
+
+      cy.get(IMPOSITIONS.table).contains('button', 'Date added').should('be.focused').and('be.visible');
+      cy.get(IMPOSITIONS.actionsMenuToggle).should('have.attr', 'aria-expanded', 'false');
+      cy.get(IMPOSITIONS.actionsMenu).should('not.be.visible');
+    },
+  );
+
+  it(
+    'AC5. should pass Axe checks for the individual actions and expanded menu',
+    { tags: buildWriteOffTags('@JIRA-LABEL:accessibility') },
+    () => {
+      mountImpositionsActions(2);
+      cy.injectAxe({ axeCorePath: 'node_modules/axe-core/axe.min.js' });
+      cy.get(IMPOSITIONS.standaloneActions).should('be.visible');
+      cy.checkA11y(IMPOSITIONS.component, { includedImpacts: ['critical', 'serious', 'moderate'] });
+
+      cy.then(() => mountImpositionsActions(3));
+      cy.get(IMPOSITIONS.actionsMenuToggle).click();
+      cy.get(IMPOSITIONS.actionsMenu).should('be.visible');
+      cy.checkA11y(IMPOSITIONS.component, { includedImpacts: ['critical', 'serious', 'moderate'] });
     },
   );
 });
