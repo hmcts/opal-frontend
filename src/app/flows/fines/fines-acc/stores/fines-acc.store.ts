@@ -2,6 +2,7 @@ import { patchState, signalStore, withHooks, withState, withMethods, withCompute
 import { computed } from '@angular/core';
 import { FINES_ACC_STORE_STATE } from '../constants/fines-acc-store-state.constant';
 import { IFinesAccountState } from '../interfaces/fines-acc-state-interface';
+import { TFinesAccWriteOffType } from '../fines-acc-write-off/types/fines-acc-write-off-type.type';
 
 export const FinesAccountStore = signalStore(
   { providedIn: 'root' },
@@ -30,6 +31,9 @@ export const FinesAccountStore = signalStore(
             ? { aprManageReturnUrl: FINES_ACC_STORE_STATE.aprManageReturnUrl }
             : {}),
         });
+      },
+      setWriteOffType: (writeOffType: TFinesAccWriteOffType | null) => {
+        patchState(store, { writeOffType });
       },
       setAprManageReturnUrl: (url: string) => {
         patchState(store, { aprManageReturnUrl: url });

@@ -194,12 +194,15 @@ describe('Defendant Account Details navigation', () => {
     const http = TestBed.inject(HttpTestingController);
     const harness = await RouterTestingHarness.create();
     await showImpositions(harness, http);
+    const accountStore = TestBed.inject(FinesAccountStore);
+    accountStore.setWriteOffType('partial');
 
     const button = writeOffButton(harness);
     expect(button?.textContent?.trim()).toBe('Write off');
     button?.click();
 
     await vi.waitFor(() => expect(router.url).toBe(`${detailsUrl}/123/${writeOffRoot}/${target}`));
+    expect(accountStore.writeOffType()).toBe(target === selectType ? null : 'partial');
     http.expectNone(`${accountsUrl}/123/header-summary`);
     http.verify();
   });

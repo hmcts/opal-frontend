@@ -1,0 +1,222 @@
+import { Component } from '@angular/core';
+import { provideRouter, Router, RouterOutlet } from '@angular/router';
+import { FINES_ACCOUNT_STATE } from '@app/flows/fines/fines-acc/constants/fines-acc-state.constant';
+import { FinesAccComponent } from '@app/flows/fines/fines-acc/fines-acc.component';
+import { FinesAccWriteOffSelectTypeComponent } from '@app/flows/fines/fines-acc/fines-acc-write-off/fines-acc-write-off-select-type/fines-acc-write-off-select-type.component';
+import { TFinesAccWriteOffType } from '@app/flows/fines/fines-acc/fines-acc-write-off/types/fines-acc-write-off-type.type';
+import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from '@app/flows/fines/fines-acc/routing/constants/fines-acc-write-off-routing-paths.constant';
+import { FinesAccountStore } from '@app/flows/fines/fines-acc/stores/fines-acc.store';
+import { canDeactivateGuard } from '@hmcts/opal-frontend-common/guards/can-deactivate';
+import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
+import { mount } from 'cypress/angular';
+
+const buildTags = (): string[] => [
+  '@JIRA-STORY:PO-12525',
+  '@JIRA-EPIC:PO-3685',
+  '@JIRA-LABEL:account-enquiry',
+  '@R1CWriteOff',
+];
+const accountId = 77;
+const accountPath = 'fines/account/defendant';
+const accountUrl = `/${accountPath}/${accountId}`;
+const writeOff = FINES_ACC_WRITE_OFF_ROUTING_PATHS;
+const selectTypeUrl = `${accountUrl}/write-off/select/type`;
+const radioSelector = 'main input[type="radio"]';
+const fullRadio = `${radioSelector}[value="full"]`;
+const partialRadio = `${radioSelector}[value="partial"]`;
+const summarySelector = 'main .govuk-error-summary';
+const missingTypeError = 'Select whether full or partial write-off';
+
+@Component({
+  imports: [RouterOutlet],
+  template: `
+    <a id="before-content" href="#content">Skip to main content</a>
+    <main id="content"><router-outlet /></main>
+  `,
+})
+class TestRouterOutletComponent {}
+
+@Component({ template: '<h1>Destination</h1>' })
+class TestDestinationComponent {}
+
+function mountSelectTypePage(selectedType: TFinesAccWriteOffType | null = null): void {
+  mount(TestRouterOutletComponent, {
+    providers: [
+      provideRouter([
+        {
+          path: accountPath,
+          component: FinesAccComponent,
+          children: [
+            {
+              path: ':accountId',
+              children: [
+                {
+                  path: `${writeOff.root}/${writeOff.selectType}`,
+                  component: FinesAccWriteOffSelectTypeComponent,
+                  canDeactivate: [canDeactivateGuard],
+                },
+                { path: `${writeOff.root}/${writeOff.amount}`, component: TestDestinationComponent },
+                { path: `${writeOff.root}/${writeOff.selectImpositions}`, component: TestDestinationComponent },
+                { path: 'details', component: TestDestinationComponent },
+              ],
+            },
+          ],
+        },
+      ]),
+      { provide: OpalFines, useValue: { clearAccountDetailsCache: () => undefined } },
+    ],
+  }).then(({ fixture }) => {
+    const router = fixture.debugElement.injector.get(Router);
+    const accountStore = fixture.debugElement.injector.get(FinesAccountStore);
+    accountStore.setAccountState({
+      ...FINES_ACCOUNT_STATE,
+      account_id: accountId,
+      account_number: `TEST-${accountId}`,
+      party_name: 'Example defendant',
+    });
+    accountStore.setWriteOffType(selectedType);
+
+    return router.navigateByUrl(selectTypeUrl).then((navigated) => {
+      expect(navigated).to.be.true;
+      fixture.detectChanges();
+      cy.wrap(router, { log: false }).as('router');
+    });
+  });
+}
+
+describe('Select Write Off Type', () => {
+  it('AC1. should identify the account and show both write-off options unselected', { tags: buildTags() }, () => {
+    mountSelectTypePage();
+
+    cy.contains('main h1', 'What type of write-off do you want to do?').should('be.visible');
+    cy.contains('main h1 span', `TEST-${accountId} - Example defendant`).should('be.visible');
+    cy.get('main label[for="writeOffType-full"]').should(($label) => {
+      expect($label.text().trim()).to.equal('Full write-off (this will close the account)');
+    });
+    cy.get('main label[for="writeOffType-partial"]').should(($label) => {
+      expect($label.text().trim()).to.equal('Partial write-off');
+    });
+    cy.get(radioSelector).should('have.length', 2);
+    cy.get(`${radioSelector}:checked`).should('not.exist');
+  });
+
+  it(
+    'AC1, AC4. should show both validation errors and focus the radios from the summary link',
+    { tags: buildTags() },
+    () => {
+      mountSelectTypePage();
+
+      cy.contains('main button', /^Continue$/).click();
+
+      cy.get('@router').its('url').should('equal', selectTypeUrl);
+      cy.contains('main fieldset .govuk-error-message', missingTypeError)
+        .should('be.visible')
+        .then(($error) => {
+          cy.get('main fieldset').should('have.attr', 'aria-describedby', $error.attr('id'));
+        });
+      cy.get(summarySelector).should('be.focused');
+      cy.get(summarySelector).find('[role="alert"]').should('exist');
+      cy.contains(`${summarySelector} h2`, /^There is a problem$/).should('be.visible');
+      cy.press(Cypress.Keyboard.Keys.TAB);
+      cy.contains(`${summarySelector} a`, missingTypeError).should('be.focused');
+      cy.press(Cypress.Keyboard.Keys.ENTER);
+      cy.get(fullRadio).should('be.focused');
+    },
+  );
+
+  it('AC2. should continue with full write-off directly to the full amount form', { tags: buildTags() }, () => {
+    mountSelectTypePage();
+
+    cy.get(fullRadio).check();
+    cy.contains('main button', /^Continue$/).click();
+
+    cy.get('@router').its('url').should('equal', `${accountUrl}/write-off/amount/full`);
+  });
+
+  it(
+    'AC2, AC4. should select partial write-off with the keyboard and continue to select impositions',
+    {
+      tags: buildTags(),
+    },
+    () => {
+      mountSelectTypePage();
+
+      cy.get('#before-content').focus();
+      cy.press(Cypress.Keyboard.Keys.TAB);
+      cy.get(fullRadio).should('be.focused');
+      cy.press(Cypress.Keyboard.Keys.RIGHT);
+      cy.get(partialRadio).should('be.focused').and('be.checked');
+      cy.press(Cypress.Keyboard.Keys.TAB);
+      cy.contains('main button', /^Continue$/)
+        .should('be.focused')
+        .type('{enter}');
+
+      cy.get('@router').its('url').should('equal', `${accountUrl}/write-off/select/impositions`);
+    },
+  );
+
+  it(
+    'AC3. should restore the saved type and return to the same account’s Impositions on Cancel',
+    { tags: buildTags() },
+    () => {
+      mountSelectTypePage('partial');
+
+      cy.get(partialRadio).should('be.checked');
+      cy.contains('main a', /^Cancel$/).focus();
+      cy.press(Cypress.Keyboard.Keys.ENTER);
+
+      cy.get('@router').its('url').should('equal', `${accountUrl}/details#impositions`);
+    },
+  );
+
+  it(
+    'AC3. should preserve a changed selection when the user dismisses the Cancel warning',
+    { tags: buildTags() },
+    () => {
+      mountSelectTypePage('partial');
+      const confirm = cy.stub().returns(false);
+      cy.on('window:confirm', confirm);
+
+      cy.get(fullRadio).check().should('be.checked');
+      cy.contains('main a', /^Cancel$/).click();
+
+      cy.wrap(confirm).should('have.been.calledOnce');
+      cy.get('@router').its('url').should('equal', selectTypeUrl);
+      cy.get(fullRadio).should('be.checked');
+    },
+  );
+
+  it('AC3. should warn before browser unload when the selection changes', { tags: buildTags() }, () => {
+    mountSelectTypePage('partial');
+
+    cy.window().then((win) => {
+      const beforeUnload = new win.Event('beforeunload', { cancelable: true });
+      expect(win.dispatchEvent(beforeUnload)).to.equal(true);
+    });
+
+    cy.get(fullRadio).check().should('be.checked');
+
+    cy.window().then((win) => {
+      const beforeUnload = new win.Event('beforeunload', { cancelable: true });
+      expect(win.dispatchEvent(beforeUnload)).to.equal(false);
+    });
+  });
+
+  it(
+    'AC4. should expose a radio legend and have no Axe violations before and after validation',
+    { tags: buildTags() },
+    () => {
+      mountSelectTypePage();
+
+      cy.get('main fieldset legend').should(($legend) => {
+        expect($legend.text().trim()).to.equal('Write-off type');
+      });
+      cy.injectAxe({ axeCorePath: 'node_modules/axe-core/axe.min.js' });
+      cy.checkA11y('main', { includedImpacts: ['critical', 'serious', 'moderate', 'minor'] });
+
+      cy.contains('main button', /^Continue$/).click();
+      cy.get(summarySelector).should('be.visible');
+      cy.checkA11y('main', { includedImpacts: ['critical', 'serious', 'moderate', 'minor'] });
+    },
+  );
+});
