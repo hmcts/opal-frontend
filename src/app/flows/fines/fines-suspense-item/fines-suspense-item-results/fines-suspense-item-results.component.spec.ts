@@ -384,6 +384,56 @@ describe('FinesSuspenseItemResultsComponent', () => {
     },
   );
 
+  it.each(['cancelled', 'rejected'])(
+    'keeps the displayed item context for an action after a %s repeat search',
+    async (outcome) => {
+      setRoles([role(11, FINES_PERMISSIONS['manage-suspense-items'])]);
+      showResult('125.50', 11);
+      const store = TestBed.inject(FinesSuspenseItemStore);
+      const previousCriteria = store.searchCriteria();
+      const previousResult = fixture.componentInstance.results();
+      let cancelSearch!: (navigated: boolean) => void;
+      let failSearch!: (error: Error) => void;
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockReturnValueOnce(
+        new Promise<boolean>((resolve, reject) => {
+          cancelSearch = resolve;
+          failSearch = reject;
+        }),
+      );
+      const page: HTMLElement = fixture.nativeElement;
+      const input = page.querySelector<HTMLInputElement>('#fsir_suspense_reference_number')!;
+      input.value = '5678';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      page.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      expect(store.searchCriteria()?.reference).toBe('5678');
+      if (outcome === 'cancelled') {
+        cancelSearch(false);
+      } else {
+        failSearch(new Error('Lookup failed'));
+      }
+      await vi.waitFor(() => expect(fixture.componentInstance.isSearching()).toBe(false));
+      fixture.detectChanges();
+
+      expect(store.searchCriteria()).toEqual(previousCriteria);
+      expect(fixture.componentInstance.results()).toBe(previousResult);
+      expect(input.value).toBe('5678');
+      expect(store.unsavedChanges()).toBe(true);
+      expect(fixture.componentInstance.isSearching()).toBe(false);
+      expect(store.selectedAction()).toBeNull();
+
+      navigate.mockImplementationOnce(async (commands) => {
+        expect(store.searchCriteria()).toEqual(previousCriteria);
+        expect(store.searchCriteria()?.reference).toBe(commands[3]);
+        expect(store.selectedAction()).toBe(FINES_SUSPENSE_ITEM_ACTIONS.reverse);
+        return true;
+      });
+      page.querySelector<HTMLButtonElement>('#suspense-item-reverse')!.click();
+      await fixture.whenStable();
+      expect(navigate).toHaveBeenNthCalledWith(2, ['/', 'fines', 'suspense-item', '001234', 'action-reject']);
+      expect(store.selectedAction()).toBe(FINES_SUSPENSE_ITEM_ACTIONS.reverse);
+    },
+  );
+
   it('does not restore a destroyed results form after a pending navigation fails', async () => {
     let failNavigation!: (error: Error) => void;
     vi.spyOn(TestBed.inject(Router), 'navigate').mockReturnValue(
