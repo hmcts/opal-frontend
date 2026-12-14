@@ -74,14 +74,15 @@ describe('Write Off Denied', () => {
 
   for (const accountId of [77, 88]) {
     it(`AC2, AC4. should return to Impositions for account ${accountId} using the keyboard`, { tags }, () => {
+      const returnUrl = `/${accountPath}/${accountId}/${detailsPath}#${impositions}`;
       mountDeniedPage(accountId);
 
       cy.get('#before-content').focus();
       cy.press(Cypress.Keyboard.Keys.TAB);
-      cy.get('main a').should('have.text', 'Go back').and('be.focused');
+      cy.get('main a').should('have.text', 'Go back').and('be.focused').and('have.attr', 'href', returnUrl);
       cy.press(Cypress.Keyboard.Keys.ENTER);
 
-      cy.get('@router').its('url').should('equal', `/${accountPath}/${accountId}/${detailsPath}#${impositions}`);
+      cy.get('@router').its('url').should('equal', returnUrl);
       cy.get('main h1').should('have.text', 'Account details');
     });
   }
@@ -89,7 +90,10 @@ describe('Write Off Denied', () => {
   it('AC3. should offer only Go back', { tags }, () => {
     mountDeniedPage(77);
 
-    cy.get('main a').should('have.length', 1).and('have.text', 'Go back');
+    cy.get('main a')
+      .should('have.length', 1)
+      .and('have.text', 'Go back')
+      .and('have.attr', 'aria-label', 'Go back to Impositions');
     cy.get('main form, main button, main [role="button"]').should('not.exist');
   });
 

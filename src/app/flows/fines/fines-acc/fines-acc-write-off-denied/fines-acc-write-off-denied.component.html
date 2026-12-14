@@ -7,5 +7,11 @@
 
   <p class="govuk-body govuk-!-margin-bottom-6">You do not have the required permissions for this business unit.</p>
 
-  <opal-lib-govuk-cancel-link cancelLinkText="Go back" (linkClickEvent)="navigateBack()" />
+  <a
+    class="govuk-link button-link govuk-link--no-visited-state"
+    [routerLink]="accountDetailsLink"
+    [fragment]="impositionsFragment"
+    aria-label="Go back to Impositions"
+    >Go back</a
+  >
 </div>

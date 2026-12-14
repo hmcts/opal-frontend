@@ -129,6 +129,7 @@ describe('fines acc routes', () => {
 
       const returnLink = harness.routeNativeElement?.querySelector('a');
       expect(returnLink?.textContent).toBe('Go back');
+      expect(returnLink?.getAttribute('href')).toBe(`${detailsUrl}#impositions`);
       returnLink?.click();
       await harness.fixture.whenStable();
 
