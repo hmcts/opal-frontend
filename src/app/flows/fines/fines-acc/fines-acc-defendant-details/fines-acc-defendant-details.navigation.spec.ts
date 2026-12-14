@@ -239,6 +239,36 @@ describe('Defendant Account Details navigation', () => {
     http.verify();
   });
 
+  it('requires matching ETags before offering Write off on an initial Impositions load', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    const headingUrl = `${accountsUrl}/123/header-summary`;
+    const navigation = harness.navigateByUrl(
+      `${detailsUrl}/123/details#impositions`,
+      FinesAccDefendantDetailsComponent,
+    );
+    const initialHeading = await vi.waitFor(() => http.expectOne({ method: 'GET', url: headingUrl }));
+    initialHeading.flush(firstHeading);
+    await navigation;
+    flushImpositions(http, 123, null);
+    harness.detectChanges();
+
+    expect(writeOffButton(harness)).toBeNull();
+    const refresh = harness.routeNativeElement?.querySelector<HTMLAnchorElement>('app-fines-acc-banner-messages a');
+    expect(refresh?.textContent?.trim()).toBe('Refresh');
+    refresh?.click();
+
+    http.expectOne({ method: 'GET', url: headingUrl }).flush(firstHeading, { headers: { ETag: '"V3"' } });
+    harness.detectChanges();
+    expect(writeOffButton(harness)).toBeNull();
+    flushImpositions(http, 123, '"V3"');
+    harness.detectChanges();
+
+    expect(writeOffButton(harness)?.textContent?.trim()).toBe('Write off');
+    expect(harness.routeNativeElement?.querySelector('app-fines-acc-banner-messages a')).toBeNull();
+    http.verify();
+  });
+
   it('refetches Impositions on Refresh and restores Write off when both responses have ETag V3', async () => {
     const store = TestBed.inject(FinesAccountStore);
     const http = TestBed.inject(HttpTestingController);

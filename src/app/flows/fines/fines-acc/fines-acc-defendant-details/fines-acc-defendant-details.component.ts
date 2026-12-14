@@ -129,7 +129,10 @@ export class FinesAccDefendantDetailsComponent
   private readonly accountChanged$ = new Subject<void>();
   private readonly headingRefreshStarted$ = new Subject<void>();
   private readonly headingReadyForWriteOff = signal(false);
-  private awaitingRefreshedTabVersion = false;
+  private pendingVersionConfirmation: {
+    heading: IOpalFinesAccountDefendantDetailsHeader;
+    source: 'initial' | 'refresh';
+  } | null = null;
 
   public enforcementParameterLabels: ReadonlyMap<string, string> = new Map();
   public accountStore = inject(FinesAccountStore);
@@ -161,25 +164,30 @@ export class FinesAccDefendantDetailsComponent
   }
 
   private fetchTabDataTyped<T extends IOpalFinesVersion>(serviceCall: Observable<T>, tab: string): Observable<T> {
-    // Only a tab load started after the heading refresh can confirm that heading.
-    const refreshedHeading = this.awaitingRefreshedTabVersion ? this.accountData : null;
+    // Only a tab load started for the current heading can confirm its version.
+    const confirmation = this.pendingVersionConfirmation;
     return this.fetchTabData(serviceCall.pipe(takeUntil(this.accountChanged$)), (version) => {
       if (
-        this.awaitingRefreshedTabVersion &&
-        refreshedHeading === this.accountData &&
-        this.activeTab === tab &&
-        refreshedHeading.defendant_account_id === String(this.routeAccountId) &&
-        version !== null &&
-        version === refreshedHeading.version
+        !confirmation ||
+        confirmation !== this.pendingVersionConfirmation ||
+        this.activeTab !== tab ||
+        confirmation.heading.defendant_account_id !== String(this.routeAccountId)
       ) {
-        this.awaitingRefreshedTabVersion = false;
-        this.headingReadyForWriteOff.set(true);
-        this.accountStore.setHasVersionMismatch(false);
-        this.accountStore.setSuccessMessage(FINES_ACC_BANNER_MESSAGES.latest);
+        this.accountStore.compareVersion(version);
         return;
       }
 
-      this.accountStore.compareVersion(version);
+      if (version === null || version !== confirmation.heading.version) {
+        this.accountStore.setHasVersionMismatch(true);
+        return;
+      }
+
+      this.pendingVersionConfirmation = null;
+      this.headingReadyForWriteOff.set(true);
+      this.accountStore.setHasVersionMismatch(false);
+      if (confirmation.source === 'refresh') {
+        this.accountStore.setSuccessMessage(FINES_ACC_BANNER_MESSAGES.latest);
+      }
     }) as Observable<T>;
   }
 
@@ -314,13 +322,12 @@ export class FinesAccDefendantDetailsComponent
    * Fetches the defendant account heading data and current tab fragment from the route.
    */
   protected override getHeaderDataFromRoute(): void {
-    this.awaitingRefreshedTabVersion = false;
     this.headingReadyForWriteOff.set(false);
     this.accountId = this.routeAccountId;
     const headingData = this.activatedRoute.snapshot.data['defendantAccountHeadingData'];
     this.accountData = this.transformHeaderForView(headingData);
     this.transformHeaderForStore(this.accountId, this.accountData);
-    this.headingReadyForWriteOff.set(true);
+    this.pendingVersionConfirmation = { heading: this.accountData, source: 'initial' };
     this.activeTab = this.activatedRoute.snapshot.fragment || 'at-a-glance';
   }
 
@@ -474,7 +481,7 @@ export class FinesAccDefendantDetailsComponent
 
   /** Refreshes the account heading and active tab after a version mismatch. */
   public override refreshPage(): void {
-    this.awaitingRefreshedTabVersion = false;
+    this.pendingVersionConfirmation = null;
     this.headingReadyForWriteOff.set(false);
     this.headingRefreshStarted$.next();
     this.accountStore.clearSuccessMessage();
@@ -482,7 +489,7 @@ export class FinesAccDefendantDetailsComponent
 
     super.refreshPage(this.accountId, (header) => {
       this.accountData = header;
-      this.awaitingRefreshedTabVersion = true;
+      this.pendingVersionConfirmation = { heading: header, source: 'refresh' };
       this.changeDetector.markForCheck();
     });
   }
