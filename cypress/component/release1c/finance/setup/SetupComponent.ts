@@ -1,3 +1,4 @@
+import { OpalUserService } from '@hmcts/opal-frontend-common/services/opal-user-service';
 import { IOpalFinesSourceMapping } from 'src/app/flows/fines/services/opal-fines-service/interfaces/opal-fines-source-mapping.interface';
 import { fetchSourceMappingsResolver } from 'src/app/flows/fines/routing/resolvers/fetch-source-mappings-resolver/fetch-source-mappings.resolver';
 import { OPAL_FINES_SOURCE_MAPPINGS_MOCK } from 'src/app/flows/fines/services/opal-fines-service/mocks/opal-fines-source-mappings.mock';
@@ -12,7 +13,10 @@ import { SessionService } from '@hmcts/opal-frontend-common/services/session-ser
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { canDeactivateGuard } from '@hmcts/opal-frontend-common/guards/can-deactivate';
 import { mount } from 'cypress/angular';
-import { NEVER } from 'rxjs';
+import { routing as suspenseItemRouting } from 'src/app/flows/fines/fines-suspense-item/routing/fines-suspense-item.routes';
+import { NEVER, of } from 'rxjs';
+import { OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK } from 'src/app/flows/fines/services/opal-fines-service/mocks/opal-fines-business-unit-ref-data.mock';
+import { OPAL_FINES_PATHS } from 'src/app/flows/fines/services/opal-fines-service/constants/opal-fines-paths.constant';
 import { AppComponent } from 'src/app/app.component';
 import { ACCOUNTS_PERMISSIONS } from 'src/app/flows/fines/constants/accounts-permissions.constant';
 import { FINES_DASHBOARD_ROUTING_PATHS } from 'src/app/flows/fines/constants/fines-dashboard-routing-paths.constant';
@@ -33,6 +37,7 @@ import { FinesMciCreateTillDetailsComponent } from 'src/app/flows/fines/fines-mc
 import { FinesMciCreateTillPaymentCategoryComponent } from 'src/app/flows/fines/fines-mci/fines-mci-create-till/fines-mci-create-till-payment-category/fines-mci-create-till-payment-category.component';
 import { FinesMciCreateTillCourtFeeDetailsComponent } from 'src/app/flows/fines/fines-mci/fines-mci-create-till/fines-mci-create-till-court-fee-details/fines-mci-create-till-court-fee-details.component';
 import { FinesMciCreateTillCourtFeePaymentDetailsComponent } from 'src/app/flows/fines/fines-mci/fines-mci-create-till/fines-mci-create-till-court-fee-payment-details/fines-mci-create-till-court-fee-payment-details.component';
+import { FinesMciCreateTillCourtFeeCheckComponent } from 'src/app/flows/fines/fines-mci/fines-mci-create-till/fines-mci-create-till-court-fee-check/fines-mci-create-till-court-fee-check.component';
 import { FinesMciCreateTillOverUnderpaymentConfirmationComponent } from 'src/app/flows/fines/fines-mci/fines-mci-create-till/fines-mci-create-till-over-underpayment-confirmation/fines-mci-create-till-over-underpayment-confirmation.component';
 import { FinesMciCreateTillSuspenseDetailsComponent } from 'src/app/flows/fines/fines-mci/fines-mci-create-till/fines-mci-create-till-suspense-details/fines-mci-create-till-suspense-details.component';
 import { FinesMciCreateTillCheckSuspensePaymentComponent } from 'src/app/flows/fines/fines-mci/fines-mci-create-till/fines-mci-create-till-check-suspense-payment/fines-mci-create-till-check-suspense-payment.component';
@@ -85,8 +90,15 @@ const COURT_FEE_PAYMENT_MAPPINGS = {
     { code: 'OTHER', display_name: 'Other' },
   ],
 };
+const COURT_FEES_RESPONSE = {
+  court_fees: [{ court_fee_id: 101, court_fee_code: 'CF001', description: 'Application', amount: 12.5 }],
+};
 
 const FINANCE_COMPONENT_ROUTES: Routes = [
+  {
+    path: [FINES_ROUTING_PATHS.root, FINES_ROUTING_PATHS.children.suspenseItem.root].join('/'),
+    children: suspenseItemRouting,
+  },
   {
     path: `${FINES_ROUTING_PATHS.root}/${FINES_DASHBOARD_ROUTING_PATHS.root}/:dashboardType`,
     component: DashboardComponent,
@@ -203,9 +215,13 @@ const FINANCE_COMPONENT_ROUTES: Routes = [
             data: { paymentMappings: COURT_FEE_PAYMENT_MAPPINGS },
           },
           {
-            path: 'check-court-fee',
-            component: FinesMciPlaceholderComponent,
-            data: { heading: 'Check court fee' },
+            path: FINES_MCI_ROUTING_PATHS.children.checkCourtFee,
+            component: FinesMciCreateTillCourtFeeCheckComponent,
+            canDeactivate: [canDeactivateGuard],
+            data: {
+              courtFees: COURT_FEES_RESPONSE,
+              paymentMappings: COURT_FEE_PAYMENT_MAPPINGS,
+            },
           },
           {
             path: 'over-underpayment-confirmation',
@@ -313,6 +329,13 @@ export const setupFinancePageComponent = ({
   ...options
 }: FinanceComponentSetupOptions = {}) => {
   cy.intercept('GET', '/opal-fines-service/mappings/source', sourceMappings).as('sourceMappings');
+  // The real search resolver loads business units separately for each Suspense permission.
+  for (const permission of ['VIEW_SUSPENSE_ITEMS', 'MANAGE_SUSPENSE_ITEMS']) {
+    cy.intercept(
+      { method: 'GET', pathname: OPAL_FINES_PATHS.businessUnitRefData, query: { permission } },
+      structuredClone(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK),
+    );
+  }
   cy.then(() => {
     const routes = FINANCE_COMPONENT_ROUTES.map((route) => ({
       ...route,
@@ -350,6 +373,13 @@ export const setupFinancePageComponent = ({
     mount(AppComponent, {
       providers: [
         provideHttpClient(withInterceptors([httpErrorInterceptor])),
+        {
+          provide: OpalUserService,
+          useFactory: (store: InstanceType<typeof GlobalStore>) => ({
+            getLoggedInUserState: () => of(store.userState()),
+          }),
+          deps: [GlobalStore],
+        },
         provideRouter(routes),
         {
           provide: GlobalStore,
