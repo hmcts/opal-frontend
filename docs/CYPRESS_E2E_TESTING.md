@@ -98,11 +98,6 @@ time to finish its reports.
 - Controlled reference responses prove frontend behaviour against those contracts. They do not establish deployed
   provider behaviour, live authentication, or permissions. Preserve the scenario's existing live/controlled boundary.
 
-MAC police-force fields and review summaries support `{cumbriaPoliceForce}` for the maintained Cumbria reference
-record. The runner's `LEGACY_ENABLED` setting selects `Cumbria Central Ticket Office (2)` in legacy mode and
-`Cumbria Central Ticket Office (003)` in Opal mode. Use the placeholder for both entry and review expectations so
-the full mode-specific code is checked; literal reference values remain unchanged.
-
 ## Reusing feature-file steps
 
 Apply this sequence when adding or modifying steps; existing unrelated features do not need a rewrite.
