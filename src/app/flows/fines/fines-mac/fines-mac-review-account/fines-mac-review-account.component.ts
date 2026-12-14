@@ -457,8 +457,7 @@ export class FinesMacReviewAccountComponent extends AbstractFormParentBaseCompon
     this.routerNavigate(route, nonRelative, event);
   }
 
-  public override ngOnDestroy(): void {
-    super.ngOnDestroy();
+  public ngOnDestroy(): void {
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();
 
@@ -466,7 +465,7 @@ export class FinesMacReviewAccountComponent extends AbstractFormParentBaseCompon
   }
 
   public ngOnInit(): void {
-    this.setBackLink({ onClick: () => this.navigateBack() });
+    this.setBackLinkAction({ onClick: () => this.navigateBack() });
     this.localJusticeAreas = this['activatedRoute'].snapshot.data['localJusticeAreas'];
     this.courts = this['activatedRoute'].snapshot.data['courts'];
     this.results = this['activatedRoute'].snapshot.data['results'];

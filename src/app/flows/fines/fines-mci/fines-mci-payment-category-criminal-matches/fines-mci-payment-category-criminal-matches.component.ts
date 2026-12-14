@@ -307,6 +307,9 @@ export class FinesMciPaymentCategoryCriminalMatchesComponent extends AbstractBac
   }
 
   public ngOnInit(): void {
-    this.setBackLink({ onClick: () => this.navigateBack(), hidden: this.isSearchCriteriaCannotBeCombinedResults });
+    this.setBackLinkAction({
+      onClick: () => this.navigateBack(),
+      hidden: this.isSearchCriteriaCannotBeCombinedResults,
+    });
   }
 }

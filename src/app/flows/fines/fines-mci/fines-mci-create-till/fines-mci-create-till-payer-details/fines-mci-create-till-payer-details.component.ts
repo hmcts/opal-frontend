@@ -55,7 +55,7 @@ export class FinesMciCreateTillPayerDetailsComponent extends AbstractFormParentB
   }
 
   public ngOnInit(): void {
-    this.setBackLink({ onClick: () => this.handleBack() });
+    this.setBackLinkAction({ onClick: () => this.handleBack() });
     this.stateUnsavedChanges =
       this.finesMciStore.suspensePayment() !== null || this.finesMciStore.suspensePayerDetails() !== null;
   }

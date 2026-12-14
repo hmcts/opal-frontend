@@ -25,7 +25,7 @@ class BackLinkPageComponent extends AbstractBackLinkBaseComponent implements OnI
   public backClicks = 0;
 
   public ngOnInit(): void {
-    this.setBackLink({ onClick: () => this.goBack(), hidden: computed(() => this.busy() || !this.showBack()) });
+    this.setBackLinkAction({ onClick: () => this.goBack(), hidden: computed(() => this.busy() || !this.showBack()) });
   }
 
   public goBack(): void {
@@ -36,13 +36,12 @@ class BackLinkPageComponent extends AbstractBackLinkBaseComponent implements OnI
 
 @Component({ template: '<h1>Native link page</h1>' })
 class NativeBackLinkPageComponent extends AbstractBackLinkBaseComponent implements OnInit {
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
-
   public ngOnInit(): void {
-    this.setBackLink({
-      route: this.router.createUrlTree(['../previous'], { relativeTo: this.route, fragment: 'saved' }),
-    });
+    this.setBackLink('/journey/previous?source=back#saved');
+  }
+
+  public clearBackLink(): void {
+    this.setBackLink(null);
   }
 }
 
@@ -172,20 +171,32 @@ describe('Page Back links in the application shell', () => {
     fixture.checkNoChanges();
   });
 
-  it('replaces Back links between pages and preserves relative router links and fragments', async () => {
+  it('replaces action links with path links and preserves their query parameters and fragments', async () => {
     await navigate();
     const previousBack = getBackLink();
     await navigate('/journey/native');
     const back = getBackLink();
     expect(back).not.toBe(previousBack);
     expect(fixture.nativeElement.querySelectorAll('a.govuk-back-link')).toHaveLength(1);
-    expect(back.getAttribute('href')).toBe('/journey/previous#saved');
+    expect(back.getAttribute('href')).toBe('/journey/previous?source=back#saved');
     expect(back.closest('main')).toBeNull();
 
     back.click();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(router.url).toBe('/journey/previous#saved');
+    expect(router.url).toBe('/journey/previous?source=back#saved');
+    expect(getBackLink()).toBeNull();
+  });
+
+  it('removes a path link when the current page clears its registration', async () => {
+    await navigate('/journey/native');
+    expect(getBackLink()).not.toBeNull();
+
+    const page = fixture.debugElement.query(By.directive(NativeBackLinkPageComponent)).componentInstance;
+    page.clearBackLink();
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/journey/native');
     expect(getBackLink()).toBeNull();
   });
 

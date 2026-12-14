@@ -114,8 +114,7 @@ export class FinesAccMinorCreditorAddAmendConvertComponent
   /**
    * Completes the teardown notifier used by active subscriptions.
    */
-  public override ngOnDestroy(): void {
-    super.ngOnDestroy();
+  public ngOnDestroy(): void {
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();
   }

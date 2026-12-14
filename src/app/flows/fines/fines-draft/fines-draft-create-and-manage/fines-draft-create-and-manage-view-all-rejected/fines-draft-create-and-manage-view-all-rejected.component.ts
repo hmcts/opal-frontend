@@ -70,7 +70,7 @@ export class FinesDraftCreateAndManageViewAllRejectedComponent extends AbstractB
    * Populates rejected account table data from the route resolver and resets view-all state.
    */
   public ngOnInit(): void {
-    this.setBackLink({ onClick: () => this.navigateBack() });
+    this.setBackLinkAction({ onClick: () => this.navigateBack() });
     const allRejectedAccounts =
       getResolvedDraftAccountsByKey(this.activatedRoute, FINES_DRAFT_ROUTE_DATA_KEYS.allRejectedAccounts) ??
       FINES_DRAFT_RESOLVER_EMPTY_RESPONSE;

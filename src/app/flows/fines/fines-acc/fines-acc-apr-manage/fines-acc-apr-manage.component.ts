@@ -62,7 +62,7 @@ export class FinesAccAprManageComponent extends AbstractBackLinkBaseComponent im
   }
 
   public ngOnInit(): void {
-    this.setBackLink({ onClick: () => this.navigateBack(), id: 'apr-back' });
+    this.setBackLinkAction({ onClick: () => this.navigateBack(), id: 'apr-back' });
     this.route.data
       .pipe(
         map((data) => this.payloadService.transformAprsPayload(data['aprs'] as IOpalFinesAprsResponse)),
@@ -76,8 +76,7 @@ export class FinesAccAprManageComponent extends AbstractBackLinkBaseComponent im
       });
   }
 
-  public override ngOnDestroy(): void {
-    super.ngOnDestroy();
+  public ngOnDestroy(): void {
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();
   }

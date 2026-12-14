@@ -271,8 +271,7 @@ export class FinesMacOffenceDetailsAddAnOffenceComponent
     this.retrieveFormData();
   }
 
-  public override ngOnDestroy(): void {
-    super.ngOnDestroy();
+  public ngOnDestroy(): void {
     this.finesMacOffenceDetailsStore.setMinorCreditorAdded(false);
   }
 }

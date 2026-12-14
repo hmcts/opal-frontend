@@ -204,15 +204,14 @@ mapping, follow [SONAR.md](SONAR.md#form-identifiers).
 - Keep content concise, user-centred, and consistent with the GOV.UK style guide.
 - The application owns one `govuk-grid-row`, in `app.component.html`, around the router outlet. Routed pages must use
   the appropriate `govuk-grid-column-*` wrapper without adding another row. Keep page content inside that column.
-- Register a top-of-page Back link with `setBackLink` during page initialisation. Form components inherit this method
+- Register a top-of-page Back link with `setBackLink('/path')` during page initialisation. Use an application-root-relative
+  path, and use `setBackLink(null)` to clear the page's link. Use `setBackLinkAction({ onClick })` for page-owned behaviour.
+  Actions can accept a `hidden` signal when visibility depends on page state. Form components inherit both methods
   from the shared form base classes. Other pages extend `AbstractBackLinkBaseComponent` from
-  `@hmcts/opal-frontend-common/components/abstract/abstract-back-link-base`. Pass an `onClick` handler for
-  page-owned behaviour, or a `UrlTree` resolved in the page's routing context for declarative navigation. Pass
-  a `hidden` signal when visibility depends on page state.
+  `@hmcts/opal-frontend-common/components/abstract/abstract-back-link-base`.
 - `AppComponent` renders the active Back link from `GlobalStore` after the header and primary navigation, before
   `<main id="main-content">`. Pages without a registration have no shell Back link. The base clears its own
-  registration on destruction. Components that override `ngOnDestroy()` must call `super.ngOnDestroy()` to run that
-  cleanup. Inline return actions and trailing “Back to reports” links stay in page content.
+  registration on destruction. Inline return actions and trailing “Back to reports” links stay in page content.
 - In isolated component tests, verify a page’s Back registration or invoke its registered callback. Use shell and
   routed browser tests for actual link placement, keyboard navigation and teardown. Scan the entire rendered page
   with Axe so the scan includes the Back link. The intentional `region` finding for `#page-back-link` may be

@@ -95,8 +95,7 @@ export class FinesMacOffenceDetailsMinorCreditorComponent
     this.finesMacOffenceDetailsStore.setOffenceCodeMessage('');
   }
 
-  public override ngOnDestroy(): void {
-    super.ngOnDestroy();
+  public ngOnDestroy(): void {
     this.finesMacOffenceDetailsStore.setRemoveMinorCreditor(null);
   }
 }

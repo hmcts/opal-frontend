@@ -295,12 +295,11 @@ export class FinesMacAccountDetailsComponent extends AbstractFormParentBaseCompo
   }
 
   public ngOnInit(): void {
-    this.setBackLink({ onClick: () => this.navigateBack() });
+    this.setBackLinkAction({ onClick: () => this.navigateBack() });
     this.initialAccountDetailsSetup();
   }
 
-  public override ngOnDestroy(): void {
-    super.ngOnDestroy();
+  public ngOnDestroy(): void {
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();
   }

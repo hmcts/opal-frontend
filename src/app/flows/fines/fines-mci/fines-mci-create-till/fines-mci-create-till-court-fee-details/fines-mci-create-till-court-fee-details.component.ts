@@ -125,8 +125,7 @@ export class FinesMciCreateTillCourtFeeDetailsComponent
   }
 
   /** Discards abandoned payment data while preserving drafts passed to the next journey screen. */
-  public override ngOnDestroy(): void {
-    super.ngOnDestroy();
+  public ngOnDestroy(): void {
     if (!this.isContinuing()) {
       this.finesMciStore.setCourtFeeDraft(null);
       this.finesMciStore.setDraftJourney(null);

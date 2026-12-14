@@ -318,7 +318,7 @@ export class FinesApiProcessAllocateComponent extends AbstractBackLinkBaseCompon
   }
 
   public ngOnInit(): void {
-    this.setBackLink({ onClick: () => this.navigateBack() });
+    this.setBackLinkAction({ onClick: () => this.navigateBack() });
     this.finesApiStore.setUnsavedChanges(this.finesApiStore.hasSelectedFiles());
   }
 
@@ -328,8 +328,7 @@ export class FinesApiProcessAllocateComponent extends AbstractBackLinkBaseCompon
     return !this.isNavigatingToSelectBusinessUnits() || !this.finesApiStore.hasSelectedFiles();
   }
 
-  public override ngOnDestroy(): void {
-    super.ngOnDestroy();
+  public ngOnDestroy(): void {
     this.ignoredDataRefresh.complete();
     this.processDataRefresh.complete();
     this.allocateDataRefresh.complete();

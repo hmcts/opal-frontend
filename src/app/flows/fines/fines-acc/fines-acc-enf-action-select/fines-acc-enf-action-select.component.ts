@@ -157,8 +157,7 @@ export class FinesAccEnfActionSelectComponent extends AbstractFormParentBaseComp
   /**
    * Completes the local teardown subject used to end active subscriptions.
    */
-  public override ngOnDestroy(): void {
-    super.ngOnDestroy();
+  public ngOnDestroy(): void {
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();
   }

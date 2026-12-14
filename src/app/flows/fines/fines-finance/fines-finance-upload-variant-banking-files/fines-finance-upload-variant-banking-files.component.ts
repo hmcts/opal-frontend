@@ -271,13 +271,12 @@ export class FinesFinanceUploadVariantBankingFilesComponent
   }
 
   /** Cancels the active upload and prevents queued files from starting when the page is destroyed. */
-  public override ngOnDestroy(): void {
-    super.ngOnDestroy();
+  public ngOnDestroy(): void {
     this.destroyed = true;
     this.cancelActiveUpload();
   }
 
   public ngOnInit(): void {
-    this.setBackLink({ onClick: (event) => this.navigateBack(event), id: 'fines-finance-upload-back' });
+    this.setBackLinkAction({ onClick: (event) => this.navigateBack(event), id: 'fines-finance-upload-back' });
   }
 }

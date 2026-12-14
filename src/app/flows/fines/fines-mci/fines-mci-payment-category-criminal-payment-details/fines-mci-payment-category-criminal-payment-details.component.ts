@@ -49,7 +49,7 @@ export class FinesMciPaymentCategoryCriminalPaymentDetailsComponent
 
   /** Restores leave protection when criminal payment details were saved before returning to this screen. */
   public ngOnInit(): void {
-    this.setBackLink({ onClick: () => this.handleBack() });
+    this.setBackLinkAction({ onClick: () => this.handleBack() });
     this.stateUnsavedChanges = this.finesMciStore.criminalPayment() !== null;
   }
 
@@ -108,8 +108,7 @@ export class FinesMciPaymentCategoryCriminalPaymentDetailsComponent
   }
 
   /** Discards abandoned drafts, including browser-history exits, while preserving payments passed to Check Payment. */
-  public override ngOnDestroy(): void {
-    super.ngOnDestroy();
+  public ngOnDestroy(): void {
     if (!this.isContinuing) this.finesMciStore.setCriminalPayment(null);
   }
 }

@@ -1,7 +1,7 @@
 import { AbstractBackLinkBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-back-link-base';
 import { AsyncPipe } from '@angular/common';
 import { OnInit, ChangeDetectionStrategy, Component, HostListener, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { FINES_ROUTING_PATHS } from '@app/flows/fines/routing/constants/fines-routing-paths.constant';
 import { FINES_DASHBOARD_ROUTING_PATHS } from '@app/flows/fines/constants/fines-dashboard-routing-paths.constant';
 import { GovukButtonDirective } from '@hmcts/opal-frontend-common/directives/govuk-button';
@@ -28,14 +28,13 @@ type FinesMciTillsViewState =
 export class FinesMciCreateAllocateComponent extends AbstractBackLinkBaseComponent implements OnInit {
   private readonly opalFinesService = inject(OpalFines);
   private readonly dateService = inject(DateService);
-  private readonly router = inject(Router);
-  protected selectedTillsCount = 0;
-  protected readonly financeDashboardRoute = [
-    '/',
+  private readonly financeDashboardPath = [
+    '',
     FINES_ROUTING_PATHS.root,
     FINES_DASHBOARD_ROUTING_PATHS.root,
     FINES_DASHBOARD_ROUTING_PATHS.children.finance,
-  ];
+  ].join('/');
+  protected selectedTillsCount = 0;
   protected readonly createTillSelectBusinessUnitRoute = [
     '/',
     FINES_ROUTING_PATHS.root,
@@ -91,6 +90,6 @@ export class FinesMciCreateAllocateComponent extends AbstractBackLinkBaseCompone
   }
 
   public ngOnInit(): void {
-    this.setBackLink({ route: this.router.createUrlTree(this.financeDashboardRoute) });
+    this.setBackLink(this.financeDashboardPath);
   }
 }

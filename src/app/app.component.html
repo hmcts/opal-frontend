@@ -36,8 +36,8 @@
       @if (globalStore.pageBackLink(); as backLink) {
         @if (!backLink.hidden?.()) {
           <div id="page-back-link">
-            @if (backLink.route; as route) {
-              <a class="govuk-back-link" [attr.id]="backLink.id" [routerLink]="route">Back</a>
+            @if (pageBackLinkRoute(); as route) {
+              <a class="govuk-back-link" [routerLink]="route">Back</a>
             } @else {
               <opal-lib-govuk-back-link [attr.id]="backLink.id" (clickEvent)="backLink.onClick?.($event)" />
             }

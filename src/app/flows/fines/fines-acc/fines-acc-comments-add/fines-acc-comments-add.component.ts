@@ -70,8 +70,7 @@ export class FinesAccCommentsAddComponent extends AbstractFormParentBaseComponen
    * It does so by emitting a value on the `ngUnsubscribe` subject, signaling any active subscriptions to complete,
    * and then it completes the subject to free up resources.
    */
-  public override ngOnDestroy(): void {
-    super.ngOnDestroy();
+  public ngOnDestroy(): void {
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();
   }

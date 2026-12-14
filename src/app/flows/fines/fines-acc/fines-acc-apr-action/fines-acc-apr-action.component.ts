@@ -25,6 +25,6 @@ export class FinesAccAprActionComponent extends AbstractBackLinkBaseComponent im
   }
 
   public ngOnInit(): void {
-    this.setBackLink({ onClick: () => this.navigateToManage(), id: 'apr-action-back' });
+    this.setBackLinkAction({ onClick: () => this.navigateToManage(), id: 'apr-action-back' });
   }
 }

@@ -426,6 +426,6 @@ export class FinesMciPaymentCategoryCriminalAccountComponent extends AbstractBac
   }
 
   public ngOnInit(): void {
-    this.setBackLink({ onClick: () => this.navigateBack() });
+    this.setBackLinkAction({ onClick: () => this.navigateBack() });
   }
 }

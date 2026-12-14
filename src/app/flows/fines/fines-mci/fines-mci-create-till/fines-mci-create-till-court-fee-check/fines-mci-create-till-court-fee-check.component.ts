@@ -39,6 +39,6 @@ export class FinesMciCreateTillCourtFeeCheckComponent extends AbstractBackLinkBa
   }
 
   public ngOnInit(): void {
-    this.setBackLink({ onClick: () => this.handleBack(), hidden: this.isNavigating });
+    this.setBackLinkAction({ onClick: () => this.handleBack(), hidden: this.isNavigating });
   }
 }

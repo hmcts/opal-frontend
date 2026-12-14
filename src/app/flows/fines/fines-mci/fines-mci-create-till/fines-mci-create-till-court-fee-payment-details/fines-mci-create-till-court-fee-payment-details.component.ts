@@ -90,7 +90,7 @@ export class FinesMciCreateTillCourtFeePaymentDetailsComponent
 
   /** Restores draft protection and records the entry screen for Back navigation. */
   public ngOnInit(): void {
-    this.setBackLink({ onClick: () => this.handleBack(), hidden: this.isNavigating });
+    this.setBackLinkAction({ onClick: () => this.handleBack(), hidden: this.isNavigating });
     this.initialisePaymentDetailsState();
   }
 
@@ -143,8 +143,7 @@ export class FinesMciCreateTillCourtFeePaymentDetailsComponent
   }
 
   /** Discards saved payment details only after a successful departure from the review journey. */
-  public override ngOnDestroy(): void {
-    super.ngOnDestroy();
+  public ngOnDestroy(): void {
     const navigation = this.navigationRouter.currentNavigation();
     if (!navigation) return;
     this.navigationRouter.events

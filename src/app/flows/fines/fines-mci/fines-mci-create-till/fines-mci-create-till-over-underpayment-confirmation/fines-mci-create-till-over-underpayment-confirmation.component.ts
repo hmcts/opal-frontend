@@ -75,7 +75,7 @@ export class FinesMciCreateTillOverUnderpaymentConfirmationComponent
 
   /** Builds the confirmation from the saved draft and resolved fees, leaving the error view for missing data. */
   public ngOnInit(): void {
-    this.setBackLink({ onClick: () => this.handleBack() });
+    this.setBackLinkAction({ onClick: () => this.handleBack() });
     const draft = this.finesMciStore.courtFeeDraft();
     const fees = this.activatedRoute.snapshot.data['courtFees'] as IOpalFinesCourtFeesResponse | null | undefined;
     if (!draft || draft.courtFeeId == null || this.finesMciStore.businessUnit()?.business_unit_id == null || !fees)

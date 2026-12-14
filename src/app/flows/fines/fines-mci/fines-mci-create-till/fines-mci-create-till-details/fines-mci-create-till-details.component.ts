@@ -120,6 +120,6 @@ export class FinesMciCreateTillDetailsComponent extends AbstractBackLinkBaseComp
   }
 
   public ngOnInit(): void {
-    this.setBackLink({ onClick: () => this.navigateBack() });
+    this.setBackLinkAction({ onClick: () => this.navigateBack() });
   }
 }

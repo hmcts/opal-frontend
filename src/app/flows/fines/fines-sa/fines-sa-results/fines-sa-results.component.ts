@@ -439,7 +439,7 @@ export class FinesSaResultsComponent extends AbstractBackLinkBaseComponent imple
    * Initializes the result view, fetches individuals data, and sets up a listener for URL fragment changes.
    */
   public ngOnInit(): void {
-    this.setBackLink({ onClick: () => this.navigateBackToSearch() });
+    this.setBackLinkAction({ onClick: () => this.navigateBackToSearch() });
     this.getResultView();
     this.loadDefendantDataFromRouteSnapshot();
     this.setupFragmentListener();
@@ -450,8 +450,7 @@ export class FinesSaResultsComponent extends AbstractBackLinkBaseComponent imple
    * Cleans up any subscriptions by emitting a value and completing the `ngUnsubscribe` subject,
    * preventing memory leaks from ongoing subscriptions.
    */
-  public override ngOnDestroy(): void {
-    super.ngOnDestroy();
+  public ngOnDestroy(): void {
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();
   }

@@ -106,8 +106,7 @@ export class FinesMacReviewAccountDecisionComponent extends AbstractFormParentBa
    * Cleans up subscriptions by emitting and completing the `ngUnsubscribe` subject,
    * and resets any global error state in the application by clearing the error message.
    */
-  public override ngOnDestroy(): void {
-    super.ngOnDestroy();
+  public ngOnDestroy(): void {
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();
 

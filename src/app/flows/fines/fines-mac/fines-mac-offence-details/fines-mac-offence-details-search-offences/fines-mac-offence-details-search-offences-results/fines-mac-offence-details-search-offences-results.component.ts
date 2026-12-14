@@ -75,6 +75,6 @@ export class FinesMacOffenceDetailsSearchOffencesResultsComponent
   }
 
   public ngOnInit(): void {
-    this.setBackLink({ onClick: () => this.navigateBack() });
+    this.setBackLinkAction({ onClick: () => this.navigateBack() });
   }
 }

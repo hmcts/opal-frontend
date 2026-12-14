@@ -484,7 +484,7 @@ export class FinesMacFixedPenaltyDetailsFormComponent
   }
 
   public override ngOnInit(): void {
-    this.setBackLink({ onClick: () => this.handleRoute(this.fineMacRoutingPaths.children.createAccount) });
+    this.setBackLinkAction({ onClick: () => this.handleRoute(this.fineMacRoutingPaths.children.createAccount) });
     this.initialFixedPenaltyDetailsSetup();
     super.ngOnInit();
   }
