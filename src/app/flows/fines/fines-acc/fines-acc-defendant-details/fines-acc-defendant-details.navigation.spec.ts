@@ -289,6 +289,52 @@ describe('Defendant Account Details navigation', () => {
     http.verify();
   });
 
+  it('keeps Write off hidden and offers another Refresh when both refreshed ETags are missing', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    const headingUrl = `${accountsUrl}/123/header-summary`;
+    const navigation = harness.navigateByUrl(
+      `${detailsUrl}/123/details#impositions`,
+      FinesAccDefendantDetailsComponent,
+    );
+    (await vi.waitFor(() => http.expectOne(headingUrl))).flush(firstHeading, { headers: { ETag: '"V1"' } });
+    await navigation;
+    flushImpositions(http, 123, '"V2"');
+    harness.detectChanges();
+    expect(writeOffButton(harness)).toBeNull();
+
+    function refreshLink(): HTMLAnchorElement | null | undefined {
+      return harness.routeNativeElement?.querySelector<HTMLAnchorElement>('app-fines-acc-banner-messages a');
+    }
+
+    expect(refreshLink()?.textContent?.trim()).toBe('Refresh');
+    refreshLink()?.click();
+    harness.detectChanges();
+    expect(refreshLink()?.textContent?.trim()).toBe('Refresh');
+    http.expectOne({ method: 'GET', url: headingUrl }).flush(firstHeading);
+    harness.detectChanges();
+    flushImpositions(http, 123, null);
+    harness.detectChanges();
+
+    expect(writeOffButton(harness)).toBeNull();
+    expect(refreshLink()?.textContent?.trim()).toBe('Refresh');
+    expect(harness.routeNativeElement?.textContent).not.toContain('Information is up to date');
+
+    refreshLink()?.click();
+    http.expectOne({ method: 'GET', url: headingUrl }).flush(firstHeading, { headers: { ETag: '"V3"' } });
+    harness.detectChanges();
+    expect(writeOffButton(harness)).toBeNull();
+    expect(refreshLink()?.textContent?.trim()).toBe('Refresh');
+
+    flushImpositions(http, 123, '"V3"');
+    harness.detectChanges();
+
+    expect(writeOffButton(harness)?.textContent?.trim()).toBe('Write off');
+    expect(refreshLink()).toBeNull();
+    expect(harness.routeNativeElement?.textContent).toContain('Information is up to date');
+    http.verify();
+  });
+
   it('restores Write off after a tab switch during Refresh when the new tab confirms the heading ETag', async () => {
     const store = TestBed.inject(FinesAccountStore);
     const http = TestBed.inject(HttpTestingController);

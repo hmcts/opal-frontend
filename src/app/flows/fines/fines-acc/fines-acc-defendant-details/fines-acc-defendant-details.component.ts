@@ -173,7 +173,9 @@ export class FinesAccDefendantDetailsComponent
         version === refreshedHeading.version
       ) {
         this.awaitingRefreshedTabVersion = false;
+        this.headingReadyForWriteOff.set(true);
         this.accountStore.setHasVersionMismatch(false);
+        this.accountStore.setSuccessMessage(FINES_ACC_BANNER_MESSAGES.latest);
         return;
       }
 
@@ -475,14 +477,12 @@ export class FinesAccDefendantDetailsComponent
     this.awaitingRefreshedTabVersion = false;
     this.headingReadyForWriteOff.set(false);
     this.headingRefreshStarted$.next();
-    this.accountStore.setHasVersionMismatch(false);
+    this.accountStore.clearSuccessMessage();
     this.changeDetector.markForCheck();
 
     super.refreshPage(this.accountId, (header) => {
-      this.accountStore.setSuccessMessage(FINES_ACC_BANNER_MESSAGES.latest);
       this.accountData = header;
       this.awaitingRefreshedTabVersion = true;
-      this.headingReadyForWriteOff.set(true);
       this.changeDetector.markForCheck();
     });
   }
