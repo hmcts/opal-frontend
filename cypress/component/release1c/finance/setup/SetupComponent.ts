@@ -34,6 +34,7 @@ import { FinesApiSummaryReportComponent } from 'src/app/flows/fines/fines-api/fi
 import { FinesMciCreateAllocateComponent } from 'src/app/flows/fines/fines-mci/fines-mci-create-allocate/fines-mci-create-allocate.component';
 import { FinesMciCreateTillSelectBuComponent } from 'src/app/flows/fines/fines-mci/fines-mci-create-till/fines-mci-create-till-select-bu/fines-mci-create-till-select-bu.component';
 import { FinesMciCreateTillDetailsComponent } from 'src/app/flows/fines/fines-mci/fines-mci-create-till/fines-mci-create-till-details/fines-mci-create-till-details.component';
+import { FinesMciCreateTillCancelComponent } from 'src/app/flows/fines/fines-mci/fines-mci-create-till/fines-mci-create-till-cancel/fines-mci-create-till-cancel.component';
 import { FinesMciCreateTillPaymentCategoryComponent } from 'src/app/flows/fines/fines-mci/fines-mci-create-till/fines-mci-create-till-payment-category/fines-mci-create-till-payment-category.component';
 import { FinesMciCreateTillCourtFeeDetailsComponent } from 'src/app/flows/fines/fines-mci/fines-mci-create-till/fines-mci-create-till-court-fee-details/fines-mci-create-till-court-fee-details.component';
 import { FinesMciCreateTillCourtFeePaymentDetailsComponent } from 'src/app/flows/fines/fines-mci/fines-mci-create-till/fines-mci-create-till-court-fee-payment-details/fines-mci-create-till-court-fee-payment-details.component';
@@ -272,8 +273,7 @@ const FINANCE_COMPONENT_ROUTES: Routes = [
           FINES_MCI_ROUTING_PATHS.children.till,
           FINES_MCI_ROUTING_PATHS.children.cancel,
         ].join('/'),
-        component: FinesMciPlaceholderComponent,
-        data: { heading: 'Cancel till creation' },
+        component: FinesMciCreateTillCancelComponent,
       },
     ],
   },

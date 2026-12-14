@@ -62,7 +62,29 @@ describe('FinesMciCreateTillCancelComponent', () => {
 
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!.click();
     await fixture.whenStable();
+    fixture.detectChanges();
 
+    expect(store.businessUnit()).toEqual(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
+    expect(store.tills()[0].payments.map((payment) => payment.paymentId)).toEqual([paymentId]);
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent).toContain(
+      'The till could not be deleted. Try again.',
+    );
+  });
+
+  it('keeps the draft and reports an error when navigation rejects', async () => {
+    const store = TestBed.inject(FinesMciStore);
+    const paymentId = seedTillWithPayment(store);
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockRejectedValue(new Error('Route failed to load'));
+    const fixture = TestBed.createComponent(FinesMciCreateTillCancelComponent);
+    fixture.detectChanges();
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent).toContain(
+      'The till could not be deleted. Try again.',
+    );
     expect(store.businessUnit()).toEqual(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
     expect(store.tills()[0].payments.map((payment) => payment.paymentId)).toEqual([paymentId]);
   });
