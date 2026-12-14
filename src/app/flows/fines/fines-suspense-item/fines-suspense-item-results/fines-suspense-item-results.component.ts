@@ -1,3 +1,7 @@
+import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
+import { PermissionsService } from '@hmcts/opal-frontend-common/services/permissions-service';
+import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
+import { TFinesSuspenseItemAction } from '../types/fines-suspense-item-action.type';
 import { FinesSuspenseItemResultsFoundComponent } from './fines-suspense-item-results-found/fines-suspense-item-results-found.component';
 import { IFinesSuspenseItemResults } from '../interfaces/fines-suspense-item-results.interface';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnDestroy, signal } from '@angular/core';
@@ -25,6 +29,8 @@ import { navigateToSuspenseItemResults } from '../utils/fines-suspense-item-navi
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FinesSuspenseItemResultsComponent extends AbstractFormParentBaseComponent implements OnDestroy {
+  private readonly permissionsService = inject(PermissionsService);
+  private readonly globalStore = inject(GlobalStore);
   private readonly destroyRef = inject(DestroyRef);
   private readonly navigationRouter = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -37,7 +43,41 @@ export class FinesSuspenseItemResultsComponent extends AbstractFormParentBaseCom
   public readonly results = computed(() => this.routeData()['results'] as IFinesSuspenseItemResults | null);
   public readonly businessUnitName = computed(() => this.suspenseItemStore.selectedBusinessUnitName() ?? '');
   public readonly initialReference = computed(() => this.routeParameters().get('suspenseItemId') ?? '');
+  public readonly canManageSuspenseItem = computed(() => {
+    const result = this.results();
+    const roles = this.globalStore.userState().business_unit_users ?? [];
+    // The shared permission service allows empty roles; management actions must fail closed.
+    return (
+      result !== null &&
+      roles.length > 0 &&
+      this.permissionsService.hasBusinessUnitPermissionAccess(
+        FINES_PERMISSIONS['manage-suspense-items'],
+        result.summary.business_unit_details.business_unit_id,
+        roles,
+      )
+    );
+  });
   public override stateUnsavedChanges = false;
+
+  /**
+   * Captures an authorised action before opening PO-9766's rejection journey for either balance.
+   * Draft reference edits remain subject to the existing route-leaving warning.
+   * @param action - The management action selected for the displayed item.
+   */
+  public handleActionSelected(action: TFinesSuspenseItemAction): void {
+    if (!this.canManageSuspenseItem() || this.isSearching()) {
+      return;
+    }
+    this.suspenseItemStore.setSelectedAction(action);
+    void this.navigationRouter.navigate([
+      '/',
+      FINES_ROUTING_PATHS.root,
+      FINES_SUSPENSE_ITEM_ROUTING_PATHS.root,
+      ...FINES_SUSPENSE_ITEM_ROUTING_PATHS.children.actionReject
+        .replace(':suspenseItemId', this.initialReference())
+        .split('/'),
+    ]);
+  }
 
   /**
    * Searches within the stored business unit and restores the leave warning if navigation fails or is cancelled.

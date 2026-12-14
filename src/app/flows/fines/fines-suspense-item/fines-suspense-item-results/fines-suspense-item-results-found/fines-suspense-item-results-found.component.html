@@ -1,7 +1,59 @@
-<opal-lib-govuk-heading-with-caption
-  [captionText]="businessUnitName()"
-  [headingText]="itemReference()"
-></opal-lib-govuk-heading-with-caption>
+<opal-lib-custom-page-header>
+  <ng-container pageHeaderHeading>
+    <opal-lib-govuk-heading-with-caption
+      [captionText]="businessUnitName()"
+      [headingText]="itemReference()"
+    ></opal-lib-govuk-heading-with-caption>
+  </ng-container>
+  <ng-container pageHeaderButtons>
+    @if (canManage()) {
+      <div class="govuk-button-group" id="suspense-item-management-actions">
+        <opal-lib-moj-button-menu menuButtonTitle="Transfer or repay" menuId="suspense-item-transfer-repay-menu">
+          <!-- Native projected buttons retain Tab, Enter and Space support in the shared menu. -->
+          <li>
+            <button
+              type="button"
+              class="moj-button-menu__item"
+              (click)="actionSelected.emit(actions.transferToDefendant)"
+            >
+              Transfer to defendant
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              class="moj-button-menu__item"
+              (click)="actionSelected.emit(actions.transferToHmctsOrOther)"
+            >
+              Transfer to HMCTS/Other
+            </button>
+          </li>
+          <li>
+            <button type="button" class="moj-button-menu__item" (click)="actionSelected.emit(actions.repayToDefendant)">
+              Repay to defendant
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              class="moj-button-menu__item"
+              (click)="actionSelected.emit(actions.repayToThirdParty)"
+            >
+              Repay to third party
+            </button>
+          </li>
+        </opal-lib-moj-button-menu>
+        <opal-lib-govuk-button
+          buttonId="suspense-item-reverse"
+          buttonClasses="moj-button-menu__single-button"
+          type="button"
+          (buttonClickEvent)="actionSelected.emit(actions.reverse)"
+          >Reverse</opal-lib-govuk-button
+        >
+      </div>
+    }
+  </ng-container>
+</opal-lib-custom-page-header>
 
 <div class="govuk-clearfix">
   <opal-lib-custom-account-information>

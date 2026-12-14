@@ -1,3 +1,4 @@
+import { TFinesSuspenseItemAction } from '../types/fines-suspense-item-action.type';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import { IFinesSuspenseItemSearchCriteria } from '../interfaces/fines-suspense-item-search-criteria.interface';
 
@@ -7,6 +8,7 @@ export const FinesSuspenseItemStore = signalStore(
     selectedBusinessUnitId: null as number | null,
     selectedBusinessUnitName: null as string | null,
     searchCriteria: null as IFinesSuspenseItemSearchCriteria | null,
+    selectedAction: null as TFinesSuspenseItemAction | null,
     unsavedChanges: false,
   })),
   withMethods((store) => ({
@@ -14,11 +16,18 @@ export const FinesSuspenseItemStore = signalStore(
       patchState(store, { selectedBusinessUnitId, selectedBusinessUnitName });
     },
     /**
-     * Replaces the latest submitted search independently of the live business-unit selection.
+     * Replaces the submitted search and clears the previous action, independently of the live BU selection.
      * @param searchCriteria - The submitted business-unit ID, name and reference.
      */
     setSearchCriteria(searchCriteria: IFinesSuspenseItemSearchCriteria): void {
-      patchState(store, { searchCriteria });
+      patchState(store, { searchCriteria, selectedAction: null });
+    },
+    /**
+     * Records the attempted management action for the rejection page's content selection.
+     * @param selectedAction - The action selected for the current suspense item.
+     */
+    setSelectedAction(selectedAction: TFinesSuspenseItemAction): void {
+      patchState(store, { selectedAction });
     },
     setUnsavedChanges(unsavedChanges: boolean): void {
       patchState(store, { unsavedChanges });
@@ -28,6 +37,7 @@ export const FinesSuspenseItemStore = signalStore(
         selectedBusinessUnitId: null,
         selectedBusinessUnitName: null,
         searchCriteria: null,
+        selectedAction: null,
         unsavedChanges: false,
       });
     },

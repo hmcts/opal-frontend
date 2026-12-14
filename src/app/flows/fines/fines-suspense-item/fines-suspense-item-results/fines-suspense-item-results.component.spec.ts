@@ -1,3 +1,8 @@
+import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
+import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
+import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
+import { IOpalUserBusinessUnitUser } from '@hmcts/opal-frontend-common/services/opal-user-service/interfaces';
+import { FINES_SUSPENSE_ITEM_ACTIONS } from '../constants/fines-suspense-item-actions.constant';
 import { FinesSuspenseItemHistoryDetailsService } from '../services/fines-suspense-item-history-details.service';
 import { FINES_SUSPENSE_ITEM_HISTORY_MOCK } from '../mocks/fines-suspense-item-history.mock';
 import { mapSuspenseHistory } from '../utils/fines-suspense-item-history.utils';
@@ -42,6 +47,131 @@ describe('FinesSuspenseItemResultsComponent', () => {
   });
 
   afterEach(() => vi.restoreAllMocks());
+
+  const setRoles = (roles: IOpalUserBusinessUnitUser[]) => {
+    TestBed.inject(GlobalStore).setUserState({ ...structuredClone(OPAL_USER_STATE_MOCK), business_unit_users: roles });
+  };
+  const role = (businessUnitId: number, permissionId: number): IOpalUserBusinessUnitUser => ({
+    business_unit_user_id: `TEST-${businessUnitId}`,
+    business_unit_id: businessUnitId,
+    permissions: [{ permission_id: permissionId, permission_name: 'Display wording is not an access rule' }],
+  });
+  const showResult = (balance = '125.50', businessUnitId = 22) => {
+    routeData.next({
+      results: {
+        summary: {
+          ...OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK,
+          balance,
+          business_unit_details: {
+            business_unit_id: businessUnitId,
+            business_unit_name: 'Displayed BU',
+          },
+        },
+        historyRows: [],
+        creatingTransactionDetails: null,
+      },
+    });
+    fixture.detectChanges();
+  };
+
+  it.each([
+    { name: 'view only', roles: [role(22, FINES_PERMISSIONS['view-suspense-items'])], allowed: false },
+    { name: 'manage only', roles: [role(22, FINES_PERMISSIONS['manage-suspense-items'])], allowed: true },
+    {
+      name: 'manage in a different BU',
+      roles: [role(11, FINES_PERMISSIONS['manage-suspense-items']), role(22, FINES_PERMISSIONS['view-suspense-items'])],
+      allowed: false,
+    },
+    {
+      name: 'manage in displayed BU and view elsewhere',
+      roles: [role(11, FINES_PERMISSIONS['view-suspense-items']), role(22, FINES_PERMISSIONS['manage-suspense-items'])],
+      allowed: true,
+    },
+    { name: 'no roles', roles: [], allowed: false },
+  ])('checks the displayed item BU for $name', ({ roles, allowed }) => {
+    setRoles(roles);
+    showResult();
+    expect(fixture.componentInstance.canManageSuspenseItem()).toBe(allowed);
+    expect(fixture.nativeElement.querySelector('#suspense-item-management-actions') !== null).toBe(allowed);
+    expect(fixture.nativeElement.querySelector('#suspense-item-balance').textContent).toContain('£125.50');
+  });
+
+  it('updates management controls when the displayed item or user permissions change', () => {
+    setRoles([
+      role(22, FINES_PERMISSIONS['manage-suspense-items']),
+      role(35, FINES_PERMISSIONS['view-suspense-items']),
+    ]);
+    showResult();
+    expect(fixture.nativeElement.querySelector('#suspense-item-management-actions')).not.toBeNull();
+    showResult('0.00', 35);
+    expect(fixture.nativeElement.querySelector('#suspense-item-management-actions')).toBeNull();
+    setRoles([role(35, FINES_PERMISSIONS['manage-suspense-items'])]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#suspense-item-management-actions')).not.toBeNull();
+    routeData.next({ results: null });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#suspense-item-management-actions')).toBeNull();
+    expect(fixture.componentInstance.canManageSuspenseItem()).toBe(false);
+  });
+
+  describe.each(['0.00', '125.50'])('management actions for balance %s', (balance) => {
+    it.each([
+      ['Transfer to defendant', FINES_SUSPENSE_ITEM_ACTIONS.transferToDefendant],
+      ['Transfer to HMCTS/Other', FINES_SUSPENSE_ITEM_ACTIONS.transferToHmctsOrOther],
+      ['Repay to defendant', FINES_SUSPENSE_ITEM_ACTIONS.repayToDefendant],
+      ['Repay to third party', FINES_SUSPENSE_ITEM_ACTIONS.repayToThirdParty],
+      ['Reverse', FINES_SUSPENSE_ITEM_ACTIONS.reverse],
+    ])('captures %s before requesting the rejection route for the displayed reference', (label, action) => {
+      setRoles([role(22, FINES_PERMISSIONS['manage-suspense-items'])]);
+      showResult(balance);
+      const store = TestBed.inject(FinesSuspenseItemStore);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(async () => {
+        expect(store.selectedAction()).toBe(action);
+        return true;
+      });
+      const page: HTMLElement = fixture.nativeElement;
+      const input = page.querySelector<HTMLInputElement>('#fsir_suspense_reference_number')!;
+      input.value = '9999';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      page.querySelector<HTMLButtonElement>('.moj-button-menu__toggle-button')!.click();
+      fixture.detectChanges();
+      const button = Array.from(page.querySelectorAll('button')).find((item) => item.textContent?.trim() === label)!;
+      button.click();
+      expect(store.selectedAction()).toBe(action);
+      expect(navigate).toHaveBeenCalledExactlyOnceWith(['/', 'fines', 'suspense-item', '001234', 'action-reject']);
+      expect(store.searchCriteria()?.reference).toBe('001234');
+      expect(fixture.componentInstance.stateUnsavedChanges).toBe(true);
+    });
+  });
+
+  it('blocks action handling without permission, without a result, and during a search', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const store = TestBed.inject(FinesSuspenseItemStore);
+    setRoles([role(22, FINES_PERMISSIONS['view-suspense-items'])]);
+    showResult();
+    fixture.componentInstance.handleActionSelected(FINES_SUSPENSE_ITEM_ACTIONS.reverse);
+    setRoles([role(22, FINES_PERMISSIONS['manage-suspense-items'])]);
+    fixture.componentInstance.isSearching.set(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#suspense-item-management-actions')).toBeNull();
+    fixture.componentInstance.handleActionSelected(FINES_SUSPENSE_ITEM_ACTIONS.reverse);
+    fixture.componentInstance.isSearching.set(false);
+    routeData.next({ results: null });
+    fixture.componentInstance.handleActionSelected(FINES_SUSPENSE_ITEM_ACTIONS.reverse);
+    expect(store.selectedAction()).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('clears the selected action when a repeat search starts', () => {
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const store = TestBed.inject(FinesSuspenseItemStore);
+    store.setSelectedAction(FINES_SUSPENSE_ITEM_ACTIONS.reverse);
+    fixture.componentInstance.handleFormSubmit({
+      formData: { fsir_suspense_reference_number: '5678' },
+      nestedFlow: false,
+    });
+    expect(store.selectedAction()).toBeNull();
+  });
 
   it('switches between the populated found result and not-found content as resolved results change', () => {
     routeData.next({

@@ -20,6 +20,42 @@ describe('FinesSuspenseItemResultsFoundComponent', () => {
     page = fixture.nativeElement;
   });
 
+  it('shows a labelled, expandable Transfer or repay menu and Reverse only when permitted', () => {
+    expect(page.querySelector('#suspense-item-management-actions')).toBeNull();
+    fixture.componentRef.setInput('canManage', true);
+    fixture.detectChanges();
+    const toggle = page.querySelector<HTMLButtonElement>('.moj-button-menu__toggle-button')!;
+    const menu = page.querySelector<HTMLUListElement>('#suspense-item-transfer-repay-menu')!;
+    expect(toggle.textContent?.trim()).toBe('Transfer or repay');
+    expect(toggle.getAttribute('aria-controls')).toBe(menu.id);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(menu.hidden).toBe(true);
+    toggle.click();
+    fixture.detectChanges();
+    expect(menu.hidden).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(
+      Array.from(menu.querySelectorAll('button'), (button) => ({
+        text: button.textContent?.trim(),
+        type: button.type,
+        tabIndex: button.tabIndex,
+      })),
+    ).toEqual([
+      { text: 'Transfer to defendant', type: 'button', tabIndex: 0 },
+      { text: 'Transfer to HMCTS/Other', type: 'button', tabIndex: 0 },
+      { text: 'Repay to defendant', type: 'button', tabIndex: 0 },
+      { text: 'Repay to third party', type: 'button', tabIndex: 0 },
+    ]);
+    expect(page.querySelector<HTMLButtonElement>('#suspense-item-reverse')?.type).toBe('button');
+    expect(page.textContent).not.toMatch(/Add (suspense )?note/i);
+    toggle.click();
+    fixture.detectChanges();
+    expect(menu.hidden).toBe(true);
+    fixture.componentRef.setInput('canManage', false);
+    fixture.detectChanges();
+    expect(page.querySelector('#suspense-item-management-actions')).toBeNull();
+  });
+
   it('shows the returned business unit, reference, created date and type using semantic headings', () => {
     expect(page.querySelector('.govuk-caption-l')?.textContent?.trim()).toBe('Camden and Islington');
     expect(page.querySelectorAll('h1')).toHaveLength(1);

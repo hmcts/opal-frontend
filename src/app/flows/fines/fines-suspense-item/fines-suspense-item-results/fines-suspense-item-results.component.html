@@ -16,6 +16,8 @@
   <div class="govuk-grid-column-full">
     <app-fines-suspense-item-results-found
       [summary]="itemResults.summary"
+      [canManage]="canManageSuspenseItem() && !isSearching()"
+      (actionSelected)="handleActionSelected($event)"
       [historyRows]="itemResults.historyRows"
       [creatingTransactionDetails]="itemResults.creatingTransactionDetails"
     ></app-fines-suspense-item-results-found>
