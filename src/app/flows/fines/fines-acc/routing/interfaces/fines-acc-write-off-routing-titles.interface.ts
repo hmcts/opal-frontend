@@ -4,6 +4,8 @@ export interface IFinesAccWriteOffRoutingTitles extends IChildRoutingPaths {
   root: string;
   children: {
     selectType: string;
+    fullAmount: string;
+    selectImpositions: string;
     denied: string;
   };
 }

@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
-import { provideRouter, Router, RouterLink } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
@@ -15,20 +15,21 @@ import { routing } from './fines-acc.routes';
 @Component({ template: '' })
 class RouteDestinationStub {}
 
-@Component({ imports: [RouterLink], template: '<a routerLink="../../select/type">Back</a>' })
-class WriteOffNextStepStub {}
-
 describe('Select Write Off Type route', () => {
   const accountId = 77;
   const otherAccountId = 88;
-  const { root, selectType, selectImpositions, amount } = FINES_ACC_WRITE_OFF_ROUTING_PATHS;
+  const { root, selectType } = FINES_ACC_WRITE_OFF_ROUTING_PATHS;
+  const nextSteps = [
+    { type: 'full', destination: 'amount/full', heading: 'Full write-off amount' },
+    { type: 'partial', destination: 'select/impositions', heading: 'Select impositions' },
+  ];
   const accountUrl = `/fines/account/defendant/${accountId}`;
   const detailsUrl = `${accountUrl}/details`;
   const impositionsUrl = `${detailsUrl}#impositions`;
   const selectTypeUrl = `${accountUrl}/${root}/${selectType}`;
   const defendantRoute = routing.find(({ path }) => path === 'defendant/:accountId');
   const journeyRoutes = defendantRoute?.children?.find(({ path }) => path === '')?.children ?? [];
-  const writeOffRoutes = journeyRoutes.filter(({ path }) => path === `${root}/${selectType}`);
+  const writeOffRoutes = journeyRoutes.filter(({ path }) => path?.startsWith(`${root}/`));
 
   function setActiveAccount(activeAccountId: number): void {
     TestBed.inject(FinesAccountStore).setAccountState({
@@ -53,8 +54,6 @@ describe('Select Write Off Type route', () => {
             path: 'fines/account/defendant/:accountId',
             children: [
               { path: 'details', component: RouteDestinationStub },
-              { path: `${root}/${selectImpositions}`, component: WriteOffNextStepStub },
-              { path: `${root}/${amount}`, component: WriteOffNextStepStub },
               { path: '', children: writeOffRoutes },
             ],
           },
@@ -96,12 +95,24 @@ describe('Select Write Off Type route', () => {
     expect(TestBed.inject(Router).url).toBe('/access-denied');
   });
 
-  it.each([
-    { type: 'full', destination: 'amount/full' },
-    { type: 'partial', destination: 'select/impositions' },
-  ])(
+  it.each(nextSteps)('redirects a direct visit to $destination when no account is stored', async ({ destination }) => {
+    await RouterTestingHarness.create(`${accountUrl}/${root}/${destination}`);
+
+    expect(TestBed.inject(Router).url).toBe(detailsUrl);
+  });
+
+  it.each(nextSteps)('blocks $destination when the release flag is off', async ({ destination }) => {
+    setActiveAccount(accountId);
+    TestBed.inject(GlobalStore).setFeatureFlags({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: false });
+
+    await RouterTestingHarness.create(`${accountUrl}/${root}/${destination}`);
+
+    expect(TestBed.inject(Router).url).toBe('/access-denied');
+  });
+
+  it.each(nextSteps)(
     'opens $destination for $type and restores the choice via the in-page Back link',
-    async ({ type, destination }) => {
+    async ({ type, destination, heading }) => {
       setActiveAccount(accountId);
       const harness = await RouterTestingHarness.create();
       const router = TestBed.inject(Router);
@@ -115,7 +126,11 @@ describe('Select Write Off Type route', () => {
       expect(confirm).not.toHaveBeenCalled();
 
       harness.detectChanges();
-      harness.routeNativeElement!.querySelector<HTMLAnchorElement>('a')!.click();
+      expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe(heading);
+      expect(TestBed.inject(Title).getTitle()).toBe(`OPAL - ${heading}`);
+      const backLink = harness.routeNativeElement!.querySelector<HTMLAnchorElement>('a.govuk-back-link')!;
+      expect(backLink.getAttribute('href')).toBe(selectTypeUrl);
+      backLink.click();
       await vi.waitFor(() => expect(router.url).toBe(selectTypeUrl));
       harness.detectChanges();
 

@@ -72,6 +72,10 @@ export const release1cBankingInterfacesFeatureFlagGuard = featureFlagRedirectGua
   RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
 );
 const release1cWriteOffFeatureFlagGuard = featureFlagRedirectGuard(RELEASE_1C_WRITE_OFF_FEATURE_FLAG);
+const loadWriteOffPlaceholder = () =>
+  import('../fines-acc-write-off/fines-acc-write-off-placeholder/fines-acc-write-off-placeholder.component').then(
+    (c) => c.FinesAccWriteOffPlaceholderComponent,
+  );
 
 export const routing: Routes = [
   {
@@ -469,6 +473,20 @@ export const routing: Routes = [
             resolve: {
               title: TitleResolver,
             },
+          },
+          {
+            path: `${FINES_ACC_WRITE_OFF_ROUTING_PATHS.root}/${FINES_ACC_WRITE_OFF_ROUTING_PATHS.amount.replace(':type', 'full')}`,
+            loadComponent: loadWriteOffPlaceholder,
+            canActivate: [finesAccStateGuard, release1cWriteOffFeatureFlagGuard],
+            data: { title: FINES_ACC_WRITE_OFF_ROUTING_TITLES.children.fullAmount },
+            resolve: { titleResolver: TitleResolver },
+          },
+          {
+            path: `${FINES_ACC_WRITE_OFF_ROUTING_PATHS.root}/${FINES_ACC_WRITE_OFF_ROUTING_PATHS.selectImpositions}`,
+            loadComponent: loadWriteOffPlaceholder,
+            canActivate: [finesAccStateGuard, release1cWriteOffFeatureFlagGuard],
+            data: { title: FINES_ACC_WRITE_OFF_ROUTING_TITLES.children.selectImpositions },
+            resolve: { titleResolver: TitleResolver },
           },
           {
             path: `${FINES_ACC_WRITE_OFF_ROUTING_PATHS.root}/${FINES_ACC_WRITE_OFF_ROUTING_PATHS.denied}`,

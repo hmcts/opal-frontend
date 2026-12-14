@@ -1,12 +1,14 @@
 import { Component } from '@angular/core';
 import { provideRouter, Router, RouterOutlet } from '@angular/router';
+import { RELEASE_1C_WRITE_OFF_FEATURE_FLAG } from '@app/flows/fines/constants/release-feature-flags.constant';
 import { FINES_ACCOUNT_STATE } from '@app/flows/fines/fines-acc/constants/fines-acc-state.constant';
 import { FinesAccComponent } from '@app/flows/fines/fines-acc/fines-acc.component';
-import { FinesAccWriteOffSelectTypeComponent } from '@app/flows/fines/fines-acc/fines-acc-write-off/fines-acc-write-off-select-type/fines-acc-write-off-select-type.component';
 import { TFinesAccWriteOffType } from '@app/flows/fines/fines-acc/fines-acc-write-off/types/fines-acc-write-off-type.type';
 import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from '@app/flows/fines/fines-acc/routing/constants/fines-acc-write-off-routing-paths.constant';
+import { routing } from '@app/flows/fines/fines-acc/routing/fines-acc.routes';
 import { FinesAccountStore } from '@app/flows/fines/fines-acc/stores/fines-acc.store';
-import { canDeactivateGuard } from '@hmcts/opal-frontend-common/guards/can-deactivate';
+import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
+import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { mount } from 'cypress/angular';
 
@@ -26,12 +28,17 @@ const fullRadio = `${radioSelector}[value="full"]`;
 const partialRadio = `${radioSelector}[value="partial"]`;
 const summarySelector = 'main .govuk-error-summary';
 const missingTypeError = 'Select whether full or partial write-off';
+const defendantRoute = routing.find(({ path }) => path === 'defendant/:accountId');
+const journeyRoutes = defendantRoute?.children?.find(({ path }) => path === '')?.children ?? [];
+const writeOffRoutes = journeyRoutes.filter(({ path }) => path?.startsWith(`${writeOff.root}/`));
 
 @Component({
   imports: [RouterOutlet],
   template: `
     <a id="before-content" href="#content">Skip to main content</a>
-    <main id="content"><router-outlet /></main>
+    <main id="content">
+      <div class="govuk-grid-row"><router-outlet /></div>
+    </main>
   `,
 })
 class TestRouterOutletComponent {}
@@ -50,24 +57,20 @@ function mountSelectTypePage(selectedType: TFinesAccWriteOffType | null = null):
             {
               path: ':accountId',
               children: [
-                {
-                  path: `${writeOff.root}/${writeOff.selectType}`,
-                  component: FinesAccWriteOffSelectTypeComponent,
-                  canDeactivate: [canDeactivateGuard],
-                },
-                { path: `${writeOff.root}/${writeOff.amount}`, component: TestDestinationComponent },
-                { path: `${writeOff.root}/${writeOff.selectImpositions}`, component: TestDestinationComponent },
                 { path: 'details', component: TestDestinationComponent },
+                { path: '', children: writeOffRoutes },
               ],
             },
           ],
         },
       ]),
+      { provide: LaunchDarklyService, useValue: {} },
       { provide: OpalFines, useValue: { clearAccountDetailsCache: () => undefined } },
     ],
   }).then(({ fixture }) => {
     const router = fixture.debugElement.injector.get(Router);
     const accountStore = fixture.debugElement.injector.get(FinesAccountStore);
+    fixture.debugElement.injector.get(GlobalStore).setFeatureFlags({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true });
     accountStore.setAccountState({
       ...FINES_ACCOUNT_STATE,
       account_id: accountId,
@@ -82,6 +85,10 @@ function mountSelectTypePage(selectedType: TFinesAccWriteOffType | null = null):
       cy.wrap(router, { log: false }).as('router');
     });
   });
+}
+
+function checkWriteOffAccessibility(): void {
+  cy.checkA11y('main', { includedImpacts: ['critical', 'serious', 'moderate', 'minor'] });
 }
 
 describe('Select Write Off Type', () => {
@@ -124,13 +131,17 @@ describe('Select Write Off Type', () => {
     },
   );
 
-  it('AC2. should continue with full write-off directly to the full amount form', { tags: buildTags() }, () => {
+  it('AC2. should continue with full write-off directly to the full amount page', { tags: buildTags() }, () => {
     mountSelectTypePage();
 
     cy.get(fullRadio).check();
     cy.contains('main button', /^Continue$/).click();
 
     cy.get('@router').its('url').should('equal', `${accountUrl}/write-off/amount/full`);
+    cy.contains('main h1', /^Full write-off amount$/).should('be.visible');
+    cy.contains('main a', /^Back$/).should('have.attr', 'href', selectTypeUrl);
+    cy.injectAxe({ axeCorePath: 'node_modules/axe-core/axe.min.js' });
+    checkWriteOffAccessibility();
   });
 
   it(
@@ -152,6 +163,14 @@ describe('Select Write Off Type', () => {
         .type('{enter}');
 
       cy.get('@router').its('url').should('equal', `${accountUrl}/write-off/select/impositions`);
+      cy.contains('main h1', /^Select impositions$/).should('be.visible');
+      cy.injectAxe({ axeCorePath: 'node_modules/axe-core/axe.min.js' });
+      checkWriteOffAccessibility();
+
+      cy.contains('main a', /^Back$/).focus();
+      cy.press(Cypress.Keyboard.Keys.ENTER);
+      cy.get('@router').its('url').should('equal', selectTypeUrl);
+      cy.get(partialRadio).should('be.checked');
     },
   );
 
@@ -212,11 +231,11 @@ describe('Select Write Off Type', () => {
         expect($legend.text().trim()).to.equal('Write-off type');
       });
       cy.injectAxe({ axeCorePath: 'node_modules/axe-core/axe.min.js' });
-      cy.checkA11y('main', { includedImpacts: ['critical', 'serious', 'moderate', 'minor'] });
+      checkWriteOffAccessibility();
 
       cy.contains('main button', /^Continue$/).click();
       cy.get(summarySelector).should('be.visible');
-      cy.checkA11y('main', { includedImpacts: ['critical', 'serious', 'moderate', 'minor'] });
+      checkWriteOffAccessibility();
     },
   );
 });
