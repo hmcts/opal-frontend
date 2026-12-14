@@ -60,6 +60,7 @@ import { IAccountEnquiryImpositionTabTableRow } from '../interfaces/account-enqu
     CustomAccessibleMonetaryComponent,
   ],
   templateUrl: './fines-acc-defendant-details-impositions-tab.component.html',
+  // Align the wider dropdown with the end of the Actions button so it opens into the page.
   styles: [':host ::ng-deep #impositions-actions-menu { inset-inline-end: 0; }'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
