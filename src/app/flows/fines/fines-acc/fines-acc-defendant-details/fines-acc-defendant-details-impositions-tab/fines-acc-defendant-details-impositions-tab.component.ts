@@ -197,6 +197,10 @@ export class FinesAccDefendantDetailsImpositionsTabComponent extends AbstractSor
     };
   }
 
+  /**
+   * Rechecks the decision at activation because availability can change after the action renders.
+   * Opens the form or Access denied when the action is still available.
+   */
   private openWriteOff(): void {
     const decision = this.writeOffDecision()();
     if (decision === 'unavailable') return;
