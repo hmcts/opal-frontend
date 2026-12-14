@@ -1,3 +1,4 @@
+import { SuspenseResultsLocators as Results } from '../../../../../shared/selectors/suspense-results.locators';
 import { findBusinessUnitUser, requestLoggedInUserState } from '../user-state.actions';
 import { SUSPENSE_SEARCH_SUMMARIES } from '../../mocks/finance/suspense-search.mock';
 import { SuspenseSearchLocators as L } from '../../../../../shared/selectors/suspense-search.locators';
@@ -9,7 +10,7 @@ type BusinessUnitCatalogue = {
   refData: { business_unit_id: number; business_unit_name: string }[];
 };
 
-/** Search-page interactions only; summary and results screens belong to separate stories. */
+/** Search interactions and lookup outcomes integrated with the results route. */
 export class SuspenseSearchActions {
   /** Opens the direct route because the Finance link is delivered by PO-9762. */
   public openSearch(): void {
@@ -49,7 +50,7 @@ export class SuspenseSearchActions {
   }
 
   /**
-   * Confirms the exact criteria sent by the real UI and its readiness for another search.
+   * Confirms the submitted criteria and their presentation on the real results page.
    * Does not claim that an intercepted response proves provider behaviour or results rendering.
    * @param businessUnitId - Expected selected or automatic BU ID.
    * @param reference - Expected normalised reference text without numeric conversion.
@@ -61,10 +62,14 @@ export class SuspenseSearchActions {
         `/opal-fines-service/suspense-accounts/${businessUnitId}/suspense-items/${reference}/summary`,
       );
     });
-    cy.get(L.reference).should('have.value', reference);
-    cy.get(L.errorSummary).should('not.exist');
-    cy.get(L.continueButton).should('be.enabled');
-    cy.location('pathname').should('eq', '/fines/suspense-item/search');
+    const summary = SUSPENSE_SEARCH_SUMMARIES[`${businessUnitId}/${reference}`];
+    expect(summary, 'controlled lookup has an expected results context').to.exist;
+    cy.location('pathname').should('eq', `/fines/suspense-item/${reference}/results`);
+    cy.get(Results.reference).should('have.value', reference);
+    cy.get(Results.context).should(
+      'contain.text',
+      `Searching items for ${summary.business_unit_details.business_unit_name}`,
+    );
   }
 
   /**
