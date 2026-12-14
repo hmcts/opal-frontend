@@ -24,6 +24,7 @@ describe('FinesMciCreateTillCancelComponent', () => {
     expect(store.tills()[0].payments.map((payment) => payment.paymentId)).toEqual([paymentId]);
     const router = TestBed.inject(Router);
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/fines/manual-cash-input/create-allocate');
     const fixture = TestBed.createComponent(FinesMciCreateTillCancelComponent);
     fixture.detectChanges();
     const page = fixture.nativeElement as HTMLElement;
@@ -62,6 +63,23 @@ describe('FinesMciCreateTillCancelComponent', () => {
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!.click();
     await fixture.whenStable();
 
+    expect(store.businessUnit()).toEqual(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
+    expect(store.tills()[0].payments.map((payment) => payment.paymentId)).toEqual([paymentId]);
+  });
+
+  it('keeps the draft when authentication redirects away from Manual cash input', async () => {
+    const store = TestBed.inject(FinesMciStore);
+    const paymentId = seedTillWithPayment(store);
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/error');
+    const fixture = TestBed.createComponent(FinesMciCreateTillCancelComponent);
+    fixture.detectChanges();
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!.click();
+    await fixture.whenStable();
+
+    expect(router.navigate).toHaveBeenCalledWith(['/', 'fines', 'manual-cash-input', 'create-allocate']);
     expect(store.businessUnit()).toEqual(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
     expect(store.tills()[0].payments.map((payment) => payment.paymentId)).toEqual([paymentId]);
   });

@@ -37,8 +37,10 @@ export class FinesMciCreateTillCancelComponent {
 
   /** Clears the draft only after navigation back to Manual cash input succeeds. */
   protected async deleteTill(): Promise<void> {
-    const navigated = await this.router.navigate([...this.basePath, FINES_MCI_ROUTING_PATHS.children.createAllocate]);
-    if (navigated) this.store.reset();
+    const destination = [...this.basePath, FINES_MCI_ROUTING_PATHS.children.createAllocate];
+    const navigated = await this.router.navigate(destination);
+    const destinationUrl = this.router.serializeUrl(this.router.createUrlTree(destination));
+    if (navigated && this.router.url.split(/[?#]/)[0] === destinationUrl) this.store.reset();
   }
 
   /** Warns before a browser leave while the till and its payments are in memory. */
