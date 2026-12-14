@@ -6,8 +6,8 @@ Feature: Administration Release1c Administration Feature Toggles
     Given I am logged in with email "opal-test@dev.platform.hmcts.net"
     When I select the Fines primary navigation item "Accounts"
     Then I am taken to the "Accounts" Fines landing page
-    When I open the "Fixed Penalty Uploads" landing page link
-    Then I see the following text on the page "Fixed Penalty Uploads"
+    When I open the "Fixed Penalty uploads" landing page link
+    Then I should see the header containing text "Fixed Penalty uploads"
 
   @R1CAdministration @JIRA-STORY:PO-7266 @JIRA-EPIC:PO-3685 @JIRA-TEST-KEY:PO-8359
   Scenario: Administration navigation and entry points are available when release 1c administration is enabled

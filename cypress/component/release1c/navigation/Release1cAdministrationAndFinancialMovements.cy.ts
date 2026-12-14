@@ -219,7 +219,7 @@ describe(
         cy.get(FIXED_PENALTY_UPLOADS_LINK)
           .should('have.length', 1)
           .and('be.visible')
-          .and('contain.text', 'Fixed penalty uploads')
+          .and('have.text', 'Fixed Penalty uploads')
           .and('have.attr', 'href', '/fines/accounts/fixed-penalty-uploads');
       },
     );
@@ -238,7 +238,7 @@ describe(
         );
 
         cy.get(FIXED_PENALTY_UPLOADS_LINK).should('not.exist');
-        cy.contains('a', 'Fixed penalty uploads').should('not.exist');
+        cy.contains('a', 'Fixed Penalty uploads').should('not.exist');
       },
     );
 

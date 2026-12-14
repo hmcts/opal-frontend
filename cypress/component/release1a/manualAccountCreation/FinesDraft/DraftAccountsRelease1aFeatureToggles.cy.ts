@@ -239,7 +239,7 @@ describe('FinesDraftRelease1aFeatureToggles', () => {
             'Create accounts',
             'Create accounts',
             'Review accounts',
-            'Fixed penalty uploads',
+            'Fixed Penalty uploads',
             'Manage accounts',
             'Consolidate accounts',
           ]);

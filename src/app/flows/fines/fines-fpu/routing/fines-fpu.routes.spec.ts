@@ -109,8 +109,8 @@ describe('fines FPU routes', () => {
     await harness.navigateByUrl(fixedPenaltyUploadsUrl, FinesFpuComponent);
 
     expect(TestBed.inject(Router).url).toBe(fixedPenaltyUploadsUrl);
-    expect(TestBed.inject(Title).getTitle()).toBe('OPAL - Fixed penalty uploads');
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Fixed penalty uploads');
+    expect(TestBed.inject(Title).getTitle()).toBe('OPAL - Fixed Penalty uploads');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Fixed Penalty uploads');
     expect(harness.routeNativeElement?.querySelector('h2')?.textContent).toBe('To register and publish');
     expect(harness.routeNativeElement?.querySelector('a.govuk-back-link')?.getAttribute('href')).toBe(accountsUrl);
     expect(harness.routeNativeElement?.querySelector('#fines-fpu-empty')?.textContent).toBe(
