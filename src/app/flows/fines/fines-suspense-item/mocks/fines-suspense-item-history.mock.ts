@@ -9,7 +9,7 @@ export const FINES_SUSPENSE_ITEM_HISTORY_MOCK: IOpalFinesSuspenseItemHistory = {
       transaction_type: { transaction_type_code: 'UN', transaction_type_display_name: 'Unidentified' },
       posted_details: { posted_date: '2026-12-01T09:00:00', posted_by: 'TEST', posted_by_name: 'Test finance user' },
       amount: 150,
-      details: { defendant_account_number: null, originator_reference: '0123456AC', payment_source: 'NATWEST' },
+      details: { originator_reference: '0123456AC', payment_source: 'NATWEST' },
     },
     {
       transaction_id: 29765002,

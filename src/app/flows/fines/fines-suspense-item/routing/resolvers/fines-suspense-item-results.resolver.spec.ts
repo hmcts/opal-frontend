@@ -72,6 +72,34 @@ describe('finesSuspenseItemResultsResolver', () => {
     expect(store.selectedBusinessUnitName()).toBe('Test BU');
   });
 
+  it('formats the backend flat payer object and reuses it for the creating transaction Details', async () => {
+    const history = structuredClone(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
+    history.suspense_transactions[0].transaction_type = {
+      transaction_type_code: 'MS',
+      transaction_type_display_name: 'Miscellaneous',
+    };
+    history.suspense_transactions[0].details = {
+      payment_details: {
+        received_from: 'Third Party',
+        payment_method: 'CT',
+        payment_source: { payment_source: 'ALLPAY' },
+        payment_reference: 'ABC123',
+      },
+      payer_details: {
+        payer_type: 'Individual',
+        payer_name: 'Dr Jo Payer',
+        payer_address: '8 Payer Road, KL1 2MN',
+      },
+    };
+    getSuspenseItemHistory.mockReturnValue(of(history));
+
+    const result = (await resolve())!;
+    const expectedDetails =
+      'Manual payment | Received from: 3rd party | Method: CT | Source: allpay | Reference: ABC123 | Payer: Individual | Dr Jo Payer | 8 Payer Road, KL1 2MN';
+    expect(result.historyRows[0].Details).toBe(expectedDetails);
+    expect(result.creatingTransactionDetails).toBe(expectedDetails);
+  });
+
   it('represents an empty successful summary as no match', async () => {
     getSuspenseItemSummary.mockReturnValue(of(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_EMPTY_MOCK));
     await expect(resolve()).resolves.toBeNull();
@@ -145,7 +173,7 @@ describe('finesSuspenseItemResultsResolver', () => {
   it('selects the oldest full transaction timestamp from shuffled history and excludes older notes', async () => {
     const history = structuredClone(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
     history.suspense_transactions.reverse();
-    history.suspense_notes![0].posted_details.posted_date = '2020-01-01T00:00:00';
+    history.suspense_notes[0].posted_details.posted_date = '2020-01-01T00:00:00';
     const before = structuredClone(history);
     getSuspenseItemHistory.mockReturnValue(of(history));
     const result = (await resolve())!;

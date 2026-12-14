@@ -58,15 +58,14 @@ describe('mapSuspenseHistory', () => {
     expect(row.Details).toBe('Auto payment | Account number: 0123456AC | Source: NatWest');
   });
 
-  it('allows a null notes collection and preserves zero and null transaction amounts', () => {
+  it('allows an empty notes collection and preserves zero and negative transaction amounts', () => {
     const history = structuredClone(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
-    history.suspense_notes = null;
+    history.suspense_notes = [];
     history.suspense_transactions[0].amount = 0;
-    history.suspense_transactions[1].amount = null;
     const rows = mapSuspenseHistory(history, [], TestBed.inject(FinesSuspenseItemHistoryDetailsService));
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ Amount: 0, absoluteAmount: 0, amountTag: null, amountDescription: null });
-    expect(rows[1]).toMatchObject({ Amount: null, absoluteAmount: null });
+    expect(rows[1]).toMatchObject({ Amount: -30, absoluteAmount: 30, amountTag: 'DR', amountDescription: 'debited' });
   });
 
   it('returns an empty list for empty history', () => {

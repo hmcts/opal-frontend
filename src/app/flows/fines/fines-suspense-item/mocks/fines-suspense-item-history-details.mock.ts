@@ -7,13 +7,12 @@ export const FINES_SUSPENSE_ITEM_HISTORY_DETAILS_MOCK = {
   },
   payer: {
     payer_type: 'Individual',
-    defendant_details: null,
     payer_name: 'Mr John Smith',
     payer_address: '12 High Street, Town',
   },
   party: {
+    party_id: '1',
     organisation_flag: false,
-    organisation_details: null,
     individual_details: { title: 'Mr', forenames: 'John', surname: 'Smith' },
   },
   address: {

@@ -8,6 +8,6 @@ export interface IOpalFinesSuspenseItemHistoryTransaction {
     transaction_type_display_name: string;
   };
   posted_details: IOpalFinesSuspenseItemHistoryPostedDetails;
-  amount: number | null;
+  amount: number;
   details: OpalFinesSuspenseItemHistoryDetails | null;
 }

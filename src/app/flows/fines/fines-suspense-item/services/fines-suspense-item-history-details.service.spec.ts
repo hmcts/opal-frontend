@@ -17,7 +17,7 @@ const format = (details: OpalFinesSuspenseItemHistoryDetails | null, code = 'UN'
   );
 
 describe('FinesSuspenseItemHistoryDetailsService', () => {
-  it('formats manual payer details in the specified order with source display names', () => {
+  it('formats backend manual payer details without a defendant link in the specified order', () => {
     expect(format({ payment_details: DATA.payment, payer_details: DATA.payer }, 'OF')).toBe(
       'Manual payment | Received from: Defendant | Method: CT | Source: allpay | Reference: Payment reference | Payer: Individual | Mr John Smith | 12 High Street, Town',
     );
@@ -52,16 +52,13 @@ describe('FinesSuspenseItemHistoryDetailsService', () => {
     ).toBe('Manual payment | Received from: 3rd party | Method: NC');
   });
 
-  it('allows nullable manual payment information without printing null or empty separators', () => {
-    expect(
-      format(
-        {
-          payment_details: { ...DATA.payment, received_from: null, payment_source: null, payment_reference: null },
-          payer_details: null,
-        },
-        'OF',
-      ),
-    ).toBe('Manual payment | Method: CT');
+  it('allows nullable manual information and an omitted payment source from the backend', () => {
+    const details: OpalFinesSuspenseItemHistoryDetails = JSON.parse(`{
+      "payment_details": { "received_from": null, "payment_method": "CT", "payment_reference": null },
+      "payer_details": null
+    }`);
+
+    expect(format(details, 'OF')).toBe('Manual payment | Method: CT');
   });
 
   it.each(['CF', 'OC'])('includes the court fee code and Applicant for %s', (code) => {
@@ -79,61 +76,22 @@ describe('FinesSuspenseItemHistoryDetailsService', () => {
     );
   });
 
-  it('uses linked defendant name and address when the payer is a defendant', () => {
+  it('keeps a named payer when the backend returns a null payer address', () => {
     expect(
       format(
         {
           payment_details: DATA.payment,
-          payer_details: {
-            ...DATA.payer,
-            payer_name: null,
-            payer_address: null,
-            defendant_details: {
-              party_details: {
-                ...DATA.party,
-                party_id: '1',
-                individual_details: {
-                  ...DATA.party.individual_details,
-                  date_of_birth: null,
-                  age: null,
-                  national_insurance_number: null,
-                  individual_aliases: null,
-                },
-              },
-              address: DATA.address,
-            },
-          },
+          payer_details: { ...DATA.payer, payer_address: null },
         },
         'OF',
       ),
-    ).toContain('Payer: Individual | Mr John Smith | 12 High Street, Town, AA1 1AA');
-  });
-
-  it('formats an organisation payer linked to a defendant without individual details', () => {
-    expect(
-      format(
-        {
-          payment_details: DATA.payment,
-          payer_details: {
-            ...DATA.payer,
-            payer_type: 'Organisation',
-            defendant_details: {
-              party_details: {
-                party_id: '1',
-                organisation_flag: true,
-                organisation_details: { organisation_name: 'Acme Ltd', organisation_aliases: null },
-              },
-              address: DATA.address,
-            },
-          },
-        },
-        'OF',
-      ),
-    ).toContain('Payer: Company | Acme Ltd | 12 High Street, Town, AA1 1AA');
+    ).toBe(
+      'Manual payment | Received from: Defendant | Method: CT | Source: allpay | Reference: Payment reference | Payer: Individual | Mr John Smith',
+    );
   });
 
   it('preserves the entered originator reference for an unidentified auto payment', () => {
-    expect(format({ originator_reference: '0012345AS', defendant_account_number: 123, payment_source: 'DWP' })).toBe(
+    expect(format({ originator_reference: '0012345AS', payment_source: 'DWP' })).toBe(
       'Auto payment | Account number: 0012345AS | Source: DWP/AEA',
     );
   });
@@ -142,7 +100,6 @@ describe('FinesSuspenseItemHistoryDetailsService', () => {
     expect(
       format(
         {
-          originator_reference: 'Ignored original reference',
           defendant_account_number: 123,
           payment_source: 'NATWEST',
         },
@@ -151,12 +108,18 @@ describe('FinesSuspenseItemHistoryDetailsService', () => {
     ).toBe('Auto payment | Account number: 123 | Source: NatWest');
   });
 
-  it('does not invent values for nullable auto payment fields and retains an unmapped source code', () => {
-    expect(format({ originator_reference: null, defendant_account_number: null, payment_source: null })).toBe(
-      'Auto payment',
+  it('allows a null auto payment source and retains an unmapped source code', () => {
+    expect(format({ originator_reference: '0012345AS', payment_source: null })).toBe(
+      'Auto payment | Account number: 0012345AS',
     );
-    expect(format({ originator_reference: '', defendant_account_number: null, payment_source: 'NEW_SOURCE' })).toBe(
-      'Auto payment | Source: NEW_SOURCE',
+    expect(format({ originator_reference: '0012345AS', payment_source: 'NEW_SOURCE' })).toBe(
+      'Auto payment | Account number: 0012345AS | Source: NEW_SOURCE',
+    );
+  });
+
+  it('preserves the backend zero account number for an auto overpayment with a null source', () => {
+    expect(format({ defendant_account_number: 0, payment_source: null }, 'OF')).toBe(
+      'Auto payment | Account number: 0',
     );
   });
 
@@ -169,7 +132,7 @@ describe('FinesSuspenseItemHistoryDetailsService', () => {
         {
           defendant_account_number: 123,
           defendant_name: {
-            ...DATA.party,
+            party_id: DATA.party.party_id,
             organisation_flag: true,
             organisation_details: { organisation_name: 'Acme Ltd' },
           },
@@ -179,7 +142,7 @@ describe('FinesSuspenseItemHistoryDetailsService', () => {
     ).toBe('Defendant: 123 | Acme Ltd');
   });
 
-  it('handles nullable party-name parts without printing placeholders', () => {
+  it('handles nullable individual-name parts without printing placeholders', () => {
     expect(
       format(
         {
@@ -189,12 +152,6 @@ describe('FinesSuspenseItemHistoryDetailsService', () => {
         'XF',
       ),
     ).toBe('Defendant: 123 | Smith');
-    expect(
-      format({ defendant_account_number: 123, defendant_name: { ...DATA.party, individual_details: null } }, 'XF'),
-    ).toBe('Defendant: 123');
-    expect(
-      format({ defendant_account_number: 123, defendant_name: { ...DATA.party, organisation_flag: true } }, 'XF'),
-    ).toBe('Defendant: 123');
   });
 
   it.each(['Pay by Cheque', 'Pay by BACS'] as const)(
@@ -233,6 +190,35 @@ describe('FinesSuspenseItemHistoryDetailsService', () => {
       ),
     ).toBe(
       'Creditor type: Individual | John Smith | 12 High Street, AA1 1AA | Pay by BACS | Minor creditor: 25000083L',
+    );
+  });
+
+  it.each([
+    [
+      'unused creditor address fields are omitted',
+      { address_line_1: '12 High Street', postcode: 'AA1 1AA' },
+      '12 High Street, AA1 1AA',
+    ],
+    ['only the creditor postcode is returned', { postcode: 'AA1 1AA' }, 'AA1 1AA'],
+  ])('formats the backend response when %s', (_, address, expectedAddress) => {
+    const details: OpalFinesSuspenseItemHistoryDetails = JSON.parse(`{
+      "creditor_account_number": "25000083L",
+      "creditor_summary": {
+        "creditor_account_id": 123,
+        "creditor_account_type_reference": {
+          "creditor_account_type": "MN", "creditor_account_display_name": "Minor Creditor"
+        },
+        "major_creditor_name": null,
+        "minor_creditor_organisation_flag": false,
+        "individual_name": { "forenames": "John", "surname": "Smith" },
+        "company_name": null
+      },
+      "creditor_address": ${JSON.stringify(address)},
+      "creditor_payment_method": "Pay by BACS"
+    }`);
+
+    expect(format(details, 'RP')).toBe(
+      `Creditor type: Individual | John Smith | ${expectedAddress} | Pay by BACS | Minor creditor: 25000083L`,
     );
   });
 
@@ -299,9 +285,8 @@ describe('FinesSuspenseItemHistoryDetailsService', () => {
     );
   });
 
-  it('preserves a supplied reversal description and handles an empty one', () => {
-    expect(format({ reversal_description: 'Dishonoured cheque' }, 'RV')).toBe('Dishonoured cheque');
-    expect(format({ reversal_description: '' }, 'RV')).toBeNull();
+  it('returns no description for the null reversal Details emitted by the backend', () => {
+    expect(format(null, 'RV')).toBeNull();
   });
 
   it.each(['CC', 'FB', 'DQ', 'XP'])('does not invent a Details formatter for %s', (code) => {

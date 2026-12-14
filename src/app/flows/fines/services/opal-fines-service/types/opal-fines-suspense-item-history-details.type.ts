@@ -1,4 +1,3 @@
-import { IOpalFinesAccountPartyDetails } from '../interfaces/opal-fines-account-party-details.interface';
 import { IOpalFinesCompanyName } from '../interfaces/opal-fines-company-name.interface';
 import { IOpalFinesDefendantAccountIndividualDetails } from '../interfaces/opal-fines-defendant-account-individual-details.interface';
 import { IOpalFinesDefendantAccountAddress } from '../interfaces/opal-fines-defendant-account-address.interface';
@@ -16,18 +15,23 @@ interface IOpalFinesSuspensePaymentDetails {
 
 interface IOpalFinesSuspensePayerDetails {
   payer_type: 'Individual' | 'Organisation';
-  defendant_details: Pick<IOpalFinesAccountPartyDetails, 'party_details' | 'address'> | null;
-  payer_name: string | null;
+  payer_name: string;
   payer_address: string | null;
 }
 
 interface IOpalFinesSuspenseDefendantDetails {
   defendant_account_number: number;
-  defendant_name: {
-    organisation_flag: boolean;
-    organisation_details: IOpalFinesCompanyName | null;
-    individual_details: Pick<IOpalFinesDefendantAccountIndividualDetails, 'title' | 'forenames' | 'surname'> | null;
-  };
+  defendant_name:
+    | {
+        party_id: string;
+        organisation_flag: true;
+        organisation_details: IOpalFinesCompanyName;
+      }
+    | {
+        party_id: string;
+        organisation_flag: false;
+        individual_details: Pick<IOpalFinesDefendantAccountIndividualDetails, 'title' | 'forenames' | 'surname'>;
+      };
 }
 
 interface IOpalFinesSuspenseCreditorSummaryDetails {
@@ -57,9 +61,13 @@ interface IOpalFinesSuspenseCourtFeePaymentDetails {
 }
 
 // Other transaction layouts.
-interface IOpalFinesSuspenseAutomaticPaymentDetails {
-  defendant_account_number: number | null;
-  originator_reference: string | null;
+interface IOpalFinesSuspenseUnidentifiedAutomaticPaymentDetails {
+  originator_reference: string;
+  payment_source: string | null;
+}
+
+interface IOpalFinesSuspenseOverpaymentAutomaticPaymentDetails {
+  defendant_account_number: number;
   payment_source: string | null;
 }
 
@@ -81,10 +89,11 @@ type OpalFinesSuspenseManualPaymentDetails =
   | IOpalFinesSuspenseManualRelevantPaymentDetails
   | IOpalFinesSuspenseCourtFeePaymentDetails;
 
-/** Documented suspense history Details variants; transaction code determines applicability. */
+/** Suspense history Details variants emitted by the backend mapper. */
 export type OpalFinesSuspenseItemHistoryDetails =
   | OpalFinesSuspenseManualPaymentDetails
-  | IOpalFinesSuspenseAutomaticPaymentDetails
+  | IOpalFinesSuspenseUnidentifiedAutomaticPaymentDetails
+  | IOpalFinesSuspenseOverpaymentAutomaticPaymentDetails
   | IOpalFinesSuspenseDefendantDetails
   | IOpalFinesSuspenseRepaymentDetails
   | IOpalFinesSuspenseReversalDetails

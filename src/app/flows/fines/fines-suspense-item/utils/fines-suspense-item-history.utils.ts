@@ -29,7 +29,7 @@ export function mapSuspenseHistory(
     );
     return { ...row, id: `suspense-transaction-${transaction.transaction_id}` };
   });
-  const notes = (history.suspense_notes ?? []).map((note, index) =>
+  const notes = history.suspense_notes.map((note, index) =>
     mapFinesAccountHistoryItemToRow(
       {
         posted_details: note.posted_details,

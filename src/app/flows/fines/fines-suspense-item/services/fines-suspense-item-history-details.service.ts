@@ -24,13 +24,8 @@ type PayerDetails = Extract<ManualPaymentDetails, { payer_details: unknown }>['p
 export class FinesSuspenseItemHistoryDetailsService {
   private readonly utilsService = inject(UtilsService);
 
-  private formatAutomaticPayment(
-    details: AutomaticPaymentDetails,
-    code: string,
-    sources: IOpalFinesSourceMapping[],
-  ): string {
-    const account =
-      code === API_VALUES.types.unidentified ? details.originator_reference : details.defendant_account_number;
+  private formatAutomaticPayment(details: AutomaticPaymentDetails, sources: IOpalFinesSourceMapping[]): string {
+    const account = 'originator_reference' in details ? details.originator_reference : details.defendant_account_number;
     return this.joinParts([
       LABELS.autoPayment,
       this.formatLabelValue(LABELS.fields.accountNumber, account),
@@ -99,11 +94,9 @@ export class FinesSuspenseItemHistoryDetailsService {
   }
 
   private formatPartyName(party: DefendantDetails['defendant_name']): string {
-    if (party.organisation_flag) return party.organisation_details?.organisation_name ?? '';
+    if (party.organisation_flag) return party.organisation_details.organisation_name;
     const individual = party.individual_details;
-    return individual === null
-      ? ''
-      : this.joinParts([individual.title, individual.forenames, individual.surname], FORMATTING.nameSeparator);
+    return this.joinParts([individual.title, individual.forenames, individual.surname], FORMATTING.nameSeparator);
   }
 
   private getCreditorDetailsParts(
@@ -151,18 +144,7 @@ export class FinesSuspenseItemHistoryDetailsService {
   private getPayerDetailsParts(payer: PayerDetails): (string | null)[] {
     if (payer === null) return [];
     const type = payer.payer_type === API_VALUES.payer.organisation ? LABELS.company : payer.payer_type;
-    const defendant = payer.defendant_details;
-    let name = payer.payer_name;
-    let address = payer.payer_address;
-    if (defendant !== null) {
-      name = this.formatPartyName({
-        organisation_flag: defendant.party_details.organisation_flag,
-        organisation_details: defendant.party_details.organisation_details ?? null,
-        individual_details: defendant.party_details.individual_details ?? null,
-      });
-      address = this.formatAddress(defendant.address);
-    }
-    return [this.formatLabelValue(LABELS.fields.payer, type), name, address];
+    return [this.formatLabelValue(LABELS.fields.payer, type), payer.payer_name, payer.payer_address];
   }
 
   private formatManualPayment(details: ManualPaymentDetails, sources: IOpalFinesSourceMapping[]): string {
@@ -174,7 +156,7 @@ export class FinesSuspenseItemHistoryDetailsService {
     if ('relevant_details' in details) parts.push(details.relevant_details);
     return this.joinParts(parts);
   }
-  /** Formats the documented Details shape once for history and later summary reuse. */
+  /** Formats backend Details once for history and later summary reuse. */
   public formatTransactionDetails(
     transaction: IOpalFinesSuspenseItemHistoryTransaction,
     sources: IOpalFinesSourceMapping[],
@@ -184,11 +166,10 @@ export class FinesSuspenseItemHistoryDetailsService {
     const details = transaction.details;
     if (details === null) return null;
     if ('payment_details' in details) return this.formatManualPayment(details, sources);
-    if ('payment_source' in details) return this.formatAutomaticPayment(details, code, sources);
+    if ('payment_source' in details) return this.formatAutomaticPayment(details, sources);
     if ('imposition_id' in details) return this.formatAdjustment(details);
     if ('defendant_name' in details) return this.formatDefendantTransfer(details);
     if ('creditor_payment_method' in details) return this.formatRepayment(details);
-    if ('reversal_description' in details) return details.reversal_description || null;
     return null;
   }
 }

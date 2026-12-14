@@ -5,5 +5,5 @@ export interface IOpalFinesSuspenseItemHistory {
   business_unit_id: number;
   suspense_item_id: number;
   suspense_transactions: IOpalFinesSuspenseItemHistoryTransaction[];
-  suspense_notes: IOpalFinesSuspenseItemHistoryNote[] | null;
+  suspense_notes: IOpalFinesSuspenseItemHistoryNote[];
 }

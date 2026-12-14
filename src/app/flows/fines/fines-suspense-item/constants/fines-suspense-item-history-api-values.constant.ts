@@ -3,7 +3,7 @@ const referenceMethods: readonly string[] = ['PO', 'CQ', 'CT'];
 
 export const FINES_SUSPENSE_ITEM_HISTORY_API_VALUES = {
   excludedTypes,
-  types: { unidentified: 'UN', transferOther: 'XP' },
+  types: { transferOther: 'XP' },
   methods: { creditTransfer: 'CT', withReference: referenceMethods },
   receivedFrom: { thirdParty: 'Third Party' },
   payer: { organisation: 'Organisation' },
