@@ -161,6 +161,10 @@ export class FinesAccDefendantDetailsComponent
     );
   }
 
+  /**
+   * Reads the account ID from the current route snapshot.
+   * When Angular reuses this component, the route can change before the new account heading resolves.
+   */
   private get routeAccountId(): number {
     return Number(this.activatedRoute.snapshot.paramMap.get('accountId'));
   }
