@@ -82,8 +82,11 @@ import { IOpalFinesAccountDefendantDetailsConsolidatedAccounts } from '@services
 import { FinesAccDefendantDetailsConsolidatedAccountsTabComponent } from './fines-acc-defendant-details-consolidated-accounts-tab/fines-acc-defendant-details-consolidated-accounts-tab.component';
 import { getFinesAccCollectionOrderBannerMessage } from '../utils/fines-acc-collection-order-banner.utils';
 import { CustomAccessibleMonetaryComponent } from '@hmcts/opal-frontend-common/components/custom/custom-accessible-monetary';
-import { RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
-import { FinesAccWriteOffEntryService } from '../fines-acc-write-off/fines-acc-write-off-entry.service';
+import {
+  RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
+  RELEASE_1C_WRITE_OFF_FEATURE_FLAG,
+} from '../../constants/release-feature-flags.constant';
+import { getWriteOffEntryDecision } from '../fines-acc-write-off/fines-acc-write-off-entry-decision.utils';
 import { TFinesAccWriteOffEntryDecision } from '../fines-acc-write-off/types/fines-acc-write-off-entry-decision.type';
 
 @Component({
@@ -124,7 +127,6 @@ export class FinesAccDefendantDetailsComponent
   private readonly opalFinesService = inject(OpalFines);
   private readonly enforcementActionService = inject(FinesAccEnfActionAddService);
   private readonly payloadService = inject(FinesAccPayloadService);
-  private readonly writeOffEntryService = inject(FinesAccWriteOffEntryService);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly accountChanged$ = new Subject<void>();
   private readonly headingRefreshStarted$ = new Subject<void>();
@@ -212,7 +214,13 @@ export class FinesAccDefendantDetailsComponent
       return 'unavailable';
     }
 
-    return this.writeOffEntryService.getDecision(this.accountData, FINES_PERMISSIONS['write-off']);
+    const featureFlags = this.globalStore.featureFlags() as Record<string, unknown>;
+    return getWriteOffEntryDecision({
+      heading: this.accountData,
+      permissionId: FINES_PERMISSIONS['write-off'],
+      releaseEnabled: featureFlags[RELEASE_1C_WRITE_OFF_FEATURE_FLAG] === true,
+      businessUnits: this.globalStore.userState()?.business_unit_users,
+    });
   };
 
   /** Loads the active tab after a fragment change, a resolved account change or a refresh. */

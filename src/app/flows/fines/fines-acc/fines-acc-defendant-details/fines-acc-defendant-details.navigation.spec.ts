@@ -161,6 +161,19 @@ describe('Defendant Account Details navigation', () => {
     http.verify();
   });
 
+  it.each([false, undefined])('keeps Write off hidden when the release flag is %s', async (flag) => {
+    TestBed.inject(GlobalStore).setFeatureFlags(
+      flag === undefined ? {} : { [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: flag },
+    );
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+
+    await showImpositions(harness, http);
+
+    expect(writeOffButton(harness)).toBeNull();
+    http.verify();
+  });
+
   it('keeps Write off hidden when User State has no Write Off grant', async () => {
     setWriteOffGrants();
     const http = TestBed.inject(HttpTestingController);
