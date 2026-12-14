@@ -26,6 +26,7 @@ import { FINES_ACCOUNT_TYPES } from 'src/app/flows/fines/constants/fines-account
 import {
   RELEASE_1A_1_1_FEATURE_FLAG,
   RELEASE_1A_1_2_FEATURE_FLAG,
+  RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
 } from 'src/app/flows/fines/constants/release-feature-flags.constant';
 
 const MANUAL_ACCOUNT_CREATION_JIRA_LABEL = '@JIRA-LABEL:manual-account-creation';
@@ -99,6 +100,7 @@ describe('FinesMacReviewFixedPenalty using ReviewAccountComponent', () => {
             store.setFeatureFlags({
               [RELEASE_1A_1_1_FEATURE_FLAG]: true,
               [RELEASE_1A_1_2_FEATURE_FLAG]: true,
+              [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: true,
             });
             return store;
           },
@@ -431,7 +433,14 @@ describe('FinesMacReviewFixedPenalty using ReviewAccountComponent', () => {
   );
   it(
     '(AC.1b) should have the correct payload based on the defendant type - adultOrYouthOnly',
-    { tags: [...buildTags('@JIRA-STORY:PO-1796'), '@JIRA-EPIC:PO-855', '@JIRA-TEST-KEY:PO-4838'] },
+    {
+      tags: [
+        ...buildTags('@JIRA-STORY:PO-1796', '@JIRA-STORY:PO-10337'),
+        '@JIRA-EPIC:PO-855',
+        '@JIRA-EPIC:PO-7459',
+        '@JIRA-TEST-KEY:PO-4838',
+      ],
+    },
     () => {
       cy.intercept('POST', '/opal-fines-service/draft-accounts', { statusCode: 200 }).as('postDraftAccount');
 
@@ -508,7 +517,14 @@ describe('FinesMacReviewFixedPenalty using ReviewAccountComponent', () => {
   );
   it(
     '(AC.1b) should have the correct payload based on the defendant type - company',
-    { tags: [...buildTags('@JIRA-STORY:PO-1796'), '@JIRA-EPIC:PO-855', '@JIRA-TEST-KEY:PO-4841'] },
+    {
+      tags: [
+        ...buildTags('@JIRA-STORY:PO-1796', '@JIRA-STORY:PO-10337'),
+        '@JIRA-EPIC:PO-855',
+        '@JIRA-EPIC:PO-7459',
+        '@JIRA-TEST-KEY:PO-4841',
+      ],
+    },
     () => {
       cy.intercept('POST', '/opal-fines-service/draft-accounts', { statusCode: 200 }).as('postDraftAccount');
 

@@ -50,7 +50,6 @@ import { DraftAccountsFlow } from '../../../e2e/functional/opal/flows/draft-acco
 import { parseToIsoDate } from '../../utils/dateUtils';
 import { applyUniqPlaceholder } from '../../utils/stringUtils';
 import { convertDataTableToNestedObject } from '../../utils/table';
-import { captureSignedInUserEmail } from 'cypress/e2e/functional/opal/actions/login.actions';
 import { PrimaryNavigationActions } from '../../../e2e/functional/opal/actions/primary-navigation.actions';
 import {
   buildPublishedNonVehicleFixedPenaltyOverrides,
@@ -177,53 +176,6 @@ function convertTableToDraftOverrides(table: DataTable): Record<string, unknown>
 }
 
 /**
- * Resolves the currently signed-in user so draft setup can restore that identity afterwards.
- * @param action - Callback that performs the next Cypress action with the current user email.
- * @returns The callback result wrapped in the Cypress command chain.
- */
-function withSignedInUser<T>(action: (existingUser: string) => Cypress.Chainable<T>): Cypress.Chainable<T> {
-  return captureSignedInUserEmail().then((existingUser: string) => action(existingUser));
-}
-
-/**
- * Unified implementation used by all step aliases.
- *
- * @param accountType - Draft payload type (e.g., company, pgToPay).
- * @param overrides - Nested override object defining the account fields and values.
- * @param status - The target status after creation (defaults to the publishing-pending status).
- * @param switchToUser - User to perform the status update (for logging/evidence).
- * @param returnToUser - User to return to after status update (for logging/evidence).
- * @param options - Additional setup controls passed to the draft API helper.
- * @returns Cypress.Chainable
- *
- * @remarks
- * - Writes Cypress logs for clear traceability in the test runner.
- * - Default behaviour simulates the “create and publish pending” lifecycle.
- */
-function createDraftAndPrepareForPublishing(
-  accountType: AccountType,
-  overrides: Record<string, unknown>,
-  status: string = DEFAULT_DRAFT_STATUS,
-  switchToUser: string = DEFAULT_PUBLISHING_USER,
-  returnToUser: string = '',
-  options: CreateDraftAndSetStatusOptions = {},
-) {
-  log(
-    'step',
-    `Creating ${accountType} draft → ${status} using user ${switchToUser}, returning to user ${returnToUser}`,
-    {
-      accountType,
-      status,
-      user: switchToUser,
-      returnToUser,
-      fields: overrides,
-    },
-  );
-
-  return createDraftAndSetStatus(accountType, status, overrides, switchToUser, returnToUser, options);
-}
-
-/**
  * Creates a published draft account while preserving the currently signed-in user for the remainder of the scenario.
  * @param accountType - Draft payload type to create.
  * @param overrides - Nested override object merged into the draft fixture.
@@ -237,16 +189,7 @@ function createPublishedDraftAccount(
   publishingUser: string = DEFAULT_PUBLISHING_USER,
   options: CreateDraftAndSetStatusOptions = {},
 ): Cypress.Chainable<void> {
-  return withSignedInUser((existingUser: string) =>
-    createDraftAndPrepareForPublishing(
-      accountType,
-      overrides,
-      DEFAULT_DRAFT_STATUS,
-      publishingUser,
-      existingUser,
-      options,
-    ),
-  );
+  return createDraftAndSetStatus(accountType, DEFAULT_DRAFT_STATUS, overrides, publishingUser, undefined, options);
 }
 
 /**
@@ -273,7 +216,7 @@ function extractStatusAndOverrides(table: DataTable): { status: string; override
  * @param table - Cucumber DataTable containing field/value pairs for the draft account.
  *
  * @remarks
- *  - Uses the flow `createDraftAndPrepareForPublishing()` to perform all actions.
+ *  - Uses the flow `createDraftAndSetStatus()` to perform all actions.
  *  - Utilizes `table.rows()` to safely extract the table data for logging.
  *
  * @example
@@ -285,15 +228,7 @@ Given(
   (accountType: AccountType, status: string, table: DataTable) => {
     const data = table.rows();
     log('step', `Create ${accountType} draft, status ${status}`, { accountType, status, data });
-    return withSignedInUser((existingUser: string) =>
-      createDraftAndPrepareForPublishing(
-        accountType,
-        convertTableToDraftOverrides(table),
-        status,
-        existingUser,
-        existingUser,
-      ),
-    );
+    return createDraftAndSetStatus(accountType, status, convertTableToDraftOverrides(table));
   },
 );
 
@@ -307,9 +242,7 @@ Given(
       user,
       data,
     });
-    return withSignedInUser((existingUser: string) =>
-      createDraftAndPrepareForPublishing(accountType, convertTableToDraftOverrides(table), status, user, existingUser),
-    );
+    return createDraftAndSetStatus(accountType, status, convertTableToDraftOverrides(table), user);
   },
 );
 
@@ -326,9 +259,7 @@ Given(
 Given('a {string} draft account exists with:', (accountType: AccountType, table: DataTable) => {
   const { status, overrides } = extractStatusAndOverrides(table);
   log('step', 'Create draft with table-provided status', { accountType, status });
-  return withSignedInUser((existingUser: string) =>
-    createDraftAndPrepareForPublishing(accountType, overrides, status, existingUser, existingUser),
-  );
+  return createDraftAndSetStatus(accountType, status, overrides);
 });
 
 /**

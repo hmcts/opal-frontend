@@ -118,7 +118,7 @@ Feature: Populate And Submit
 
 
 
-  @R1A @JIRA-STORY:PO-1450 @JIRA-STORY:PO-1638 @JIRA-EPIC:PO-2219 @JIRA-TEST-KEY:PO-5548
+  @R1A @JIRA-STORY:PO-1450 @JIRA-STORY:PO-1638 @JIRA-STORY:PO-10337 @JIRA-EPIC:PO-2219 @JIRA-EPIC:PO-7459 @JIRA-TEST-KEY:PO-5548
   Scenario: Capitalisation is applied when submitting a company manual account with a minor creditor
     When I start a fine manual account for business unit "West London" with defendant type "Company" and originator type "New"
     And I view the "Court details" task
@@ -215,8 +215,10 @@ Feature: Populate And Submit
       | Account number    | 12345678       |
       | Payment reference | REF            |
 
-    When I submit the manual account for review
+    When I monitor draft account create requests
+    And I submit the manual account for review
     Then the draft account POST matches the contract for "company" and "Fine"
+    And the latest draft account create request should use MAC as the source
     Then I see the following text on the page "You've submitted this account for review"
 
 
