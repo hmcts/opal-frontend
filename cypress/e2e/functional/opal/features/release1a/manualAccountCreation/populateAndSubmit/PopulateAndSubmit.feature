@@ -118,7 +118,7 @@ Feature: Populate And Submit
 
 
 
-  @R1A @JIRA-STORY:PO-1450 @JIRA-STORY:PO-1638 @JIRA-EPIC:PO-2219 @JIRA-TEST-KEY:PO-5548
+  @R1A @JIRA-STORY:PO-1450 @JIRA-STORY:PO-1638 @JIRA-STORY:PO-10337 @JIRA-EPIC:PO-2219 @JIRA-EPIC:PO-7459 @JIRA-TEST-KEY:PO-5548
   Scenario: Capitalisation is applied when submitting a company manual account with a minor creditor
     When I start a fine manual account for business unit "West London" with defendant type "Company" and originator type "New"
     And I view the "Court details" task
@@ -215,8 +215,10 @@ Feature: Populate And Submit
       | Account number    | 12345678       |
       | Payment reference | REF            |
 
-    When I submit the manual account for review
+    When I monitor draft account create requests
+    And I submit the manual account for review
     Then the draft account POST matches the contract for "company" and "Fine"
+    And the latest draft account create request should use MAC as the source
     Then I see the following text on the page "You've submitted this account for review"
 
 
@@ -508,9 +510,9 @@ Feature: Populate And Submit
     And I see the following text on the page "Search using the code or name of the sending police force that sent the caution"
 
     When I complete manual court details:
-      | Sending police force            | Met Police Traffic Offence Reports (001) |
-      | Prosecutor Case Reference (PCR) | 1234                                     |
-      | Enforcement court               | West London VPFPO                        |
+      | Sending police force            | Cumbria Central Ticket Office (003)       |
+      | Prosecutor Case Reference (PCR) | 1234                                      |
+      | Enforcement court               | West London VPFPO                         |
     And I return to account details
     Then the "Court details" task status is "Provided"
     And I complete manual account creation with the following fields and defaults:
@@ -539,9 +541,9 @@ Feature: Populate And Submit
     Then I see the following text on the page "Check account details"
     And I see the following text on the page "Police and court details"
     And I see the manual review "Court details" summary:
-      | Sending police force            | Met Police Traffic Offence Reports (001) |
-      | Prosecutor Case Reference (PCR) | 1234                                     |
-      | Enforcement court               | West London VPFPO (101)                  |
+      | Sending police force            | Cumbria Central Ticket Office (003)       |
+      | Prosecutor Case Reference (PCR) | 1234                                      |
+      | Enforcement court               | West London VPFPO (101)                   |
 
   @JIRA-STORY:PO-2767
   Scenario Outline: User selects entry type and is visible on review account screen - <Originator type>

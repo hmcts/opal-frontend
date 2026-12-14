@@ -13,7 +13,7 @@ export const FINES_MCI_ROUTING_TITLES = {
     createTillSuspenseDetails: 'Suspense details',
     createTillCourtFeeDetails: 'Court fee',
     createTillCourtFeePaymentDetails: 'Payment details – court fee',
-    createTillCheckCourtFee: 'Check court fee',
+    createTillCheckCourtFee: 'Check payment',
     createTillOverUnderpaymentConfirmation: 'Overpayment/underpayment confirmation',
     createTillPayerDetails: 'Payer details',
     createTillSearchAccount: 'Search for an account',
