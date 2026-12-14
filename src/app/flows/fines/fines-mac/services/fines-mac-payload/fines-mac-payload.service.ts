@@ -35,7 +35,10 @@ import { IS_LEGACY_MODE_FEATURE_FLAG } from '../../../constants/environment-feat
 import { IOpalFinesDraftAccountPatchRequestPayload } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-account-patch-request-payload.interface';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
-import { RELEASE_1A_1_2_FEATURE_FLAG } from '../../../constants/release-feature-flags.constant';
+import {
+  RELEASE_1A_1_2_FEATURE_FLAG,
+  RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
+} from '../../../constants/release-feature-flags.constant';
 import { getFeatureFlagReleaseState } from '../../../utils/fines-section-permissions.utils';
 import { stripTelephoneNumberSpaces } from '../../../utils/fines-telephone-number.utils';
 import { IFinesMacPayloadAccountDefendantComplete } from './utils/interfaces/fines-mac-payload-account-defendant-complete.interface';
@@ -183,10 +186,14 @@ export class FinesMacPayloadService {
    * @returns The payload required to add an account in the fines MAC system.
    */
   public buildAddAccountPayload(finesMacState: IFinesMacState): IFinesMacAddAccountRequestPayload {
+    const bankingInterfacesEnabled = getFeatureFlagReleaseState(this.globalStore.featureFlags())[
+      RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG
+    ];
+
     return {
       ...this.buildAccountRequestPayload(structuredClone(finesMacState), FINES_MAC_PAYLOAD_STATUSES.submitted),
       status_message: null,
-      source: 'MAC',
+      ...(bankingInterfacesEnabled ? { source: 'MAC' as const } : {}),
     };
   }
 
