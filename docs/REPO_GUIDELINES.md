@@ -10,9 +10,10 @@ the ticket safely, but do not expand a change into unrelated remediation.
 - Before designing a new flow or materially changing an existing one, inspect comparable maintained code in this
   repository and the relevant installed shared-library APIs. Use their established patterns unless a concrete
   requirement or technical constraint justifies a departure.
-- When a task supplies a reference implementation, identify the patterns to reuse across architecture, data loading,
-  state ownership, navigation, and error handling. Explain material deviations during planning and keep that record
-  current when decisions change.
+- When the task names a reference implementation, inspect it as part of that comparison. Identify which parts of the
+  reference flow own data loading, permissions, state, form behaviour, navigation, and error handling. Follow that
+  division of responsibilities and preserve the behaviour of the pieces you reuse. Explain material departures during
+  planning and update the record when decisions change.
 - Reuse applicable shared components, base classes, utilities, and public types before introducing custom equivalents.
   Keep feature-specific extensions limited to behaviour the existing implementation does not support.
 - Preserve the supported contracts and states of shared APIs. Justify intentional restrictions at the relevant domain

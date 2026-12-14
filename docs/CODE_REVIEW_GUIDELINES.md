@@ -33,7 +33,8 @@ Severity reflects impact, not the category of the repository rule involved.
 
 ### Architecture and conformance
 
-- Compare the final implementation with user requirements, the agreed design, and the established-pattern guidance in
+- Compare the final implementation with user requirements, the agreed design, the named reference flow where
+  applicable, and the established-pattern guidance in
   [REPO_GUIDELINES.md](REPO_GUIDELINES.md#established-patterns-and-shared-capabilities). Use comparable maintained code
   in this repository and installed shared-library contracts as the default references.
 - Check that applicable shared components, base classes, utilities, and public types are reused and their supported
@@ -95,9 +96,12 @@ Severity reflects impact, not the category of the repository rule involved.
   and a save/transition test must distinguish the resulting state from its seed.
 - Check that E2E outcomes are explicit and that extracting actions, fixtures, or intercepts preserves every caller's
   assertions, request contracts, and live/controlled boundaries, including accessibility callers.
-- For moved or consolidated tests, check before/after identities and assertion-level coverage, not just test counts.
-  Treat lost coverage or setup that masks a regression as a concrete testing risk; keep reuse or speed preferences
-  advisory unless a demonstrable defect or delivery impact exists.
+- When a change removes or replaces a guard, state reset, or regression assertion, verify that the final code and tests
+  preserve the outcome unless the ticket explicitly changes it. For moved or consolidated tests, check before/after
+  identities and assertion-level coverage. Treat lost coverage or setup that masks a regression as a concrete testing
+  risk. Keep reuse or speed preferences advisory unless a demonstrable defect or delivery impact exists.
+- Verify claimed access and navigation outcomes using the application's route configuration. When a test uses a stub
+  destination, record verification of arrival at the real destination as pending until the application route is exercised.
 - Check [test-maintenance evidence](CONTRIBUTING.md#test-maintenance-evidence), including complete worker results and
   disclosure of failed attempts. Do not infer that a parallel failure is fixed from a serial pass.
 - Report missing tests when changed behaviour is regression-prone and the existing suite would not detect a likely
