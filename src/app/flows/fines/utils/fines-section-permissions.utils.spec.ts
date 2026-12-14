@@ -389,7 +389,10 @@ describe('fines-section-permissions.utils', () => {
     ])(
       'should resolve Accounts availability for a fixed penalty publisher when $description',
       ({ draftEnabled, bankingInterfacesEnabled, canAccessAccounts, landing }) => {
-        const userState = createUserStateWithPermissions([FINES_PERMISSIONS['publish-fixed-penalty']]);
+        const userState = createUserStateWithPermissions([
+          FINES_PERMISSIONS['publish-fixed-penalty'],
+          FINES_PERMISSIONS['process-and-allocate-payments'],
+        ]);
         const featureFlags = {
           [RELEASE_1A_FEATURE_FLAG]: draftEnabled,
           [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: bankingInterfacesEnabled,

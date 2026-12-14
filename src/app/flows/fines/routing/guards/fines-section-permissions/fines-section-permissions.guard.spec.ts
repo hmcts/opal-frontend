@@ -1,4 +1,3 @@
-import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, convertToParamMap } from '@angular/router';
 import { createSpyObj } from '@app/testing/create-spy-obj.helper';
