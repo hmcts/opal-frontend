@@ -46,6 +46,38 @@ describe('FinesMciCreateTillDeleteComponent', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/', 'fines', 'manual-cash-input', 'create-allocate']);
   });
 
+  it('ignores a second confirmation while navigation is pending', async () => {
+    const store = TestBed.inject(FinesMciStore);
+    const paymentId = seedTillWithPayment(store);
+    const router = TestBed.inject(Router);
+    let completeNavigation!: (result: boolean) => void;
+    const navigation = new Promise<boolean>((resolve) => {
+      completeNavigation = resolve;
+    });
+    const navigate = vi.spyOn(router, 'navigate').mockReturnValue(navigation);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/fines/manual-cash-input/create-allocate');
+    const fixture = TestBed.createComponent(FinesMciCreateTillDeleteComponent);
+    fixture.detectChanges();
+    const confirm = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!;
+
+    confirm.click();
+    confirm.click();
+    fixture.detectChanges();
+
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(confirm.disabled).toBe(true);
+    expect(fixture.componentInstance.canDeactivate()).toBe(true);
+    expect(store.tills()[0].payments.map((payment) => payment.paymentId)).toEqual([paymentId]);
+
+    completeNavigation(true);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(store.businessUnit()).toBeNull();
+    expect(store.tills()).toEqual([]);
+    expect(confirm.disabled).toBe(false);
+  });
+
   it('returns to Till details without deleting the draft when the user goes back', () => {
     const store = TestBed.inject(FinesMciStore);
     const paymentId = seedTillWithPayment(store);
@@ -58,6 +90,21 @@ describe('FinesMciCreateTillDeleteComponent', () => {
     expect(store.businessUnit()).toEqual(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
     expect(store.tills()[0].payments.map((payment) => payment.paymentId)).toEqual([paymentId]);
     expect(router.navigate).toHaveBeenCalledWith(['/', 'fines', 'manual-cash-input', 'create', 'till', 'details']);
+  });
+
+  it('keeps the draft when returning to Till details fails', async () => {
+    const store = TestBed.inject(FinesMciStore);
+    const paymentId = seedTillWithPayment(store);
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockRejectedValue(new Error('Route failed to load'));
+    const fixture = TestBed.createComponent(FinesMciCreateTillDeleteComponent);
+    fixture.detectChanges();
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('a')!.click();
+    await fixture.whenStable();
+
+    expect(store.businessUnit()).toEqual(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
+    expect(store.tills()[0].payments.map((payment) => payment.paymentId)).toEqual([paymentId]);
+    expect(fixture.componentInstance.canDeactivate()).toBe(false);
   });
 
   it('keeps the draft if navigation away from the confirmation page fails', async () => {
@@ -76,6 +123,7 @@ describe('FinesMciCreateTillDeleteComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent).toContain(
       'The till could not be deleted. Try again.',
     );
+    expect((fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')?.disabled).toBe(false);
   });
 
   it('keeps the draft and reports an error when navigation rejects', async () => {
@@ -94,6 +142,7 @@ describe('FinesMciCreateTillDeleteComponent', () => {
     );
     expect(store.businessUnit()).toEqual(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
     expect(store.tills()[0].payments.map((payment) => payment.paymentId)).toEqual([paymentId]);
+    expect((fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')?.disabled).toBe(false);
   });
 
   it('keeps the draft when authentication redirects away from Manual cash input', async () => {

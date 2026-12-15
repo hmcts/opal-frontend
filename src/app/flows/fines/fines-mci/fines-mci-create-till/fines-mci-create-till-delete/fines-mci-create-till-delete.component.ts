@@ -18,6 +18,7 @@ import { FinesMciStore } from '../../stores/fines-mci.store';
           type="button"
           class="govuk-button govuk-button--warning"
           id="fines-mci-confirm-delete-till"
+          [disabled]="deleting()"
           (click)="deleteTill()"
         >
           Yes – delete till
@@ -36,6 +37,7 @@ export class FinesMciCreateTillDeleteComponent implements OnDestroy {
   private readonly store = inject(FinesMciStore);
   private readonly basePath = ['/', FINES_ROUTING_PATHS.root, FINES_MCI_ROUTING_PATHS.root];
   protected readonly deleteFailed = signal(false);
+  protected readonly deleting = signal(false);
 
   /** Returns to the draft till without deleting its payments. */
   protected back(): void {
@@ -55,6 +57,8 @@ export class FinesMciCreateTillDeleteComponent implements OnDestroy {
 
   /** Clears the draft only after navigation back to Manual cash input succeeds. */
   protected async deleteTill(): Promise<void> {
+    if (this.deleting()) return;
+    this.deleting.set(true);
     this.deleteFailed.set(false);
     const destination = [...this.basePath, FINES_MCI_ROUTING_PATHS.children.createAllocate];
     let navigated: boolean;
@@ -66,6 +70,7 @@ export class FinesMciCreateTillDeleteComponent implements OnDestroy {
       return;
     } finally {
       this.allowIntendedNavigation = false;
+      this.deleting.set(false);
     }
     const destinationUrl = this.router.serializeUrl(this.router.createUrlTree(destination));
     if (navigated && this.router.url.split(/[?#]/)[0] === destinationUrl) this.store.reset();
