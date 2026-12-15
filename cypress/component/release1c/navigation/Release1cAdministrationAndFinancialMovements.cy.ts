@@ -12,8 +12,10 @@ import { PermissionsService } from '@hmcts/opal-frontend-common/services/permiss
 import { DashboardComponent } from 'src/app/pages/dashboard/dashboard.component';
 import { PrimaryNavigationLocators as PrimaryNav } from '../../../shared/selectors/primary-navigation.locators';
 import {
+  RELEASE_1A_FEATURE_FLAG,
   RELEASE_1C_ADMINISTRATION_FEATURE_FLAG,
   RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG,
+  RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
 } from '@app/flows/fines/constants/release-feature-flags.constant';
 import { FINES_PERMISSIONS } from 'src/app/constants/fines-permissions.constant';
 import { FINES_DASHBOARD_ROUTING_PATHS } from 'src/app/flows/fines/constants/fines-dashboard-routing-paths.constant';
@@ -23,6 +25,7 @@ const NAVIGATION_JIRA_LABEL = '@JIRA-LABEL:primary-nav-and-dashboards';
 const RELEASE_1C_STORY_TAG = '@JIRA-STORY:PO-7266';
 const RELEASE_1C_EPIC_TAG = '@JIRA-EPIC:PO-3685';
 const AUTO_ENFORCEMENT_CONFIGURATION_LINK = '#autoEnforcementConfigurationLink';
+const FIXED_PENALTY_UPLOADS_LINK = '#finesFpuLink';
 
 type FeatureFlags = Record<string, boolean>;
 
@@ -197,6 +200,62 @@ describe(
 
         cy.get(AUTO_ENFORCEMENT_CONFIGURATION_LINK).should('not.exist');
         cy.contains('a', 'Auto-enforcement configuration').should('not.exist');
+      },
+    );
+
+    it(
+      'AC1, AC2, AC3. shows one Fixed Penalty Uploads link with the required permission',
+      { tags: ['@R1CAdministration', '@JIRA-STORY:PO-9754', '@JIRA-EPIC:PO-7459'] },
+      () => {
+        setupDashboardComponent(
+          FINES_DASHBOARD_ROUTING_PATHS.children.accounts,
+          {
+            [RELEASE_1A_FEATURE_FLAG]: true,
+            [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: true,
+          },
+          [FINES_PERMISSIONS['publish-fixed-penalty']],
+        );
+
+        cy.get(FIXED_PENALTY_UPLOADS_LINK)
+          .should('have.length', 1)
+          .and('be.visible')
+          .and('contain.text', 'Fixed penalty uploads')
+          .and('have.attr', 'href', '/fines/accounts/fixed-penalty-uploads');
+      },
+    );
+
+    it(
+      'AC3. hides the Fixed Penalty Uploads link when the required permission is missing',
+      { tags: ['@R1CAdministration', '@JIRA-STORY:PO-9754', '@JIRA-EPIC:PO-7459'] },
+      () => {
+        setupDashboardComponent(
+          FINES_DASHBOARD_ROUTING_PATHS.children.accounts,
+          {
+            [RELEASE_1A_FEATURE_FLAG]: true,
+            [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: true,
+          },
+          [],
+        );
+
+        cy.get(FIXED_PENALTY_UPLOADS_LINK).should('not.exist');
+        cy.contains('a', 'Fixed penalty uploads').should('not.exist');
+      },
+    );
+
+    it(
+      'AC3. hides the Fixed Penalty Uploads link when banking interfaces are disabled',
+      { tags: ['@R1CAdministration', '@JIRA-STORY:PO-9754', '@JIRA-EPIC:PO-7459'] },
+      () => {
+        setupDashboardComponent(
+          FINES_DASHBOARD_ROUTING_PATHS.children.accounts,
+          {
+            [RELEASE_1A_FEATURE_FLAG]: true,
+            [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: false,
+          },
+          [FINES_PERMISSIONS['publish-fixed-penalty']],
+        );
+
+        cy.get(FIXED_PENALTY_UPLOADS_LINK).should('not.exist');
       },
     );
 
