@@ -555,14 +555,17 @@ describe('Defendant Account Details navigation', () => {
 
   it('moves between form steps using the matching account context', async () => {
     const store = TestBed.inject(FinesAccountStore);
+    const router = TestBed.inject(Router);
     const http = TestBed.inject(HttpTestingController);
     const harness = await RouterTestingHarness.create();
+    const amountUrl = `${detailsUrl}/123/${writeOffRoot}/amount/partial`;
     store.setAccountState({ ...store.getAccountState(), account_id: 123 });
     TestBed.inject(GlobalStore).setFeatureFlags({});
 
     await harness.navigateByUrl(`${detailsUrl}/123/${writeOffRoot}/${selectImpositions}`, WriteOffTestRouteComponent);
-    await harness.navigateByUrl(`${detailsUrl}/123/${writeOffRoot}/amount/partial`, WriteOffTestRouteComponent);
+    await harness.navigateByUrl(amountUrl, WriteOffTestRouteComponent);
 
+    expect(router.url).toBe(amountUrl);
     http.expectNone(`${accountsUrl}/123/header-summary`);
     http.verify();
   });
