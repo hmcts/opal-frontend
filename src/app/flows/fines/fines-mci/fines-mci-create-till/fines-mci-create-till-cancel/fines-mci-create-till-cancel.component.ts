@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, HostListener, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FINES_ROUTING_PATHS } from '@app/flows/fines/routing/constants/fines-routing-paths.constant';
 import { FINES_MCI_ROUTING_PATHS } from '../../routing/constants/fines-mci-routing-paths.constant';
@@ -30,7 +30,8 @@ import { FinesMciStore } from '../../stores/fines-mci.store';
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FinesMciCreateTillCancelComponent {
+export class FinesMciCreateTillCancelComponent implements OnDestroy {
+  private allowIntendedNavigation = false;
   private readonly router = inject(Router);
   private readonly store = inject(FinesMciStore);
   private readonly basePath = ['/', FINES_ROUTING_PATHS.root, FINES_MCI_ROUTING_PATHS.root];
@@ -38,12 +39,18 @@ export class FinesMciCreateTillCancelComponent {
 
   /** Returns to the draft till without deleting its payments. */
   protected back(): void {
-    void this.router.navigate([
-      ...this.basePath,
-      FINES_MCI_ROUTING_PATHS.children.create,
-      FINES_MCI_ROUTING_PATHS.children.till,
-      FINES_MCI_ROUTING_PATHS.children.details,
-    ]);
+    this.allowIntendedNavigation = true;
+    void this.router
+      .navigate([
+        ...this.basePath,
+        FINES_MCI_ROUTING_PATHS.children.create,
+        FINES_MCI_ROUTING_PATHS.children.till,
+        FINES_MCI_ROUTING_PATHS.children.details,
+      ])
+      .catch(() => false)
+      .finally(() => {
+        this.allowIntendedNavigation = false;
+      });
   }
 
   /** Clears the draft only after navigation back to Manual cash input succeeds. */
@@ -51,15 +58,28 @@ export class FinesMciCreateTillCancelComponent {
     this.deleteFailed.set(false);
     const destination = [...this.basePath, FINES_MCI_ROUTING_PATHS.children.createAllocate];
     let navigated: boolean;
+    this.allowIntendedNavigation = true;
     try {
       navigated = await this.router.navigate(destination);
     } catch {
       this.deleteFailed.set(true);
       return;
+    } finally {
+      this.allowIntendedNavigation = false;
     }
     const destinationUrl = this.router.serializeUrl(this.router.createUrlTree(destination));
     if (navigated && this.router.url.split(/[?#]/)[0] === destinationUrl) this.store.reset();
     else if (!navigated) this.deleteFailed.set(true);
+  }
+
+  /** Warns before an unintended in-app route change. */
+  public canDeactivate(): boolean {
+    return this.allowIntendedNavigation;
+  }
+
+  /** Discards the in-memory draft after an accepted route change outside this journey. */
+  public ngOnDestroy(): void {
+    if (!this.allowIntendedNavigation) this.store.reset();
   }
 
   /** Warns before a browser leave while the till and its payments are in memory. */

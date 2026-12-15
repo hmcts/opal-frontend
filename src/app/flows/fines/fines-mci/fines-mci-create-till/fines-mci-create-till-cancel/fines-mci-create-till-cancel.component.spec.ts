@@ -1,11 +1,18 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { canDeactivateGuard } from '@hmcts/opal-frontend-common/guards/can-deactivate';
 import { OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-business-unit-ref-data.mock';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FinesMciStore } from '../../stores/fines-mci.store';
 import { FinesMciCreateTillCancelComponent } from './fines-mci-create-till-cancel.component';
 
+@Component({ template: '' })
+class ExitPageComponent {}
+
 describe('FinesMciCreateTillCancelComponent', () => {
+  afterEach(() => vi.restoreAllMocks());
   const seedTillWithPayment = (store: InstanceType<typeof FinesMciStore>): string => {
     store.setBusinessUnit(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
     return store.addPayment(store.ensureTill(), 'suspense');
@@ -116,5 +123,44 @@ describe('FinesMciCreateTillCancelComponent', () => {
     expect(window.dispatchEvent(beforeUnloadEvent)).toBe(false);
     expect(beforeUnloadEvent.defaultPrevented).toBe(true);
     expect(store.tills()[0].payments.map((payment) => payment.paymentId)).toEqual([paymentId]);
+  });
+
+  it('keeps the draft after cancelling an in-app leave warning and clears it after accepting', async () => {
+    const store = TestBed.inject(FinesMciStore);
+    const paymentId = seedTillWithPayment(store);
+    const router = TestBed.inject(Router);
+    router.resetConfig([
+      {
+        path: 'fines/manual-cash-input/create/till/cancel',
+        component: FinesMciCreateTillCancelComponent,
+        canDeactivate: [canDeactivateGuard],
+      },
+      { path: 'fines/manual-cash-input/create/till/details', component: ExitPageComponent },
+      { path: 'outside', component: ExitPageComponent },
+    ]);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/fines/manual-cash-input/create/till/cancel');
+    const confirmLeave = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+    harness.routeNativeElement?.querySelector<HTMLAnchorElement>('#fines-mci-keep-till')?.click();
+    await harness.fixture.whenStable();
+    expect(router.url).toBe('/fines/manual-cash-input/create/till/details');
+    expect(confirmLeave).not.toHaveBeenCalled();
+    expect(store.tills()[0].payments.map((payment) => payment.paymentId)).toEqual([paymentId]);
+
+    await router.navigateByUrl('/fines/manual-cash-input/create/till/cancel');
+
+    expect(await router.navigateByUrl('/outside')).toBe(false);
+    expect(confirmLeave).toHaveBeenCalledWith(
+      'WARNING: Are you sure you want to leave this page? Any information you entered will be lost.',
+    );
+    expect(router.url).toBe('/fines/manual-cash-input/create/till/cancel');
+    expect(store.tills()[0].payments.map((payment) => payment.paymentId)).toEqual([paymentId]);
+
+    confirmLeave.mockReturnValue(true);
+    expect(await router.navigateByUrl('/outside')).toBe(true);
+    expect(router.url).toBe('/outside');
+    expect(store.businessUnit()).toBeNull();
+    expect(store.tills()).toEqual([]);
   });
 });
