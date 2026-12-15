@@ -8,7 +8,28 @@ import { FinesSuspenseItemStore } from '../../stores/fines-suspense-item.store';
 import { mapSuspenseHistory } from '../../utils/fines-suspense-item-history.utils';
 import { getCreatingTransactionDetails } from '../../utils/fines-suspense-item-creating-transaction.utils';
 
-/** Resolves Summary before History; only an empty successful Summary represents no match. */
+/**
+ * Loads the data needed by the suspense item results page before it opens.
+ *
+ * Uses the submitted search criteria held in the store. The route guard
+ * ensures those criteria match the reference in the URL.
+ *
+ * Clears the Summary cache so each search retrieves a fresh summary.
+ * If Summary reports no matching item, emits null without loading History.
+ *
+ * For a matching item, loads History and payment-source mappings in parallel.
+ * Maps transactions and notes into table rows, then reuses the oldest
+ * financial transaction's formatted Details for the summary.
+ *
+ * Restores the submitted business unit after successful loading, including
+ * a not-found result. Failed requests leave the user's draft selection intact.
+ *
+ * HTTP failures follow the existing error-handling path; they are not
+ * converted into not-found results.
+ *
+ * @returns An observable emitting the summary, history rows and creating
+ * transaction Details, or null when Summary reports no matching item.
+ */
 export const finesSuspenseItemResultsResolver: ResolveFn<IFinesSuspenseItemResults | null> = () => {
   const detailsFormatter = inject(FinesSuspenseItemHistoryDetailsService);
   const opalFines = inject(OpalFines);

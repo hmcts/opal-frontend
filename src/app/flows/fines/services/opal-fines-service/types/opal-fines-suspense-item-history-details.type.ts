@@ -3,23 +3,31 @@ import { IOpalFinesDefendantAccountIndividualDetails } from '../interfaces/opal-
 import { IOpalFinesDefendantAccountAddress } from '../interfaces/opal-fines-defendant-account-address.interface';
 import { IOpalFinesAccountDefendantDetailsImposition } from '../interfaces/opal-fines-account-defendant-details-imposition.interface';
 
-// Related Details layouts stay together; only the complete Details union is public.
+/**
+ * The History endpoint can return different objects in a transaction's
+ * `details` property. Keep these related layouts together so their shared
+ * fields and differences can be reviewed in one place.
+ *
+ * The transaction response uses the combined type below. The formatter
+ * imports specific types so each method accepts the layout it understands.
+ * Export definitions used by other files; keep supporting definitions local.
+ */
 
 // Shared payment, payer, defendant and creditor sections.
-interface IOpalFinesSuspensePaymentDetails {
+export interface IOpalFinesSuspensePaymentDetails {
   received_from: 'Defendant' | 'Third Party' | 'Applicant' | null;
   payment_method: 'NC' | 'PO' | 'CQ' | 'CT';
   payment_source: { payment_source: string } | null;
   payment_reference: string | null;
 }
 
-interface IOpalFinesSuspensePayerDetails {
+export interface IOpalFinesSuspensePayerDetails {
   payer_type: 'Individual' | 'Organisation';
   payer_name: string;
   payer_address: string | null;
 }
 
-interface IOpalFinesSuspenseDefendantDetails {
+export interface IOpalFinesSuspenseDefendantDetails {
   defendant_account_number: number;
   defendant_name:
     | {
@@ -71,11 +79,11 @@ interface IOpalFinesSuspenseOverpaymentAutomaticPaymentDetails {
   payment_source: string | null;
 }
 
-interface IOpalFinesSuspenseRepaymentDetails extends IOpalFinesSuspenseCreditorDetails {
+export interface IOpalFinesSuspenseRepaymentDetails extends IOpalFinesSuspenseCreditorDetails {
   creditor_payment_method: 'Pay by BACS' | 'Pay by Cheque';
 }
 
-interface IOpalFinesSuspenseAdjustmentDetails
+export interface IOpalFinesSuspenseAdjustmentDetails
   extends IOpalFinesSuspenseDefendantDetails, IOpalFinesSuspenseCreditorSummaryDetails {
   imposition_id: number;
 }
@@ -84,16 +92,19 @@ interface IOpalFinesSuspenseReversalDetails {
   reversal_description: string;
 }
 
-type OpalFinesSuspenseManualPaymentDetails =
+export type OpalFinesSuspenseManualPaymentDetails =
   | IOpalFinesSuspenseManualPayerPaymentDetails
   | IOpalFinesSuspenseManualRelevantPaymentDetails
   | IOpalFinesSuspenseCourtFeePaymentDetails;
 
+export type OpalFinesSuspenseAutomaticPaymentDetails =
+  | IOpalFinesSuspenseUnidentifiedAutomaticPaymentDetails
+  | IOpalFinesSuspenseOverpaymentAutomaticPaymentDetails;
+
 /** Suspense history Details variants emitted by the backend mapper. */
 export type OpalFinesSuspenseItemHistoryDetails =
   | OpalFinesSuspenseManualPaymentDetails
-  | IOpalFinesSuspenseUnidentifiedAutomaticPaymentDetails
-  | IOpalFinesSuspenseOverpaymentAutomaticPaymentDetails
+  | OpalFinesSuspenseAutomaticPaymentDetails
   | IOpalFinesSuspenseDefendantDetails
   | IOpalFinesSuspenseRepaymentDetails
   | IOpalFinesSuspenseReversalDetails

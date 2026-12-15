@@ -1,5 +1,13 @@
 import { inject, Injectable } from '@angular/core';
-import { OpalFinesSuspenseItemHistoryDetails } from '@services/fines/opal-fines-service/types/opal-fines-suspense-item-history-details.type';
+import {
+  IOpalFinesSuspenseAdjustmentDetails,
+  IOpalFinesSuspenseDefendantDetails,
+  IOpalFinesSuspensePayerDetails,
+  IOpalFinesSuspensePaymentDetails,
+  IOpalFinesSuspenseRepaymentDetails,
+  OpalFinesSuspenseAutomaticPaymentDetails,
+  OpalFinesSuspenseManualPaymentDetails,
+} from '@services/fines/opal-fines-service/types/opal-fines-suspense-item-history-details.type';
 import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
 import { IOpalFinesSourceMapping } from '@services/fines/opal-fines-service/interfaces/opal-fines-source-mapping.interface';
 import { IOpalFinesSuspenseItemHistoryTransaction } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-item-history-transaction.interface';
@@ -8,23 +16,22 @@ import { IOpalFinesDefendantAccountAddress } from '@services/fines/opal-fines-se
 import { FINES_ACCOUNT_HISTORY_TABLE_DISPLAY } from '../../fines-acc/fines-account-history-table/constants/fines-account-history-table-display.constant';
 import { FINES_SUSPENSE_ITEM_HISTORY_LABELS as LABELS } from '../constants/fines-suspense-item-history-labels.constant';
 import { FINES_SUSPENSE_ITEM_HISTORY_API_VALUES as API_VALUES } from '../constants/fines-suspense-item-history-api-values.constant';
-import { FINES_SUSPENSE_ITEM_HISTORY_FORMATTING as FORMATTING } from '../constants/fines-suspense-item-history-formatting.constant';
-
-// Select the layouts each formatter uses from the single public Details union.
-// Extract keeps members with the named property; these aliases do not copy their fields.
-type ManualPaymentDetails = Extract<OpalFinesSuspenseItemHistoryDetails, { payment_details: unknown }>;
-type AutomaticPaymentDetails = Extract<OpalFinesSuspenseItemHistoryDetails, { payment_source: unknown }>;
-type DefendantDetails = Extract<OpalFinesSuspenseItemHistoryDetails, { defendant_name: unknown }>;
-type RepaymentDetails = Extract<OpalFinesSuspenseItemHistoryDetails, { creditor_payment_method: unknown }>;
-type AdjustmentDetails = Extract<OpalFinesSuspenseItemHistoryDetails, { imposition_id: unknown }>;
-type PaymentDetails = ManualPaymentDetails['payment_details'];
-type PayerDetails = Extract<ManualPaymentDetails, { payer_details: unknown }>['payer_details'];
 
 @Injectable({ providedIn: 'root' })
 export class FinesSuspenseItemHistoryDetailsService {
   private readonly utilsService = inject(UtilsService);
 
-  private formatAutomaticPayment(details: AutomaticPaymentDetails, sources: IOpalFinesSourceMapping[]): string {
+  /**
+   * Uses the originator reference for unidentified payments and the defendant account number for overpayments.
+   *
+   * @param details - The automatic-payment layout returned for this transaction.
+   * @param sources - Reference mappings used to turn payment-source codes into display names.
+   * @returns The automatic-payment description, including the source when one is supplied.
+   */
+  private formatAutomaticPayment(
+    details: OpalFinesSuspenseAutomaticPaymentDetails,
+    sources: IOpalFinesSourceMapping[],
+  ): string {
     const account = 'originator_reference' in details ? details.originator_reference : details.defendant_account_number;
     return this.joinParts([
       LABELS.autoPayment,
@@ -33,18 +40,36 @@ export class FinesSuspenseItemHistoryDetailsService {
     ]);
   }
 
-  private getDefendantDetailsParts(details: DefendantDetails): (string | null)[] {
+  /**
+   * Keeps the defendant section consistent across transfers, repayments to defendants and adjustments.
+   *
+   * @param details - The transaction's defendant account number and individual or organisation name.
+   * @returns Account and name parts in display order, ready to join with other sections.
+   */
+  private getDefendantDetailsParts(details: IOpalFinesSuspenseDefendantDetails): (string | null)[] {
     return [
       this.formatLabelValue(LABELS.fields.defendant, details.defendant_account_number),
       this.formatPartyName(details.defendant_name),
     ];
   }
 
-  private formatDefendantTransfer(details: DefendantDetails): string {
+  /**
+   * Defendant transfers and repayments to defendants share the same Details layout.
+   *
+   * @param details - The defendant account and name returned for either transaction.
+   * @returns The complete defendant description for the history row.
+   */
+  private formatDefendantTransfer(details: IOpalFinesSuspenseDefendantDetails): string {
     return this.joinParts(this.getDefendantDetailsParts(details));
   }
 
-  private formatAdjustment(details: AdjustmentDetails): string {
+  /**
+   * Keeps adjustment Details in the required defendant, imposition and creditor order.
+   *
+   * @param details - The defendant, affected imposition and creditor involved in the adjustment.
+   * @returns The adjustment description with the shared defendant and creditor sections included.
+   */
+  private formatAdjustment(details: IOpalFinesSuspenseAdjustmentDetails): string {
     return this.joinParts([
       ...this.getDefendantDetailsParts(details),
       this.formatLabelValue(LABELS.fields.imposition, details.imposition_id),
@@ -52,7 +77,13 @@ export class FinesSuspenseItemHistoryDetailsService {
     ]);
   }
 
-  private formatRepayment(details: RepaymentDetails): string {
+  /**
+   * Applies the UI's cheque wording while retaining the returned BACS wording.
+   *
+   * @param details - The third-party creditor, address, payment method and creditor account number.
+   * @returns The third-party repayment description in its required display order.
+   */
+  private formatRepayment(details: IOpalFinesSuspenseRepaymentDetails): string {
     const method =
       details.creditor_payment_method === API_VALUES.paymentMethod.cheque
         ? LABELS.cheque
@@ -64,6 +95,14 @@ export class FinesSuspenseItemHistoryDetailsService {
     ]);
   }
 
+  /**
+   * Prevents missing or blank fields from leaving empty separators in a description.
+   * Retained values keep their original whitespace; trimming only identifies blank entries.
+   *
+   * @param parts - Text parts in the order they should appear, including any missing values.
+   * @param separator - Text between visible parts; defaults to the history table's " | " separator.
+   * @returns The joined text, or an empty string when no visible parts remain.
+   */
   private joinParts(
     parts: (string | null | undefined)[],
     separator: string = FINES_ACCOUNT_HISTORY_TABLE_DISPLAY.partSeparator,
@@ -71,15 +110,35 @@ export class FinesSuspenseItemHistoryDetailsService {
     return parts.filter((part) => part !== null && part !== undefined && part.trim() !== '').join(separator);
   }
 
+  /**
+   * Omits an absent value together with its label, while preserving valid numeric zeroes.
+   *
+   * @param label - The display label without its colon and following space.
+   * @param value - The text or number to display; null and empty strings represent missing values.
+   * @returns The label and value separated by ": ", or null when the value is missing.
+   */
   private formatLabelValue(label: string, value: string | number | null): string | null {
-    return value === null || value === '' ? null : `${label}${FORMATTING.labelSeparator}${value}`;
+    return value === null || value === '' ? null : `${label}: ${value}`;
   }
 
+  /**
+   * Keeps an unrecognised source code visible when reference data has no matching display name.
+   *
+   * @param code - The payment-source code, or null when no source was supplied.
+   * @param sources - Available source codes and their display names.
+   * @returns The matching name, the original code when unmapped, or null when the code is null.
+   */
   private getSourceDisplayName(code: string | null, sources: IOpalFinesSourceMapping[]): string | null {
     if (code === null) return null;
     return sources.find((source) => source.code === code)?.display_name ?? code;
   }
 
+  /**
+   * Uses Opal's shared address filtering so missing lines do not leave extra commas.
+   *
+   * @param address - The structured creditor address returned by the API.
+   * @returns A comma-separated address on one line, or an empty string when all lines are blank or missing.
+   */
   private formatAddress(address: IOpalFinesDefendantAccountAddress): string {
     return this.utilsService
       .formatAddress([
@@ -90,15 +149,28 @@ export class FinesSuspenseItemHistoryDetailsService {
         address.address_line_5,
         address.postcode,
       ])
-      .join(FORMATTING.addressSeparator);
+      .join(', ');
   }
 
-  private formatPartyName(party: DefendantDetails['defendant_name']): string {
+  /**
+   * Uses organisation names directly and preserves title, forenames and surname order for individuals.
+   *
+   * @param party - The defendant name layout selected by its organisation flag.
+   * @returns The organisation name or a space-separated individual name with empty parts omitted.
+   */
+  private formatPartyName(party: IOpalFinesSuspenseDefendantDetails['defendant_name']): string {
     if (party.organisation_flag) return party.organisation_details.organisation_name;
     const individual = party.individual_details;
-    return this.joinParts([individual.title, individual.forenames, individual.surname], FORMATTING.nameSeparator);
+    return this.joinParts([individual.title, individual.forenames, individual.surname], ' ');
   }
 
+  /**
+   * Shares the creditor section between repayments and adjustments, including the appropriate name layout.
+   *
+   * @param creditor - The creditor summary containing its kind and available individual or organisation name.
+   * @param address - The creditor's structured postal address.
+   * @returns Type, name and address parts in display order; missing parts are omitted when later joined.
+   */
   private getCreditorDetailsParts(
     creditor: IOpalFinesAccountDefendantDetailsImposition['creditor'],
     address: IOpalFinesDefendantAccountAddress,
@@ -112,15 +184,23 @@ export class FinesSuspenseItemHistoryDetailsService {
     } else if (organisation === false) {
       type = LABELS.individual;
       const individual = creditor.individual_name;
-      name =
-        individual === null
-          ? null
-          : this.joinParts([individual.forenames, individual.surname], FORMATTING.nameSeparator);
+      name = individual === null ? null : this.joinParts([individual.forenames, individual.surname], ' ');
     }
     return [this.formatLabelValue(LABELS.fields.creditorType, type), name, this.formatAddress(address)];
   }
 
-  private getPaymentDetailsParts(payment: PaymentDetails, sources: IOpalFinesSourceMapping[]): (string | null)[] {
+  /**
+   * Credit transfers include a source. Postal orders, cheques and credit transfers include a reference;
+   * cash payments include neither field.
+   *
+   * @param payment - The received-from category, method and optional source and reference for a manual payment.
+   * @param sources - Reference mappings for payment-source display names.
+   * @returns Ordered payment fields, with null entries left for joinParts to omit.
+   */
+  private getPaymentDetailsParts(
+    payment: IOpalFinesSuspensePaymentDetails,
+    sources: IOpalFinesSourceMapping[],
+  ): (string | null)[] {
     const receivedFrom =
       payment.received_from === API_VALUES.receivedFrom.thirdParty ? LABELS.thirdParty : payment.received_from;
     const parts = [
@@ -141,13 +221,30 @@ export class FinesSuspenseItemHistoryDetailsService {
     return parts;
   }
 
-  private getPayerDetailsParts(payer: PayerDetails): (string | null)[] {
+  /**
+   * Displays organisation payers as "Company" and keeps a known payer's name when no address is supplied.
+   *
+   * @param payer - The returned payer information, or null when none is supplied.
+   * @returns Payer type, name and address parts, or an empty array when there are no payer details.
+   */
+  private getPayerDetailsParts(payer: IOpalFinesSuspensePayerDetails | null): (string | null)[] {
     if (payer === null) return [];
     const type = payer.payer_type === API_VALUES.payer.organisation ? LABELS.company : payer.payer_type;
     return [this.formatLabelValue(LABELS.fields.payer, type), payer.payer_name, payer.payer_address];
   }
 
-  private formatManualPayment(details: ManualPaymentDetails, sources: IOpalFinesSourceMapping[]): string {
+  /**
+   * The manual-payment layouts share payment fields but supply different context: payer information,
+   * relevant text or a court-fee code alongside payer information.
+   *
+   * @param details - The payer, unidentified-payment or court-fee layout returned for this transaction.
+   * @param sources - Reference mappings for any credit-transfer source.
+   * @returns The manual-payment description in display order, with missing fields omitted.
+   */
+  private formatManualPayment(
+    details: OpalFinesSuspenseManualPaymentDetails,
+    sources: IOpalFinesSourceMapping[],
+  ): string {
     const parts: (string | null)[] = [LABELS.manualPayment];
     if ('court_fee_code' in details)
       parts.push(this.formatLabelValue(LABELS.fields.courtFeeCode, details.court_fee_code));
@@ -156,7 +253,15 @@ export class FinesSuspenseItemHistoryDetailsService {
     if ('relevant_details' in details) parts.push(details.relevant_details);
     return this.joinParts(parts);
   }
-  /** Formats backend Details once for history and later summary reuse. */
+
+  /**
+   * Chooses the formatter from the returned Details layout because one transaction code can represent
+   * different layouts. The description is reused by the history row and the creating-transaction summary.
+   *
+   * @param transaction - The financial transaction containing its type code and nullable Details object.
+   * @param sources - Reference mappings for payment-source display names.
+   * @returns The display description, or null when Details are absent or no display formatter applies.
+   */
   public formatTransactionDetails(
     transaction: IOpalFinesSuspenseItemHistoryTransaction,
     sources: IOpalFinesSourceMapping[],
