@@ -130,10 +130,11 @@ export class FinesAccDefendantDetailsComponent
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly accountChanged$ = new Subject<void>();
   private readonly headingRefreshStarted$ = new Subject<void>();
-  private readonly headingReadyForWriteOff = signal(false);
-  private pendingVersionConfirmation: {
+  private readonly impositionsVersion = signal<'pending' | 'missing' | 'confirmed'>('pending');
+  private versionConfirmation: {
     heading: IOpalFinesAccountDefendantDetailsHeader;
     source: 'initial' | 'refresh';
+    confirmed: boolean;
   } | null = null;
 
   public enforcementParameterLabels: ReadonlyMap<string, string> = new Map();
@@ -170,12 +171,14 @@ export class FinesAccDefendantDetailsComponent
   }
 
   private fetchTabDataTyped<T extends IOpalFinesVersion>(serviceCall: Observable<T>, tab: string): Observable<T> {
-    // Only a tab load started for the current heading can confirm its version.
-    const confirmation = this.pendingVersionConfirmation;
+    // Only a response for the current heading and active tab can confirm their version.
+    const confirmation = this.versionConfirmation;
+    const isImpositions = tab === 'impositions';
+
     return this.fetchTabData(serviceCall.pipe(takeUntil(this.accountChanged$)), (version) => {
       if (
         !confirmation ||
-        confirmation !== this.pendingVersionConfirmation ||
+        confirmation !== this.versionConfirmation ||
         this.activeTab !== tab ||
         confirmation.heading.defendant_account_id !== String(this.routeAccountId)
       ) {
@@ -183,13 +186,21 @@ export class FinesAccDefendantDetailsComponent
         return;
       }
 
-      if (version === null || version !== confirmation.heading.version) {
+      if (version !== confirmation.heading.version) {
+        if (isImpositions) this.impositionsVersion.set('pending');
         this.accountStore.setHasVersionMismatch(true);
         return;
       }
 
-      this.pendingVersionConfirmation = null;
-      this.headingReadyForWriteOff.set(true);
+      if (version === null) {
+        if (isImpositions) this.impositionsVersion.set('missing');
+        return;
+      }
+
+      if (isImpositions) this.impositionsVersion.set('confirmed');
+      if (confirmation.confirmed) return;
+
+      confirmation.confirmed = true;
       this.accountStore.setHasVersionMismatch(false);
       if (confirmation.source === 'refresh') {
         this.accountStore.setSuccessMessage(FINES_ACC_BANNER_MESSAGES.latest);
@@ -209,12 +220,8 @@ export class FinesAccDefendantDetailsComponent
     return this.activeTab;
   }
 
-  protected readonly getWriteOffDecision = (): TFinesAccWriteOffEntryDecision => {
-    if (
-      !this.headingReadyForWriteOff() ||
-      this.accountStore.hasVersionMismatch() ||
-      this.accountData.defendant_account_id !== String(this.routeAccountId)
-    ) {
+  private getAccountWriteOffEligibility(): TFinesAccWriteOffEntryDecision {
+    if (this.accountData.defendant_account_id !== String(this.routeAccountId)) {
       return 'unavailable';
     }
 
@@ -225,7 +232,27 @@ export class FinesAccDefendantDetailsComponent
       releaseEnabled: featureFlags[RELEASE_1C_WRITE_OFF_FEATURE_FLAG] === true,
       businessUnits: this.globalStore.userState()?.business_unit_users,
     });
+  }
+
+  protected readonly getWriteOffDecision = (): TFinesAccWriteOffEntryDecision => {
+    if (
+      this.activeTab !== 'impositions' ||
+      this.impositionsVersion() !== 'confirmed' ||
+      this.accountStore.hasVersionMismatch()
+    ) {
+      return 'unavailable';
+    }
+
+    return this.getAccountWriteOffEligibility();
   };
+
+  protected get writeOffVersionUnconfirmed(): boolean {
+    return (
+      this.activeTab === 'impositions' &&
+      this.impositionsVersion() === 'missing' &&
+      this.getAccountWriteOffEligibility() !== 'unavailable'
+    );
+  }
 
   /** Loads the active tab after a fragment change, a resolved account change or a refresh. */
   protected override setupTabDataStream(): void {
@@ -334,12 +361,12 @@ export class FinesAccDefendantDetailsComponent
    * Fetches the defendant account heading data and current tab fragment from the route.
    */
   protected override getHeaderDataFromRoute(): void {
-    this.headingReadyForWriteOff.set(false);
+    this.impositionsVersion.set('pending');
     this.accountId = this.routeAccountId;
     const headingData = this.activatedRoute.snapshot.data['defendantAccountHeadingData'];
     this.accountData = this.transformHeaderForView(headingData);
     this.transformHeaderForStore(this.accountId, this.accountData);
-    this.pendingVersionConfirmation = { heading: this.accountData, source: 'initial' };
+    this.versionConfirmation = { heading: this.accountData, source: 'initial', confirmed: false };
     this.activeTab = this.activatedRoute.snapshot.fragment || 'at-a-glance';
   }
 
@@ -491,17 +518,17 @@ export class FinesAccDefendantDetailsComponent
     }
   }
 
-  /** Refreshes the account heading and active tab after a version mismatch. */
+  /** Refreshes the account heading and active tab when their versions need to be checked again. */
   public override refreshPage(): void {
-    this.pendingVersionConfirmation = null;
-    this.headingReadyForWriteOff.set(false);
+    this.versionConfirmation = null;
+    this.impositionsVersion.update((version) => (version === 'missing' ? 'missing' : 'pending'));
     this.headingRefreshStarted$.next();
     this.accountStore.clearSuccessMessage();
     this.changeDetector.markForCheck();
 
     super.refreshPage(this.accountId, (header) => {
       this.accountData = header;
-      this.pendingVersionConfirmation = { heading: header, source: 'refresh' };
+      this.versionConfirmation = { heading: header, source: 'refresh', confirmed: false };
       this.changeDetector.markForCheck();
     });
   }
