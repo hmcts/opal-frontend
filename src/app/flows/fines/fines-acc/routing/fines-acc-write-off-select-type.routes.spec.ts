@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { FINES_PERMISSIONS } from '@constants/fines-permissions.constant';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,7 +19,7 @@ class RouteDestinationStub {}
 describe('Select Write Off Type route', () => {
   const accountId = 77;
   const otherAccountId = 88;
-  const { root, selectType } = FINES_ACC_WRITE_OFF_ROUTING_PATHS;
+  const { root, selectType, denied } = FINES_ACC_WRITE_OFF_ROUTING_PATHS;
   const nextSteps = [
     { type: 'full', destination: 'amount/full', heading: 'Full write-off amount' },
     { type: 'partial', destination: 'select/impositions', heading: 'Select impositions' },
@@ -66,6 +67,13 @@ describe('Select Write Off Type route', () => {
   });
 
   afterEach(() => vi.restoreAllMocks());
+
+  it.each([selectType, denied])('registers %s once using the inherited Write Off permission', (destination) => {
+    expect(FINES_PERMISSIONS['write-off']).toBe(29);
+    expect(writeOffRoutes.filter((route) => route.path === `${root}/${destination}`)).toEqual([
+      expect.objectContaining({ loadComponent: expect.any(Function) }),
+    ]);
+  });
 
   it('redirects a pasted URL to Account Details with no stored account', async () => {
     await RouterTestingHarness.create(selectTypeUrl);
