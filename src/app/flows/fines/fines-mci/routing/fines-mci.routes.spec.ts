@@ -62,7 +62,7 @@ const routesForRecognition = (routes: Routes): Routes =>
     children: route.children ? routesForRecognition(route.children) : undefined,
   }));
 import { FinesMciCreateTillPayerDetailsComponent } from '../fines-mci-create-till/fines-mci-create-till-payer-details/fines-mci-create-till-payer-details.component';
-import { FinesMciCreateTillCancelComponent } from '../fines-mci-create-till/fines-mci-create-till-cancel/fines-mci-create-till-cancel.component';
+import { FinesMciCreateTillDeleteComponent } from '../fines-mci-create-till/fines-mci-create-till-delete/fines-mci-create-till-delete.component';
 
 describe('finesMci routes', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -266,7 +266,7 @@ describe('finesMci routes', () => {
 
   it('guards the Delete Till confirmation against unintended route changes', async () => {
     const route = createTillRoute?.children?.find((child) => child.path === FINES_MCI_ROUTING_PATHS.children.cancel);
-    expect(await route?.loadComponent?.()).toBe(FinesMciCreateTillCancelComponent);
+    expect(await route?.loadComponent?.()).toBe(FinesMciCreateTillDeleteComponent);
     expect(route?.canDeactivate).toEqual([canDeactivateGuard]);
   });
 
@@ -285,7 +285,7 @@ describe('finesMci routes', () => {
       FINES_MCI_ROUTING_TITLES.children.createTillOverUnderpaymentConfirmation,
     ],
     [FINES_MCI_ROUTING_PATHS.children.searchAccount, FINES_MCI_ROUTING_TITLES.children.createTillSearchAccount],
-    [FINES_MCI_ROUTING_PATHS.children.cancel, FINES_MCI_ROUTING_TITLES.children.createTillCancel],
+    [FINES_MCI_ROUTING_PATHS.children.cancel, FINES_MCI_ROUTING_TITLES.children.createTillDelete],
   ])('should expose the guarded create till %s route', (path, title) => {
     const childRoute = createTillRoute?.children?.find((route) => route.path === path);
 

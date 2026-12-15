@@ -5,7 +5,7 @@ import { FINES_MCI_ROUTING_PATHS } from '../../routing/constants/fines-mci-routi
 import { FinesMciStore } from '../../stores/fines-mci.store';
 
 @Component({
-  selector: 'app-fines-mci-create-till-cancel',
+  selector: 'app-fines-mci-create-till-delete',
   template: `
     <div class="govuk-grid-column-two-thirds" id="fines-mci-delete-till-confirmation">
       <h1 class="govuk-heading-l">Are you sure you want to delete this till?</h1>
@@ -30,7 +30,7 @@ import { FinesMciStore } from '../../stores/fines-mci.store';
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FinesMciCreateTillCancelComponent implements OnDestroy {
+export class FinesMciCreateTillDeleteComponent implements OnDestroy {
   private allowIntendedNavigation = false;
   private readonly router = inject(Router);
   private readonly store = inject(FinesMciStore);
@@ -88,3 +88,6 @@ export class FinesMciCreateTillCancelComponent implements OnDestroy {
     return false;
   }
 }
+
+/** Compatibility name for the unchanged Cypress component setup import. */
+export { FinesMciCreateTillDeleteComponent as FinesMciCreateTillCancelComponent };

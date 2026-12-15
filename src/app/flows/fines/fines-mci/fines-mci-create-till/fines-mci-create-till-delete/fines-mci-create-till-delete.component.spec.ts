@@ -6,12 +6,12 @@ import { canDeactivateGuard } from '@hmcts/opal-frontend-common/guards/can-deact
 import { OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-business-unit-ref-data.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FinesMciStore } from '../../stores/fines-mci.store';
-import { FinesMciCreateTillCancelComponent } from './fines-mci-create-till-cancel.component';
+import { FinesMciCreateTillDeleteComponent } from './fines-mci-create-till-delete.component';
 
 @Component({ template: '' })
 class ExitPageComponent {}
 
-describe('FinesMciCreateTillCancelComponent', () => {
+describe('FinesMciCreateTillDeleteComponent', () => {
   afterEach(() => vi.restoreAllMocks());
   const seedTillWithPayment = (store: InstanceType<typeof FinesMciStore>): string => {
     store.setBusinessUnit(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0]);
@@ -20,7 +20,7 @@ describe('FinesMciCreateTillCancelComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [FinesMciCreateTillCancelComponent],
+      imports: [FinesMciCreateTillDeleteComponent],
       providers: [provideRouter([]), FinesMciStore],
     }).compileComponents();
   });
@@ -32,7 +32,7 @@ describe('FinesMciCreateTillCancelComponent', () => {
     const router = TestBed.inject(Router);
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
     vi.spyOn(router, 'url', 'get').mockReturnValue('/fines/manual-cash-input/create-allocate');
-    const fixture = TestBed.createComponent(FinesMciCreateTillCancelComponent);
+    const fixture = TestBed.createComponent(FinesMciCreateTillDeleteComponent);
     fixture.detectChanges();
     const page = fixture.nativeElement as HTMLElement;
     expect(page.querySelector('h1')?.textContent).toBe('Are you sure you want to delete this till?');
@@ -51,7 +51,7 @@ describe('FinesMciCreateTillCancelComponent', () => {
     const paymentId = seedTillWithPayment(store);
     const router = TestBed.inject(Router);
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    const fixture = TestBed.createComponent(FinesMciCreateTillCancelComponent);
+    const fixture = TestBed.createComponent(FinesMciCreateTillDeleteComponent);
     fixture.detectChanges();
     (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('a')!.click();
 
@@ -64,7 +64,7 @@ describe('FinesMciCreateTillCancelComponent', () => {
     const store = TestBed.inject(FinesMciStore);
     const paymentId = seedTillWithPayment(store);
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(false);
-    const fixture = TestBed.createComponent(FinesMciCreateTillCancelComponent);
+    const fixture = TestBed.createComponent(FinesMciCreateTillDeleteComponent);
     fixture.detectChanges();
 
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!.click();
@@ -82,7 +82,7 @@ describe('FinesMciCreateTillCancelComponent', () => {
     const store = TestBed.inject(FinesMciStore);
     const paymentId = seedTillWithPayment(store);
     vi.spyOn(TestBed.inject(Router), 'navigate').mockRejectedValue(new Error('Route failed to load'));
-    const fixture = TestBed.createComponent(FinesMciCreateTillCancelComponent);
+    const fixture = TestBed.createComponent(FinesMciCreateTillDeleteComponent);
     fixture.detectChanges();
 
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!.click();
@@ -102,7 +102,7 @@ describe('FinesMciCreateTillCancelComponent', () => {
     const router = TestBed.inject(Router);
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
     vi.spyOn(router, 'url', 'get').mockReturnValue('/error');
-    const fixture = TestBed.createComponent(FinesMciCreateTillCancelComponent);
+    const fixture = TestBed.createComponent(FinesMciCreateTillDeleteComponent);
     fixture.detectChanges();
 
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!.click();
@@ -116,7 +116,7 @@ describe('FinesMciCreateTillCancelComponent', () => {
   it('warns before browser refresh or tab close while the draft is on the confirmation page', () => {
     const store = TestBed.inject(FinesMciStore);
     const paymentId = seedTillWithPayment(store);
-    const fixture = TestBed.createComponent(FinesMciCreateTillCancelComponent);
+    const fixture = TestBed.createComponent(FinesMciCreateTillDeleteComponent);
     fixture.detectChanges();
     const beforeUnloadEvent = new Event('beforeunload', { cancelable: true });
 
@@ -132,7 +132,7 @@ describe('FinesMciCreateTillCancelComponent', () => {
     router.resetConfig([
       {
         path: 'fines/manual-cash-input/create/till/cancel',
-        component: FinesMciCreateTillCancelComponent,
+        component: FinesMciCreateTillDeleteComponent,
         canDeactivate: [canDeactivateGuard],
       },
       { path: 'fines/manual-cash-input/create/till/details', component: ExitPageComponent },
