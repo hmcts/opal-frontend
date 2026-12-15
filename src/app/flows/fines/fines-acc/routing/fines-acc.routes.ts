@@ -71,7 +71,11 @@ const finesAccountBusinessUnitResolverProvider = {
 export const release1cBankingInterfacesFeatureFlagGuard = featureFlagRedirectGuard(
   RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
 );
+
+/** Applies the Write Off release flag to navigation, including direct visits to a Write Off URL. */
 const release1cWriteOffFeatureFlagGuard = featureFlagRedirectGuard(RELEASE_1C_WRITE_OFF_FEATURE_FLAG);
+
+/** Loads the shared placeholder for Full Write Off Amount and Select Impositions until those screens are available. */
 const loadWriteOffPlaceholder = () =>
   import('../fines-acc-write-off/fines-acc-write-off-placeholder/fines-acc-write-off-placeholder.component').then(
     (c) => c.FinesAccWriteOffPlaceholderComponent,

@@ -25,12 +25,17 @@ export class FinesAccWriteOffSelectTypeComponent extends AbstractFormParentBaseC
   );
   protected readonly initialType = this.accountStore.writeOffType();
 
+  /**
+   * Lets Continue leave without a prompt because it has saved the choice.
+   * Other navigation uses the shared unsaved-changes check.
+   */
   protected override canDeactivate(): boolean {
     return (
       this.writeOffRouter.currentNavigation()?.extras.info === this.continueNavigation || super.canDeactivate() === true
     );
   }
 
+  /** Returns to the current account's Impositions tab and clears the saved choice once navigation succeeds. */
   protected async cancel(): Promise<void> {
     if (this.continuing) return;
 
@@ -40,6 +45,11 @@ export class FinesAccWriteOffSelectTypeComponent extends AbstractFormParentBaseC
     }
   }
 
+  /**
+   * Saves the choice for the active account so the next step's Back link can restore it.
+   * Restores the previous choice if navigation is cancelled or fails.
+   * @param type - The selected write-off type, or null when no option is selected.
+   */
   protected async handleContinue(type: TFinesAccWriteOffType | null): Promise<void> {
     const accountId = Number(this.currentRoute.snapshot.paramMap.get('accountId'));
     if (!type || accountId !== this.accountStore.account_id() || this.continuing) {
