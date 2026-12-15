@@ -66,6 +66,9 @@ export const AccountPaymentTermsDetailsLocators = {
   // Banners
   // ──────────────────────────────
   banners: {
+    /** Same-day payment card warning in Legacy mode with Release 1B 1.1 enabled. */
+    paymentCardRequestedToday: '#payment-card-requested-today-warning',
+
     /** Success banner container on account details page. */
     success: 'opal-lib-moj-alert[type="success"]',
 

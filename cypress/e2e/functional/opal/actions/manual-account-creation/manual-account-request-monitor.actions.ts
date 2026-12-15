@@ -137,6 +137,26 @@ export class ManualAccountRequestMonitorActions {
     });
   }
 
+  /** Asserts the MAC Draft Account POST contract introduced by PO-10337. */
+  assertLatestDraftAccountCreateHasMacSource(): void {
+    this.getCapturedRequests(ManualAccountRequestMonitorActions.DRAFT_ACCOUNT_CREATE_ALIAS).then((requests) => {
+      const latestRequest = this.getLatestRequest(requests, 'draft account create');
+      const body = latestRequest.request.body;
+
+      expect(body).to.have.all.keys(
+        'business_unit_id',
+        'account',
+        'account_type',
+        'account_status',
+        'status_message',
+        'source',
+      );
+      expect(body.source).to.equal('MAC');
+      expect(body).not.to.have.property('source_reference');
+      expect(latestRequest.response?.statusCode).to.be.within(200, 299);
+    });
+  }
+
   /**
    * Asserts the latest draft account create response includes UTC lifecycle timestamps.
    * @remarks Confirms the backend stores and returns UTC values for creation/status timestamps.
