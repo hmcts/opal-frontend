@@ -4,6 +4,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { FINES_PERMISSIONS } from '@constants/fines-permissions.constant';
 import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { OPAL_FINES_PATHS } from '@services/fines/opal-fines-service/constants/opal-fines-paths.constant';
@@ -12,7 +13,7 @@ import { OPAL_FINES_ACCOUNT_DEFENDANT_ACCOUNT_PARTY_MOCK } from '@services/fines
 import { OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-details-impositions.mock';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { of, Subject } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RELEASE_1C_WRITE_OFF_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
 import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from '../routing/constants/fines-acc-write-off-routing-paths.constant';
 import { finesAccStateGuard } from '../routing/guards/fines-acc-state-guard/fines-acc-state.guard';
@@ -28,6 +29,8 @@ class WriteOffTestRouteComponent {}
 describe('Defendant Account Details navigation', () => {
   const detailsUrl = '/fines/account/defendant';
   const accountsUrl = OPAL_FINES_PATHS.defendantAccounts;
+  const fixturePermissionId = 28;
+  const originalPermission = Object.getOwnPropertyDescriptor(FINES_PERMISSIONS, 'write-off');
   const { root: writeOffRoot, selectType, denied, selectImpositions, amount } = FINES_ACC_WRITE_OFF_ROUTING_PATHS;
   const firstHeading: IOpalFinesAccountDefendantDetailsHeader = {
     ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK,
@@ -64,7 +67,7 @@ describe('Defendant Account Details navigation', () => {
       business_unit_users: businessUnitIds.map((id) => ({
         business_unit_id: id,
         business_unit_user_id: String(id),
-        permissions: [{ permission_id: 28, permission_name: 'Write Off' }],
+        permissions: [{ permission_id: fixturePermissionId, permission_name: 'Write Off' }],
       })),
     });
   }
@@ -99,6 +102,8 @@ describe('Defendant Account Details navigation', () => {
   }
 
   beforeEach(async () => {
+    // This harness supplies test destinations, so it also supplies the entry permission mapping.
+    FINES_PERMISSIONS['write-off'] = fixturePermissionId;
     await TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -127,6 +132,25 @@ describe('Defendant Account Details navigation', () => {
     }).compileComponents();
     TestBed.inject(GlobalStore).setFeatureFlags({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true });
     setWriteOffGrants(Number(firstHeading.business_unit_summary.business_unit_id));
+  });
+
+  afterEach(() => {
+    if (originalPermission) {
+      Object.defineProperty(FINES_PERMISSIONS, 'write-off', originalPermission);
+    } else {
+      delete FINES_PERMISSIONS['write-off'];
+    }
+  });
+
+  it('keeps Write off hidden when an otherwise eligible account has no permission mapping', async () => {
+    delete FINES_PERMISSIONS['write-off'];
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+
+    await showImpositions(harness, http);
+
+    expect(writeOffButton(harness)).toBeNull();
+    http.verify();
   });
 
   it('renders the resolved Details heading and its ETag while closing entry for a mismatched defendant ID', async () => {

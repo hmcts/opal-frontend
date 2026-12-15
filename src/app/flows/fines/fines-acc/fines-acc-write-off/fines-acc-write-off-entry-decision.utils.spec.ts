@@ -1,4 +1,3 @@
-import { FINES_PERMISSIONS } from '@constants/fines-permissions.constant';
 import { type IOpalUserBusinessUnitUser } from '@hmcts/opal-frontend-common/services/opal-user-service/interfaces';
 import { describe, expect, it } from 'vitest';
 import { type IOpalFinesAccountDefendantDetailsHeader } from '../fines-acc-defendant-details/interfaces/fines-acc-defendant-details-header.interface';
@@ -8,7 +7,7 @@ import { getWriteOffEntryDecision } from './fines-acc-write-off-entry-decision.u
 describe('getWriteOffEntryDecision', () => {
   const ownerId = 77;
   const otherBusinessUnitId = 78;
-  const permissionId = FINES_PERMISSIONS['write-off'];
+  const permissionId = 28;
   const eligibleHeading: IOpalFinesAccountDefendantDetailsHeader = {
     ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK,
     allow_writeoffs: true,

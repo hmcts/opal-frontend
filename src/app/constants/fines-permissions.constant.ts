@@ -26,5 +26,4 @@ export const FINES_PERMISSIONS: IFinesPermissions = {
   'view-suspense-items': 25,
   'manage-suspense-items': 26,
   'upload-variant-banking-files': 27,
-  'write-off': 28,
 };
