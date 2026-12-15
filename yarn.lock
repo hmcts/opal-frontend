@@ -4031,12 +4031,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@hmcts/zephyr-automation-nodejs@npm:2.0.0":
-  version: 2.0.0
-  resolution: "@hmcts/zephyr-automation-nodejs@npm:2.0.0"
+"@hmcts/zephyr-automation-nodejs@npm:2.0.3":
+  version: 2.0.3
+  resolution: "@hmcts/zephyr-automation-nodejs@npm:2.0.3"
   dependencies:
     "@hmcts/nodejs-logging": "npm:^4.0.4"
-  checksum: 10/eec2fdd08cddcd3755e0da48d474b825cf7975cb4e39a4a9ecf5de41df8fd4b0c5fea070e78fd83621641536797ad9b64250d03ecda8811ed603588acb322cd0
+  checksum: 10/81134240ea168221e42eb8ea705c8271f97f50a78f8a637862399bf7d5f9e3a7a2926d50bbce4b790ef93bfdbb75988f8fa2651f1e505a1e61d0448fd4e9c85f
   languageName: node
   linkType: hard
 
@@ -16609,7 +16609,7 @@ __metadata:
     "@hmcts/opal-frontend-common-cypress": "npm:0.0.6"
     "@hmcts/opal-frontend-common-node": "npm:^0.0.50"
     "@hmcts/properties-volume": "npm:^1.1.0"
-    "@hmcts/zephyr-automation-nodejs": "npm:2.0.0"
+    "@hmcts/zephyr-automation-nodejs": "npm:2.0.3"
     "@microsoft/applicationinsights-web": "npm:^3.3.5"
     "@ministryofjustice/frontend": "npm:^10.0.0"
     "@ngrx/signals": "npm:^21.0.0"
