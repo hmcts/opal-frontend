@@ -17,6 +17,7 @@ const PRIMARY_NAV_ITEMS = [
 const DASHBOARD_LINK_SELECTORS: Record<string, string> = {
   'Test Administration Link': '#testAdministrationLink',
   'Test Finance Link': '#testFinanceLink',
+  'Fixed Penalty Uploads': '#finesFpuLink',
 };
 
 const DASHBOARD_ENTRY_POINTS: Record<string, string> = {

@@ -1,5 +1,5 @@
-import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
 import { describe, expect, it } from 'vitest';
+import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
 import { type INavigationBarConfiguration } from '@app/interfaces/navigation-bar-configuration.interface';
 import { DASHBOARD_PAGE_CONFIGURATION_MAP } from '@app/pages/dashboard/constants/dashboard-config.constant';
 import { DASHBOARD_PAGE_DEFAULT_TAB } from '@app/pages/dashboard/constants/dashboard-config-default-tab.constant';
@@ -293,12 +293,14 @@ describe('fines-section-permissions.utils', () => {
       expect(getRequiredPermissionIdsForSection('accounts', release1aEnabledWithWriteOffDisabled)).toEqual([
         ACCOUNTS_PERMISSIONS[0],
         ACCOUNTS_PERMISSIONS[1],
+        FINES_PERMISSIONS['publish-fixed-penalty'],
       ]);
     });
 
     it('should keep consolidation Accounts permissions when release-1a is disabled and release-1c-write-off is enabled', () => {
       expect(getRequiredPermissionIdsForSection('accounts', release1aDisabledWithWriteOffEnabled)).toEqual([
         ACCOUNTS_PERMISSIONS[2],
+        FINES_PERMISSIONS['publish-fixed-penalty'],
       ]);
     });
 
@@ -356,8 +358,11 @@ describe('fines-section-permissions.utils', () => {
   });
 
   describe('canAccessFinesPrimaryNavigationSection', () => {
-    it('should deny Finance when no user permissions are available', () => {
-      expect(canAccessFinesPrimaryNavigationSection('finance', null, release1cFinancialMovementsEnabled)).toBe(false);
+    it('should allow Accounts for a fixed penalty publisher when other releases are disabled', () => {
+      const userState = createUserStateWithPermissions([FINES_PERMISSIONS['publish-fixed-penalty']]);
+
+      expect(canAccessFinesPrimaryNavigationSection('accounts', userState, {})).toBe(true);
+      expect(getDashboardLandingType(navigationItems, userState, {})).toBe('accounts');
     });
 
     it('should deny restricted sections when the user lacks permissions', () => {
@@ -706,19 +711,53 @@ describe('fines-section-permissions.utils', () => {
   });
 
   describe('filterDashboardConfigByFeatureFlags', () => {
+    it('should include Fixed penalty uploads when release-1a and banking interfaces are enabled', () => {
+      const filteredConfig = filterDashboardConfigByFeatureFlags(DASHBOARD_PAGE_CONFIGURATION_MAP.accounts, {
+        ...release1aEnabledWithWriteOffDisabled,
+        ...release1cBankingInterfacesEnabled,
+      });
+      const draftGroup = filteredConfig.groups.find((group) => group.id === 'draft-accounts');
+      const fixedPenaltyLinks = draftGroup?.links.filter((link) => link.id === 'finesFpuLink');
+
+      expect(fixedPenaltyLinks).toMatchObject([{ permissionIds: [FINES_PERMISSIONS['publish-fixed-penalty']] }]);
+    });
+
+    it.each([
+      ['disabled', { [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: false }],
+      ['missing', {}],
+    ] as const)(
+      'should hide only Fixed penalty uploads when the banking interfaces release flag is %s',
+      (_description, bankingInterfacesFlags) => {
+        const filteredConfig = filterDashboardConfigByFeatureFlags(DASHBOARD_PAGE_CONFIGURATION_MAP.accounts, {
+          ...release1aAndWriteOffEnabled,
+          ...bankingInterfacesFlags,
+        });
+
+        expect(filteredConfig.groups.map((group) => group.id)).toEqual(['draft-accounts', 'account-management']);
+        expect(filteredConfig.groups.flatMap((group) => group.links.map((link) => link.id))).toEqual([
+          'finesCavInputterLink',
+          'finesCavCheckerLink',
+          'finesConsolidationLink',
+        ]);
+      },
+    );
+
     it('should keep feature flag dashboard groups when the matching releases are enabled', () => {
       expect(
         filterDashboardConfigByFeatureFlags(DASHBOARD_PAGE_CONFIGURATION_MAP.accounts, allReleaseFlagsEnabled),
       ).toEqual(DASHBOARD_PAGE_CONFIGURATION_MAP.accounts);
     });
 
-    it('should remove draft Accounts dashboard groups when release-1a is disabled', () => {
-      const filteredConfig = filterDashboardConfigByFeatureFlags(
-        DASHBOARD_PAGE_CONFIGURATION_MAP.accounts,
-        release1aDisabledWithWriteOffEnabled,
-      );
+    it('should remove the draft accounts group including Fixed penalty uploads when release-1a is disabled', () => {
+      const filteredConfig = filterDashboardConfigByFeatureFlags(DASHBOARD_PAGE_CONFIGURATION_MAP.accounts, {
+        ...release1aDisabledWithWriteOffEnabled,
+        ...release1cBankingInterfacesEnabled,
+      });
 
-      expect(filteredConfig.groups.map((group) => group.id)).not.toContain('draft-accounts');
+      expect(filteredConfig.groups.map((group) => group.id)).toEqual(['account-management']);
+      expect(filteredConfig.groups.flatMap((group) => group.links.map((link) => link.id))).toEqual([
+        'finesConsolidationLink',
+      ]);
     });
 
     it('should remove account management dashboard groups when release-1c-write-off is disabled', () => {
