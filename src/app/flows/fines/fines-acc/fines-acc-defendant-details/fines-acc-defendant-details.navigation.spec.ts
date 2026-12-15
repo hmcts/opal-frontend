@@ -76,6 +76,14 @@ describe('Defendant Account Details navigation', () => {
     return harness.routeNativeElement?.querySelector<HTMLButtonElement>('#impositions-action-0') ?? null;
   }
 
+  function refreshWarning(harness: RouterTestingHarness): HTMLElement | null {
+    return harness.routeNativeElement?.querySelector<HTMLElement>('#defendant-banners-warning') ?? null;
+  }
+
+  function refreshLink(harness: RouterTestingHarness): HTMLAnchorElement | null {
+    return refreshWarning(harness)?.querySelector('a') ?? null;
+  }
+
   function flushImpositions(http: HttpTestingController, id: number, version: string | null): void {
     http
       .expectOne({ method: 'GET', url: `${accountsUrl}/${id}/impositions` })
@@ -276,7 +284,8 @@ describe('Defendant Account Details navigation', () => {
     http.verify();
   });
 
-  it('requires matching ETags before offering Write off on an initial Impositions load', async () => {
+  it('uses the existing Refresh warning for two missing ETags without setting an account mismatch', async () => {
+    const store = TestBed.inject(FinesAccountStore);
     const http = TestBed.inject(HttpTestingController);
     const harness = await RouterTestingHarness.create();
     const headingUrl = `${accountsUrl}/123/header-summary`;
@@ -290,19 +299,48 @@ describe('Defendant Account Details navigation', () => {
     flushImpositions(http, 123, null);
     harness.detectChanges();
 
+    expect(store.hasVersionMismatch()).toBe(false);
     expect(writeOffButton(harness)).toBeNull();
-    const refresh = harness.routeNativeElement?.querySelector<HTMLAnchorElement>('app-fines-acc-banner-messages a');
-    expect(refresh?.textContent?.trim()).toBe('Refresh');
-    refresh?.click();
+    expect(refreshWarning(harness)?.textContent).toContain('The account version could not be confirmed.');
+    expect(refreshLink(harness)?.textContent?.trim()).toBe('Refresh');
+    refreshLink(harness)?.click();
 
     http.expectOne({ method: 'GET', url: headingUrl }).flush(firstHeading, { headers: { ETag: '"V3"' } });
     harness.detectChanges();
     expect(writeOffButton(harness)).toBeNull();
+    expect(refreshLink(harness)?.textContent?.trim()).toBe('Refresh');
+
     flushImpositions(http, 123, '"V3"');
     harness.detectChanges();
 
     expect(writeOffButton(harness)?.textContent?.trim()).toBe('Write off');
-    expect(harness.routeNativeElement?.querySelector('app-fines-acc-banner-messages a')).toBeNull();
+    expect(refreshWarning(harness)).toBeNull();
+    http.verify();
+  });
+
+  it('scopes the missing-version warning to eligible Write off on Impositions', async () => {
+    const globalStore = TestBed.inject(GlobalStore);
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    const accountDetails = `${detailsUrl}/123/details`;
+    const navigation = harness.navigateByUrl(`${accountDetails}#impositions`, FinesAccDefendantDetailsComponent);
+    (await vi.waitFor(() => http.expectOne(`${accountsUrl}/123/header-summary`))).flush(firstHeading);
+    await navigation;
+    flushImpositions(http, 123, null);
+    harness.detectChanges();
+    expect(refreshWarning(harness)).not.toBeNull();
+
+    globalStore.setFeatureFlags({});
+    harness.detectChanges();
+    expect(writeOffButton(harness)).toBeNull();
+    expect(refreshWarning(harness)).toBeNull();
+
+    globalStore.setFeatureFlags({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true });
+    await harness.navigateByUrl(`${accountDetails}#at-a-glance`, FinesAccDefendantDetailsComponent);
+    http.expectOne(`${accountsUrl}/123/at-a-glance`).flush(OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK);
+    harness.detectChanges();
+
+    expect(refreshWarning(harness)).toBeNull();
     http.verify();
   });
 
@@ -343,7 +381,7 @@ describe('Defendant Account Details navigation', () => {
     http.verify();
   });
 
-  it('keeps Write off hidden and offers another Refresh when both refreshed ETags are missing', async () => {
+  it('keeps Write off hidden and reuses Refresh when both refreshed ETags are absent', async () => {
     const http = TestBed.inject(HttpTestingController);
     const harness = await RouterTestingHarness.create();
     const headingUrl = `${accountsUrl}/123/header-summary`;
@@ -357,34 +395,31 @@ describe('Defendant Account Details navigation', () => {
     harness.detectChanges();
     expect(writeOffButton(harness)).toBeNull();
 
-    function refreshLink(): HTMLAnchorElement | null | undefined {
-      return harness.routeNativeElement?.querySelector<HTMLAnchorElement>('app-fines-acc-banner-messages a');
-    }
-
-    expect(refreshLink()?.textContent?.trim()).toBe('Refresh');
-    refreshLink()?.click();
+    expect(refreshWarning(harness)?.textContent).toContain('Some information on this page may be out of date.');
+    refreshLink(harness)?.click();
     harness.detectChanges();
-    expect(refreshLink()?.textContent?.trim()).toBe('Refresh');
+    expect(refreshLink(harness)?.textContent?.trim()).toBe('Refresh');
     http.expectOne({ method: 'GET', url: headingUrl }).flush(firstHeading);
     harness.detectChanges();
     flushImpositions(http, 123, null);
     harness.detectChanges();
 
     expect(writeOffButton(harness)).toBeNull();
-    expect(refreshLink()?.textContent?.trim()).toBe('Refresh');
+    expect(refreshWarning(harness)?.textContent).toContain('The account version could not be confirmed.');
+    expect(refreshLink(harness)?.textContent?.trim()).toBe('Refresh');
     expect(harness.routeNativeElement?.textContent).not.toContain('Information is up to date');
 
-    refreshLink()?.click();
+    refreshLink(harness)?.click();
     http.expectOne({ method: 'GET', url: headingUrl }).flush(firstHeading, { headers: { ETag: '"V3"' } });
     harness.detectChanges();
     expect(writeOffButton(harness)).toBeNull();
-    expect(refreshLink()?.textContent?.trim()).toBe('Refresh');
+    expect(refreshLink(harness)?.textContent?.trim()).toBe('Refresh');
 
     flushImpositions(http, 123, '"V3"');
     harness.detectChanges();
 
     expect(writeOffButton(harness)?.textContent?.trim()).toBe('Write off');
-    expect(refreshLink()).toBeNull();
+    expect(refreshWarning(harness)).toBeNull();
     expect(harness.routeNativeElement?.textContent).toContain('Information is up to date');
     http.verify();
   });
@@ -448,6 +483,8 @@ describe('Defendant Account Details navigation', () => {
   it.each([
     { tabETag: '"7"', headingETag: '"7"', writeOffVisible: true },
     { tabETag: '"8"', headingETag: '"7"', writeOffVisible: false },
+    { tabETag: null, headingETag: '"7"', writeOffVisible: false },
+    { tabETag: '"7"', headingETag: null, writeOffVisible: false },
     { tabETag: null, headingETag: null, writeOffVisible: false },
   ])(
     'sets Write off visibility to $writeOffVisible after refresh with tab ETag $tabETag and heading ETag $headingETag',
@@ -482,6 +519,8 @@ describe('Defendant Account Details navigation', () => {
         hasMismatch: store.hasVersionMismatch(),
         writeOffVisible: !!writeOffButton(harness),
       }).toEqual({ hasMismatch: !writeOffVisible, writeOffVisible });
+      const refresh = harness.routeNativeElement?.querySelector('app-fines-acc-banner-messages a');
+      expect(refresh?.textContent?.trim() ?? null).toBe(writeOffVisible ? null : 'Refresh');
       http.verify();
     },
   );
