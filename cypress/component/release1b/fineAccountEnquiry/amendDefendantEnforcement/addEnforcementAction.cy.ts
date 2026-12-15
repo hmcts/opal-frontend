@@ -46,7 +46,7 @@ import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service
 import { IOpalFinesAccountDefendantDetailsHeader } from '@app/flows/fines/fines-acc/fines-acc-defendant-details/interfaces/fines-acc-defendant-details-header.interface';
 import { IOpalFinesResultsRefData } from '@services/fines/opal-fines-service/interfaces/opal-fines-results-ref-data.interface';
 import { OPAL_FINES_NEXT_PERMITTED_ENFORCEMENT_ACTIONS_MOCK } from 'cypress/component/CommonIntercepts/referenceData/results/NextPermittedEnforcementActionsIntercept.mocks';
-import { INACTIVE_ENFORCEMENT_ACTIONS_MOCK } from './mocks/inactive_enforcement_actions.mock';
+import { ENFORCEMENT_RESULTS_FILTERING_MOCK } from './mocks/enforcement-results-filtering.mock';
 
 type EnforcementMock = typeof OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK;
 type EnforcementTabRouteData = {
@@ -288,24 +288,37 @@ const EMPLOYMENT_REQUIRED_ACTION = {
   result_title: 'Attachment of Earnings Order',
 };
 
+const PERMITTED_RESULTS_QUERY = {
+  active: 'true',
+  enforcement: 'true',
+  manual_enforcement_only: 'true',
+  generates_hearing: 'false',
+};
+
 const interceptEmploymentRequiredAction = () => {
-  cy.intercept('GET', `/opal-fines-service/results?result_ids=${EMPLOYMENT_REQUIRED_ACTION.result_id}&active=true`, {
-    statusCode: 200,
-    body: {
-      count: 1,
-      refData: [
-        {
-          result_id: EMPLOYMENT_REQUIRED_ACTION.result_id,
-          result_title: EMPLOYMENT_REQUIRED_ACTION.result_title,
-          result_title_cy: null,
-          active: true,
-          result_type: 'Result',
-          imposition_creditor: '',
-          imposition_allocation_order: null,
-        },
-      ],
+  cy.intercept(
+    {
+      method: 'GET',
+      pathname: '/opal-fines-service/results',
+      query: { result_ids: EMPLOYMENT_REQUIRED_ACTION.result_id, ...PERMITTED_RESULTS_QUERY },
     },
-  }).as('getNextPermittedEnfActions');
+    {
+      statusCode: 200,
+      body: {
+        count: 1,
+        refData: [
+          {
+            ...EMPLOYMENT_REQUIRED_ACTION,
+            result_title_cy: null,
+            active: true,
+            result_type: 'Result',
+            imposition_creditor: '',
+            imposition_allocation_order: null,
+          },
+        ],
+      },
+    },
+  ).as('getNextPermittedEnfActions');
 
   cy.intercept(
     {
@@ -506,6 +519,8 @@ describe(
 
         // AC2ci
         cy.contains('Enforcement on hold (ENFHOLD)').should('be.visible');
+        cy.get(ENF_ACTION_SELECT.actionDropdown).should('not.exist');
+        cy.get('@getNextPermittedEnfActions.all').should('be.empty');
 
         // AC3
         cy.contains('Go back').click();
@@ -2206,66 +2221,115 @@ describe(
   },
 );
 
-describe(
-  'Inactive enforcement actions',
-  { tags: ['@JIRA-LABEL:Add_and_Remove_Defendant_Enforcement_Actions', '@R1B'] },
-  () => {
-    it(
-      'excludes inactive PGPAY and NAWT when adding enforcement to an account without previous enforcement',
-      { tags: ['@JIRA-STORY:PO-9761', '@JIRA-EPIC:PO-2821', '@R1B'] },
-      () => {
-        const headerMock = structuredClone(createDefendantHeaderMockWithName('Robert', 'Thomson'));
-        const enforcementMock = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
-        enforcementMock.last_enforcement_action = null;
-        enforcementMock.next_enforcement_action_data = null;
-        const accountId = headerMock.defendant_account_party_id;
+describe('Enforcement action results filtering', () => {
+  const ticketTags = ['@JIRA-DEFECT:PO-12054', '@JIRA-EPIC:PO-11478', '@R1B'];
 
-        interceptAuthenticatedUser();
-        interceptUserState(USER_STATE_MOCK_PERMISSION_BU77);
-        interceptDefendantHeader(accountId, headerMock, '123');
-        interceptEnforcementStatus(accountId, enforcementMock, '123');
-        interceptCourtsByBU(77);
-        interceptEnforcers();
+  function openSelection(nextActions: string | null, hasPreviousAction = true): void {
+    const headerMock = createDefendantHeaderMockWithName('Robert', 'Thomson');
+    const enforcementMock = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
+    enforcementMock.next_enforcement_action_data = nextActions;
+    if (!hasPreviousAction) enforcementMock.last_enforcement_action = null;
+    const accountId = headerMock.defendant_account_party_id;
 
-        const results = [
-          ...OPAL_FINES_NEXT_PERMITTED_ENFORCEMENT_ACTIONS_MOCK.refData,
-          ...INACTIVE_ENFORCEMENT_ACTIONS_MOCK,
-        ];
-        cy.intercept('GET', '/opal-fines-service/results?*', (req) => {
-          const refData = req.query['active'] === 'true' ? results.filter((result) => result.active) : results;
-          req.reply({ count: refData.length, refData });
-        }).as('getActiveEnforcementActions');
-        cy.intercept('GET', '/opal-fines-service/results/WOC', {
-          ...FINES_ACC_ENF_ACTION_ADD_RESULT_MOCK,
-          result_id: 'WOC',
-          result_title: 'Warrant of Control',
-          active: true,
-          allow_payment_terms: false,
-        }).as('getWarrantOfControlResult');
+    interceptAuthenticatedUser();
+    interceptUserState(USER_STATE_MOCK_PERMISSION_BU77);
+    interceptDefendantHeader(accountId, headerMock, '123');
+    interceptEnforcementStatus(accountId, enforcementMock, '123');
+    cy.intercept({ method: 'GET', pathname: '/opal-fines-service/results' }, (req) => {
+      const params = new URL(req.url).searchParams;
+      const ids = params.getAll('result_ids');
+      const refData = ENFORCEMENT_RESULTS_FILTERING_MOCK.filter(
+        ({ result, enforcement, manualEnforcement, generatesHearing, override }) =>
+          (ids.length === 0 || ids.includes(result.result_id)) &&
+          (params.get('active') !== 'true' || result.active) &&
+          (params.get('enforcement') !== 'true' || enforcement) &&
+          (params.get('manual_enforcement_only') !== 'true' || manualEnforcement) &&
+          (params.get('generates_hearing') !== 'false' || !generatesHearing) &&
+          (params.get('enforcement_override') !== 'false' || !override),
+      ).map(({ result }) => result);
+      req.reply({ count: refData.length, refData });
+    }).as('getPermittedResults');
 
-        setupAccountEnquiryComponent({ ...COMPONENT_PROPERTIES, accountId });
-        cy.wait('@getDefendantHeaderSummary');
-        cy.wait('@getEnforcementStatus').its('response.statusCode').should('eq', 200);
-        cy.get(ENF.enforcementOverviewList).should('be.visible');
-        cy.get(ENF.addEnforcementActionLink).click();
+    setupAccountEnquiryComponent({ ...COMPONENT_PROPERTIES, accountId });
+    cy.get(ENF.addEnforcementActionLink).click();
+  }
 
-        cy.wait('@getActiveEnforcementActions').its('request.query').should('include', {
-          active: 'true',
-          enforcement: 'true',
-          enforcement_override: 'false',
-        });
-        cy.get(ENF_ACTION_SELECT.actionDropdown).click();
-        cy.get(ENF_ACTION_SELECT.actionDropdownOptions)
-          .should('contain.text', 'Warrant of Control (WOC)')
-          .and('contain.text', 'Warrant of Arrest (WOA)')
-          .and('not.contain.text', 'PGPAY')
-          .and('not.contain.text', 'NAWT');
-        cy.get(ENF_ACTION_SELECT.actionDropdownOptions).contains('Warrant of Control').click();
-        cy.get(ENF_ACTION_SELECT.continueButton).click();
-        cy.wait('@getWarrantOfControlResult');
-        cy.get(ENF_ACTION_SELECT.pageTitle).should('contain.text', 'Warrant of Control');
-        cy.get(ENF_ACTION_ADD.reasonInput).should('be.visible');
-      },
+  function expectOptions(expected: string[]): void {
+    cy.get(ENF_ACTION_SELECT.actionDropdown).click();
+    cy.get(ENF_ACTION_SELECT.actionDropdownOptions).should(($options) => {
+      expect(Array.from($options, (option) => option.textContent?.trim())).to.deep.equal(expected);
+    });
+  }
+
+  it('AC2. lists all qualifying actions when the account permits All', { tags: ticketTags }, () => {
+    openSelection(' ALL ');
+
+    cy.wait('@getPermittedResults').its('request.query').should('deep.equal', PERMITTED_RESULTS_QUERY);
+    expectOptions([
+      'Warrant of Control (WOC)',
+      'Warrant of Arrest (WOA)',
+      'Collection order (COLLO)',
+      'Clamping Order (CLAMPO)',
+    ]);
+  });
+
+  it(
+    'AC3. excludes inactive and hearing-generating results for an account without previous enforcement',
+    { tags: ['@JIRA-STORY:PO-9761', '@JIRA-DEFECT:PO-12054', '@JIRA-EPIC:PO-2821', '@R1B'] },
+    () => {
+      interceptCourtsByBU(77);
+      interceptEnforcers();
+      cy.intercept('GET', '/opal-fines-service/results/WOC', {
+        ...FINES_ACC_ENF_ACTION_ADD_RESULT_MOCK,
+        result_id: 'WOC',
+        result_title: 'Warrant of Control',
+        active: true,
+        allow_payment_terms: false,
+      }).as('getWarrantOfControlResult');
+      openSelection(null, false);
+
+      cy.wait('@getPermittedResults').its('request.query').should('deep.equal', PERMITTED_RESULTS_QUERY);
+      expectOptions([
+        'Warrant of Control (WOC)',
+        'Warrant of Arrest (WOA)',
+        'Collection order (COLLO)',
+        'Clamping Order (CLAMPO)',
+      ]);
+      cy.get(ENF_ACTION_SELECT.actionDropdownOptions).contains('Warrant of Control').click();
+      cy.get(ENF_ACTION_SELECT.continueButton).click();
+      cy.wait('@getWarrantOfControlResult');
+      cy.get(ENF_ACTION_SELECT.pageTitle).should('contain.text', 'Warrant of Control');
+      cy.get(ENF_ACTION_ADD.reasonInput).should('be.visible');
+    },
+  );
+
+  it('AC1, AC5. applies all four filters to explicitly permitted IDs', { tags: ticketTags }, () => {
+    const ids = ['REW', 'WOC', 'PGPAY', 'TEST-AUTO', 'TEST-NON-ENF', 'CLAMPO'];
+    openSelection(ids.join(', '));
+
+    cy.wait('@getPermittedResults').then(({ request }) => {
+      const params = new URL(request.url).searchParams;
+      expect(params.getAll('result_ids')).to.deep.equal(ids);
+      params.delete('result_ids');
+      expect([...params.entries()]).to.have.deep.members(Object.entries(PERMITTED_RESULTS_QUERY));
+    });
+    expectOptions(['Warrant of Control (WOC)', 'Clamping Order (CLAMPO)']);
+  });
+
+  it('AC5. keeps the list empty without retrying when all permitted results are excluded', { tags: ticketTags }, () => {
+    cy.intercept({ method: 'GET', pathname: '/opal-fines-service/results/REW' }, { statusCode: 404 }).as(
+      'getExcludedResult',
     );
-  },
-);
+    openSelection('REW');
+    cy.wait('@getPermittedResults').its('response.body.refData').should('be.empty');
+
+    cy.get(ENF_ACTION_SELECT.actionDropdown).type('REW');
+    cy.get(ENF_ACTION_SELECT.actionDropdownNoResults).should('be.visible').and('have.attr', 'aria-disabled', 'true');
+    cy.get(ENF_ACTION_SELECT.continueButton).click();
+    cy.get(ENF_ACTION_SELECT.pageTitle).should('contain.text', 'Add enforcement action');
+    cy.get('@getExcludedResult.all').should('be.empty');
+    cy.contains(ENF_ACTION_SELECT.cancelLink, 'Cancel').click();
+    cy.get(ENF.enforcementOverviewList).should('be.visible');
+    cy.get('@getPermittedResults.all').should('have.length', 1);
+  });
+});

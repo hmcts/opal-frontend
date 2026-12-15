@@ -70,35 +70,42 @@ export function interceptEnforcementOverrideResults() {
  */
 export function interceptNextPermittedEnforcementActionsEmpty() {
   return cy
-    .intercept('GET', '/opal-fines-service/results', {
-      statusCode: 200,
-      body: {
-        count: 0,
-        refData: [],
+    .intercept(
+      { method: 'GET', pathname: '/opal-fines-service/results' },
+      {
+        statusCode: 200,
+        body: {
+          count: 0,
+          refData: [],
+        },
       },
-    })
+    )
     .as('getNextPermittedEnfActions');
 }
 
 /**
  * Intercepts the next-permitted-enforcement-actions request for a set of result IDs.
  *
- * @param resultIds - Result IDs used to build the query string and filter the mock dataset.
+ * @param resultIds - Result IDs expected in the query and returned from the mock dataset.
  * @returns Cypress chainable aliased as `getNextPermittedEnfActions`.
  */
 export function interceptNextPermittedEnforcementActions(resultIds: string[]) {
-  const queryParam = resultIds.map((id) => `result_ids=${id}`).join('&');
   const filteredResults = OPAL_FINES_NEXT_PERMITTED_ENFORCEMENT_ACTIONS_MOCK.refData.filter((result) =>
     resultIds.includes(result.result_id),
   );
 
-  return cy
-    .intercept('GET', `/opal-fines-service/results?${queryParam}&active=true`, {
-      statusCode: 200,
-      body: {
-        count: filteredResults.length,
-        refData: filteredResults,
-      },
-    })
-    .as('getNextPermittedEnfActions');
+  return cy.intercept(
+    {
+      method: 'GET',
+      pathname: '/opal-fines-service/results',
+      query: { active: 'true', enforcement: 'true', manual_enforcement_only: 'true', generates_hearing: 'false' },
+    },
+    (request) => {
+      const requestedIds = new URL(request.url).searchParams.getAll('result_ids');
+      if (requestedIds.length === resultIds.length && resultIds.every((id) => requestedIds.includes(id))) {
+        request.alias = 'getNextPermittedEnfActions';
+        request.reply({ count: filteredResults.length, refData: filteredResults });
+      }
+    },
+  );
 }

@@ -10,6 +10,12 @@ import { FINES_ACC_ENF_ACTION_SELECT_ENFORCEMENT_STATUS_MOCK } from '../../fines
 import { FINES_ACC_ENF_ACTION_SELECT_NEXT_PERMITTED_ENF_ACTIONS_MOCK } from '../../fines-acc-enf-action-select/mocks/fines-acc-enf-action-select-next-permitted-enf-actions.mock';
 
 describe('nextPermittedEnfActionsResolver', () => {
+  const permittedActionFilters = {
+    active: true,
+    enforcement: true,
+    manual_enforcement_only: true,
+    generates_hearing: false,
+  };
   const emptyResultsResponse: IOpalFinesResultsRefData = {
     count: 0,
     refData: [],
@@ -51,7 +57,7 @@ describe('nextPermittedEnfActionsResolver', () => {
     );
 
     expect(mockOpalFinesService.getDefendantAccountEnforcementStatus).toHaveBeenCalledWith(12345);
-    expect(mockOpalFinesService.getResults).toHaveBeenCalledWith(['WOC', 'WOA'], { active: true });
+    expect(mockOpalFinesService.getResults).toHaveBeenCalledExactlyOnceWith(['WOC', 'WOA'], permittedActionFilters);
     expect(result).toEqual(FINES_ACC_ENF_ACTION_SELECT_NEXT_PERMITTED_ENF_ACTIONS_MOCK);
   });
 
@@ -68,13 +74,16 @@ describe('nextPermittedEnfActionsResolver', () => {
       firstValueFrom(nextPermittedEnfActionsResolver(mockRoute, {} as never) as never),
     );
 
-    expect(mockOpalFinesService.getResults).toHaveBeenCalledWith(['NOENF', 'PRIS', 'WOC'], { active: true });
+    expect(mockOpalFinesService.getResults).toHaveBeenCalledExactlyOnceWith(
+      ['NOENF', 'PRIS', 'WOC'],
+      permittedActionFilters,
+    );
     expect(result).toEqual(FINES_ACC_ENF_ACTION_SELECT_NEXT_PERMITTED_ENF_ACTIONS_MOCK);
   });
 
-  it('should fetch all enforcement results when the status payload permits all actions', async () => {
+  it.each(['All', 'ALL', ' all '])('should send the four filters without IDs for %j', async (nextActions) => {
     const enforcementStatus = structuredClone(FINES_ACC_ENF_ACTION_SELECT_ENFORCEMENT_STATUS_MOCK);
-    enforcementStatus.next_enforcement_action_data = ' all ';
+    enforcementStatus.next_enforcement_action_data = nextActions;
 
     (mockRoute.paramMap.get as Mock).mockReturnValue('12345');
     mockOpalFinesService.getDefendantAccountEnforcementStatus.mockReturnValue(of(enforcementStatus));
@@ -84,11 +93,7 @@ describe('nextPermittedEnfActionsResolver', () => {
       firstValueFrom(nextPermittedEnfActionsResolver(mockRoute, {} as never) as never),
     );
 
-    expect(mockOpalFinesService.getResults).toHaveBeenCalledWith([], {
-      active: true,
-      enforcement: true,
-      enforcement_override: false,
-    });
+    expect(mockOpalFinesService.getResults).toHaveBeenCalledExactlyOnceWith([], permittedActionFilters);
     expect(result).toEqual(FINES_ACC_ENF_ACTION_SELECT_NEXT_PERMITTED_ENF_ACTIONS_MOCK);
   });
 
@@ -105,12 +110,23 @@ describe('nextPermittedEnfActionsResolver', () => {
       firstValueFrom(nextPermittedEnfActionsResolver(mockRoute, {} as never) as never),
     );
 
-    expect(mockOpalFinesService.getResults).toHaveBeenCalledWith([], {
-      active: true,
-      enforcement: true,
-      enforcement_override: false,
-    });
+    expect(mockOpalFinesService.getResults).toHaveBeenCalledExactlyOnceWith([], permittedActionFilters);
     expect(result).toEqual(FINES_ACC_ENF_ACTION_SELECT_NEXT_PERMITTED_ENF_ACTIONS_MOCK);
+  });
+
+  it('should return an empty filtered result without retrying with fewer filters', async () => {
+    (mockRoute.paramMap.get as Mock).mockReturnValue('12345');
+    mockOpalFinesService.getDefendantAccountEnforcementStatus.mockReturnValue(
+      of(FINES_ACC_ENF_ACTION_SELECT_ENFORCEMENT_STATUS_MOCK),
+    );
+    mockOpalFinesService.getResults.mockReturnValue(of(emptyResultsResponse));
+
+    const result = await TestBed.runInInjectionContext(() =>
+      firstValueFrom(nextPermittedEnfActionsResolver(mockRoute, {} as never) as never),
+    );
+
+    expect(mockOpalFinesService.getResults).toHaveBeenCalledExactlyOnceWith(['WOC', 'WOA'], permittedActionFilters);
+    expect(result).toEqual(emptyResultsResponse);
   });
 
   it('should return empty results without calling results ref data when the status payload does not contain ids', async () => {

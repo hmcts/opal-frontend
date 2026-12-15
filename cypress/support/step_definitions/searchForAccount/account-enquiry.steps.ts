@@ -1170,6 +1170,10 @@ When('the enforcement action is {string}', (resultCode: string) => {
   enforcementActions().selectEnforcementAction(resultCode);
 });
 
+Then('enforcement action {string} should be unavailable for selection', (resultCode: string) => {
+  enforcementActions().assertEnforcementActionUnavailable(resultCode);
+});
+
 /**
  * @step Selects to add the enforcement action on the add enf action details form.
  */
