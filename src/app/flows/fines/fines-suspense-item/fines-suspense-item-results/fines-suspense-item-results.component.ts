@@ -60,7 +60,7 @@ export class FinesSuspenseItemResultsComponent extends AbstractFormParentBaseCom
   public override stateUnsavedChanges = false;
 
   /**
-   * Captures an authorised action before opening PO-9766's rejection journey for either balance.
+   * Captures an authorised action before opening rejection journey for either balance.
    * Draft reference edits remain subject to the existing route-leaving warning.
    * @param action - The management action selected for the displayed item.
    */
