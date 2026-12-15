@@ -92,6 +92,8 @@
   },
   "expiry": {
     "testMode": false,
+    "silentRenewalLeadTimeInMilliseconds": 300000,
+    "silentRenewalFallbackLeadTimeInMilliseconds": 60000,
     "default": {
       "expiryTimeInMilliseconds": 1800000,
       "warningThresholdInMilliseconds": 1800000

@@ -1,5 +1,23 @@
 import { Component, NgZone, OnDestroy, OnInit, PLATFORM_ID, computed, inject, DOCUMENT } from '@angular/core';
-import { Observable, Subject, filter, from, map, of, startWith, takeUntil, takeWhile, tap, timer } from 'rxjs';
+import {
+  EMPTY,
+  Observable,
+  Subject,
+  Subscription,
+  catchError,
+  filter,
+  finalize,
+  from,
+  fromEvent,
+  map,
+  merge,
+  of,
+  startWith,
+  takeUntil,
+  takeWhile,
+  tap,
+  timer,
+} from 'rxjs';
 import { CommonModule, Location, isPlatformBrowser } from '@angular/common';
 import {
   ActivatedRouteSnapshot,
@@ -51,6 +69,7 @@ import { HIDE_PRIMARY_NAV_ROUTE_DATA_KEY } from './constants/route-data.constant
 import { FINES_ACC_ROUTING_PATHS } from './flows/fines/fines-acc/routing/constants/fines-acc-routing-paths.constant';
 import { FINES_ACC_DEFENDANT_ROUTING_PATHS } from './flows/fines/fines-acc/routing/constants/fines-acc-defendant-routing-paths.constant';
 import { FINES_ACC_MINOR_CREDITOR_ROUTING_PATHS } from './flows/fines/fines-acc/routing/constants/fines-acc-minor-creditor-routing-paths.constant';
+import { SessionRenewalService } from './services/session-renewal.service';
 
 @Component({
   selector: 'app-root',
@@ -79,8 +98,21 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly ngZone = inject(NgZone);
   private readonly ngUnsubscribe = new Subject<void>();
+  private expiryTimerSubscription?: Subscription;
+  private silentRenewalTimerSubscription?: Subscription;
+  private silentRenewalLeadTimeInMilliseconds = 5 * 60 * 1000;
+  private silentRenewalFallbackLeadTimeInMilliseconds = 60 * 1000;
+  private readonly SILENT_RENEWAL_RETRY_DELAY_IN_MILLISECONDS = 30 * 1000;
+  private readonly MAX_SILENT_RENEWAL_RETRY_DELAY_IN_MILLISECONDS = 5 * 60 * 1000;
+  private silentRenewalScheduledExpiry?: string;
+  private silentRenewalLeadTimeForExpiry?: { expiry: string; leadTimeInMilliseconds: number };
+  private silentRenewalRequestExpiry?: string;
+  private silentRenewalAttemptCount = 0;
+  private silentRenewalRetryAfter = 0;
+  private isSilentRenewalInProgress = false;
   private readonly appInsightsService = inject(AppInsightsService);
   private readonly launchDarklyService = inject(LaunchDarklyService);
+  private readonly sessionRenewalService = inject(SessionRenewalService);
   private readonly router = inject(Router);
   private readonly navigationEnd$ = this.router.events.pipe(
     filter((event): event is NavigationEnd => event instanceof NavigationEnd),
@@ -185,6 +217,7 @@ export class AppComponent implements OnInit, OnDestroy {
    */
   private initializeTimeoutInterval(): void {
     if (!this.globalStore.tokenExpiry()) {
+      this.logSilentRenewal('Cannot schedule renewal because session expiry has not been loaded.');
       return;
     }
 
@@ -192,6 +225,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.thresholdInMinutes = this.dateService.convertMillisecondsToMinutes(warningThresholdInMilliseconds ?? 0);
 
     if (!expiry) {
+      this.logSilentRenewal('Cannot schedule renewal because the loaded session has no expiry.');
       return;
     }
 
@@ -203,8 +237,9 @@ export class AppComponent implements OnInit, OnDestroy {
    * @param expiry - The expiry time in ISO format.
    */
   private setupTimerSub(expiry: string) {
+    this.expiryTimerSubscription?.unsubscribe();
     const expiryTime = this.dateService.getFromIso(expiry);
-    timer(0, this.POLL_INTERVAL * 1000)
+    this.expiryTimerSubscription = timer(0, this.POLL_INTERVAL * 1000)
       .pipe(
         map(() => this.dateService.calculateMinutesDifference(this.dateService.getDateNow(), expiryTime)),
         tap((remainingMinutes) => {
@@ -217,6 +252,201 @@ export class AppComponent implements OnInit, OnDestroy {
         takeUntil(this.ngUnsubscribe),
       )
       .subscribe();
+
+    this.scheduleSilentRenewal(expiry);
+  }
+
+  /** Schedules one renewal attempt shortly before expiry; the timer is rechecked when a suspended page resumes. */
+  private scheduleSilentRenewal(expiry: string): void {
+    const expiryTime = Date.parse(expiry);
+    if (!Number.isFinite(expiryTime)) {
+      this.logSilentRenewal('Cannot schedule renewal because the expiry is invalid.');
+      return;
+    }
+
+    if (this.silentRenewalScheduledExpiry !== expiry) {
+      this.silentRenewalScheduledExpiry = expiry;
+      this.silentRenewalRequestExpiry = undefined;
+      this.silentRenewalAttemptCount = 0;
+      this.silentRenewalRetryAfter = 0;
+    }
+
+    this.silentRenewalTimerSubscription?.unsubscribe();
+    const leadTimeInMilliseconds = this.getSilentRenewalLeadTime(expiry);
+    const renewalDelay = Math.max(0, expiryTime - Date.now() - leadTimeInMilliseconds);
+    this.logSilentRenewal('Renewal scheduled.', {
+      configuredLeadTimeInMilliseconds: this.silentRenewalLeadTimeInMilliseconds,
+      effectiveLeadTimeInMilliseconds: leadTimeInMilliseconds,
+      delayInMilliseconds: renewalDelay,
+    });
+
+    this.silentRenewalTimerSubscription = timer(renewalDelay)
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe(() => this.attemptSilentRenewal(expiry));
+  }
+
+  /** Rechecks the absolute expiry after browser timer throttling, sleep, or back-forward cache restoration. */
+  private checkSilentRenewalDue(): void {
+    const expiry = this.globalStore.tokenExpiry()?.expiry;
+    if (!expiry) {
+      this.logSilentRenewal('Page resumed, but no session expiry is available.');
+      return;
+    }
+
+    const expiryTime = Date.parse(expiry);
+    const leadTimeInMilliseconds = this.getSilentRenewalLeadTime(expiry);
+    const isDue = Number.isFinite(expiryTime) && Date.now() >= expiryTime - leadTimeInMilliseconds;
+    this.logSilentRenewal(isDue ? 'Page resumed and renewal is due.' : 'Page resumed and renewal is not due yet.');
+    if (isDue) {
+      this.attemptSilentRenewal(expiry);
+    }
+  }
+
+  /** Retries transient failures with capped backoff until renewal succeeds or the session expires. */
+  private attemptSilentRenewal(expiry: string): void {
+    if (!this.globalStore.ssoEnabled()) {
+      this.logSilentRenewal('Renewal skipped because SSO is disabled.');
+      return;
+    }
+    if (this.isSilentRenewalInProgress) {
+      this.logSilentRenewal('Renewal skipped because another request is in progress.');
+      return;
+    }
+
+    if (this.silentRenewalScheduledExpiry !== expiry) {
+      this.scheduleSilentRenewal(expiry);
+    }
+
+    const expiryTime = Date.parse(expiry);
+    if (!Number.isFinite(expiryTime) || expiryTime <= Date.now()) {
+      this.logSilentRenewal('Session expired before renewal succeeded; redirecting to login.');
+      this.handleRedirect(SSO_ENDPOINTS.login);
+      return;
+    }
+
+    if (this.silentRenewalRequestExpiry === expiry || Date.now() < this.silentRenewalRetryAfter) {
+      this.logSilentRenewal('Renewal skipped by duplicate or retry delay.', {
+        attemptCount: this.silentRenewalAttemptCount,
+      });
+      return;
+    }
+
+    this.silentRenewalRequestExpiry = expiry;
+    this.silentRenewalAttemptCount += 1;
+    this.silentRenewalRetryAfter = 0;
+    this.silentRenewalTimerSubscription?.unsubscribe();
+    this.isSilentRenewalInProgress = true;
+    this.logSilentRenewal('Sending silent renewal request.', { attempt: this.silentRenewalAttemptCount });
+
+    this.sessionRenewalService
+      .renew()
+      .pipe(
+        tap((response) =>
+          this.ngZone.run(() => {
+            if (response.status === 'interaction-required') {
+              this.logSilentRenewal('Identity provider requires interaction; redirecting to login.');
+              this.handleRedirect(SSO_ENDPOINTS.login);
+              return;
+            }
+
+            const renewedExpiryTime = Date.parse(response.expiry);
+            if (!Number.isFinite(renewedExpiryTime) || renewedExpiryTime <= Date.now()) {
+              this.logSilentRenewal('Renewal response did not contain a valid future expiry.');
+              throw new Error('Silent renewal did not return a future token expiry');
+            }
+
+            const warningThresholdInMilliseconds = this.globalStore.tokenExpiry()?.warningThresholdInMilliseconds ?? 0;
+            this.globalStore.setTokenExpiry({
+              expiry: response.expiry,
+              warningThresholdInMilliseconds,
+            });
+            this.showExpiredWarning = false;
+            this.silentRenewalAttemptCount = 0;
+            this.silentRenewalRetryAfter = 0;
+            this.silentRenewalScheduledExpiry = response.expiry;
+            this.silentRenewalRequestExpiry = undefined;
+            const remainingExpiryTime = renewedExpiryTime - Date.now();
+            const renewedExpiryIsAlreadyWithinLeadTime =
+              remainingExpiryTime <= this.silentRenewalLeadTimeInMilliseconds;
+            if (renewedExpiryIsAlreadyWithinLeadTime) {
+              const fallbackLeadTime = Math.min(
+                this.silentRenewalFallbackLeadTimeInMilliseconds,
+                Math.floor(remainingExpiryTime / 2),
+              );
+              this.silentRenewalLeadTimeForExpiry = {
+                expiry: response.expiry,
+                leadTimeInMilliseconds: fallbackLeadTime,
+              };
+              this.logSilentRenewal(
+                'Renewal succeeded, but the returned expiry is inside the configured lead time; using a shorter lead time for this expiry to avoid an immediate repeat.',
+                { remainingMilliseconds: remainingExpiryTime, effectiveLeadTimeInMilliseconds: fallbackLeadTime },
+              );
+            } else {
+              this.silentRenewalLeadTimeForExpiry = undefined;
+            }
+            this.logSilentRenewal('Silent renewal succeeded; next expiry was received.');
+            this.ngZone.runOutsideAngular(() => this.initializeTimeoutInterval());
+          }),
+        ),
+        catchError((error: unknown) => {
+          const status = typeof error === 'object' && error !== null && 'status' in error ? error.status : undefined;
+          this.logSilentRenewal('Silent renewal request failed.', { status });
+          if (status === 401 || status === 403) {
+            this.logSilentRenewal('Renewal request is unauthorized; redirecting to login.');
+            this.handleRedirect(SSO_ENDPOINTS.login);
+            return EMPTY;
+          }
+          this.silentRenewalRequestExpiry = undefined;
+          const retryDelay = Math.min(
+            this.SILENT_RENEWAL_RETRY_DELAY_IN_MILLISECONDS * 2 ** (this.silentRenewalAttemptCount - 1),
+            this.MAX_SILENT_RENEWAL_RETRY_DELAY_IN_MILLISECONDS,
+          );
+          this.silentRenewalRetryAfter = Date.now() + retryDelay;
+          this.scheduleSilentRenewalRetry(expiry);
+          return EMPTY;
+        }),
+        finalize(() => {
+          this.isSilentRenewalInProgress = false;
+        }),
+        takeUntil(this.ngUnsubscribe),
+      )
+      .subscribe();
+  }
+
+  private scheduleSilentRenewalRetry(expiry: string): void {
+    this.logSilentRenewal('Retry scheduled.', {
+      delayInMilliseconds: Math.max(0, this.silentRenewalRetryAfter - Date.now()),
+      attempt: this.silentRenewalAttemptCount + 1,
+    });
+    this.silentRenewalTimerSubscription?.unsubscribe();
+    this.silentRenewalTimerSubscription = timer(Math.max(0, this.silentRenewalRetryAfter - Date.now()))
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe(() => this.attemptSilentRenewal(expiry));
+  }
+
+  private getSilentRenewalLeadTime(expiry: string): number {
+    return this.silentRenewalLeadTimeForExpiry?.expiry === expiry
+      ? this.silentRenewalLeadTimeForExpiry.leadTimeInMilliseconds
+      : this.silentRenewalLeadTimeInMilliseconds;
+  }
+
+  private monitorPageResume(): void {
+    const browserWindow = this.document.defaultView;
+    if (!browserWindow) {
+      return;
+    }
+
+    merge(
+      fromEvent(this.document, 'visibilitychange').pipe(filter(() => this.document.visibilityState === 'visible')),
+      fromEvent(browserWindow, 'focus'),
+      fromEvent(browserWindow, 'pageshow'),
+    )
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe(() => this.checkSilentRenewalDue());
+  }
+
+  private logSilentRenewal(message: string, details?: Record<string, unknown>): void {
+    console.info('[silent-renew]', message, details ?? '');
   }
 
   /**
@@ -387,18 +617,40 @@ export class AppComponent implements OnInit, OnDestroy {
    */
   public ngOnInit(): void {
     if (isPlatformBrowser(this.platformId)) {
+      this.logSilentRenewal('Browser app initialized.', {
+        ssoEnabled: this.globalStore.ssoEnabled(),
+        sessionExpiryAvailable: Boolean(this.globalStore.tokenExpiry()?.expiry),
+      });
       from(this.launchDarklyService.initializeLaunchDarklyFlags())
         .pipe(
           tap(() => this.launchDarklyService.initializeLaunchDarklyChangeListener()),
           takeUntil(this.ngUnsubscribe),
         )
         .subscribe();
+      this.monitorPageResume();
+      if (this.globalStore.ssoEnabled()) {
+        this.sessionRenewalService
+          .getTimingConfiguration()
+          .pipe(takeUntil(this.ngUnsubscribe))
+          .subscribe((configuration) => {
+            this.silentRenewalLeadTimeInMilliseconds = configuration.silentRenewalLeadTimeInMilliseconds;
+            this.silentRenewalFallbackLeadTimeInMilliseconds =
+              configuration.silentRenewalFallbackLeadTimeInMilliseconds;
+            this.logSilentRenewal('Renewal timing configuration loaded.', { ...configuration });
+            const expiry = this.globalStore.tokenExpiry()?.expiry;
+            if (expiry) {
+              this.scheduleSilentRenewal(expiry);
+            }
+          });
+      }
     }
     this.setupTokenExpiry();
     this.trackPageViews();
   }
 
   public ngOnDestroy(): void {
+    this.expiryTimerSubscription?.unsubscribe();
+    this.silentRenewalTimerSubscription?.unsubscribe();
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();
   }

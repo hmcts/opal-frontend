@@ -16,6 +16,16 @@
     "enabled": "DYNATRACE_ENABLED",
     "scriptUrl": "DYNATRACE_SCRIPT_URL"
   },
+  "expiry": {
+    "silentRenewalLeadTimeInMilliseconds": {
+      "__name": "SILENT_RENEWAL_LEAD_TIME_IN_MILLISECONDS",
+      "__format": "number"
+    },
+    "silentRenewalFallbackLeadTimeInMilliseconds": {
+      "__name": "SILENT_RENEWAL_FALLBACK_LEAD_TIME_IN_MILLISECONDS",
+      "__format": "number"
+    }
+  },
   "features": {
     "redis": {
       "enabled": {

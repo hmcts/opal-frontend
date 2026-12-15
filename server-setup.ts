@@ -26,6 +26,8 @@ export function getRoutesConfig(): {
   opalUserServiceConfiguration: OpalUserServiceConfiguration;
   userStateConfiguration: UserStateConfiguration;
   proxyConfiguration: ProxyConfiguration;
+  silentRenewalLeadTimeInMilliseconds: number;
+  silentRenewalFallbackLeadTimeInMilliseconds: number;
 } {
   const testMode = config.get<boolean>('expiry.testMode');
   const expiryConfigPath = testMode ? 'expiry.test' : 'expiry.default';
@@ -76,6 +78,10 @@ export function getRoutesConfig(): {
     opalUserServiceConfiguration,
     userStateConfiguration,
     proxyConfiguration,
+    silentRenewalLeadTimeInMilliseconds: config.get<number>('expiry.silentRenewalLeadTimeInMilliseconds'),
+    silentRenewalFallbackLeadTimeInMilliseconds: config.get<number>(
+      'expiry.silentRenewalFallbackLeadTimeInMilliseconds',
+    ),
   };
 }
 
