@@ -358,14 +358,18 @@ describe('Auto-enforcement configuration navigation', () => {
   it('clears the flow state, account types cache and request banner when leaving Auto-enforcement', async () => {
     const harness = await RouterTestingHarness.create(`${configUrl}#run-parameters`);
     store.setSuccessMessage('Enforcement values updated');
-    const resetBannerError = vi.spyOn(globalStore, 'resetBannerError');
+    globalStore.setBannerError({
+      ...globalStore.bannerError(),
+      error: true,
+      message: 'Account types unavailable',
+    });
 
     await harness.navigateByUrl('/outside');
 
     expect(store.activeTab()).toBe('account-types');
     expect(store.successMessage()).toBeNull();
     expect(opalFines.clearCache).toHaveBeenCalledExactlyOnceWith('enforcementAccountTypesCache$');
-    expect(resetBannerError).toHaveBeenCalledOnce();
+    expect(globalStore.bannerError().error).toBeFalsy();
   });
 
   it.each([configUrl, `${amendUrl}?enforcementAccountTypeId=2`])(

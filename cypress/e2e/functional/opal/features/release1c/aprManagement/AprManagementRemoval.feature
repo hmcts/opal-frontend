@@ -14,6 +14,7 @@ Feature: Remove alternate payment references
       And I submit alternate payment reference "REMOVE{uniqUpper}"
       Then the current alternate payment references include "REMOVE{uniqUpper}"
 
+    @JIRA-TEST-KEY:PO-12434
     Scenario: Confirm removal and verify the reference stays absent
       When I remove alternate payment reference "REMOVE{uniqUpper}"
       Then I should see the header containing text "Are you sure you want to remove this alternate payment reference?"
@@ -22,6 +23,7 @@ Feature: Remove alternate payment references
       When I open APR Management for defendant "AprRemove{uniq}"
       Then there are no alternate payment references for the current account
 
+    @JIRA-TEST-KEY:PO-12435
     Scenario: Cancel removal and keep the reference
       When I remove alternate payment reference "REMOVE{uniqUpper}"
       Then I should see the header containing text "Are you sure you want to remove this alternate payment reference?"
@@ -32,6 +34,7 @@ Feature: Remove alternate payment references
 
   Rule: Read-only alternate payment reference
     # Requires the AprReadOnlyFixture test account with a consolidated ACC reference in the deployment.
+    @JIRA-TEST-KEY:PO-12436
     Scenario: A read-only consolidated reference is unavailable for removal
       When the Payment terms tab is displayed for defendant account with last name "AprReadOnlyFixture"
       And I open APR Management for the read-only reference
