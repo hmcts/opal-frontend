@@ -219,7 +219,7 @@ Feature: Check And Validate Draft Accounts
     When I go back to Check and Validate Draft Accounts
     Then I should see the header containing text "Review accounts"
 
-  @JIRA-EPIC:PO-855 @R1A @JIRA-STORY:PO-1804 @JIRA-TEST-KEY:PO-5340
+  @JIRA-EPIC:PO-855 @JIRA-EPIC:PO-10769 @R1A @JIRA-STORY:PO-1804 @JIRA-STORY:PO-11031 @JIRA-TEST-KEY:PO-5340
   Scenario: Open a fixed penalty account from the To review tab and return using Back
     Given a "fixedPenalty" draft account exists with:
       | Account_status              | Submitted      |
@@ -231,7 +231,7 @@ Feature: Check And Validate Draft Accounts
     When I go back to Check and Validate Draft Accounts
     Then I should see the header containing text "Review accounts"
 
-  @JIRA-EPIC:PO-855 @R1A @JIRA-STORY:PO-1804 @JIRA-TEST-KEY:PO-5341
+  @JIRA-EPIC:PO-855 @JIRA-EPIC:PO-10769 @R1A @JIRA-STORY:PO-1804 @JIRA-STORY:PO-11031 @JIRA-TEST-KEY:PO-5341
   Scenario: Open a fixed penalty company account from the To review tab and return using Back
     Given a "fixedPenaltyCompany" draft account exists with:
       | Account_status                 | Submitted                      |
@@ -243,7 +243,7 @@ Feature: Check And Validate Draft Accounts
     Then I should see the header containing text "Review accounts"
 
 
-  @JIRA-EPIC:PO-855 @R1A @JIRA-STORY:PO-2463 @JIRA-TEST-KEY:PO-5342
+  @JIRA-EPIC:PO-855 @JIRA-EPIC:PO-10769 @R1A @JIRA-STORY:PO-2463 @JIRA-STORY:PO-11031 @JIRA-TEST-KEY:PO-5342
   Scenario: Delete a fixed penalty company draft and return from the Deleted tab
     Given a "fixedPenaltyCompany" draft account exists with:
       | Account_status                 | Submitted                      |
@@ -262,7 +262,7 @@ Feature: Check And Validate Draft Accounts
     Then I should see the checker header "Review accounts" and status heading "Deleted"
 
 
-  @JIRA-EPIC:PO-855 @R1A @JIRA-STORY:PO-2463 @JIRA-TEST-KEY:PO-5343
+  @JIRA-EPIC:PO-855 @JIRA-EPIC:PO-10769 @R1A @JIRA-STORY:PO-2463 @JIRA-STORY:PO-11031 @JIRA-TEST-KEY:PO-5343
   Scenario: Delete a fixed penalty draft and return from the Deleted tab
     Given a "fixedPenalty" draft account exists with:
       | Account_status              | Submitted      |
@@ -281,7 +281,7 @@ Feature: Check And Validate Draft Accounts
     When I go back to Check and Validate Draft Accounts
     Then I should see the checker header "Review accounts" and status heading "Deleted"
 
-  @JIRA-EPIC:PO-855 @R1A @JIRA-STORY:PO-2463 @JIRA-TEST-KEY:PO-5344
+  @JIRA-EPIC:PO-855 @JIRA-EPIC:PO-10769 @R1A @JIRA-STORY:PO-2463 @JIRA-STORY:PO-11031 @JIRA-TEST-KEY:PO-5344
   Scenario: Reject a fixed penalty draft and return from the Rejected tab
     Given a "fixedPenalty" draft account exists with:
       | Account_status              | Submitted      |
@@ -301,7 +301,7 @@ Feature: Check And Validate Draft Accounts
     When I go back to Check and Validate Draft Accounts
     Then I should see the header containing text "Review accounts"
 
-  @JIRA-EPIC:PO-855 @R1A @JIRA-STORY:PO-2463 @JIRA-TEST-KEY:PO-5345
+  @JIRA-EPIC:PO-855 @JIRA-EPIC:PO-10769 @R1A @JIRA-STORY:PO-2463 @JIRA-STORY:PO-11031 @JIRA-TEST-KEY:PO-5345
   Scenario: Reject a fixed penalty company draft and return from the Rejected tab
     Given a "fixedPenaltyCompany" draft account exists with:
       | Account_status                 | Submitted                      |

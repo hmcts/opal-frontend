@@ -137,4 +137,34 @@ export class AccountEnquiryPaymentCardFlow {
     log('method', 'assertPaymentCardRequestAlreadyExistsError()', { expected });
     this.paymentTerms.assertPaymentCardRequestAlreadyExistsError(expected);
   }
+
+  /**
+   * Legacy permits repeat requests with a same-day warning; Opal rejects an outstanding request.
+   * The expected outcome comes from runner configuration, never from the observed response.
+   * Requires Release 1B 1.1 to be enabled for the Legacy warning.
+   * @param today - Today's date in the displayed payment terms format.
+   */
+  public assertRepeatPaymentCardRequestOutcome(today: string): void {
+    const legacyEnabled = String(Cypress.env('LEGACY_ENABLED') ?? '')
+      .trim()
+      .toLowerCase();
+    const testMode = String(Cypress.env('TEST_MODE') ?? '')
+      .trim()
+      .toLowerCase();
+    const appMode = String(Cypress.env('DEV_DEFAULT_APP_MODE') || Cypress.env('DEFAULT_APP_MODE') || '')
+      .trim()
+      .toLowerCase();
+    const isLegacy = ['true', 'legacy', '1'].includes(legacyEnabled) || testMode === 'legacy' || appMode === 'legacy';
+
+    if (isLegacy) {
+      this.waitForPaymentTermsRefresh();
+      this.assertOnPaymentTermsTab();
+      this.assertSuccessBanner('Payment card request submitted successfully');
+      this.assertPaymentCardLastRequestedEquals(today);
+      this.paymentTerms.assertPaymentCardRequestedTodayWarning();
+      return;
+    }
+
+    this.assertPaymentCardRequestAlreadyExistsError('A payment card request already exists for this account.');
+  }
 }
