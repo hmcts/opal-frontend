@@ -1,5 +1,6 @@
-import { Given, When, Then, After } from '@badeball/cypress-cucumber-preprocessor';
-import { ManualCourtDetailsActions } from '../../../e2e/functional/opal/actions/manual-account-creation/court-details.actions';
+import { Given, When, Then, After, DataTable } from '@badeball/cypress-cucumber-preprocessor';
+import { ManualReviewAccountActions } from '../../../e2e/functional/opal/actions/manual-account-creation/review-account.actions';
+import { ManualAccountCreationFlow } from '../../../e2e/functional/opal/flows/manual-account-creation.flow';
 import { createLjaReferenceData, CreatedLja, deleteLjaReferenceData } from '../../utils/lja-reference-data';
 
 const scenarioLjaAlias = 'scenarioLjaReferenceData';
@@ -12,15 +13,20 @@ Given('a new LJA reference data record is created through the backend support en
   });
 });
 
-When('I select the newly created LJA in Court details', () => {
-  cy.get<CreatedLja>(`@${scenarioLjaAlias}`).then(({ name }) => {
-    new ManualCourtDetailsActions().setFieldValue('lja', name);
-  });
-});
+When(
+  'I complete manual account creation using the newly created LJA and following fields and defaults:',
+  (table: DataTable) => {
+    cy.get<CreatedLja>(`@${scenarioLjaAlias}`).then(({ name }) => {
+      new ManualAccountCreationFlow().completeManualAccountWithSeededLja(table.raw(), name);
+    });
+  },
+);
 
-Then('the newly created LJA is displayed as selected in Court details', () => {
+Then('the newly created LJA is shown in the manual review Court details summary', () => {
   cy.get<CreatedLja>(`@${scenarioLjaAlias}`).then(({ name }) => {
-    new ManualCourtDetailsActions().assertFieldValue('lja', name);
+    new ManualReviewAccountActions().assertSummaryList('courtDetails', [
+      { label: 'Sending area or Local Justice Area (LJA)', value: name },
+    ]);
   });
 });
 
