@@ -15,7 +15,7 @@ export function getCreatingTransactionDetails(
       null,
     );
 
-  if (creatingRow === null || creatingRow.details === null) {
+  if (!creatingRow?.details) {
     return null;
   }
 
