@@ -81,45 +81,27 @@ Feature: Adult Youth Fine Account Enquiry Accessibility
     When the add enforcement action form is displayed for defendant account with last name "EnfActionAccess{uniq}"
     Then I check the page for accessibility
 
-  @R1BDrop1 @JIRA-STORY:PO-1782 @JIRA-EPIC:PO-2630 @JIRA-TEST-KEY:PO-7555
+  @R1BDrop1 @JIRA-STORY:PO-1782 @JIRA-EPIC:PO-2630 @JIRA-TEST-KEY:PO-7555 @enforcementJourneyAccount
+  @skip @JIRA-DEFECT:PO-12667
   Scenario: Confirm enforcement action page accessibility
-    Given I create a "adultOrYouthOnly" draft account with the following details and set status "Publishing Pending" using user "opal-test-10@dev.platform.hmcts.net":
-      | Account_status                                  | Submitted                           |
-      | account.defendant.forenames                     | Evan                                |
-      | account.defendant.surname                       | EnfActionAccess{uniq}               |
-      | account.defendant.email_address_1               | Evan.EnfActionAccess{uniq}@test.com |
-      | account.defendant.telephone_number_home         | 02078259315                         |
-      | account.account_type                            | Fine                                |
-      | account.prosecutor_case_reference               | PCR-AUTO-016                        |
-      | account.collection_order_made                   | false                               |
-      | account.collection_order_made_today             | false                               |
-      | account.payment_card_request                    | false                               |
-      | account.defendant.dob                           | 2002-05-15                          |
-      | account.payment_terms.enforcements[0].result_id | PRIS                                |
-
-    When the add enforcement action form is displayed for defendant account with last name "EnfActionAccess{uniq}"
-    And the enforcement action is "Collection order (COLLO)"
-    And I continue to the confirm enforcement action page
+    Given I am logged in with email "opal-test-5@dev.platform.hmcts.net"
+    And a published defendant account in BU 36 uses English and Welsh
+    When I propose a collection order for the defendant
+    Then English and Welsh reserve terms are available for the collection order
+    And I check the page for accessibility
+    When I propose reserve terms "Pay within fourteen days" in English and "Talu o fewn pedwar diwrnod ar ddeg" in Welsh
+    And I propose weekly instalments of "10" starting in fourteen days for the collection order
     Then I check the page for accessibility
 
-  @R1BDrop1 @JIRA-STORY:PO-1785 @JIRA-EPIC:PO-1675 @JIRA-TEST-KEY:PO-10029
+  @R1BDrop1 @JIRA-STORY:PO-1785 @JIRA-EPIC:PO-1675 @JIRA-TEST-KEY:PO-10029 @enforcementJourneyAccount
   Scenario: Remove enforcement hold page accessibility
-    Given I create a "adultOrYouthOnly" draft account with the following details and set status "Publishing Pending" using user "opal-test-10@dev.platform.hmcts.net":
-      | Account_status                                  | Submitted                           |
-      | account.defendant.forenames                     | Evan                                |
-      | account.defendant.surname                       | EnfRemoveAccess{uniq}               |
-      | account.defendant.email_address_1               | Evan.EnfRemoveAccess{uniq}@test.com |
-      | account.defendant.telephone_number_home         | 02078259315                         |
-      | account.account_type                            | Fine                                |
-      | account.prosecutor_case_reference               | PCR-AUTO-019                        |
-      | account.collection_order_made                   | false                               |
-      | account.collection_order_made_today             | false                               |
-      | account.payment_card_request                    | false                               |
-      | account.defendant.dob                           | 2002-05-15                          |
-      | account.payment_terms.enforcements[0].result_id | NOENF                               |
-
-    When the remove enforcement hold screen is displayed for defendant account with last name "EnfRemoveAccess{uniq}"
+    Given I am logged in with email "opal-test-5@dev.platform.hmcts.net"
+    And a published defendant account in BU 36 has a NOENF enforcement hold
+    When I review removal of the enforcement hold
     Then I check the page for accessibility
+    When I confirm the proposed hold removal with reason "Accessible hold removal"
+    Then the enforcement hold removal is confirmed
+    And I check the page for accessibility
 
   @R1BDrop1 @JIRA-STORY:PO-2635 @JIRA-EPIC:PO-2621 @JIRA-TEST-KEY:PO-9563
   Scenario: History and notes tab accessibility

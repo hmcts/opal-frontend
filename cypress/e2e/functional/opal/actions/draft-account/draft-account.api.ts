@@ -24,13 +24,15 @@ import {
   summarizeErrorPayload,
 } from '../../../../../support/utils/accountCapture';
 import { createScopedLogger } from '../../../../../support/utils/log.helper';
-import { performLogin } from '../login.actions';
+import { performLogin, restoreLoginSession } from '../login.actions';
 import {
   findBusinessUnitUser,
   readUserDisplayName,
+  readSignedInUserEmail,
   requestLoggedInUserState,
   type UserStateRecord,
 } from '../user-state.actions';
+import { isLegacy } from '../../../../../support/e2e';
 
 // Scoped logger used by all draft-account API actions in this module.
 const log = createScopedLogger('DraftAccountApiActions');
@@ -483,8 +485,8 @@ export interface EtagConflictResult {
  * @param draftType - Draft account type from payloads.ts (e.g., company, pgToPay, fixedPenalty).
  * @param newStatus - Target status after creation (e.g., "Submitted", "In review", "Rejected").
  * @param overrides - Nested override object for the draft payload (values can include Account_status).
- * @param user - Identifier for the user performing the publishing action (for logging/evidence).
- * @param returnToUser - Identifier for the user to return to after status update (for logging/evidence).
+ * @param user - Publishing user. Defaults to the authenticated submitter.
+ * @param returnToUser - Identity to restore after publishing. Defaults to the authenticated submitter.
  * @param options - Additional setup controls, such as whether to wait for the published account search index.
  * @returns A Cypress chainable that resolves when the draft is created and updated
  *
@@ -497,8 +499,8 @@ export function createDraftAndSetStatus(
   draftType: DraftPayloadType,
   newStatus: string,
   overrides: Record<string, unknown>,
-  user: string,
-  returnToUser: string,
+  user?: string,
+  returnToUser?: string,
   options: CreateDraftAndSetStatusOptions = {},
 ): Cypress.Chainable<void> {
   /**
@@ -562,6 +564,7 @@ export function createDraftAndSetStatus(
   // Local state accumulated across steps (used for evidence + ETag tracking).
   let requestBody: Record<string, unknown> = {};
   let patchBody: Record<string, unknown> = {};
+  let submitterEmail = '';
   let createdId = 0;
   let beforeEtag = '';
   let afterEtag = '';
@@ -585,9 +588,24 @@ export function createDraftAndSetStatus(
       .fixture(`draftAccounts/${draftFixture}`)
       .then((base) => {
         requestBody = stripBackendOwnedDraftRequestFields(merge({}, base, sanitizedOverrides), 'POST /draft-accounts');
+        if (
+          [
+            'fixedPenalty',
+            'fixedPenaltyCompany',
+            'opalE2EFixedPenaltyAdult',
+            'opalE2EFixedPenaltyYouth',
+            'opalE2EFixedPenaltyCompany',
+          ].includes(draftType)
+        ) {
+          const account = requestBody.account as Record<string, unknown>;
+          account.originator_id = isLegacy ? 34 : '048';
+        }
       })
       .then(() =>
         requestLoggedInUserState().then((userStateBody) => {
+          if (user === undefined || returnToUser === undefined) {
+            submitterEmail = readSignedInUserEmail(userStateBody);
+          }
           applyCurrentSubmitterToDraftRequest(requestBody, userStateBody);
           return cy.wrap<void>(undefined, { log: false });
         }),
@@ -658,8 +676,9 @@ export function createDraftAndSetStatus(
             beforeEtag = etag;
             createdAtFromApi = extractCreatedTimestamp(getResp.body as unknown) ?? createdAtFromApi;
 
-            log('info', `Switching to user ${user} for status update`, { user });
-            performLogin(user);
+            const publishingUser = user ?? submitterEmail;
+            log('info', `Switching to user ${publishingUser} for status update`, { user: publishingUser });
+            restoreLoginSession(publishingUser);
 
             return cy.wait(DRAFT_PREPATCH_WAIT_MS, { log: false }).then(() =>
               requestLoggedInUserState().then((userStateBody) => {
@@ -759,8 +778,9 @@ export function createDraftAndSetStatus(
               { log: false },
             ).as('etagUpdate');
 
-            performLogin(returnToUser);
-            log('info', `Returned to user ${returnToUser} after status update`, { returnToUser });
+            const originalUser = returnToUser ?? submitterEmail;
+            performLogin(originalUser);
+            log('info', `Returned to user ${originalUser} after status update`, { returnToUser: originalUser });
 
             const publishedAccountNumber = numberForUI ?? postAccountNumber ?? null;
             if (publishedAccountNumber && waitForSearchIndex) {

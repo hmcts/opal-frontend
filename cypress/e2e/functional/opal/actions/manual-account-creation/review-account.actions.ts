@@ -3,6 +3,7 @@
  * @description Actions for the Manual Account Creation **Check account details** screen, including
  * navigation from the task list, header assertions, imposition table checks, and submission flows.
  */
+import { resolvePoliceForceReference } from './mocks/police-force-reference';
 import { MacReviewAccountLocators as L } from '../../../../../shared/selectors/manual-account-creation/mac.review-account.locators';
 import { log } from '../../../../../support/utils/log.helper';
 import { CommonActions } from '../common/common.actions';
@@ -74,8 +75,11 @@ export class ManualReviewAccountActions {
    *   review.assertSummaryList('courtDetails', [{ label: 'Prosecutor Case Reference (PCR)', value: 'ABCD1234A' }]);
    */
   assertSummaryList(summaryListId: string, rows: SummaryRow[]): void {
-    // Resolve `{uniq}` placeholders on expected values to match the rendered UI.
-    const resolvedRows = rows.map((row) => ({ ...row, value: applyUniqPlaceholder(row.value) }));
+    // Resolve scenario and reference-data placeholders before comparing the rendered values.
+    const resolvedRows = rows.map((row) => ({
+      ...row,
+      value: applyUniqPlaceholder(resolvePoliceForceReference(row.value)),
+    }));
     log('assert', 'Asserting review summary list', { summaryListId, rows: resolvedRows });
     if (!rows.length) {
       return;
