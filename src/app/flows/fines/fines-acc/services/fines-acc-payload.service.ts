@@ -47,6 +47,7 @@ import { IOpalFinesAddEnforcementActionPayload } from '../../services/opal-fines
 import { buildEnforcementActionAddPayload } from './utils/fines-acc-payload-build-enforcement-action-add.utils';
 import { IOpalFinesAccountMinorCreditorCreditor } from '../../services/opal-fines-service/interfaces/opal-fines-account-minor-creditor-creditor.interface';
 import { IFinesAccMinorCreditorAddAmendConvertState } from '../fines-acc-minor-creditor-add-amend-convert/interfaces/fines-acc-minor-creditor-add-amend-convert-state.interface';
+import { hasMinorCreditorPaymentChanged } from '../fines-acc-minor-creditor-add-amend-convert/utils/minor-creditor-payment-changed.utils';
 import { transformMinorCreditorAccountPayload } from './utils/fines-acc-payload-transform-minor-creditor-data.utils';
 import { IFinesAccDefendantDetailsHistoryAndNotesFilterForm } from '../fines-acc-defendant-details/fines-acc-defendant-details-history-and-notes-tab/interfaces/fines-acc-defendant-details-history-and-notes-filter-form.interface';
 import { IOpalFinesDefendantAccountHistoryParams } from '@services/fines/opal-fines-service/interfaces/opal-fines-defendant-account-history-params.interface';
@@ -113,22 +114,13 @@ export class FinesAccPayloadService {
     initialState: IFinesAccMinorCreditorAddAmendConvertState,
     formState: IFinesAccMinorCreditorAddAmendConvertState,
   ): IOpalFinesMinorCreditorPaymentUpdate | undefined {
-    const payByBacs = formState.facc_minor_creditor_pay_by_bacs === true;
-    const paymentMethodChanged = payByBacs !== initialState.facc_minor_creditor_pay_by_bacs;
-    const sortCode = normalizeSortCode(formState.facc_minor_creditor_bank_sort_code);
-    const bankDetailsChanged =
-      payByBacs &&
-      (formState.facc_minor_creditor_bank_account_name !== initialState.facc_minor_creditor_bank_account_name ||
-        sortCode !== normalizeSortCode(initialState.facc_minor_creditor_bank_sort_code) ||
-        formState.facc_minor_creditor_bank_account_number !== initialState.facc_minor_creditor_bank_account_number ||
-        formState.facc_minor_creditor_bank_account_reference !==
-          initialState.facc_minor_creditor_bank_account_reference);
-
-    if (!paymentMethodChanged && !bankDetailsChanged) {
+    if (!hasMinorCreditorPaymentChanged(initialState, formState)) {
       return undefined;
     }
 
-    const submittedSortCode = this.release1A12Enabled ? sortCode : formState.facc_minor_creditor_bank_sort_code;
+    const payByBacs = formState.facc_minor_creditor_pay_by_bacs === true;
+    const sortCode = formState.facc_minor_creditor_bank_sort_code;
+    const submittedSortCode = this.release1A12Enabled ? normalizeSortCode(sortCode) : sortCode;
     return {
       pay_by_bacs: payByBacs,
       account_name: payByBacs ? formState.facc_minor_creditor_bank_account_name : null,
