@@ -24,6 +24,7 @@ import { FINES_ACC_DEFENDANT_ROUTING_PATHS } from '../routing/constants/fines-ac
 import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from '../routing/constants/fines-acc-write-off-routing-paths.constant';
 import { routing } from '../routing/fines-acc.routes';
 import { finesAccStateGuard } from '../routing/guards/fines-acc-state-guard/fines-acc-state.guard';
+import { defendantAccountHeadingResolver } from '../routing/resolvers/defendant-account-heading.resolver';
 import { FinesAccountStore } from '../stores/fines-acc.store';
 import { FinesAccDefendantDetailsComponent } from './fines-acc-defendant-details.component';
 import { IOpalFinesAccountDefendantDetailsHeader } from './interfaces/fines-acc-defendant-details-header.interface';
@@ -187,6 +188,63 @@ describe('Defendant Account Details navigation', () => {
     await showImpositions(harness, http);
 
     expect(writeOffButton(harness)).toBeNull();
+    http.verify();
+  });
+
+  it('reuses the completed Impositions GET from Write off through selection and partial amount entry', async () => {
+    const router = TestBed.inject(Router);
+    const http = TestBed.inject(HttpTestingController);
+    const defendantRoute = routing.find(({ path }) => path === 'defendant/:accountId');
+    const writeOffRoutes = defendantRoute?.children
+      ?.find(({ path }) => path === '')
+      ?.children?.filter(({ path }) => path?.startsWith(`${writeOffRoot}/`));
+    router.resetConfig([
+      {
+        path: 'fines/account/defendant/:accountId',
+        children: [
+          {
+            path: 'details',
+            component: FinesAccDefendantDetailsComponent,
+            resolve: { defendantAccountHeadingData: defendantAccountHeadingResolver },
+          },
+          { path: '', children: writeOffRoutes },
+        ],
+      },
+    ]);
+    const harness = await RouterTestingHarness.create();
+    await showImpositions(harness, http);
+    const entered = firstValueFrom(router.events.pipe(filter((event) => event instanceof NavigationEnd)));
+    writeOffButton(harness)!.click();
+    await flushWriteOffHeading(http);
+    await entered;
+    expect(router.url).toContain(selectType);
+    harness.detectChanges();
+    harness.routeNativeElement!.querySelector<HTMLInputElement>('input[value="partial"]')!.click();
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    await vi.waitFor(() => expect(router.url).toContain(selectImpositions));
+    harness.detectChanges();
+
+    const source = OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK.impositions;
+    const firstRow = source[0];
+    const rowId = `#write-off-imposition-${firstRow.imposition_id}`;
+    expect(harness.routeNativeElement?.querySelectorAll('tbody tr')).toHaveLength(25);
+    expect(harness.routeNativeElement?.querySelector(`#write-off-imposition-${source[1].imposition_id}`)).toBeNull();
+    harness.routeNativeElement!.querySelector<HTMLInputElement>(rowId)!.click();
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    const amountUrl = `${detailsUrl}/123/${writeOffRoot}/amount/partial`;
+    await vi.waitFor(() => expect(router.url).toBe(amountUrl));
+    expect(TestBed.inject(FinesAccountStore).writeOffSelection()).toEqual({
+      impositionIds: [firstRow.imposition_id],
+      rows: [firstRow],
+      version: '"6"',
+    });
+
+    harness.detectChanges();
+    harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.govuk-back-link')!.click();
+    await vi.waitFor(() => expect(router.url).toContain(selectImpositions));
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.querySelector<HTMLInputElement>(rowId)?.checked).toBe(true);
+    http.expectNone(`${accountsUrl}/123/impositions`);
     http.verify();
   });
 

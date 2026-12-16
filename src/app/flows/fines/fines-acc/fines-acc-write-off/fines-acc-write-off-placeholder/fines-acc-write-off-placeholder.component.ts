@@ -15,6 +15,7 @@ import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from '../../routing/constants/fines
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FinesAccWriteOffPlaceholderComponent {
-  protected readonly heading = inject(ActivatedRoute).snapshot.data['title'] as string;
-  protected readonly backLink = `../../${FINES_ACC_WRITE_OFF_ROUTING_PATHS.selectType}`;
+  private readonly data = inject(ActivatedRoute).snapshot.data;
+  protected readonly heading = this.data['title'] as string;
+  protected readonly backLink = `../../${this.data['backTo'] ?? FINES_ACC_WRITE_OFF_ROUTING_PATHS.selectType}`;
 }
