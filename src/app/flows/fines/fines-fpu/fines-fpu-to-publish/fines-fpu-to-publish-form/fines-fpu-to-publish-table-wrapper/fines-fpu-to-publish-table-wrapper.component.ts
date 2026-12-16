@@ -19,6 +19,7 @@ import {
   toggleMultiSelectRow,
 } from '@hmcts/opal-frontend-common/directives/moj-multi-select';
 import { IFinesFpuBusinessUnit } from '../../../interfaces/fines-fpu-business-unit.interface';
+import { FINES_FPU_BUSINESS_UNIT_SELECTION } from '../../constants/fines-fpu-to-publish-business-unit-selection.constant';
 
 @Component({
   selector: 'app-fines-fpu-to-publish-table-wrapper',
@@ -36,6 +37,7 @@ import { IFinesFpuBusinessUnit } from '../../../interfaces/fines-fpu-business-un
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FinesFpuToPublishTableWrapperComponent {
+  protected readonly businessUnitSelection = FINES_FPU_BUSINESS_UNIT_SELECTION;
   protected readonly businessUnitControls = new Map<number, FormControl<boolean>>();
   protected readonly selectAllControl = new FormControl(false, { nonNullable: true });
   protected readonly selectedIds = computed(() => new Set(this.selectedBusinessUnitIds()));

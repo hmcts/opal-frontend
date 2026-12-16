@@ -22,7 +22,7 @@ import { IS_LEGACY_MODE_FEATURE_FLAG } from '@app/flows/fines/constants/environm
 import { IOpalFinesLocalJusticeArea } from '@services/fines/opal-fines-service/interfaces/opal-fines-local-justice-area.interface';
 import { IOpalFinesLocalJusticeAreaRefData } from '@services/fines/opal-fines-service/interfaces/opal-fines-local-justice-area-ref-data.interface';
 
-import { map, Observable, shareReplay } from 'rxjs';
+import { map, Observable, shareReplay, takeLast } from 'rxjs';
 import { IOpalFinesOffencesNonSnakeCase } from './interfaces/opal-fines-offences-non-snake-case.interface';
 import { IOpalFinesOffencesRefData } from './interfaces/opal-fines-offences-ref-data.interface';
 import { IOpalFinesResults } from './interfaces/opal-fines-results.interface';
@@ -34,6 +34,8 @@ import { IFinesMacAddAccountRequestPayload } from '../../fines-mac/services/fine
 import { IFinesMacReplaceAccountRequestPayload } from '../../fines-mac/services/fines-mac-payload/interfaces/fines-mac-payload-replace-account-request.interface';
 import { IOpalFinesDraftAccountsResponse } from './interfaces/opal-fines-draft-account-data.interface';
 import { IOpalFinesDraftAccountParams } from './interfaces/opal-fines-draft-account-params.interface';
+import { IOpalFinesDraftAccountsBulkPatchRequestItem } from './interfaces/opal-fines-draft-accounts-bulk-patch-request-item.interface';
+import { IOpalFinesDraftAccountsBulkPatchResponse } from './interfaces/opal-fines-draft-accounts-bulk-patch-response.interface';
 import { IOpalFinesSearchOffencesParams } from './interfaces/opal-fines-search-offences-params.interface';
 import { IOpalFinesSearchOffencesData } from './interfaces/opal-fines-search-offences.interface';
 import { IOpalFinesAccountDefendantDetailsHeader } from '../../fines-acc/fines-acc-defendant-details/interfaces/fines-acc-defendant-details-header.interface';
@@ -720,7 +722,7 @@ export class OpalFines {
 
   /**
    * Retrieves draft accounts based on the provided filter parameters.
-   * Utilizes an internal cache to avoid redundant HTTP requests for the same filter set.
+   * Caches completed responses and cancels in-flight requests once all subscribers leave.
    *
    * @param filters - The filter parameters used to query draft accounts.
    *   - businessUnitIds: Optional array of business unit IDs to filter by.
@@ -755,7 +757,11 @@ export class OpalFines {
 
       this.cache.draftAccountsCache$[cacheKey] = this.http
         .get<IOpalFinesDraftAccountsResponse>(OPAL_FINES_PATHS.draftAccounts, this.withRetrySafeReadOptions({ params }))
-        .pipe(shareReplay(1));
+        .pipe(
+          shareReplay({ bufferSize: 1, refCount: true }),
+          // Let the cache complete before route resolvers unsubscribe after the first value.
+          takeLast(1),
+        );
     }
 
     return this.cache.draftAccountsCache$[cacheKey];
@@ -920,6 +926,13 @@ export class OpalFines {
       payload,
       this.buildIfMatchHeader(version),
     );
+  }
+
+  /** Sends all draft account updates in a single PATCH to Fines. */
+  public patchDraftAccountsPayload(
+    payload: IOpalFinesDraftAccountsBulkPatchRequestItem[],
+  ): Observable<IOpalFinesDraftAccountsBulkPatchResponse> {
+    return this.http.patch<IOpalFinesDraftAccountsBulkPatchResponse>(OPAL_FINES_PATHS.draftAccounts, payload);
   }
 
   /**

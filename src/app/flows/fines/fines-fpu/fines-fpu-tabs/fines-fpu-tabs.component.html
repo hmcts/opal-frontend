@@ -1,47 +1,58 @@
 <div class="govuk-grid-column-full">
-  @let businessUnits = tabData$ | async;
+  @let draftAccounts = tabData$ | async;
+  @let activeFragment = finesFpuStore.fragment();
   <a id="fines-fpu-back-link" class="govuk-back-link" [routerLink]="accountsDashboardRoute">Back</a>
-  <h1 id="fines-fpu-heading" class="govuk-heading-l">Fixed Penalty uploads</h1>
+  @if (activeFragment === fragments.toPublish && finesFpuStore.successMessage(); as successMessage) {
+    <opal-lib-moj-alert
+      id="fines-fpu-publish-success"
+      type="success"
+      [ariaLabel]="successMessage"
+      [showDismiss]="true"
+      (dismissed)="handleClearSuccessMessage()"
+    >
+      <opal-lib-moj-alert-icon icon type="success" />
+      <opal-lib-moj-alert-content content>
+        <opal-lib-moj-alert-content-text>{{ successMessage }}</opal-lib-moj-alert-content-text>
+      </opal-lib-moj-alert-content>
+    </opal-lib-moj-alert>
+  }
+  <h1 #pageHeading tabindex="-1" id="fines-fpu-heading" class="govuk-heading-l">Fixed Penalty uploads</h1>
+  @if (summaryErrors.length) {
+    <opal-lib-govuk-error-summary #errorSummary [errors]="summaryErrors" (errorClick)="focusField($event)" />
+  }
   <opal-lib-moj-sub-navigation subNavId="fines-fpu-tabs" (activeSubNavItemFragment)="handleTabSwitch($event)">
     <li
       opal-lib-moj-sub-navigation-item
       subNavItemId="fines-fpu-to-publish-tab"
-      [activeSubNavItemFragment]="activeTab"
+      [activeSubNavItemFragment]="activeFragment"
       [subNavItemFragment]="fragments.toPublish"
       subNavItemText="To publish"
     ></li>
     <li
       opal-lib-moj-sub-navigation-item
       subNavItemId="fines-fpu-published-tab"
-      [activeSubNavItemFragment]="activeTab"
+      [activeSubNavItemFragment]="activeFragment"
       [subNavItemFragment]="fragments.published"
       subNavItemText="Published"
     ></li>
     <li
       opal-lib-moj-sub-navigation-item
       subNavItemId="fines-fpu-upload-errors-tab"
-      [activeSubNavItemFragment]="activeTab"
+      [activeSubNavItemFragment]="activeFragment"
       [subNavItemFragment]="fragments.uploadErrors"
       subNavItemText="Upload errors"
     ></li>
   </opal-lib-moj-sub-navigation>
 
-  @switch (activeTab) {
+  @switch (activeFragment) {
     @case (fragments.toPublish) {
-      @if (businessUnits) {
-        <h2 class="govuk-heading-m">To register and publish</h2>
-        @if (businessUnits.length) {
-          <p class="govuk-body">
-            Select the business unit(s) where you want to register and publish the Fixed Penalties
-          </p>
-          <div class="govuk-grid-row">
-            <div class="govuk-grid-column-two-thirds">
-              <app-fines-fpu-to-publish></app-fines-fpu-to-publish>
-            </div>
-          </div>
-        } @else {
-          <p id="fines-fpu-empty" class="govuk-body">There are no tickets to register or publish.</p>
-        }
+      @if (draftAccounts) {
+        <app-fines-fpu-to-publish
+          [tabData]="draftAccounts"
+          [publishing]="publishing()"
+          (publishPayload)="registerAndPublish($event)"
+          (summaryErrorsChange)="setSummaryErrors($event)"
+        />
       }
     }
     @case (fragments.published) {

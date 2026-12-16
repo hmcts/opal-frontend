@@ -91,6 +91,12 @@ export const FinesFpuStore = signalStore(
     setUnsavedChanges: (unsavedChanges: boolean) => {
       patchState(store, { unsavedChanges });
     },
+    setSuccessMessage: (message: string) => patchState(store, { successMessage: message }),
+    clearSuccessMessage: () => patchState(store, { successMessage: null }),
+    /** Invalidate submitted rows immediately so another click cannot reuse them before the tabs refresh. */
+    recordPublication: () => {
+      patchState(store, { tabData: null, publicationRevision: store.publicationRevision() + 1 });
+    },
     /** Clears tab data, selections and leave protection when the journey ends. */
     resetFinesFpuState: () => {
       patchState(store, initialState());

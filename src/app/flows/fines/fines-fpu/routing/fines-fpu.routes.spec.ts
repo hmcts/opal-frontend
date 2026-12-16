@@ -1,3 +1,5 @@
+import { Location } from '@angular/common';
+import { provideLocationMocks } from '@angular/common/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
@@ -58,8 +60,8 @@ describe('fines FPU routes', () => {
   beforeEach(() => {
     permissionIds = [FINES_PERMISSIONS['publish-fixed-penalty']];
     opalFines = {
-      getDraftAccounts: vi.fn().mockReturnValue(of({ count: 0, summaries: [] })),
       clearDraftAccountsCache: vi.fn(),
+      getDraftAccounts: vi.fn().mockReturnValue(of({ count: 0, summaries: [] })),
     };
 
     const fixedPenaltyUploadsRoute = finesRouting
@@ -71,6 +73,7 @@ describe('fines FPU routes', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        provideLocationMocks(),
         provideRouter([
           {
             path: FINES_ROUTING_PATHS.root,
@@ -116,12 +119,15 @@ describe('fines FPU routes', () => {
     expect(harness.routeNativeElement?.querySelector('#fines-fpu-empty')?.textContent).toBe(
       'There are no tickets to register or publish.',
     );
+    expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledOnce();
+    expect(opalFines.clearDraftAccountsCache.mock.invocationCallOrder[0]).toBeLessThan(
+      opalFines.getDraftAccounts.mock.invocationCallOrder[0],
+    );
     expect(opalFines.getDraftAccounts).toHaveBeenCalledExactlyOnceWith({
       source: 'VPFPO',
       businessUnitIds: [78],
       statuses: ['Submitted'],
     });
-    expect(opalFines.clearDraftAccountsCache).not.toHaveBeenCalled();
   });
 
   it('should retain Accounts until the initial draft accounts resolve and render the table with one request', async () => {
@@ -153,7 +159,7 @@ describe('fines FPU routes', () => {
       harness.routeNativeElement?.querySelector('#fines-fpu-business-unit-ticket-count-78')?.textContent?.trim(),
     ).toBe('1');
     expect(opalFines.getDraftAccounts).toHaveBeenCalledOnce();
-    expect(opalFines.clearDraftAccountsCache).not.toHaveBeenCalled();
+    expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -169,13 +175,13 @@ describe('fines FPU routes', () => {
 
       expect(harness.routeNativeElement?.querySelector('h2')?.textContent).toBe(label);
       expect(opalFines.getDraftAccounts).not.toHaveBeenCalled();
+      expect(opalFines.clearDraftAccountsCache).not.toHaveBeenCalled();
 
       await harness.navigateByUrl(`${fixedPenaltyUploadsUrl}#to-publish`);
 
       expect(harness.routeNativeElement?.querySelector('h2')?.textContent).toBe('To register and publish');
       expect(harness.routeNativeElement?.querySelector('table')?.textContent).toContain('Zedford');
       expect(opalFines.getDraftAccounts).toHaveBeenCalledOnce();
-      expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledOnce();
 
       await harness.navigateByUrl(`${fixedPenaltyUploadsUrl}#${fragment}`);
       await harness.navigateByUrl(`${fixedPenaltyUploadsUrl}#to-publish`);
@@ -185,23 +191,48 @@ describe('fines FPU routes', () => {
       );
       expect(harness.routeNativeElement?.querySelector('table')).toBeNull();
       expect(opalFines.getDraftAccounts).toHaveBeenCalledTimes(2);
-      expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledTimes(2);
+      const clears = opalFines.clearDraftAccountsCache.mock.invocationCallOrder;
+      const reads = opalFines.getDraftAccounts.mock.invocationCallOrder;
+      expect(clears).toHaveLength(2);
+      expect(clears[0]).toBeLessThan(reads[0]);
+      expect(reads[0]).toBeLessThan(clears[1]);
+      expect(clears[1]).toBeLessThan(reads[1]);
     },
   );
 
-  it('should navigate back to Accounts from Fixed penalty uploads', async () => {
+  it('clears the uploads error on leaving for Accounts and fetches fresh rows on browser Back', async () => {
     const harness = await RouterTestingHarness.create(fixedPenaltyUploadsUrl);
-    const navigationFinished = firstValueFrom(
-      TestBed.inject(Router).events.pipe(filter((event) => event instanceof NavigationEnd)),
-    );
+    const router = TestBed.inject(Router);
+    router.setUpLocationChangeListener();
+    const globalStore = TestBed.inject(GlobalStore);
+    globalStore.setBannerError({
+      error: true,
+      title: 'Publication unavailable',
+      message: 'Try again',
+      operationId: null,
+    });
+    const navigationEnd$ = router.events.pipe(filter((event) => event instanceof NavigationEnd));
+    const navigationFinished = firstValueFrom(navigationEnd$);
 
     harness.routeNativeElement?.querySelector<HTMLAnchorElement>('a.govuk-back-link')?.click();
     await navigationFinished;
     harness.detectChanges();
 
-    expect(TestBed.inject(Router).url).toBe(accountsUrl);
+    expect(router.url).toBe(accountsUrl);
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Accounts');
-    expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledOnce();
+    expect(globalStore.bannerError().error).toBeNull();
+
+    opalFines.getDraftAccounts.mockReturnValueOnce(
+      of({ count: 1, summaries: [FINES_FPU_PAYLOAD_DRAFT_ACCOUNT_SUMMARY_MOCK] }),
+    );
+    const returnedToUploads = firstValueFrom(navigationEnd$);
+    TestBed.inject(Location).back();
+    await returnedToUploads;
+    harness.detectChanges();
+
+    expect(router.url).toBe(fixedPenaltyUploadsUrl);
+    expect(opalFines.getDraftAccounts).toHaveBeenCalledTimes(2);
+    expect(harness.routeNativeElement?.querySelector('table')?.textContent).toContain('Zedford');
   });
 
   it.each([
@@ -228,6 +259,7 @@ describe('fines FPU routes', () => {
 
     expect(TestBed.inject(Router).url).toBe('/access-denied');
     expect(opalFines.getDraftAccounts).not.toHaveBeenCalled();
+    expect(opalFines.clearDraftAccountsCache).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -242,5 +274,6 @@ describe('fines FPU routes', () => {
     expect(TestBed.inject(Router).url).toBe('/access-denied');
     expect(harness.routeNativeElement?.querySelector('#fines-fpu-heading')).toBeNull();
     expect(opalFines.getDraftAccounts).not.toHaveBeenCalled();
+    expect(opalFines.clearDraftAccountsCache).not.toHaveBeenCalled();
   });
 });

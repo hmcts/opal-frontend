@@ -28,5 +28,6 @@ export const finesFpuTabResolver: ResolveFn<IOpalFinesDraftAccountsResponse> = (
     return of(FINES_FPU_RESOLVER_EMPTY_RESPONSE);
   }
 
+  opalFinesService.clearDraftAccountsCache();
   return opalFinesService.getDraftAccounts(params);
 };

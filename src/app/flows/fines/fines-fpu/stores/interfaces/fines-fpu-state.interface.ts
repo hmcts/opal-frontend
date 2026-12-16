@@ -5,4 +5,6 @@ export interface IFinesFpuState {
   tabData: IFinesFpuBusinessUnit[] | null;
   selectedBusinessUnitIds: number[];
   unsavedChanges: boolean;
+  publicationRevision: number;
+  successMessage: string | null;
 }

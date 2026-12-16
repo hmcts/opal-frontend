@@ -1,3 +1,6 @@
+import { IOpalFinesDraftAccountsSummary } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-accounts-summary.interface';
+import { IOpalFinesDraftAccountsBulkPatchRequestItem } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-accounts-bulk-patch-request-item.interface';
+import { buildFinesFpuPublishPayload } from './utils/fines-fpu-payload-build-publish.utils';
 import { Injectable } from '@angular/core';
 import { IOpalUserState } from '@hmcts/opal-frontend-common/services/opal-user-service/interfaces';
 import { IOpalFinesDraftAccountParams } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-account-params.interface';
@@ -18,6 +21,15 @@ export class FinesFpuPayloadService {
    */
   public buildDraftAccountParams(userState: IOpalUserState): IOpalFinesDraftAccountParams {
     return buildFinesFpuDraftAccountParams(userState);
+  }
+
+  /** Builds the provisional bulk request for the eligible drafts in the selected business units. */
+  public buildPublishPayload(
+    drafts: IOpalFinesDraftAccountsSummary[],
+    userState: IOpalUserState,
+    selectedBusinessUnitIds: readonly number[],
+  ): IOpalFinesDraftAccountsBulkPatchRequestItem[] {
+    return buildFinesFpuPublishPayload(drafts, userState, selectedBusinessUnitIds);
   }
 
   /**

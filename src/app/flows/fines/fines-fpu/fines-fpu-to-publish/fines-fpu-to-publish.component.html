@@ -1,5 +1,15 @@
-<app-fines-fpu-to-publish-form
-  [businessUnits]="finesFpuStore.businessUnits()"
-  [selectedBusinessUnitIds]="finesFpuStore.selectedBusinessUnitIds()"
-  (selectionChanged)="handleSelectionChanged($event)"
-></app-fines-fpu-to-publish-form>
+@let businessUnits = finesFpuStore.businessUnits();
+<h2 class="govuk-heading-m">To register and publish</h2>
+@if (businessUnits.length) {
+  <p class="govuk-body">Select the business unit(s) where you want to register and publish the Fixed Penalties</p>
+  <app-fines-fpu-to-publish-form
+    [businessUnits]="businessUnits"
+    [selectedBusinessUnitIds]="finesFpuStore.selectedBusinessUnitIds()"
+    [publishing]="publishing()"
+    (selectionChanged)="handleSelectionChanged($event)"
+    (summaryErrorsChange)="summaryErrorsChange.emit($event)"
+    (formSubmit)="onSubmit()"
+  ></app-fines-fpu-to-publish-form>
+} @else {
+  <p id="fines-fpu-empty" class="govuk-body">There are no tickets to register or publish.</p>
+}

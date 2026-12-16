@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { IOpalUserState } from '@hmcts/opal-frontend-common/services/opal-user-service/interfaces';
@@ -11,7 +10,6 @@ import { IOpalFinesDraftAccountsSummary } from '@services/fines/opal-fines-servi
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { FinesFpuToPublishTableWrapperComponent } from '../fines-fpu-to-publish/fines-fpu-to-publish-form/fines-fpu-to-publish-table-wrapper/fines-fpu-to-publish-table-wrapper.component';
 import { FinesFpuStore } from '../stores/fines-fpu.store';
 import { FinesFpuTabsComponent } from './fines-fpu-tabs.component';
 import { FINES_FPU_ROUTE_DATA_KEYS } from '../constants/fines-fpu-route-data-keys.constant';
@@ -81,6 +79,9 @@ describe('FinesFpuTabsComponent', () => {
     TestBed.inject(GlobalStore).setUserState(userState);
     store = TestBed.inject(FinesFpuStore);
   });
+
+  const publishButton = (harness: RouterTestingHarness): HTMLButtonElement =>
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('#fines-fpu-register-and-publish')!;
 
   const clickTab = async (harness: RouterTestingHarness, text: string): Promise<void> => {
     const link = Array.from(harness.routeNativeElement!.querySelectorAll<HTMLAnchorElement>('nav a')).find(
@@ -162,7 +163,9 @@ describe('FinesFpuTabsComponent', () => {
     expect(harness.routeNativeElement?.textContent).toContain(
       'Select the business unit(s) where you want to register and publish the Fixed Penalties',
     );
-    expect(harness.routeNativeElement?.querySelector('button')).toBeNull();
+    const button = publishButton(harness);
+    expect(button.type).toBe('submit');
+    expect(button.form).toBe(harness.routeNativeElement?.querySelector('app-fines-fpu-to-publish form'));
   });
 
   it('AC1c. should hide a business unit with pending tickets when the user lacks publish entitlement', async () => {
@@ -216,6 +219,7 @@ describe('FinesFpuTabsComponent', () => {
     const harness = await RouterTestingHarness.create(`${uploadsUrl}#${fragment}`);
 
     expect(harness.routeNativeElement?.querySelector('h2')?.textContent).toBe(label);
+    expect(harness.routeNativeElement?.querySelector('app-fines-fpu-to-publish')).toBeNull();
     expect(harness.routeNativeElement?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe(label);
     expect(harness.routeNativeElement?.textContent).toContain('This page is for future implementation.');
     expect(harness.routeNativeElement?.querySelector('table')).toBeNull();
@@ -230,11 +234,8 @@ describe('FinesFpuTabsComponent', () => {
       .mockReturnValueOnce(of(response(draftAccount(1), draftAccount(2, 80, 'Westshire'))))
       .mockReturnValueOnce(of(response(draftAccount(3, 80, 'Westshire'), draftAccount(4, 80, 'Westshire'))));
     const harness = await RouterTestingHarness.create(uploadsUrl);
-    const table = harness.routeDebugElement!.query(By.directive(FinesFpuToPublishTableWrapperComponent))
-      .componentInstance as FinesFpuToPublishTableWrapperComponent;
-
-    table.selectedBusinessUnitIdsChange.emit([78, 80]);
-    await harness.fixture.whenStable();
+    harness.routeNativeElement!.querySelector<HTMLInputElement>('#fines-fpu-select-business-units')!.click();
+    harness.detectChanges();
     expect(store.selectedBusinessUnitIds()).toEqual([78, 80]);
 
     await clickTab(harness, 'Published');
@@ -254,9 +255,9 @@ describe('FinesFpuTabsComponent', () => {
     expect(store.tabData()).toEqual([{ business_unit_id: 80, business_unit_name: 'Westshire', ticket_count: 2 }]);
     expect(store.businessUnits()).toEqual([{ business_unit_id: 80, business_unit_name: 'Westshire', ticket_count: 2 }]);
     expect(store.selectedBusinessUnitIds()).toEqual([80]);
-    const refreshedTable = harness.routeDebugElement!.query(By.directive(FinesFpuToPublishTableWrapperComponent))
-      .componentInstance as FinesFpuToPublishTableWrapperComponent;
-    expect(refreshedTable.selectedBusinessUnitIds()).toEqual([80]);
+    expect(harness.routeNativeElement?.querySelector<HTMLInputElement>('#fines-fpu-business-unit-80')?.checked).toBe(
+      true,
+    );
     expect(store.unsavedChanges()).toBe(false);
   });
 
@@ -341,23 +342,35 @@ describe('FinesFpuTabsComponent', () => {
     );
   });
 
-  it('should discard an obsolete response after navigating to another tab', async () => {
-    const pendingResponse = new Subject<IOpalFinesDraftAccountsResponse>();
-    opalFines.getDraftAccounts.mockReturnValue(pendingResponse);
+  it('keeps current rows when an obsolete request completes after leaving and returning', async () => {
+    const obsolete = new Subject<IOpalFinesDraftAccountsResponse>();
+    opalFines.getDraftAccounts
+      .mockReturnValueOnce(obsolete)
+      .mockReturnValueOnce(of(response(draftAccount(2, 80, 'Westshire'))));
     const harness = await RouterTestingHarness.create(uploadsUrl);
 
     await clickTab(harness, 'Upload errors');
-    pendingResponse.next(response(draftAccount(1)));
-    pendingResponse.complete();
-    await harness.fixture.whenStable();
-
-    expect(TestBed.inject(Router).url).toBe(`${uploadsUrl}#upload-errors`);
     expect(harness.routeNativeElement?.querySelector('h2')?.textContent).toBe('Upload errors');
     expect(harness.routeNativeElement?.querySelector('table')).toBeNull();
-    expect(store.businessUnits()).toEqual([]);
-    expect(store.fragment()).toBe('upload-errors');
     expect(store.tabData()).toBeNull();
     expect(opalFines.getDraftAccounts).toHaveBeenCalledOnce();
+
+    await clickTab(harness, 'To publish');
+    obsolete.next(response(draftAccount(1)));
+    obsolete.complete();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(store.tabData()).toEqual([{ business_unit_id: 80, business_unit_name: 'Westshire', ticket_count: 1 }]);
+    expect(harness.routeNativeElement?.querySelector('table')?.textContent).toContain('Westshire');
+    expect(harness.routeNativeElement?.querySelector('table')?.textContent).not.toContain('Eastshire');
+    const clears = opalFines.clearDraftAccountsCache.mock.invocationCallOrder;
+    const reads = opalFines.getDraftAccounts.mock.invocationCallOrder;
+    expect(clears).toHaveLength(2);
+    expect(reads).toHaveLength(2);
+    expect(clears[0]).toBeLessThan(reads[0]);
+    expect(reads[0]).toBeLessThan(clears[1]);
+    expect(clears[1]).toBeLessThan(reads[1]);
   });
 
   it('should restore the default tab and fetch its data when the URL fragment is cleared', async () => {
@@ -423,5 +436,26 @@ describe('FinesFpuTabsComponent', () => {
     expect(store.tabData()).toEqual(storedTabData);
     expect(store.businessUnits()).toEqual([]);
     expect(store.fragment()).toBe('to-publish');
+  });
+
+  it('shows the confirmation only on To publish and keeps it dismissed when returning', async () => {
+    const message = '2 Fixed Penalty tickets have been submitted for publishing.';
+    store.setSuccessMessage(message);
+    const harness = await RouterTestingHarness.create(`${uploadsUrl}#published`);
+    const page = harness.routeNativeElement!;
+    const banner = () => page.querySelector<HTMLElement>('#fines-fpu-publish-success');
+
+    expect(banner()).toBeNull();
+    await clickTab(harness, 'To publish');
+    expect(banner()?.textContent).toContain(message);
+
+    banner()!.querySelector('button')!.click();
+    harness.detectChanges();
+    expect(banner()).toBeNull();
+    expect(document.activeElement).toBe(page.querySelector('h1'));
+
+    await clickTab(harness, 'Upload errors');
+    await clickTab(harness, 'To publish');
+    expect(banner()).toBeNull();
   });
 });

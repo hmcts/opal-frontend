@@ -14,7 +14,7 @@ import { FINES_FPU_RESOLVER_EMPTY_RESPONSE } from './constants/fines-fpu-resolve
 import { finesFpuTabResolver } from './fines-fpu-tab.resolver';
 
 describe('finesFpuTabResolver', () => {
-  let opalFines: { getDraftAccounts: ReturnType<typeof vi.fn> };
+  let opalFines: { getDraftAccounts: ReturnType<typeof vi.fn>; clearDraftAccountsCache: ReturnType<typeof vi.fn> };
   let userState: IOpalUserState;
   let response: IOpalFinesDraftAccountsResponse;
 
@@ -34,7 +34,10 @@ describe('finesFpuTabResolver', () => {
       summaries: [structuredClone(FINES_FPU_PAYLOAD_DRAFT_ACCOUNT_SUMMARY_MOCK)],
     };
     userState = structuredClone(FINES_FPU_PAYLOAD_USER_STATE_MOCK);
-    opalFines = { getDraftAccounts: vi.fn().mockReturnValue(of(response)) };
+    opalFines = {
+      getDraftAccounts: vi.fn().mockReturnValue(of(response)),
+      clearDraftAccountsCache: vi.fn(),
+    };
 
     TestBed.configureTestingModule({ providers: [{ provide: OpalFines, useValue: opalFines }] });
     TestBed.inject(GlobalStore).setUserState(userState);
@@ -53,6 +56,10 @@ describe('finesFpuTabResolver', () => {
         businessUnitIds: [78, 12, 90],
         statuses: ['Submitted'],
       });
+      expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledOnce();
+      expect(opalFines.clearDraftAccountsCache.mock.invocationCallOrder[0]).toBeLessThan(
+        opalFines.getDraftAccounts.mock.invocationCallOrder[0],
+      );
       expect(result).toBe(response);
       expect(result).toEqual(originalResponse);
       expect(TestBed.inject(GlobalStore).userState()).toEqual(originalUserState);
@@ -65,6 +72,7 @@ describe('finesFpuTabResolver', () => {
       await expect(runResolver(fragment)).resolves.toEqual(FINES_FPU_RESOLVER_EMPTY_RESPONSE);
 
       expect(opalFines.getDraftAccounts).not.toHaveBeenCalled();
+      expect(opalFines.clearDraftAccountsCache).not.toHaveBeenCalled();
     },
   );
 
@@ -75,6 +83,7 @@ describe('finesFpuTabResolver', () => {
     await expect(runResolver(null)).resolves.toEqual(FINES_FPU_RESOLVER_EMPTY_RESPONSE);
 
     expect(opalFines.getDraftAccounts).not.toHaveBeenCalled();
+    expect(opalFines.clearDraftAccountsCache).not.toHaveBeenCalled();
   });
 
   it('returns an empty response without requesting accounts when the user has no business units', async () => {
@@ -83,6 +92,7 @@ describe('finesFpuTabResolver', () => {
     await expect(runResolver(null)).resolves.toEqual(FINES_FPU_RESOLVER_EMPTY_RESPONSE);
 
     expect(opalFines.getDraftAccounts).not.toHaveBeenCalled();
+    expect(opalFines.clearDraftAccountsCache).not.toHaveBeenCalled();
   });
 
   it('propagates a failed request instead of presenting it as an empty account response', async () => {
