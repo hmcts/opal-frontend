@@ -27,5 +27,6 @@ export interface IOpalFinesPaths {
   allocateTills: string;
   sourceMappings: string;
   methodOfPaymentMappings: string;
+  fileTypeMappings: string;
   processInterfaceJobs: string;
 }

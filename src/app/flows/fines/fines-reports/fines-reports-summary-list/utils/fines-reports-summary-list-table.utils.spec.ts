@@ -139,7 +139,7 @@ describe('fines-reports-summary-list-table.utils', () => {
         instanceId: '1',
         dateTimeDisplay: expect.stringContaining('08 Jun 2026 at'),
         isDownloadable: true,
-        supportsCsv: true,
+        supportedFileTypes: ['CSV', 'PDF'],
       }),
     );
     expect(rows[1]).toEqual(
@@ -150,7 +150,7 @@ describe('fines-reports-summary-list-table.utils', () => {
         Status: 'Ready',
         instanceId: '2',
         dateTimeDisplay: 'not-a-date',
-        supportsCsv: true,
+        supportedFileTypes: ['CSV'],
       }),
     );
     expect(rows[2]).toEqual(
@@ -160,7 +160,7 @@ describe('fines-reports-summary-list-table.utils', () => {
         Status: 'Failed',
         instanceId: '',
         isDownloadable: false,
-        supportsCsv: false,
+        supportedFileTypes: ['PDF'],
       }),
     );
     expect(rows[3]).toEqual(
@@ -213,7 +213,7 @@ describe('fines-reports-summary-list-table.utils', () => {
         'Created by': '',
         Status: 'Queued',
         dateTimeDisplay: '2026-06-08T09:15:00Z',
-        supportsCsv: false,
+        supportedFileTypes: [],
       }),
     );
   });

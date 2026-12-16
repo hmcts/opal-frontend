@@ -9,11 +9,24 @@ import {
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { EMPTY, Observable, Subject, catchError, distinctUntilChanged, map, switchMap, takeUntil } from 'rxjs';
+import {
+  EMPTY,
+  Observable,
+  Subject,
+  catchError,
+  distinctUntilChanged,
+  exhaustMap,
+  filter,
+  map,
+  switchMap,
+  take,
+  takeUntil,
+} from 'rxjs';
 import { GovukErrorSummaryComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-error-summary';
 import { CustomDateFilterComponent } from '@hmcts/opal-frontend-common/components/custom/custom-date-filter';
 import { clearInactiveCustomDateFilterFields } from '@hmcts/opal-frontend-common/components/custom/custom-date-filter/utils';
@@ -29,6 +42,8 @@ import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service
 import { IOpalFinesBusinessUnitRefData } from '@services/fines/opal-fines-service/interfaces/opal-fines-business-unit-ref-data.interface';
 import { IOpalFinesReport } from '@services/fines/opal-fines-service/interfaces/opal-fines-report.interface';
 import { IOpalFinesReportInstancesResponse } from '@services/fines/opal-fines-service/interfaces/opal-fines-report-instances-response.interface';
+import { RELEASE_1B_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
+import { getFeatureFlagReleaseState } from '../../utils/fines-section-permissions.utils';
 import type { FinesReportsReportInstancesResolverData } from '../routing/resolvers/fines-reports-report-instances/fines-reports-report-instances.resolver';
 import { FINES_REPORTS_SUMMARY_LIST_ALL_BUSINESS_UNITS } from './constants/fines-reports-summary-list-state.constant';
 import { FINES_REPORT_SUMMARY_LIST_REPORT_CONFIGURATION } from './constants/fines-reports-summary-list-report-configuration.constant';
@@ -80,6 +95,7 @@ export class FinesReportsSummaryListComponent
   private readonly store = inject(FinesReportsSummaryListStore);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly reportTable = viewChild(FinesReportsSummaryListTableWrapperComponent);
   private readonly refreshReportInstances$ = new Subject<IFinesReportsSummaryListQueryState>();
   private readonly reportTypeChanges$ = new Subject<void>();
   private readonly routeWithReportId = this.activatedRoute.parent ?? this.activatedRoute;
@@ -160,15 +176,37 @@ export class FinesReportsSummaryListComponent
       },
     ];
   });
-  public readonly tableData = computed<IFinesReportsSummaryListTableData[]>(() =>
-    mapReportInstancesToTableData(
+  public readonly overLimit = computed(() => isReportInstancesOverLimit(this.reportInstancesResponse()));
+  public readonly resultLimit = computed(() => getReportInstancesLimitFromResponse(this.reportInstancesResponse()));
+  public readonly tableData = computed<IFinesReportsSummaryListTableData[]>(() => {
+    if (this.loading() || this.loadError() || this.overLimit()) {
+      return [];
+    }
+
+    return mapReportInstancesToTableData(
       getReportInstancesFromResponse(this.reportInstancesResponse()),
       this.businessUnitRefData(),
       this.dateService,
+    );
+  });
+  // File-type mappings use the backend's release-1b flag. Refreshed rows can retry a failed lookup.
+  public readonly fileTypes = toSignal(
+    toObservable(
+      computed(() => {
+        const rows = this.tableData();
+        const hasDownloadablePdf = rows.some((row) => row.isDownloadable && row.supportedFileTypes.includes('PDF'));
+        const canLoadMappings =
+          hasDownloadablePdf &&
+          getFeatureFlagReleaseState(this.globalStore.featureFlags())[RELEASE_1B_FEATURE_FLAG] === true;
+        return canLoadMappings ? rows : null;
+      }),
+    ).pipe(
+      filter((rows) => rows !== null),
+      exhaustMap(() => this.opalFinesService.getFileTypeMappings().pipe(catchError(() => EMPTY))),
+      take(1),
     ),
+    { initialValue: [] },
   );
-  public readonly overLimit = computed(() => isReportInstancesOverLimit(this.reportInstancesResponse()));
-  public readonly resultLimit = computed(() => getReportInstancesLimitFromResponse(this.reportInstancesResponse()));
 
   public get pageHeading(): string {
     return (
@@ -196,6 +234,9 @@ export class FinesReportsSummaryListComponent
       )
       .subscribe(() => {
         this.reportTypeChanges$.next();
+        const table = this.reportTable();
+        table?.cancelPendingDownloads();
+        table?.resetResults();
         this.reportInstancesResponse.set(null);
         this.loading.set(false);
         this.loadError.set(false);
@@ -387,6 +428,7 @@ export class FinesReportsSummaryListComponent
     const query = this.getFinesReportQueryFromFilters(filters);
     this.store.setFilters(filters);
     this.store.setAppliedQuery(query);
+    this.reportTable()?.resetResults();
     this.reportInstancesResponse.set(null);
     this.loading.set(true);
     this.loadError.set(false);

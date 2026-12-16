@@ -21,6 +21,7 @@ describe('FinesFinanceOutboundFilesComponent', () => {
   let previousZone: typeof Settings.defaultZone;
   const userState = vi.fn();
   const searchUrl = '/opal-file-handling-service/interface-files';
+  const downloadOperationId = 'a0000000000000000000000000002002';
   const filters = (): CustomFileInterfaceViewerFiltersComponent =>
     fixture.debugElement.query(By.directive(CustomFileInterfaceViewerFiltersComponent)).componentInstance;
   const refreshButton = (): HTMLButtonElement => fixture.nativeElement.querySelector('#refresh-reports-button');
@@ -625,7 +626,51 @@ describe('FinesFinanceOutboundFilesComponent', () => {
     expect(request.cancelled).toBe(true);
   });
 
-  it.each([404, 422, 500])('keeps the outbound route and rows after a %s download failure', (status) => {
+  function flushDownloadFailure(status: number, statusText: string, retriable: boolean): void {
+    const downloadUrl = `${searchUrl}/2002/content`;
+    (fixture.nativeElement.querySelector('#interface-file-download-2002') as HTMLAnchorElement).dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true }),
+    );
+    const problem = {
+      type: 'https://hmcts.gov.uk/problems/response-status',
+      title: statusText,
+      status,
+      detail: 'The outbound interface file could not be downloaded.',
+      instance: `https://hmcts.gov.uk/problems/instance/${downloadOperationId}`,
+      operation_id: downloadOperationId,
+      retriable,
+    };
+    httpMock.expectOne(downloadUrl).flush(new Blob([JSON.stringify(problem)], { type: 'application/problem+json' }), {
+      status,
+      statusText,
+      headers: { 'Content-Type': 'application/problem+json' },
+    });
+  }
+
+  it.each([
+    { status: 404, statusText: 'Not Found' },
+    { status: 422, statusText: 'Unprocessable Entity' },
+    { status: 500, statusText: 'Internal Server Error' },
+  ])(
+    'redirects to the shared error page after a non-retriable $status download failure',
+    async ({ status, statusText }) => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      fixture.detectChanges();
+      httpMock.expectOne((req) => req.url === searchUrl).flush(FINES_FINANCE_OUTBOUND_FILES_RESPONSE_MOCK);
+      fixture.detectChanges();
+
+      flushDownloadFailure(status, statusText, false);
+
+      await vi.waitFor(() =>
+        expect(navigate).toHaveBeenCalledExactlyOnceWith(['/error/internal-server'], {
+          state: { operationId: downloadOperationId },
+        }),
+      );
+      expect(TestBed.inject(GlobalStore).setBannerError).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps the outbound route and rows and shows an inline error after a retriable download failure', async () => {
     fixture.detectChanges();
     httpMock.expectOne((req) => req.url === searchUrl).flush(FINES_FINANCE_OUTBOUND_FILES_RESPONSE_MOCK);
     fixture.detectChanges();
@@ -633,24 +678,27 @@ describe('FinesFinanceOutboundFilesComponent', () => {
     const router = TestBed.inject(Router);
     const route = router.url;
     const navigate = vi.spyOn(router, 'navigate');
-    (fixture.nativeElement.querySelector('#interface-file-download-2002') as HTMLAnchorElement).dispatchEvent(
-      new MouseEvent('click', { bubbles: true, cancelable: true }),
+
+    flushDownloadFailure(503, 'Service Unavailable', true);
+
+    await vi.waitFor(() =>
+      expect(TestBed.inject(GlobalStore).setBannerError).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          error: true,
+          title: 'Service Unavailable',
+          message: 'The outbound interface file could not be downloaded.',
+          operationId: downloadOperationId,
+        }),
+      ),
     );
-    httpMock
-      .expectOne(`${searchUrl}/2002/content`)
-      .flush(new Blob([JSON.stringify({ status })], { type: 'application/problem+json' }), {
-        status,
-        statusText: 'Download failed',
-      });
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.govuk-error-summary').textContent).toContain(
+    expect(fixture.nativeElement.querySelector('.govuk-error-summary')?.textContent).toContain(
       'The file could not be downloaded. Try again.',
     );
     expect(component.tableData()).toBe(rows);
     expect(fixture.nativeElement.querySelector('tbody').textContent).toContain('ant_2001.csv');
     expect(router.url).toBe(route);
     expect(navigate).not.toHaveBeenCalled();
-    expect(TestBed.inject(GlobalStore).setBannerError).toHaveBeenCalled();
     expect(TestBed.inject(AppInsightsService).logException).toHaveBeenCalled();
   });
 });
