@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
@@ -6,9 +8,12 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { FINES_PERMISSIONS } from '@constants/fines-permissions.constant';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
+import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
+import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RELEASE_1C_WRITE_OFF_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
 import { FINES_ACCOUNT_STATE } from '../constants/fines-acc-state.constant';
+import { FINES_ACC_WRITE_OFF_ENTRY_MOCK } from '../fines-acc-write-off/mocks/fines-acc-write-off-entry.mock';
 import { FinesAccountStore } from '../stores/fines-acc.store';
 import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from './constants/fines-acc-write-off-routing-paths.constant';
 import { routing } from './fines-acc.routes';
@@ -39,6 +44,7 @@ describe('Select Write Off Type route', () => {
       account_number: 'TEST-77',
       party_name: 'Example defendant',
       party_type: 'Person',
+      base_version: FINES_ACC_WRITE_OFF_ENTRY_MOCK.accountHeading.version,
     });
   }
 
@@ -50,6 +56,8 @@ describe('Select Write Off Type route', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideRouter([
           {
             path: 'fines/account/defendant/:accountId',
@@ -63,7 +71,12 @@ describe('Select Write Off Type route', () => {
         { provide: LaunchDarklyService, useValue: {} },
       ],
     });
-    TestBed.inject(GlobalStore).setFeatureFlags({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true });
+    const globalStore = TestBed.inject(GlobalStore);
+    globalStore.setFeatureFlags({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true });
+    globalStore.setUserState(FINES_ACC_WRITE_OFF_ENTRY_MOCK.userState);
+    vi.spyOn(TestBed.inject(OpalFines), 'getDefendantAccountHeadingData').mockReturnValue(
+      of(FINES_ACC_WRITE_OFF_ENTRY_MOCK.accountHeading),
+    );
   });
 
   afterEach(() => vi.restoreAllMocks());

@@ -471,12 +471,9 @@ export const routing: Routes = [
               ),
             canActivate: [finesAccStateGuard, release1cWriteOffFeatureFlagGuard],
             canDeactivate: [canDeactivateGuard],
-            data: {
-              title: FINES_ACC_WRITE_OFF_ROUTING_TITLES.children.selectType,
-            },
-            resolve: {
-              title: TitleResolver,
-            },
+            title: `OPAL - ${FINES_ACC_WRITE_OFF_ROUTING_TITLES.children.selectType}`,
+            data: { title: FINES_ACC_WRITE_OFF_ROUTING_TITLES.children.selectType },
+            resolve: { writeOffEligibility: finesAccWriteOffEligibilityResolver('allowed') },
           },
           {
             path: `${FINES_ACC_WRITE_OFF_ROUTING_PATHS.root}/${FINES_ACC_WRITE_OFF_ROUTING_PATHS.amount.replace(':type', 'full')}`,

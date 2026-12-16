@@ -3,6 +3,7 @@ import { provideRouter, Router, RouterOutlet } from '@angular/router';
 import { RELEASE_1C_WRITE_OFF_FEATURE_FLAG } from '@app/flows/fines/constants/release-feature-flags.constant';
 import { FINES_ACCOUNT_STATE } from '@app/flows/fines/fines-acc/constants/fines-acc-state.constant';
 import { FinesAccComponent } from '@app/flows/fines/fines-acc/fines-acc.component';
+import { FINES_ACC_WRITE_OFF_ENTRY_MOCK } from '@app/flows/fines/fines-acc/fines-acc-write-off/mocks/fines-acc-write-off-entry.mock';
 import { TFinesAccWriteOffType } from '@app/flows/fines/fines-acc/fines-acc-write-off/types/fines-acc-write-off-type.type';
 import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from '@app/flows/fines/fines-acc/routing/constants/fines-acc-write-off-routing-paths.constant';
 import { routing } from '@app/flows/fines/fines-acc/routing/fines-acc.routes';
@@ -11,6 +12,7 @@ import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { mount } from 'cypress/angular';
+import { of } from 'rxjs';
 
 const buildTags = (): string[] => [
   '@JIRA-STORY:PO-12525',
@@ -65,17 +67,26 @@ function mountSelectTypePage(selectedType: TFinesAccWriteOffType | null = null):
         },
       ]),
       { provide: LaunchDarklyService, useValue: {} },
-      { provide: OpalFines, useValue: { clearAccountDetailsCache: () => undefined } },
+      {
+        provide: OpalFines,
+        useValue: {
+          clearAccountDetailsCache: () => undefined,
+          getDefendantAccountHeadingData: () => of(FINES_ACC_WRITE_OFF_ENTRY_MOCK.accountHeading),
+        },
+      },
     ],
   }).then(({ fixture }) => {
     const router = fixture.debugElement.injector.get(Router);
     const accountStore = fixture.debugElement.injector.get(FinesAccountStore);
-    fixture.debugElement.injector.get(GlobalStore).setFeatureFlags({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true });
+    const globalStore = fixture.debugElement.injector.get(GlobalStore);
+    globalStore.setFeatureFlags({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true });
+    globalStore.setUserState(FINES_ACC_WRITE_OFF_ENTRY_MOCK.userState);
     accountStore.setAccountState({
       ...FINES_ACCOUNT_STATE,
       account_id: accountId,
       account_number: `TEST-${accountId}`,
       party_name: 'Example defendant',
+      base_version: FINES_ACC_WRITE_OFF_ENTRY_MOCK.accountHeading.version,
     });
     accountStore.setWriteOffType(selectedType);
 
