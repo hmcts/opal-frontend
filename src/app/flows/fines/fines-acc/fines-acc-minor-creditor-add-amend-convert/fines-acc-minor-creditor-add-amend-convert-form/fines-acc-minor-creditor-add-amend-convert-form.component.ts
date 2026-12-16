@@ -344,7 +344,7 @@ export class FinesAccMinorCreditorAddAmendConvertFormComponent
     const formData: IFinesAccMinorCreditorAddAmendConvertState = this.form.getRawValue();
     const shouldValidate =
       formData.facc_minor_creditor_pay_by_bacs === true &&
-      hasMinorCreditorPaymentChanged(this.initialFormData.formData, formData);
+      hasMinorCreditorPaymentChanged(this.initialFormData.formData, formData, this.isR1A12Enabled);
 
     if (this.bacsValidationRequired === shouldValidate) {
       return;

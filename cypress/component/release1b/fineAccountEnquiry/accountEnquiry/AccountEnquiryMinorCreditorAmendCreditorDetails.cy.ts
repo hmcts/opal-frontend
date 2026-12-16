@@ -22,11 +22,13 @@ import { MINOR_CREDITOR_AMEND_ELEMENTS as AMEND } from '../../../../shared/selec
 import { mount } from 'cypress/angular';
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
+import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { FinesAccountStore } from 'src/app/flows/fines/fines-acc/stores/fines-acc.store';
 import { FinesAccMinorCreditorAddAmendConvertFormComponent } from 'src/app/flows/fines/fines-acc/fines-acc-minor-creditor-add-amend-convert/fines-acc-minor-creditor-add-amend-convert-form/fines-acc-minor-creditor-add-amend-convert-form.component';
 import { FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_FORM } from 'src/app/flows/fines/fines-acc/fines-acc-minor-creditor-add-amend-convert/constants/fines-acc-minor-creditor-add-amend-convert-form.constant';
 import { IFinesAccMinorCreditorAddAmendConvertState } from 'src/app/flows/fines/fines-acc/fines-acc-minor-creditor-add-amend-convert/interfaces/fines-acc-minor-creditor-add-amend-convert-state.interface';
 import { FINES_PERMISSIONS } from 'src/app/constants/fines-permissions.constant';
+import { RELEASE_1A_1_2_FEATURE_FLAG } from 'src/app/flows/fines/constants/release-feature-flags.constant';
 
 const ACCOUNT_ENQUIRY_JIRA_LABEL = '@JIRA-LABEL:account-enquiry';
 const AMEND_MINOR_CREDITOR_STORY_TAG = '@JIRA-STORY:PO-1984';
@@ -74,7 +76,10 @@ const setupMinorCreditorAmendScreen = (creditorData = createMinorCreditorAmendCr
   cy.get(AMEND.form).should('exist');
 };
 
-const setupMinorCreditorAmendCompanyScreen = (creditorData = createMinorCreditorAmendCompanyCreditorMock(true)) => {
+const setupMinorCreditorAmendCompanyScreen = (
+  creditorData = createMinorCreditorAmendCompanyCreditorMock(true),
+  allowSortCodeSeparators = false,
+) => {
   const header = createMinorCreditorAmendHeaderMock();
 
   header.party.organisation_flag = true;
@@ -88,6 +93,11 @@ const setupMinorCreditorAmendCompanyScreen = (creditorData = createMinorCreditor
 
   setupAccountEnquiryComponent({
     ...componentProperties,
+    globalStoreFactory: () => {
+      const store = new GlobalStore();
+      store.setFeatureFlags({ [RELEASE_1A_1_2_FEATURE_FLAG]: allowSortCodeSeparators });
+      return store;
+    },
     finesAccountStoreFactory: () =>
       buildSeededAccountStore(MINOR_CREDITOR_ACCOUNT_ID, {
         account_number: header.creditor.account_number,
@@ -361,6 +371,39 @@ describe('Minor Creditor Account Enquiry - Amend Minor Creditor Details', () => 
       mountMinorCreditorAmendForm(getValidIndividualMinorCreditorFormOverrides());
       cy.get(AMEND.bankSortCodeInput).clear().type('12AB56');
       assertMinorCreditorAmendErrorSummary('Enter a valid sort code like 309430');
+    },
+  );
+
+  it(
+    'AC2. should reject added sort-code separators when the feature flag is off',
+    { tags: buildTags('@JIRA-STORY:PO-11892', AMEND_MINOR_CREDITOR_EPIC_TAG) },
+    () => {
+      setupMinorCreditorAmendCompanyScreen(createMinorCreditorAmendCompanyCreditorMock(true), false);
+
+      cy.get(AMEND.bankSortCodeInput).should('have.value', '112233');
+      cy.get(AMEND.bankSortCodeInput).clear().type('11-22-33');
+      assertMinorCreditorAmendErrorSummary('Enter a valid sort code like 309430');
+      cy.get('@patchMinorCreditorAccount.all').should('have.length', 0);
+    },
+  );
+
+  it(
+    'AC2. should omit payment for a sort-code formatting change when the feature flag is on',
+    { tags: buildTags('@JIRA-STORY:PO-11892', AMEND_MINOR_CREDITOR_EPIC_TAG) },
+    () => {
+      setupMinorCreditorAmendCompanyScreen(createMinorCreditorAmendCompanyCreditorMock(true), true);
+
+      cy.get(AMEND.bankSortCodeInput).should('have.value', '112233');
+      cy.get(AMEND.bankSortCodeInput).clear().type('11-22-33');
+      cy.get(AMEND.addressLine1Input).clear().type('2 Test Street');
+      cy.get(AMEND.submitButton).click();
+
+      cy.wait('@patchMinorCreditorAccount')
+        .its('request.body')
+        .should((body) => {
+          expect(body.address.address_line_1).to.eq('2 Test Street');
+          expect(body).to.have.all.keys('party_details', 'address');
+        });
     },
   );
 

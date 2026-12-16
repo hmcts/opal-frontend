@@ -1190,18 +1190,17 @@ describe('FinesAccPayloadService', () => {
       });
     });
 
-    it('should preserve separators when the new sort-code functionality is disabled', () => {
+    it('should preserve a separators-only sort-code change when normalization is disabled', () => {
       const currentData = structuredClone(OPAL_FINES_ACCOUNT_MINOR_CREDITOR_CREDITOR_MOCK);
       const formState = {
-        ...structuredClone(MOCK_FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_COMPANY_FORM.formData),
-        facc_minor_creditor_pay_by_bacs: true,
-        facc_minor_creditor_bank_sort_code: '30-94 30',
+        ...service.mapMinorCreditorAccountPayload(currentData),
+        facc_minor_creditor_bank_sort_code: '12-34 56',
       };
       mockGlobalStore.featureFlags.mockReturnValue({ [RELEASE_1A_1_2_FEATURE_FLAG]: false });
 
       const result = service.buildMinorCreditorAccountAmendPayload(currentData, formState);
 
-      expect(result.payment?.sort_code).toBe('30-94 30');
+      expect(result.payment?.sort_code).toBe('12-34 56');
     });
 
     it('should omit payment when only the name and sort-code formatting change', () => {

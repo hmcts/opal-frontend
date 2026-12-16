@@ -114,13 +114,14 @@ export class FinesAccPayloadService {
     initialState: IFinesAccMinorCreditorAddAmendConvertState,
     formState: IFinesAccMinorCreditorAddAmendConvertState,
   ): IOpalFinesMinorCreditorPaymentUpdate | undefined {
-    if (!hasMinorCreditorPaymentChanged(initialState, formState)) {
+    const allowSortCodeSeparators = this.release1A12Enabled;
+    if (!hasMinorCreditorPaymentChanged(initialState, formState, allowSortCodeSeparators)) {
       return undefined;
     }
 
     const payByBacs = formState.facc_minor_creditor_pay_by_bacs === true;
     const sortCode = formState.facc_minor_creditor_bank_sort_code;
-    const submittedSortCode = this.release1A12Enabled ? normalizeSortCode(sortCode) : sortCode;
+    const submittedSortCode = allowSortCodeSeparators ? normalizeSortCode(sortCode) : sortCode;
     return {
       pay_by_bacs: payByBacs,
       account_name: payByBacs ? formState.facc_minor_creditor_bank_account_name : null,
