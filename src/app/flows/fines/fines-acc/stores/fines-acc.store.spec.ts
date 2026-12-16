@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { getState } from '@ngrx/signals';
+import { OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-details-impositions.mock';
 import { FinesAccountStore } from './fines-acc.store';
 import { FINES_ACCOUNT_STATE } from '../constants/fines-acc-state.constant';
 import { FINES_ACC_STORE_STATE } from '../constants/fines-acc-store-state.constant';
@@ -26,6 +27,22 @@ describe('FinesAccountStore', () => {
 
   it('initializes all account and UI state with the store defaults', () => {
     expect(getState(store)).toEqual(FINES_ACC_STORE_STATE);
+  });
+
+  it('keeps a write-off draft for the same account and clears it when the active account changes', () => {
+    const row = OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK.impositions[0];
+    const selection = { impositionIds: [row.imposition_id], rows: [row], version: null };
+    store.setAccountState(MOCK_FINES_ACCOUNT_STATE);
+    store.setWriteOffType('partial');
+    store.setWriteOffSelection(selection);
+
+    store.setAccountState({ ...MOCK_FINES_ACCOUNT_STATE, base_version: '"2"' });
+    expect(store.writeOffType()).toBe('partial');
+    expect(store.writeOffSelection()).toBe(selection);
+
+    store.setAccountState({ ...MOCK_FINES_ACCOUNT_STATE, account_id: 999 });
+    expect(store.writeOffType()).toBeNull();
+    expect(store.writeOffSelection()).toBeNull();
   });
 
   it('setAccountState should set all fields at once', () => {
