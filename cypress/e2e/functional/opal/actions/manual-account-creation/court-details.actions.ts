@@ -2,6 +2,7 @@
  * @file Actions for Manual Account Creation - Court details task.
  * @description Covers LJA/PCR/enforcement court entry, nested navigation, cancel handling, and assertions.
  */
+import { resolvePoliceForceReference } from './mocks/police-force-reference';
 import { MacCourtDetailsLocators as L } from '../../../../../shared/selectors/manual-account-creation/mac.court-details.locators';
 import { createScopedLogger } from '../../../../../support/utils/log.helper';
 import { CommonActions } from '../common/common.actions';
@@ -147,7 +148,7 @@ export class ManualCourtDetailsActions {
     typeAndSelectAutocompleteOption({
       inputSelector: L.ljaInput,
       listboxSelector: L.ljaListbox,
-      value: lja,
+      value: resolvePoliceForceReference(lja),
       label: 'LJA',
       timeoutOptions: this.common.getTimeoutOptions(),
     });
