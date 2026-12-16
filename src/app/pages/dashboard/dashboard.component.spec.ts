@@ -266,7 +266,7 @@ describe('DashboardComponent', () => {
     [true, true],
     [true, undefined],
   ])(
-    'shows the Auto-enforcement link for Administration flag %s and configuration flag %s',
+    'gates the Auto-enforcement link on the Administration flag (%s) and configuration flag (%s)',
     (administrationEnabled, configurationEnabled) => {
       dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'administration' }));
       permissionsServiceMock.getUniquePermissions.mockReturnValue([FINES_PERMISSIONS['auto-enforcement']]);
@@ -278,7 +278,8 @@ describe('DashboardComponent', () => {
 
       setupComponent();
 
-      expect(fixture.nativeElement.querySelector('#autoEnforcementConfigurationLink') !== null).toBe(
+      expect(fixture.nativeElement.querySelector('h1')?.textContent.trim()).toBe('Administration');
+      expect(fixture.nativeElement.querySelector('a#autoEnforcementConfigurationLink') !== null).toBe(
         administrationEnabled === true && configurationEnabled === true,
       );
     },
@@ -290,6 +291,7 @@ describe('DashboardComponent', () => {
 
     setupComponent();
 
+    expect(fixture.nativeElement.querySelector('h1')?.textContent.trim()).toBe('Administration');
     expect(fixture.nativeElement.querySelector('#autoEnforcementConfigurationLink')).toBeNull();
   });
 
