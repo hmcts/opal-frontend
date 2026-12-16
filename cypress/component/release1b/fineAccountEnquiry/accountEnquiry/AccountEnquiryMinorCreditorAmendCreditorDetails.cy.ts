@@ -268,6 +268,30 @@ describe('Minor Creditor Account Enquiry - Amend Minor Creditor Details', () => 
   );
 
   it(
+    'AC2. should require a non-blank BACS account name and payment reference before saving',
+    { tags: buildTags('@JIRA-STORY:PO-11892', AMEND_MINOR_CREDITOR_EPIC_TAG) },
+    () => {
+      setupMinorCreditorAmendCompanyScreen();
+
+      cy.get(AMEND.bankAccountNameInput).clear().type('   ');
+      cy.get(AMEND.bankAccountReferenceInput).clear().type('   ');
+      cy.get(AMEND.submitButton).click();
+
+      cy.get(AMEND.errorSummary).should('contain.text', 'Enter name on account');
+      cy.get(AMEND.errorSummary).should('contain.text', 'Enter payment reference');
+      cy.get('@patchMinorCreditorAccount.all').should('have.length', 0);
+
+      cy.get(AMEND.bankAccountNameInput).clear().type('Updated Account');
+      cy.get(AMEND.bankAccountReferenceInput).clear().type('NEWREF');
+      cy.get(AMEND.submitButton).click();
+
+      cy.wait('@patchMinorCreditorAccount')
+        .its('request.body.payment')
+        .should('include', { account_name: 'Updated Account', account_reference: 'NEWREF' });
+    },
+  );
+
+  it(
     'AC3b.iv: shows an error when the BACS account number has fewer than 6 digits',
     { tags: [...buildTags(AMEND_MINOR_CREDITOR_STORY_TAG, AMEND_MINOR_CREDITOR_EPIC_TAG), '@JIRA-TEST-KEY:PO-7484'] },
     () => {

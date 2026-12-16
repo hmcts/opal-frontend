@@ -70,6 +70,7 @@ const ALPHANUMERIC_WITH_SPACES_PATTERN_VALIDATOR = patternValidator(
   'alphanumericTextPattern',
 );
 const NUMERIC_PATTERN_VALIDATOR = patternValidator(NUMERIC_PATTERN, 'numericalTextPattern');
+const NON_WHITESPACE_REQUIRED_VALIDATOR = patternValidator(/\S/, 'required');
 @Component({
   selector: 'app-fines-acc-minor-creditor-add-amend-convert-form',
   imports: [
@@ -206,6 +207,7 @@ export class FinesAccMinorCreditorAddAmendConvertFormComponent
     return new FormGroup({
       [this.controls.bankAccountName]: this.createFormControl([
         Validators.required,
+        NON_WHITESPACE_REQUIRED_VALIDATOR,
         Validators.maxLength(18),
         SINGLE_ASCII_CHARACTERS_PATTERN_VALIDATOR,
       ]),
@@ -216,7 +218,11 @@ export class FinesAccMinorCreditorAddAmendConvertFormComponent
         Validators.maxLength(8),
         NUMERIC_PATTERN_VALIDATOR,
       ]),
-      [this.controls.bankAccountReference]: this.createFormControl([Validators.required, Validators.maxLength(18)]),
+      [this.controls.bankAccountReference]: this.createFormControl([
+        Validators.required,
+        NON_WHITESPACE_REQUIRED_VALIDATOR,
+        Validators.maxLength(18),
+      ]),
     });
   }
 
