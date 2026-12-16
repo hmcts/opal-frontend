@@ -202,7 +202,7 @@ describe('DashboardComponent', () => {
     [true, true],
     [true, undefined],
   ])(
-    'applies Administration flag %s to the panel and configuration flag %s to its link',
+    'gates the Auto-enforcement link on the Administration flag (%s) and configuration flag (%s)',
     (administrationEnabled, configurationEnabled) => {
       dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'administration' }));
       permissionsServiceMock.getUniquePermissions.mockReturnValue([FINES_PERMISSIONS['auto-enforcement']]);
@@ -214,10 +214,10 @@ describe('DashboardComponent', () => {
 
       setupComponent();
 
-      expect(fixture.nativeElement.querySelector('#autoEnforcementConfigurationLink') !== null).toBe(
+      expect(fixture.nativeElement.querySelector('h1')?.textContent.trim()).toBe('Administration');
+      expect(fixture.nativeElement.querySelector('a#autoEnforcementConfigurationLink') !== null).toBe(
         administrationEnabled === true && configurationEnabled === true,
       );
-      expect(fixture.nativeElement.querySelector('#testAdministrationLink') !== null).toBe(administrationEnabled);
     },
   );
 
@@ -227,8 +227,8 @@ describe('DashboardComponent', () => {
 
     setupComponent();
 
+    expect(fixture.nativeElement.querySelector('h1')?.textContent.trim()).toBe('Administration');
     expect(fixture.nativeElement.querySelector('#autoEnforcementConfigurationLink')).toBeNull();
-    expect(fixture.nativeElement.querySelector('#testAdministrationLink')).not.toBeNull();
   });
 
   it('should resolve the finance config when release-1c-financial-movements is enabled', () => {

@@ -45,7 +45,7 @@ describe.each(flowWrappers)('$name unload protection', ({ component: flowCompone
             ],
           },
         ]),
-        { provide: OpalFines, useValue: { clearDraftAccountsCache: vi.fn() } },
+        { provide: OpalFines, useValue: { clearDraftAccountsCache: vi.fn(), clearCache: vi.fn() } },
         { provide: FinesReportsSummaryListStore, useValue: { resetFilters: vi.fn() } },
       ],
     }).compileComponents();
