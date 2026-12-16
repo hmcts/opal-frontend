@@ -1,9 +1,11 @@
+import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideLocationMocks } from '@angular/common/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
-import { provideRouter, Router } from '@angular/router';
+import { NavigationEnd, NavigationSkipped, provideRouter, Router, withRouterConfig } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
 import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
@@ -13,14 +15,13 @@ import { OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK } from '@services/fines/o
 import { OPAL_FINES_ACCOUNT_DEFENDANT_ACCOUNT_PARTY_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-account-party.mock';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-details-impositions.mock';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
-import { of, Subject } from 'rxjs';
+import { filter, firstValueFrom, of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RELEASE_1C_WRITE_OFF_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
 import { FINES_ACC_DEFENDANT_ROUTING_PATHS } from '../routing/constants/fines-acc-defendant-routing-paths.constant';
 import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from '../routing/constants/fines-acc-write-off-routing-paths.constant';
 import { routing } from '../routing/fines-acc.routes';
 import { finesAccStateGuard } from '../routing/guards/fines-acc-state-guard/fines-acc-state.guard';
-import { defendantAccountHeadingResolver } from '../routing/resolvers/defendant-account-heading.resolver';
 import { FinesAccountStore } from '../stores/fines-acc.store';
 import { FinesAccDefendantDetailsComponent } from './fines-acc-defendant-details.component';
 import { IOpalFinesAccountDefendantDetailsHeader } from './interfaces/fines-acc-defendant-details-header.interface';
@@ -35,6 +36,9 @@ describe('Defendant Account Details navigation', () => {
   const userStateWriteOffPermissionId = 29;
   const { root: writeOffRoot, selectType, denied, selectImpositions, amount } = FINES_ACC_WRITE_OFF_ROUTING_PATHS;
   const defendantRoute = routing.find((route) => route.path === `${FINES_ACC_DEFENDANT_ROUTING_PATHS.root}/:accountId`);
+  const defendantDetailsRoutes =
+    defendantRoute?.children?.filter((route) => route.path === FINES_ACC_DEFENDANT_ROUTING_PATHS.children.details) ??
+    [];
   const defendantJourneyGroup = defendantRoute?.children?.find((route) => route.path === '');
   const writeOffEntryPaths = [`${writeOffRoot}/${selectType}`, `${writeOffRoot}/${denied}`];
   const writeOffEntryRoutes =
@@ -119,25 +123,25 @@ describe('Defendant Account Details navigation', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       providers: [
-        provideRouter([
-          {
-            path: 'fines/account/defendant/:accountId',
-            children: [
-              {
-                path: 'details',
-                component: FinesAccDefendantDetailsComponent,
-                resolve: { defendantAccountHeadingData: defendantAccountHeadingResolver },
-              },
-              ...writeOffEntryRoutes,
-              ...[selectImpositions, amount].map((path) => ({
-                path: `${writeOffRoot}/${path}`,
-                component: WriteOffTestRouteComponent,
-                canActivate: [finesAccStateGuard],
-              })),
-            ],
-          },
-          { path: 'access-denied', component: WriteOffTestRouteComponent },
-        ]),
+        provideLocationMocks(),
+        provideRouter(
+          [
+            {
+              path: 'fines/account/defendant/:accountId',
+              children: [
+                ...defendantDetailsRoutes,
+                ...writeOffEntryRoutes,
+                ...[selectImpositions, amount].map((path) => ({
+                  path: `${writeOffRoot}/${path}`,
+                  component: WriteOffTestRouteComponent,
+                  canActivate: [finesAccStateGuard],
+                })),
+              ],
+            },
+            { path: 'access-denied', component: WriteOffTestRouteComponent },
+          ],
+          withRouterConfig({ canceledNavigationResolution: 'computed' }),
+        ),
         { provide: LaunchDarklyService, useValue: {} },
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -226,16 +230,20 @@ describe('Defendant Account Details navigation', () => {
 
     const button = writeOffButton(harness);
     expect(button?.textContent?.trim()).toBe('Write off');
+    const entered = firstValueFrom(router.events.pipe(filter((event) => event instanceof NavigationEnd)));
     button?.click();
 
-    await vi.waitFor(() => expect(router.url).toBe(`${detailsUrl}/123/${writeOffRoot}/${target}`));
+    (await vi.waitFor(() => http.expectOne(`${accountsUrl}/123/header-summary`))).flush(firstHeading, {
+      headers: { ETag: '"6"' },
+    });
+    await entered;
+    expect(router.url).toBe(`${detailsUrl}/123/${writeOffRoot}/${target}`);
     harness.detectChanges();
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()).toBe(title);
     expect(TestBed.inject(Title).getTitle()).toBe(`OPAL - ${title}`);
     expect(harness.routeNativeElement?.querySelector('a')?.getAttribute('href')).toBe(
       `${detailsUrl}/123/details#impositions`,
     );
-    http.expectNone(`${accountsUrl}/123/header-summary`);
     http.verify();
   });
 
@@ -248,10 +256,102 @@ describe('Defendant Account Details navigation', () => {
     expect(button?.textContent?.trim()).toBe('Write off');
 
     setWriteOffGrants([Number(firstHeading.business_unit_summary.business_unit_id) + 1]);
+    const entered = firstValueFrom(router.events.pipe(filter((event) => event instanceof NavigationEnd)));
     button?.click();
 
-    await vi.waitFor(() => expect(router.url).toBe(`${detailsUrl}/123/${writeOffRoot}/${denied}`));
-    http.expectNone(`${accountsUrl}/123/header-summary`);
+    (await vi.waitFor(() => http.expectOne(`${accountsUrl}/123/header-summary`))).flush(firstHeading, {
+      headers: { ETag: '"6"' },
+    });
+    await entered;
+    expect(router.url).toBe(`${detailsUrl}/123/${writeOffRoot}/${denied}`);
+    http.verify();
+  });
+
+  it.each([
+    { allowWriteOffs: false, expectedDestination: 'Impositions' },
+    { allowWriteOffs: true, expectedDestination: 'Select Write Off Type' },
+  ])(
+    'returns to $expectedDestination on browser Forward when allow_writeoffs is $allowWriteOffs',
+    async ({ allowWriteOffs }) => {
+      const router = TestBed.inject(Router);
+      const location = TestBed.inject(Location);
+      const store = TestBed.inject(FinesAccountStore);
+      const http = TestBed.inject(HttpTestingController);
+      const harness = await RouterTestingHarness.create();
+      router.setUpLocationChangeListener();
+
+      const impositionsUrl = `${detailsUrl}/123/details#impositions`;
+      const selectTypeUrl = `${detailsUrl}/123/${writeOffRoot}/${selectType}`;
+      await showImpositions(harness, http);
+
+      let currentHeading = firstHeading;
+      const getHeading = vi
+        .spyOn(TestBed.inject(OpalFines), 'getDefendantAccountHeadingData')
+        .mockImplementation(() => of(currentHeading));
+
+      const button = writeOffButton(harness);
+      expect(button?.textContent?.trim()).toBe('Write off');
+      const entered = firstValueFrom(router.events.pipe(filter((event) => event instanceof NavigationEnd)));
+      button?.click();
+      await entered;
+      expect(router.url).toBe(selectTypeUrl);
+
+      currentHeading = { ...firstHeading, allow_writeoffs: allowWriteOffs, version: '"7"' };
+      const back = firstValueFrom(router.events.pipe(filter((event) => event instanceof NavigationEnd)));
+      location.back();
+      await back;
+      harness.detectChanges();
+      flushImpositions(http, 123, '"7"');
+      harness.detectChanges();
+      expect(router.url).toBe(impositionsUrl);
+      expect(Boolean(writeOffButton(harness))).toBe(allowWriteOffs);
+      expect(store.account_id()).toBe(123);
+      expect(store.base_version()).toBe('"7"');
+      expect(store.hasVersionMismatch()).toBe(false);
+      const title = TestBed.inject(Title);
+      const impositionsTitle = title.getTitle();
+
+      const forward = firstValueFrom(
+        router.events.pipe(filter((event) => event instanceof NavigationEnd || event instanceof NavigationSkipped)),
+      );
+      location.forward();
+      await forward;
+      const expectedUrl = allowWriteOffs ? selectTypeUrl : impositionsUrl;
+      expect(router.url).toBe(expectedUrl);
+      expect(location.path(true)).toBe(expectedUrl);
+      expect(title.getTitle()).toBe(allowWriteOffs ? 'OPAL - Select Write Off Type' : impositionsTitle);
+      expect(getHeading).toHaveBeenCalledTimes(3);
+      http.verify();
+    },
+  );
+
+  it.each([
+    { reason: 'the grant only applies to another business unit', path: selectType, otherUnitOnly: true },
+    { reason: 'the user has an owning-unit grant', path: denied },
+    { reason: 'the response belongs to another account', path: selectType, heading: secondHeading },
+    { reason: 'the active account changes while the heading loads', path: selectType, activeAccountChanged: true },
+    { reason: 'the heading has no ETag', path: selectType, version: null },
+    { reason: 'the heading version changed', path: selectType, version: '"7"' },
+    { reason: 'the current account already has a version mismatch', path: selectType, versionMismatch: true },
+  ])('returns to Impositions from $path when $reason', async (scenario) => {
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    await showImpositions(harness, http);
+
+    if (scenario.otherUnitOnly) setWriteOffGrants([Number(firstHeading.business_unit_summary.business_unit_id) + 1]);
+    if (scenario.versionMismatch) TestBed.inject(FinesAccountStore).setHasVersionMismatch(true);
+
+    const navigation = harness.navigateByUrl(`${detailsUrl}/123/${writeOffRoot}/${scenario.path}`);
+    const request = await vi.waitFor(() => http.expectOne(`${accountsUrl}/123/header-summary`));
+    if (scenario.activeAccountChanged) {
+      const store = TestBed.inject(FinesAccountStore);
+      store.setAccountState({ ...store.getAccountState(), account_id: 124 });
+    }
+    const version = scenario.version === undefined ? '"6"' : scenario.version;
+    request.flush(scenario.heading ?? firstHeading, { headers: version === null ? {} : { ETag: version } });
+    await navigation;
+
+    expect(TestBed.inject(Router).url).toBe(`${detailsUrl}/123/details#impositions`);
     http.verify();
   });
 
