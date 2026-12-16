@@ -1,5 +1,5 @@
-import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import { TFinesSuspenseItemAction } from '../types/fines-suspense-item-action.type';
+import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import { IFinesSuspenseItemSearchCriteria } from '../interfaces/fines-suspense-item-search-criteria.interface';
 
 export const FinesSuspenseItemStore = signalStore(

@@ -1,8 +1,11 @@
+import { FINES_SUSPENSE_ITEM_HISTORY_MOCK } from '../mocks/fines-suspense-item-history.mock';
+import { OPAL_FINES_SOURCE_MAPPINGS_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-source-mappings.mock';
+import { OpalFinesSuspenseItemSummaryResponse } from '@services/fines/opal-fines-service/types/opal-fines-suspense-item-summary-response.type';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
 import { Subject } from 'rxjs';
-import { OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-suspense-item-summary.mock';
+import { OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK as BASE_SUMMARY } from '@services/fines/opal-fines-service/mocks/opal-fines-suspense-item-summary.mock';
 import { OPAL_FINES_SUSPENSE_ITEM_SUMMARY_EMPTY_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-suspense-item-summary-empty.mock';
 import { OpalUserService } from '@hmcts/opal-frontend-common/services/opal-user-service';
 import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
@@ -17,15 +20,32 @@ import { filter, firstValueFrom, of, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { Component } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { NavigationEnd, NavigationSkipped, provideRouter, Router } from '@angular/router';
+import { NavigationEnd, NavigationSkipped, provideRouter, Router, RouterLink } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FinesSuspenseItemSearchComponent } from '../fines-suspense-item-search/fines-suspense-item-search.component';
 import { FinesSuspenseItemResultsComponent } from '../fines-suspense-item-results/fines-suspense-item-results.component';
 import { FINES_SUSPENSE_ITEM_ACTIONS } from '../constants/fines-suspense-item-actions.constant';
 import { routing } from './fines-suspense-item.routes';
+import { finesRouting } from '../../routing/fines.routes';
+import { FINES_ROUTING_PATHS } from '../../routing/constants/fines-routing-paths.constant';
+import { RELEASE_1C_SUSPENSE_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
+import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
+import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
+import { authGuard } from '@hmcts/opal-frontend-common/guards/auth';
 
-@Component({ template: '<h1>Finance</h1>' })
+const OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK = {
+  ...BASE_SUMMARY,
+  business_unit_details: {
+    business_unit_id: OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0].business_unit_id,
+    business_unit_name: OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0].business_unit_name,
+  },
+};
+
+@Component({
+  imports: [RouterLink],
+  template: '<h1>Finance</h1><a routerLink="/fines/suspense-item/search">Manage Suspense Items</a>',
+})
 class TestFinanceComponent {}
 
 describe('Suspense item navigation', () => {
@@ -33,9 +53,13 @@ describe('Suspense item navigation', () => {
   const getLoggedInUserState = vi.fn();
   const clearCache = vi.fn();
   const getSuspenseItemSummary = vi.fn();
+  const getSuspenseItemHistory = vi.fn();
+  const getSourceMappings = vi.fn();
   beforeEach(() => {
     vi.spyOn(window, 'confirm').mockReturnValue(false);
     clearCache.mockReset();
+    getSuspenseItemHistory.mockReset().mockReturnValue(of(FINES_SUSPENSE_ITEM_HISTORY_MOCK));
+    getSourceMappings.mockReset().mockReturnValue(of(OPAL_FINES_SOURCE_MAPPINGS_MOCK));
     getSuspenseItemSummary.mockReset().mockReturnValue(of(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_EMPTY_MOCK));
     getLoggedInUserState.mockReset();
     setUserPermissions([FINES_PERMISSIONS['view-suspense-items'], FINES_PERMISSIONS['manage-suspense-items']]);
@@ -44,7 +68,16 @@ describe('Suspense item navigation', () => {
       providers: [
         provideLocationMocks(),
         { provide: OpalUserService, useValue: { getLoggedInUserState } },
-        { provide: OpalFines, useValue: { getBusinessUnitsByPermission, clearCache, getSuspenseItemSummary } },
+        {
+          provide: OpalFines,
+          useValue: {
+            getBusinessUnitsByPermission,
+            clearCache,
+            getSuspenseItemSummary,
+            getSuspenseItemHistory,
+            getSourceMappings,
+          },
+        },
         provideRouter([
           {
             path: 'fines/suspense-item',
@@ -56,6 +89,10 @@ describe('Suspense item navigation', () => {
         ]),
       ],
     });
+    getLoggedInUserState().subscribe((user: typeof OPAL_USER_STATE_MOCK) =>
+      TestBed.inject(GlobalStore).setUserState(user),
+    );
+    getLoggedInUserState.mockClear();
     const unit = OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0];
     TestBed.inject(FinesSuspenseItemStore).setSelectedBusinessUnit(unit.business_unit_id, unit.business_unit_name);
     TestBed.inject(FinesSuspenseItemStore).setSearchCriteria({
@@ -77,6 +114,21 @@ describe('Suspense item navigation', () => {
       .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   }
 
+  function actionButton(page: HTMLElement, action: string): HTMLButtonElement {
+    const labels: Record<string, string> = {
+      [FINES_SUSPENSE_ITEM_ACTIONS.transferToDefendant]: 'Transfer to defendant',
+      [FINES_SUSPENSE_ITEM_ACTIONS.transferToHmctsOrOther]: 'Transfer to HMCTS/Other',
+      [FINES_SUSPENSE_ITEM_ACTIONS.repayToDefendant]: 'Repay to defendant',
+      [FINES_SUSPENSE_ITEM_ACTIONS.repayToThirdParty]: 'Repay to third party',
+      [FINES_SUSPENSE_ITEM_ACTIONS.reverse]: 'Reverse',
+    };
+    const button = Array.from(page.querySelectorAll<HTMLButtonElement>('button')).find(
+      (candidate) => candidate.textContent?.trim() === labels[action],
+    );
+    expect(button).toBeDefined();
+    return button!;
+  }
+
   function setUserPermissions(permissionIds: number[]): void {
     const user = structuredClone(OPAL_USER_STATE_MOCK);
     user.business_unit_users = OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData.map((unit) => ({
@@ -90,7 +142,7 @@ describe('Suspense item navigation', () => {
     getLoggedInUserState.mockReturnValue(of(user));
   }
 
-  it('opens rejection through the temporary link and returns to the same item with its context retained', async () => {
+  it('opens rejection through the management control and returns to the same item with its context retained', async () => {
     getSuspenseItemSummary.mockReturnValue(of(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK));
     const harness = await RouterTestingHarness.create('/fines/suspense-item/search');
     const store = TestBed.inject(FinesSuspenseItemStore);
@@ -98,12 +150,9 @@ describe('Suspense item navigation', () => {
     await harness.fixture.whenStable();
     harness.detectChanges();
     const criteria = store.searchCriteria();
-    const link = harness.routeNativeElement!.querySelector<HTMLAnchorElement>(
-      '#temporarySuspenseActionReject-transferToDefendant',
-    )!;
+    const link = actionButton(harness.routeNativeElement!, FINES_SUSPENSE_ITEM_ACTIONS.transferToDefendant);
 
-    expect(link.getAttribute('href')).toBe('/fines/suspense-item/1234/action-reject');
-    expect(link.textContent).toContain('Temporary: transfer to defendant');
+    expect(link.textContent).toContain('Transfer to defendant');
     clearCache.mockClear();
     getBusinessUnitsByPermission.mockClear();
     link.click();
@@ -135,7 +184,7 @@ describe('Suspense item navigation', () => {
     harness.detectChanges();
 
     expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/1234/results');
-    expect(harness.routeNativeElement!.querySelector('h1')?.textContent).toBe('View suspense item');
+    expect(harness.routeNativeElement?.querySelector('app-fines-suspense-item-results-found')).not.toBeNull();
     expect(store.searchCriteria()).toEqual(criteria);
     expect(getSuspenseItemSummary).toHaveBeenLastCalledWith(criteria!.businessUnitId, '1234');
     expect(clearCache).toHaveBeenCalledExactlyOnceWith('suspenseItemSummaryCache$');
@@ -143,7 +192,7 @@ describe('Suspense item navigation', () => {
   });
 
   it.each(['0.00', '125.50'])(
-    'opens all five temporary actions and returns to the same item with balance %s',
+    'opens all five management actions and returns to the same item with balance %s',
     async (balance) => {
       getSuspenseItemSummary.mockReturnValue(of({ ...OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK, balance }));
       const harness = await RouterTestingHarness.create('/fines/suspense-item/1234/results');
@@ -153,43 +202,39 @@ describe('Suspense item navigation', () => {
       const scenarios = [
         {
           action: FINES_SUSPENSE_ITEM_ACTIONS.transferToDefendant,
-          label: 'transfer to defendant',
+          label: 'Transfer to defendant',
           heading: 'You cannot transfer to the defendant from this suspense item',
           reason: 'There is no money to transfer.',
         },
         {
           action: FINES_SUSPENSE_ITEM_ACTIONS.transferToHmctsOrOther,
-          label: 'transfer to HMCTS/Other',
+          label: 'Transfer to HMCTS/Other',
           heading: 'You cannot transfer to HMCTS/Other from this suspense item',
           reason: 'There is no money to transfer.',
         },
         {
           action: FINES_SUSPENSE_ITEM_ACTIONS.repayToDefendant,
-          label: 'repay to defendant',
+          label: 'Repay to defendant',
           heading: 'You cannot repay to the defendant from this suspense item',
           reason: 'There is no money to repay.',
         },
         {
           action: FINES_SUSPENSE_ITEM_ACTIONS.repayToThirdParty,
-          label: 'repay to third party',
+          label: 'Repay to third party',
           heading: 'You cannot repay to a third party from this suspense item',
           reason: 'There is no money to repay.',
         },
         {
           action: FINES_SUSPENSE_ITEM_ACTIONS.reverse,
-          label: 'reverse',
+          label: 'Reverse',
           heading: 'You cannot reverse this suspense item',
           reason: 'There is no money to reverse.',
         },
       ];
       for (const [index, { action, label, heading, reason }] of scenarios.entries()) {
-        const links = harness.routeNativeElement!.querySelectorAll('app-fines-suspense-item-results-found a');
-        expect(links).toHaveLength(5);
-        const link = harness.routeNativeElement!.querySelector<HTMLAnchorElement>(
-          `#temporarySuspenseActionReject-${action}`,
-        )!;
-        expect(link.getAttribute('href')).toBe('/fines/suspense-item/1234/action-reject');
-        expect(link.textContent?.trim()).toBe(`Temporary: ${label}`);
+        for (const scenario of scenarios) actionButton(harness.routeNativeElement!, scenario.action);
+        const link = actionButton(harness.routeNativeElement!, action);
+        expect(link.textContent?.trim()).toBe(label);
         link.click();
         // The store is updated synchronously, before Angular activates the destination.
         expect(store.selectedAction()).toBe(action);
@@ -294,9 +339,7 @@ describe('Suspense item navigation', () => {
       await harness.fixture.whenStable();
       harness.detectChanges();
       if (rejection) {
-        harness
-          .routeNativeElement!.querySelector<HTMLAnchorElement>('#temporarySuspenseActionReject-transferToDefendant')!
-          .click();
+        actionButton(harness.routeNativeElement!, FINES_SUSPENSE_ITEM_ACTIONS.transferToDefendant).click();
         await harness.fixture.whenStable();
         harness.detectChanges();
         expect(router.url).toBe('/fines/suspense-item/1234/action-reject');
@@ -596,13 +639,17 @@ describe('Suspense item navigation', () => {
       summary: OPAL_FINES_SUSPENSE_ITEM_SUMMARY_EMPTY_MOCK,
       heading: 'Suspense item not found',
     },
-    { outcome: 'found', summary: OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK, heading: 'View suspense item' },
+    {
+      outcome: 'found',
+      summary: OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK,
+      heading: `${OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK.business_unit_details.business_unit_name} 1234`,
+    },
   ])(
     'uses the submitted BU for $outcome results and retries after an in-flight BU edit',
     async ({ summary, heading }) => {
       const [submittedUnit, amendedUnit] = OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData;
       const store = TestBed.inject(FinesSuspenseItemStore);
-      const pending = new Subject<typeof OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK>();
+      const pending = new Subject<OpalFinesSuspenseItemSummaryResponse>();
       getSuspenseItemSummary.mockReturnValueOnce(pending);
       const harness = await RouterTestingHarness.create('/fines/suspense-item/search');
 
@@ -622,7 +669,7 @@ describe('Suspense item navigation', () => {
       harness.detectChanges();
 
       expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/1234/results');
-      expect(harness.routeNativeElement!.querySelector('h1')?.textContent).toBe(heading);
+      expect(harness.routeNativeElement!.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(heading);
       expect(
         harness.routeNativeElement!.querySelector('app-fines-suspense-item-results-search-form strong')?.textContent,
       ).toBe(submittedUnit.business_unit_name);
@@ -636,7 +683,7 @@ describe('Suspense item navigation', () => {
   );
 
   it('waits for the lookup and switches between found and empty successful summaries on retry', async () => {
-    const pending = new Subject<typeof OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK>();
+    const pending = new Subject<OpalFinesSuspenseItemSummaryResponse>();
     getSuspenseItemSummary.mockReturnValueOnce(pending);
     const harness = await RouterTestingHarness.create('/fines/suspense-item/search');
     submitReference(harness, 'fsis_suspense_reference_number', '1234');
@@ -647,7 +694,9 @@ describe('Suspense item navigation', () => {
     pending.complete();
     await harness.fixture.whenStable();
     harness.detectChanges();
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('View suspense item');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      `${OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK.business_unit_details.business_unit_name} 1234`,
+    );
     expect(harness.routeNativeElement?.textContent).not.toContain('Suspense item not found');
 
     submitReference(harness, 'fsir_suspense_reference_number', '5678');
@@ -662,7 +711,9 @@ describe('Suspense item navigation', () => {
     submitReference(harness, 'fsir_suspense_reference_number', '9999');
     await harness.fixture.whenStable();
     harness.detectChanges();
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('View suspense item');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      `${OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK.business_unit_details.business_unit_name} 1234`,
+    );
     expect(harness.routeNativeElement?.textContent).not.toContain('Suspense item not found');
   });
 
@@ -705,14 +756,14 @@ describe('Suspense item navigation', () => {
       harness.detectChanges();
 
       expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/1234/results');
-      expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('View suspense item');
+      expect(harness.routeNativeElement?.querySelector('app-fines-suspense-item-results-found')).not.toBeNull();
       expect(
         harness.routeNativeElement!.querySelector<HTMLInputElement>('#fsir_suspense_reference_number')!.value,
       ).toBe('5678');
       expect(store.unsavedChanges()).toBe(true);
 
       vi.mocked(window.confirm).mockReturnValue(true);
-      harness.routeNativeElement!.querySelector<HTMLAnchorElement>('#temporarySuspenseActionReject-reverse')!.click();
+      actionButton(harness.routeNativeElement!, FINES_SUSPENSE_ITEM_ACTIONS.reverse).click();
       await harness.fixture.whenStable();
       harness.detectChanges();
 
@@ -977,31 +1028,28 @@ describe('Suspense item navigation', () => {
         ],
       });
     }
+    TestBed.inject(GlobalStore).setUserState(user);
     getLoggedInUserState.mockReturnValue(of(user));
     getSuspenseItemSummary.mockReturnValue(of(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK));
     const harness = await RouterTestingHarness.create('/fines/suspense-item/1234/results');
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('View suspense item');
-    const actionLink = harness.routeNativeElement!.querySelector<HTMLAnchorElement>(
-      '#temporarySuspenseActionReject-reverse',
-    )!;
-    expect(actionLink).not.toBeNull();
+    expect(harness.routeNativeElement?.querySelector('app-fines-suspense-item-results-found')).not.toBeNull();
+    expect(harness.routeNativeElement!.querySelector('#suspense-item-management-actions')).toBeNull();
     if (scenario === 'no roles') {
       user.business_unit_users = [];
       getLoggedInUserState.mockReturnValue(of(user));
     }
-    actionLink.click();
+    TestBed.inject(FinesSuspenseItemStore).setSelectedAction(FINES_SUSPENSE_ITEM_ACTIONS.reverse);
+    await TestBed.inject(Router).navigateByUrl('/fines/suspense-item/1234/action-reject');
     await harness.fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/access-denied');
     expect(harness.routeNativeElement?.textContent).not.toContain('You cannot reverse');
     expect(getSuspenseItemSummary).toHaveBeenCalledOnce();
   });
 
-  it('rechecks permissions if Manage access is lost after the links render', async () => {
+  it('rechecks permissions if Manage access is lost after the controls render', async () => {
     getSuspenseItemSummary.mockReturnValue(of(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK));
     const harness = await RouterTestingHarness.create('/fines/suspense-item/1234/results');
-    const link = harness.routeNativeElement!.querySelector<HTMLAnchorElement>(
-      '#temporarySuspenseActionReject-reverse',
-    )!;
+    const link = actionButton(harness.routeNativeElement!, FINES_SUSPENSE_ITEM_ACTIONS.reverse);
     expect(link).not.toBeNull();
     setUserPermissions([FINES_PERMISSIONS['view-suspense-items']]);
     link.click();
@@ -1170,7 +1218,7 @@ describe('Suspense item navigation', () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/fines/suspense-item/search');
     const reference = harness.routeNativeElement!.querySelector<HTMLInputElement>('#fsis_suspense_reference_number')!;
-    reference.value = '1234';
+    reference.value = '001234';
     reference.dispatchEvent(new Event('input'));
     harness.detectChanges();
 
@@ -1184,7 +1232,7 @@ describe('Suspense item navigation', () => {
       expect(clearCache).toHaveBeenCalledWith('suspenseItemSummaryCache$');
     } else {
       expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/search');
-      expect(reference.value).toBe('1234');
+      expect(reference.value).toBe('001234');
       expect(clearCache).not.toHaveBeenCalled();
     }
   });
@@ -1217,5 +1265,110 @@ describe('Suspense item navigation', () => {
 
     expect(window.confirm).not.toHaveBeenCalled();
     expect(TestBed.inject(Router).url).toBe('/fines/dashboard/finance');
+  });
+});
+
+@Component({ template: '<h1>Access denied</h1>' })
+class TestAccessDeniedComponent {}
+
+describe('Suspense entry access', () => {
+  const getBusinessUnitsByPermission = vi.fn();
+  const clearCache = vi.fn();
+  let suspenseEnabled: boolean;
+  let permissionIds: number[];
+
+  beforeEach(() => {
+    clearCache.mockReset();
+    getBusinessUnitsByPermission.mockReset().mockReturnValue(of(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK));
+    suspenseEnabled = true;
+    permissionIds = [25];
+    const suspenseRoute = finesRouting
+      .find((route) => route.children)
+      ?.children?.find((route) => route.path === FINES_ROUTING_PATHS.children.suspenseItem.root);
+    if (!suspenseRoute) {
+      throw new Error('Suspense entry route is missing');
+    }
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            ...suspenseRoute,
+            path: 'fines/suspense-item',
+            // Authentication is covered separately; retain the actual feature and permission guards.
+            canActivate: suspenseRoute.canActivate?.filter((guard) => guard !== authGuard),
+          },
+          { path: 'fines/dashboard/finance', component: TestFinanceComponent },
+          { path: 'access-denied', component: TestAccessDeniedComponent },
+        ]),
+        {
+          provide: GlobalStore,
+          useValue: { featureFlags: () => ({ [RELEASE_1C_SUSPENSE_FEATURE_FLAG]: suspenseEnabled }) },
+        },
+        { provide: LaunchDarklyService, useValue: {} },
+        { provide: OpalFines, useValue: { getBusinessUnitsByPermission, clearCache } },
+        {
+          provide: OpalUserService,
+          useValue: {
+            getLoggedInUserState: () => {
+              const userState = structuredClone(OPAL_USER_STATE_MOCK);
+              userState.business_unit_users = [
+                {
+                  ...userState.business_unit_users[0],
+                  permissions: permissionIds.map((id) => ({ permission_id: id, permission_name: `Permission ${id}` })),
+                },
+              ];
+              return of(userState);
+            },
+          },
+        },
+      ],
+    });
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    { enabled: true, permissions: [25], allowed: true },
+    { enabled: true, permissions: [26], allowed: true },
+    { enabled: true, permissions: [25, 26], allowed: true },
+    { enabled: true, permissions: [], allowed: false },
+    { enabled: true, permissions: [24], allowed: false },
+    { enabled: true, permissions: [16, 18, 19], allowed: false },
+    { enabled: false, permissions: [25], allowed: false },
+    { enabled: false, permissions: [26], allowed: false },
+    { enabled: false, permissions: [25, 26], allowed: false },
+    { enabled: false, permissions: [], allowed: false },
+  ])(
+    'direct entry: enabled=$enabled, permissions=$permissions, allowed=$allowed',
+    async ({ enabled, permissions, allowed }) => {
+      suspenseEnabled = enabled;
+      permissionIds = permissions;
+      const harness = await RouterTestingHarness.create();
+
+      await harness.navigateByUrl('/fines/suspense-item/search');
+
+      expect(TestBed.inject(Router).url).toBe(allowed ? '/fines/suspense-item/search' : '/access-denied');
+      expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe(
+        allowed ? 'Search for suspense item' : 'Access denied',
+      );
+      if (allowed) {
+        expect(harness.routeNativeElement?.querySelector('#fsis_suspense_reference_number')).not.toBeNull();
+        expect(getBusinessUnitsByPermission).toHaveBeenCalledWith('VIEW_SUSPENSE_ITEMS');
+        expect(getBusinessUnitsByPermission).toHaveBeenCalledWith('MANAGE_SUSPENSE_ITEMS');
+      } else {
+        expect(getBusinessUnitsByPermission).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it.each([true, false])('checks permissions when a Finance link is clicked (allowed=%s)', async (allowed) => {
+    permissionIds = allowed ? [26] : [24];
+    const harness = await RouterTestingHarness.create('/fines/dashboard/finance');
+
+    harness.routeNativeElement?.querySelector<HTMLAnchorElement>('a')?.click();
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe(allowed ? '/fines/suspense-item/search' : '/access-denied');
   });
 });

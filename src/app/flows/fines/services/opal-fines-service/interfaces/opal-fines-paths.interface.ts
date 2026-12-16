@@ -1,4 +1,5 @@
 export interface IOpalFinesPaths {
+  suspenseItems: string;
   suspenseAccounts: string;
   businessUnitRefData: string;
   businessUnitOutstandingAutoPaymentCount: string;
@@ -24,6 +25,7 @@ export interface IOpalFinesPaths {
   reportInstances: string;
   interfaceJobsSummary: string;
   tills: string;
+  allocateTills: string;
   sourceMappings: string;
   methodOfPaymentMappings: string;
   processInterfaceJobs: string;

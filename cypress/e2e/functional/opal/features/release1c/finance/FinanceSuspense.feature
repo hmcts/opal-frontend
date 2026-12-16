@@ -1,8 +1,8 @@
 @JIRA-LABEL:suspense @JIRA-EPIC:PO-9026 @functional
 Feature: Suspense item search and results
 
-  # Authentication and BU permission retrieval are live. Only summary responses
-  # are controlled, so these scenarios do not depend on local QA DB records.
+  # Authentication and BU permission retrieval are live. Summary, History and
+  # source mappings are controlled, so these scenarios do not depend on QA DB records.
   @JIRA-STORY:PO-9763 @R1CFinancialMovements
   Scenario Outline: AC4, AC7 - A single-BU user initiates a search with <permission> permission
     Given I am logged in with email "<email>"

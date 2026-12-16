@@ -26,6 +26,7 @@ const tills = 'tills';
 const processInterfaceJobs = 'interface-jobs/process';
 
 export const OPAL_FINES_PATHS: IOpalFinesPaths = {
+  suspenseItems: `${baseUrl}suspense-items`,
   suspenseAccounts: `${baseUrl}suspense-accounts`,
   businessUnitRefData: `${baseUrl}${businessUnit}`,
   businessUnitOutstandingAutoPaymentCount: `${baseUrl}${businessUnit}${outstandingAutoPaymentCount}`,
@@ -49,6 +50,7 @@ export const OPAL_FINES_PATHS: IOpalFinesPaths = {
   reportInstances: `${baseUrl}${reportInstances}`,
   interfaceJobsSummary: `${baseUrl}${interfaceJobsSummary}`,
   tills: `${baseUrl}${tills}`,
+  allocateTills: `${baseUrl}${tills}/allocate`,
   sourceMappings: `${baseUrl}mappings/source`,
   methodOfPaymentMappings: `${baseUrl}mappings/method-of-payment`,
   processInterfaceJobs: `${baseUrl}${processInterfaceJobs}`,
