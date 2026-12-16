@@ -163,6 +163,52 @@ describe('FinesFpuTabsComponent', () => {
     expect(harness.routeNativeElement?.querySelector('button')).toBeNull();
   });
 
+  it('AC1c. should hide a business unit with pending tickets when the user lacks publish entitlement', async () => {
+    userState.business_unit_users[1].permissions = [];
+    TestBed.inject(GlobalStore).setUserState(userState);
+    opalFines.getDraftAccounts.mockReturnValue(
+      of(response(draftAccount(1032401, 78, 'Camberwell Green'), draftAccount(1032402, 80, 'West London'))),
+    );
+
+    const harness = await RouterTestingHarness.create(uploadsUrl);
+
+    expect(harness.routeNativeElement?.querySelector('table')?.textContent).toContain('Camberwell Green');
+    expect(harness.routeNativeElement?.querySelector('table')?.textContent).not.toContain('West London');
+    expect(store.tabData()).toEqual([
+      { business_unit_id: 78, business_unit_name: 'Camberwell Green', ticket_count: 1 },
+    ]);
+  });
+
+  it('AC2. should display current submitted counts aggregated by business unit across upload dates', async () => {
+    const camberwell = draftAccount(1032401, 12, 'Camberwell Green');
+    const camden = draftAccount(1032402, 34, 'Camden and Islington');
+    const westLondonFirst = draftAccount(1032403, 78, 'West London');
+    const westLondonSecond = {
+      ...draftAccount(1032404, 78, 'West London'),
+      created_at: '2026-11-17',
+      account_status_date: '2026-11-17',
+    };
+    const publishedWestLondon = {
+      ...draftAccount(100271, 78, 'West London'),
+      account_status: 'Published',
+    };
+
+    opalFines.getDraftAccounts.mockReturnValue(
+      of(response(camberwell, camden, westLondonFirst, westLondonSecond, publishedWestLondon)),
+    );
+    const harness = await RouterTestingHarness.create(uploadsUrl);
+
+    const rows = Array.from(harness.routeNativeElement!.querySelectorAll('tbody tr')).map((row) =>
+      Array.from(row.querySelectorAll('td'), (cell) => cell.textContent?.trim()),
+    );
+
+    expect(rows).toEqual([
+      ['', 'Camberwell Green', '1'],
+      ['', 'Camden and Islington', '1'],
+      ['', 'West London', '2'],
+    ]);
+  });
+
   it.each([
     ['published', 'Published'],
     ['upload-errors', 'Upload errors'],
