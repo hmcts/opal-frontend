@@ -1,4 +1,4 @@
-import { ignoredSummaryResponse } from 'src/app/flows/fines/fines-api/fines-api-summary-report/mocks/summary-response.mock';
+import { ignoredSummaryResponse } from '../../../../shared/mocks/automatic-cash-input-summary.mock';
 import { AutomaticCashInputLocators } from '../../../../shared/selectors/automatic-cash-input.locators';
 import { FinanceLocators } from '../../../../shared/selectors/finance.locators';
 import { CommonLocators } from '../../../../shared/selectors/common.locators';
