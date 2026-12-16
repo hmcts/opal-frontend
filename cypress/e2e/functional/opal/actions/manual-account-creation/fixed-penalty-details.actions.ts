@@ -2,6 +2,7 @@
  * @file Actions for Manual Account Creation - Fixed Penalty details page.
  * @description Handles form filling, assertions, validation checks, and navigation.
  */
+import { resolvePoliceForceReference } from './mocks/police-force-reference';
 import { MacFixedPenaltyDetailsLocators as L } from '../../../../../shared/selectors/manual-account-creation/mac.fixed-penalty.details.locators';
 import { createScopedLogger } from '../../../../../support/utils/log.helper';
 import { CommonActions } from '../common/common.actions';
@@ -304,7 +305,7 @@ export class FixedPenaltyDetailsActions {
       this.typeAutocomplete(
         L.issuingAuthorityInput,
         L.issuingAuthorityListbox,
-        payload.issuingAuthority,
+        resolvePoliceForceReference(payload.issuingAuthority),
         'Issuing Authority',
       );
     }

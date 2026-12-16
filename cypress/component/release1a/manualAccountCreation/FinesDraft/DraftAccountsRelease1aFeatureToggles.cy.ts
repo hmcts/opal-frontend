@@ -13,6 +13,7 @@ import { BehaviorSubject, NEVER } from 'rxjs';
 import { FINES_PERMISSIONS } from 'src/app/constants/fines-permissions.constant';
 import { AppComponent } from 'src/app/app.component';
 import { DashboardComponent } from 'src/app/pages/dashboard/dashboard.component';
+import { RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG } from 'src/app/flows/fines/constants/release-feature-flags.constant';
 import { FinesDraftCreateAndManageTabsComponent } from 'src/app/flows/fines/fines-draft/fines-draft-create-and-manage/fines-draft-create-and-manage-tabs/fines-draft-create-and-manage-tabs.component';
 import { FinesDraftStore } from 'src/app/flows/fines/fines-draft/stores/fines-draft.store';
 import { FinesMacPayloadService } from 'src/app/flows/fines/fines-mac/services/fines-mac-payload/fines-mac-payload.service';
@@ -72,6 +73,7 @@ const draftAccountPermissionIds = [
 ];
 
 const consolidationPermissionIds = [FINES_PERMISSIONS['consolidate']];
+const fixedPenaltyUploadPermissionId = FINES_PERMISSIONS['publish-fixed-penalty'];
 
 describe('FinesDraftRelease1aFeatureToggles', () => {
   const setupAppComponent = (permissionIds: readonly number[], featureFlags: FeatureFlags) => {
@@ -222,12 +224,46 @@ describe('FinesDraftRelease1aFeatureToggles', () => {
     '(AC.1, AC.2, AC.4) should show the Draft accounts dashboard entry points when release-1a is enabled',
     { tags: buildTags(RELEASE_1A_STORY_TAG, RELEASE_EPIC_TAG, '@JIRA-TEST-KEY:PO-7539') },
     () => {
-      setupDashboardComponent(draftAccountPermissionIds, { 'release-1a': true });
+      setupDashboardComponent(
+        [...draftAccountPermissionIds, fixedPenaltyUploadPermissionId, ...consolidationPermissionIds],
+        { 'release-1a': true, 'release-1c-write-off': true, [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: true },
+      );
 
       cy.contains('h1', 'Accounts').should('be.visible');
-      cy.contains('h2', 'Draft accounts').should('be.visible');
-      cy.get('#finesCavInputterLink').should('be.visible').and('contain.text', 'Create and Manage Draft Accounts');
-      cy.get('#finesCavCheckerLink').should('be.visible').and('contain.text', 'Check and Validate Draft Accounts');
+      cy.get('opal-lib-dashboard-page')
+        .find('h2, a')
+        .should(($items) => {
+          const headingsAndLinks = [...$items].map((item) => item.textContent?.trim());
+
+          expect(headingsAndLinks).to.deep.equal([
+            'Create accounts',
+            'Create accounts',
+            'Review accounts',
+            'Fixed penalty uploads',
+            'Manage accounts',
+            'Consolidate accounts',
+          ]);
+        });
+      cy.contains('h2', 'Create accounts').should('be.visible');
+      cy.get('#finesCavInputterLink').should('be.visible').and('have.text', 'Create accounts');
+      cy.get('#finesCavCheckerLink').should('be.visible').and('have.text', 'Review accounts');
+    },
+  );
+
+  it(
+    'AC1, AC2. should keep the draft account entry points available when Banking Interfaces is disabled',
+    { tags: buildTags(RELEASE_1A_STORY_TAG, RELEASE_EPIC_TAG) },
+    () => {
+      setupDashboardComponent(
+        [...draftAccountPermissionIds, fixedPenaltyUploadPermissionId, ...consolidationPermissionIds],
+        { 'release-1a': true, 'release-1c-write-off': true, [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: false },
+      );
+
+      cy.contains('h2', 'Create accounts').should('be.visible');
+      cy.get('#finesCavInputterLink').should('be.visible');
+      cy.get('#finesCavCheckerLink').should('be.visible');
+      cy.get('#finesFpuLink').should('not.exist');
+      cy.get('#finesConsolidationLink').should('be.visible');
     },
   );
 
@@ -238,7 +274,7 @@ describe('FinesDraftRelease1aFeatureToggles', () => {
       setupDashboardComponent(draftAccountPermissionIds, { 'release-1a': false });
 
       cy.contains('h1', 'Accounts').should('be.visible');
-      cy.contains('h2', 'Draft accounts').should('not.exist');
+      cy.contains('h2', 'Create accounts').should('not.exist');
       cy.get('#finesCavInputterLink').should('not.exist');
       cy.get('#finesCavCheckerLink').should('not.exist');
     },
@@ -248,9 +284,15 @@ describe('FinesDraftRelease1aFeatureToggles', () => {
     '(AC.4, AC.5) should keep non-R1A Accounts dashboard links available when release-1a is disabled',
     { tags: buildTags(RELEASE_1A_STORY_TAG, RELEASE_EPIC_TAG, '@R1AOff', '@JIRA-TEST-KEY:PO-7541') },
     () => {
-      setupDashboardComponent(consolidationPermissionIds, { 'release-1a': false, 'release-1c-write-off': true });
+      setupDashboardComponent([...consolidationPermissionIds, fixedPenaltyUploadPermissionId], {
+        'release-1a': false,
+        'release-1c-write-off': true,
+        [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: true,
+      });
 
       cy.contains('h1', 'Accounts').should('be.visible');
+      cy.contains('h2', 'Create accounts').should('not.exist');
+      cy.get('#finesFpuLink').should('not.exist');
       cy.get('#finesConsolidationLink').should('be.visible').and('contain.text', 'Consolidate accounts');
       cy.get('#finesCavInputterLink').should('not.exist');
       cy.get('#finesCavCheckerLink').should('not.exist');
