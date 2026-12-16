@@ -6,7 +6,7 @@ import { FINES_ROUTING_PATHS } from '@app/flows/fines/routing/constants/fines-ro
 import { IOpalUserState } from '@hmcts/opal-frontend-common/services/opal-user-service/interfaces';
 import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
 import { OpalUserService } from '@hmcts/opal-frontend-common/services/opal-user-service';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSpyObj } from '@app/testing/create-spy-obj.helper';
 import { of, throwError } from 'rxjs';
 import { ACCOUNTS_PERMISSIONS } from '@app/flows/fines/constants/accounts-permissions.constant';
@@ -70,6 +70,11 @@ describe('dashboardLandingGuard', () => {
     const state = {} as RouterStateSnapshot;
     return TestBed.runInInjectionContext(() => dashboardLandingGuard(route, state));
   };
+
+  afterEach(() => {
+    vi.doUnmock('@hmcts/opal-frontend-common/guards/feature-flag');
+    vi.resetModules();
+  });
 
   beforeEach(async () => {
     mockRouter = createSpyObj('Router', ['createUrlTree']);
