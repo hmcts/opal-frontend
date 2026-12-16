@@ -86,7 +86,7 @@ describe('FinesAccMinorCreditorAddAmendConvertComponent', () => {
         .mockReturnValue(structuredClone(OPAL_FINES_MINOR_CREDITOR_UPDATE_PAYLOAD_MOCK)),
     };
     opalFinesServiceMock = {
-      updateMinorCreditorAccount: vi.fn().mockReturnValue(of(OPAL_FINES_ACCOUNT_MINOR_CREDITOR_CREDITOR_MOCK)),
+      updateMinorCreditorAccount: vi.fn().mockReturnValue(of({ creditor_account_id: 99000000000800 })),
       clearCache: vi.fn(),
     };
     finesAccountStoreMock = {

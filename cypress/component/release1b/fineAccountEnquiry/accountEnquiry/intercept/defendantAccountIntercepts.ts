@@ -9,6 +9,7 @@ import { IOpalFinesAccountDefendantDetailsPaymentTermsLatest } from '@services/f
 import { IOpalFinesAccountDefendantDetailsConsolidatedAccount } from 'src/app/flows/fines/services/opal-fines-service/interfaces/opal-fines-account-defendant-account-consolidated-account.interface';
 import { IOpalFinesAccountMinorCreditorAtAGlance } from 'src/app/flows/fines/services/opal-fines-service/interfaces/opal-fines-account-minor-creditor-at-a-glance.interface';
 import { IOpalFinesAccountMinorCreditorCreditor } from 'src/app/flows/fines/services/opal-fines-service/interfaces/opal-fines-account-minor-creditor-creditor.interface';
+import { IOpalFinesUpdateMinorCreditorAccountResponse } from '@services/fines/opal-fines-service/interfaces/opal-fines-update-minor-creditor-account-response.interface';
 import { IOpalFinesAccountMinorCreditorDetailsHistoryAndNotesTabRefData } from 'src/app/flows/fines/services/opal-fines-service/interfaces/opal-fines-account-minor-creditor-details-history-and-notes-tab-ref-data.interface';
 import { IOpalFinesAccountDefendantDetailsHeader } from 'src/app/flows/fines/fines-acc/fines-acc-defendant-details/interfaces/fines-acc-defendant-details-header.interface';
 import { IOpalFinesAccountMinorCreditorDetailsHeader } from 'src/app/flows/fines/fines-acc/fines-acc-minor-creditor-details/interfaces/fines-acc-minor-creditor-details-header.interface';
@@ -155,10 +156,12 @@ export function interceptMinorCreditorCreditor(
  * @returns Cypress chainable object with the alias 'patchMinorCreditorAccount'.
  */
 export function interceptPatchMinorCreditorAccount(accountId: number) {
+  const body: IOpalFinesUpdateMinorCreditorAccountResponse = { creditor_account_id: accountId };
   return cy
     .intercept('PATCH', `/opal-fines-service/minor-creditor-accounts/${accountId}`, {
       statusCode: 200,
-      body: {},
+      headers: { ETag: '"2"' },
+      body,
     })
     .as('patchMinorCreditorAccount');
 }

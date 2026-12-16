@@ -70,6 +70,7 @@ import { IOpalFinesResultsParams } from './interfaces/opal-fines-results-params.
 import { IOpalFinesEnforcersRefData } from './interfaces/opal-fines-enforcers-ref-data.interface';
 import { IOpalFinesEnforcer } from './interfaces/opal-fines-enforcer.interface';
 import { IOpalFinesUpdateMinorCreditorAccountPayload } from './interfaces/opal-fines-update-minor-creditor-account-payload.interface';
+import { IOpalFinesUpdateMinorCreditorAccountResponse } from './interfaces/opal-fines-update-minor-creditor-account-response.interface';
 import { IOpalFinesAddEnforcementActionPayload } from './interfaces/opal-fines-add-enforcement-action-payload.interface';
 import { IOpalFinesRemoveEnforcementHoldPayload } from './interfaces/opal-fines-remove-enforcement-hold-payload.interface';
 import { IOpalFinesAccountMinorCreditorCreditor } from './interfaces/opal-fines-account-minor-creditor-creditor.interface';
@@ -1701,14 +1702,14 @@ export class OpalFines {
    *
    * @param accountId - The unique identifier of the minor creditor account to update.
    * @param payload - The payload containing the updated account information.
-   * @returns An Observable that emits the updated minor creditor account.
+   * @returns An Observable that emits the creditor account ID returned by the PATCH.
    */
   public updateMinorCreditorAccount(
     accountId: number,
     payload: IOpalFinesUpdateMinorCreditorAccountPayload,
     version: string,
     businessUnitId?: string,
-  ): Observable<IOpalFinesMinorCreditorAccountResponse> {
+  ): Observable<IOpalFinesUpdateMinorCreditorAccountResponse> {
     const url = `${OPAL_FINES_PATHS.minorCreditorAccounts}/${accountId}`;
     const headers: Record<string, string> = {};
     if (version) {
@@ -1718,7 +1719,7 @@ export class OpalFines {
       headers['Business-Unit-Id'] = businessUnitId;
     }
 
-    return this.http.patch<IOpalFinesMinorCreditorAccountResponse>(url, payload, { headers });
+    return this.http.patch<IOpalFinesUpdateMinorCreditorAccountResponse>(url, payload, { headers });
   }
 
   /**

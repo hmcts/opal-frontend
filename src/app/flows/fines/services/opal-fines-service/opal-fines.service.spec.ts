@@ -76,6 +76,7 @@ import { OPAL_FINES_ENFORCER_MOCK } from './mocks/opal-fines-enforcer.mock';
 import { OPAL_FINES_MINOR_CREDITOR_UPDATE_PAYLOAD_MOCK } from './mocks/opal-fines-minor-creditor-update-payload.mock';
 import { OPAL_FINES_ACCOUNT_MINOR_CREDITOR_CREDITOR_MOCK } from './mocks/opal-fines-account-minor-creditor-creditor.mock';
 import { IOpalFinesMinorCreditorAccountResponse } from './interfaces/opal-fines-minor-creditor-account-response.interface';
+import { IOpalFinesUpdateMinorCreditorAccountResponse } from './interfaces/opal-fines-update-minor-creditor-account-response.interface';
 import { OPAL_FINES_CENTRAL_FUND_RESPONSE_MOCK } from './mocks/opal-fines-central-funds-response.mock';
 import { OPAL_FINES_DEFENDANT_ACCOUNT_HISTORY_PARAMS_MOCK } from './mocks/opal-fines-defendant-account-history-params.mock';
 import { FINES_ACC_MAJOR_CREDITOR_DETAILS_HEADER_MOCK } from '../../fines-acc/fines-acc-major-creditor-details/mocks/fines-acc-major-creditor-details-header.mock';
@@ -3175,6 +3176,37 @@ describe('OpalFines', () => {
       expect(req.request.method).toBe('GET');
       req.flush(expectedResponse);
     });
+
+    it.each([
+      { pay_by_bacs: true, hold_payment: true },
+      {
+        pay_by_bacs: true,
+        hold_payment: true,
+        account_name: null,
+        sort_code: null,
+        account_number: null,
+        account_reference: null,
+      },
+    ])('should return the repayment flag when bank details are redacted (%j)', (payment) => {
+      const accountId = 99000000000800;
+      const { creditor_account_id, party_details, address } = OPAL_FINES_ACCOUNT_MINOR_CREDITOR_CREDITOR_MOCK;
+      const responseBody: IOpalFinesMinorCreditorAccountResponse = {
+        creditor_account_id,
+        party_details,
+        address,
+        repayment: true,
+        payment,
+      };
+      const version = '"2"';
+
+      service.getMinorCreditorAccount(accountId).subscribe((response) => {
+        expect(response).toEqual({ ...responseBody, version });
+      });
+
+      const req = httpMock.expectOne(`${OPAL_FINES_PATHS.minorCreditorAccounts}/${accountId}`);
+      expect(req.request.method).toBe('GET');
+      req.flush(responseBody, { headers: { ETag: version } });
+    });
   });
 
   describe('getMajorCreditorAccountHistoryAndNotesTabData', () => {
@@ -3300,17 +3332,18 @@ describe('OpalFines', () => {
   });
 
   describe('updateMinorCreditorAccount', () => {
-    const { creditor_account_id, party_details, address, payment } = OPAL_FINES_ACCOUNT_MINOR_CREDITOR_CREDITOR_MOCK;
-    const responseBody = { creditor_account_id, party_details, address, payment, repayment: false };
+    const accountId = 99000000000800;
+    const expectedUrl = `${OPAL_FINES_PATHS.minorCreditorAccounts}/${accountId}`;
+    const responseBody = { creditor_account_id: accountId } satisfies IOpalFinesUpdateMinorCreditorAccountResponse;
+    const responseOptions = { headers: { ETag: '"2"' } };
 
     it.each([true, false])('should PATCH only the hold flag %s with the account headers', (holdPayment) => {
-      const accountId = 99000000000800;
       const payload = { payment_hold: { hold_payment: holdPayment } };
-      const version = 'v1';
+      const version = '"1"';
       const businessUnitId = '77';
-      const expectedUrl = `${OPAL_FINES_PATHS.minorCreditorAccounts}/${accountId}`;
 
       service.updateMinorCreditorAccount(accountId, payload, version, businessUnitId).subscribe((response) => {
+        expectTypeOf(response).toEqualTypeOf<IOpalFinesUpdateMinorCreditorAccountResponse>();
         expect(response).toEqual(responseBody);
       });
 
@@ -3320,38 +3353,12 @@ describe('OpalFines', () => {
       expect(req.request.headers.get('If-Match')).toBe(version);
       expect(req.request.headers.get('Business-Unit-Id')).toBe(businessUnitId);
 
-      req.flush(responseBody);
-    });
-
-    it.each([
-      { pay_by_bacs: true, hold_payment: true },
-      {
-        pay_by_bacs: true,
-        hold_payment: true,
-        account_name: null,
-        sort_code: null,
-        account_number: null,
-        account_reference: null,
-      },
-    ])('should return the repayment flag when bank details are redacted (%j)', (payment) => {
-      const accountId = 99000000000800;
-      const response: IOpalFinesMinorCreditorAccountResponse = { ...responseBody, repayment: true, payment };
-
-      service
-        .updateMinorCreditorAccount(accountId, { payment_hold: { hold_payment: true } }, 'v1', '77')
-        .subscribe((result) => {
-          expectTypeOf(result).toEqualTypeOf<IOpalFinesMinorCreditorAccountResponse>();
-          expect(result).toEqual(response);
-        });
-
-      httpMock.expectOne(`${OPAL_FINES_PATHS.minorCreditorAccounts}/${accountId}`).flush(response);
+      req.flush(responseBody, responseOptions);
     });
 
     it('should send a PATCH request without optional headers when values are not provided', () => {
-      const accountId = 99000000000800;
       const payload = OPAL_FINES_MINOR_CREDITOR_UPDATE_PAYLOAD_MOCK;
       const version = '';
-      const expectedUrl = `${OPAL_FINES_PATHS.minorCreditorAccounts}/${accountId}`;
 
       service.updateMinorCreditorAccount(accountId, payload, version).subscribe((response) => {
         expect(response).toEqual(responseBody);
@@ -3363,7 +3370,7 @@ describe('OpalFines', () => {
       expect(req.request.headers.has('If-Match')).toBe(false);
       expect(req.request.headers.has('Business-Unit-Id')).toBe(false);
 
-      req.flush(responseBody);
+      req.flush(responseBody, responseOptions);
     });
   });
 });

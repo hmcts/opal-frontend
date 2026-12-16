@@ -60,7 +60,7 @@ describe('FinesAccPaymentHoldAddRemoveComponent', () => {
     };
 
     opalFinesServiceMock = {
-      updateMinorCreditorAccount: vi.fn().mockReturnValue(of({})),
+      updateMinorCreditorAccount: vi.fn().mockReturnValue(of({ creditor_account_id: 1 })),
       clearCache: vi.fn(),
     };
 
