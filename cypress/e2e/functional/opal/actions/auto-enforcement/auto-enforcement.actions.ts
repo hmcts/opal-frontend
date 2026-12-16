@@ -31,7 +31,10 @@ export class AutoEnforcementActions {
     cy.get(L.save).click();
     cy.get(L.errorSummary).should('be.visible').and('contain.text', 'There is a problem');
     cy.get(L.errorSummary).should('contain.text', 'Enter a minimum enforcement value');
-    cy.get(L.errorSummary).should('contain.text', 'Enter a high enforcement value in numbers between 0 and 9999999.99');
+    cy.get(L.errorSummary).should(
+      'contain.text',
+      'Enter a high enforcement value in numbers between 0 and 9,999,999.99',
+    );
   }
 
   /** Removes browser session state and verifies the server considers the user signed out. */

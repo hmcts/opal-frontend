@@ -82,7 +82,7 @@ describe('FinesAecAmendValuesFormComponent', () => {
 
       submit();
 
-      expectError('minimum_balance', 'Enter a minimum enforcement value in numbers between 0 and 9999.99');
+      expectError('minimum_balance', 'Enter a minimum enforcement value in numbers between 0 and 9,999.99');
       expect(saved).not.toHaveBeenCalled();
     },
   );
@@ -97,7 +97,7 @@ describe('FinesAecAmendValuesFormComponent', () => {
 
       submit();
 
-      expectError('high_value', 'Enter a high enforcement value in numbers between 0 and 9999999.99');
+      expectError('high_value', 'Enter a high enforcement value in numbers between 0 and 9,999,999.99');
       expect(saved).not.toHaveBeenCalled();
     },
   );
@@ -133,7 +133,7 @@ describe('FinesAecAmendValuesFormComponent', () => {
     submit();
 
     expectError('minimum_balance', 'Enter a minimum enforcement value');
-    expectError('high_value', 'Enter a high enforcement value in numbers between 0 and 9999999.99');
+    expectError('high_value', 'Enter a high enforcement value in numbers between 0 and 9,999,999.99');
     expect(fixture.nativeElement.querySelectorAll('.govuk-error-summary a')).toHaveLength(2);
   });
 
