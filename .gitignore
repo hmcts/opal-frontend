@@ -1,0 +1,90 @@
+# See http://help.github.com/ignore-files/ for more about ignoring files.
+
+# Compiled output
+/dist
+/tmp
+/out-tsc
+/bazel-out
+
+# Node
+/node_modules
+npm-debug.log
+yarn-error.log
+
+# Yarn
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions
+
+# IDEs and editors
+.idea/
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# Visual Studio Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.history/*
+
+# Miscellaneous
+/.angular/cache
+.sass-cache/
+/connect.lock
+/coverage
+/libpeerconnection.log
+testem.log
+/typings
+package-lock.json
+.nx
+.codex-plans
+.codex-docs
+.codex/skills
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Open API generated files
+src/app/generated
+src/app/flows/fines/services/opal-fines-service/interfaces/generated
+src/app/flows/fines/services/opal-fines-service/types/generated
+
+#  Testing
+cypress/videos
+cypress/screenshots
+cypress/downloads
+cypress/results
+cypress/artifacts
+functional-output/account_evidence
+functional-output
+smoke-output
+runner-results
+cypress/parallel/weights
+multi-reporter-config.json
+/openapi/opal-merged.yaml
+
+# Personal agent tooling and local-only planning artifacts
+/.agents/skills/
+/skills-lock.json
+**/superpowers/
+**/.superpowers/
+
+# Local Superpowers via skills CLI
+/.agents/skills/superpowers
+superpowers/
+.superpowers/
+/docs/superpowers/specs/
+/docs/superpowers/plans/
+
+/.opal.env
