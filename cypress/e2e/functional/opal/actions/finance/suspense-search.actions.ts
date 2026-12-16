@@ -1,6 +1,6 @@
 import { SuspenseResultsLocators as Results } from '../../../../../shared/selectors/suspense-results.locators';
 import { findBusinessUnitUser, requestLoggedInUserState } from '../user-state.actions';
-import { SUSPENSE_SEARCH_SUMMARIES } from '../../mocks/finance/suspense-search.mock';
+import { SUSPENSE_SEARCH_RESULTS_MOCK, SUSPENSE_SEARCH_SUMMARIES } from '../../mocks/finance/suspense-search.mock';
 import { SuspenseSearchLocators as L } from '../../../../../shared/selectors/suspense-search.locators';
 
 // Permission IDs from the user-state contract, matching View/Manage Suspense Items.
@@ -18,8 +18,17 @@ export class SuspenseSearchActions {
     cy.visit('/fines/suspense-item/search');
   }
 
-  /** Stubs only summary lookup; authentication and permitted BU retrieval remain live. */
+  /** Controls found-result responses; authentication and permitted BU retrieval remain live. */
   public prepareControlledSummaries(): void {
+    cy.intercept('GET', '**/suspense-items/*/history', (request) => {
+      const match = new URL(request.url).pathname.match(/\/suspense-items\/(\d+)\/history$/);
+      const history = match && SUSPENSE_SEARCH_RESULTS_MOCK.historyById[Number(match[1])];
+      if (!history) {
+        throw new Error('Unexpected internal item ID in the controlled suspense history scenario');
+      }
+      request.reply({ statusCode: 200, body: structuredClone(history) });
+    }).as('controlledSuspenseHistory');
+    cy.intercept('GET', '**/mappings/source', structuredClone(SUSPENSE_SEARCH_RESULTS_MOCK.sourceMappings));
     cy.intercept('GET', '**/suspense-accounts/*/suspense-items/*/summary', (request) => {
       const match = new URL(request.url).pathname.match(/\/suspense-accounts\/(\d+)\/suspense-items\/(\d+)\/summary$/);
       const summary = match && SUSPENSE_SEARCH_SUMMARIES[`${match[1]}/${match[2]}`];
@@ -64,6 +73,13 @@ export class SuspenseSearchActions {
     });
     const summary = SUSPENSE_SEARCH_SUMMARIES[`${businessUnitId}/${reference}`];
     expect(summary, 'controlled lookup has an expected results context').to.exist;
+    cy.wait('@controlledSuspenseHistory').then(({ request }) => {
+      expect(request.method).to.equal('GET');
+      expect(new URL(request.url).pathname).to.equal(
+        `/opal-fines-service/suspense-items/${summary.suspense_item_id}/history`,
+      );
+      expect(request.headers['business-unit-id']).to.equal(String(businessUnitId));
+    });
     cy.location('pathname').should('eq', `/fines/suspense-item/${reference}/results`);
     cy.get(Results.reference).should('have.value', reference);
     cy.get(Results.context).should(
