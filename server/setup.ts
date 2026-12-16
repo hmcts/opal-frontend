@@ -15,9 +15,9 @@ import {
 } from '@hmcts/opal-frontend-common-node/interfaces';
 import { DEFAULT_PROXY_CONFIG } from '@hmcts/opal-frontend-common-node/constants';
 import { type ITransferStateServerState } from '@hmcts/opal-frontend-common/services/transfer-state-service/interfaces';
-import { RELEASE_1A_1_3_FEATURE_FLAG } from './src/app/flows/fines/constants/release-feature-flags.constant';
-import { createCspMiddleware } from './server/security/csp-middleware';
-import { createCspFeatureFlag } from './server/security/csp-feature-flag';
+import { RELEASE_1A_1_3_FEATURE_FLAG } from '../src/app/flows/fines/constants/release-feature-flags.constant';
+import { createCspMiddleware } from './security/csp-middleware';
+import { createCspFeatureFlag } from './security/csp-feature-flag';
 
 const env = process.env['NODE_ENV'] || 'development';
 const developmentMode = env === 'development';
