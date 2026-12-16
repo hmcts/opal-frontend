@@ -22,19 +22,20 @@ describe('FinesFpuTabsComponent', () => {
     draftAccountId: number,
     businessUnitId = 78,
     businessUnitName = 'Eastshire',
+    createdDate = '2026-11-16',
   ): IOpalFinesDraftAccountsSummary => ({
     draft_account_id: draftAccountId,
     business_unit_id: businessUnitId,
     account_type: 'Fine',
     account_status: 'Submitted',
     account_number: '',
-    account_status_date: '2026-11-16',
-    created_at: '2026-11-16',
+    account_status_date: createdDate,
+    created_at: createdDate,
     submitted_by: 'fpu-test-user',
     account_snapshot: {
       account_type: 'Fine',
       business_unit_name: businessUnitName,
-      created_date: '2026-11-16',
+      created_date: createdDate,
       date_of_birth: null,
       defendant_name: '',
       submitted_by: 'fpu-test-user',
@@ -45,6 +46,16 @@ describe('FinesFpuTabsComponent', () => {
     count: summaries.length,
     summaries,
   });
+  const userWithPublishPermission = (businessUnitIds: number[]): IOpalUserState => ({
+    ...structuredClone(OPAL_USER_STATE_MOCK),
+    business_unit_users: businessUnitIds.map((businessUnitId) => ({
+      business_unit_id: businessUnitId,
+      business_unit_user_id: `fpu-test-user-${businessUnitId}`,
+      permissions: [
+        { permission_id: FINES_PERMISSIONS['publish-fixed-penalty'], permission_name: 'Publish Fixed Penalty' },
+      ],
+    })),
+  });
   let opalFines: { getDraftAccounts: ReturnType<typeof vi.fn>; clearDraftAccountsCache: ReturnType<typeof vi.fn> };
   let store: InstanceType<typeof FinesFpuStore>;
   let userState: IOpalUserState;
@@ -54,16 +65,7 @@ describe('FinesFpuTabsComponent', () => {
       getDraftAccounts: vi.fn().mockReturnValue(of(response(draftAccount(1), draftAccount(2)))),
       clearDraftAccountsCache: vi.fn(),
     };
-    userState = {
-      ...structuredClone(OPAL_USER_STATE_MOCK),
-      business_unit_users: [78, 80].map((businessUnitId) => ({
-        business_unit_id: businessUnitId,
-        business_unit_user_id: `fpu-test-user-${businessUnitId}`,
-        permissions: [
-          { permission_id: FINES_PERMISSIONS['publish-fixed-penalty'], permission_name: 'Publish Fixed Penalty' },
-        ],
-      })),
-    };
+    userState = userWithPublishPermission([78, 80]);
 
     TestBed.configureTestingModule({
       providers: [
@@ -180,14 +182,11 @@ describe('FinesFpuTabsComponent', () => {
   });
 
   it('AC2. should display current submitted counts aggregated by business unit across upload dates', async () => {
+    TestBed.inject(GlobalStore).setUserState(userWithPublishPermission([12, 34, 78]));
     const camberwell = draftAccount(1032401, 12, 'Camberwell Green');
     const camden = draftAccount(1032402, 34, 'Camden and Islington');
     const westLondonFirst = draftAccount(1032403, 78, 'West London');
-    const westLondonSecond = {
-      ...draftAccount(1032404, 78, 'West London'),
-      created_at: '2026-11-17',
-      account_status_date: '2026-11-17',
-    };
+    const westLondonSecond = draftAccount(1032404, 78, 'West London', '2026-11-17');
     const publishedWestLondon = {
       ...draftAccount(100271, 78, 'West London'),
       account_status: 'Published',
@@ -198,14 +197,15 @@ describe('FinesFpuTabsComponent', () => {
     );
     const harness = await RouterTestingHarness.create(uploadsUrl);
 
-    const rows = Array.from(harness.routeNativeElement!.querySelectorAll('tbody tr')).map((row) =>
-      Array.from(row.querySelectorAll('td'), (cell) => cell.textContent?.trim()),
-    );
+    const rows = Array.from(harness.routeNativeElement!.querySelectorAll('tbody tr'), (row) => [
+      row.querySelector('[id^="fines-fpu-business-unit-name-"]')?.textContent?.trim(),
+      row.querySelector('[id^="fines-fpu-business-unit-ticket-count-"]')?.textContent?.trim(),
+    ]);
 
     expect(rows).toEqual([
-      ['', 'Camberwell Green', '1'],
-      ['', 'Camden and Islington', '1'],
-      ['', 'West London', '2'],
+      ['Camberwell Green', '1'],
+      ['Camden and Islington', '1'],
+      ['West London', '2'],
     ]);
   });
 
