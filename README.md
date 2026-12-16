@@ -688,14 +688,18 @@ Run the production server and once running you can run the smoke or functional t
 
 Silent renewal timing is configured in `config/default.json` under `expiry`. Values are milliseconds:
 
+- `maxSessionLifetimeInMilliseconds` controls the fixed maximum time from login before the app performs a full SSO
+  logout. The warning banner counts down to this deadline using the configured `warningThresholdInMilliseconds`.
+  Silent access-token renewal does not extend this deadline. The default is `36000000` (10 hours).
 - `silentRenewalLeadTimeInMilliseconds` controls how long before the current access-token expiry the frontend first
   attempts silent renewal. The default is `300000` (5 minutes).
 - `silentRenewalFallbackLeadTimeInMilliseconds` controls the shorter lead time used for a renewed token when its
   returned expiry is already inside the configured lead-time window. This avoids immediately repeating a successful
   renewal. The default is `60000` (1 minute).
 
-Set `SILENT_RENEWAL_LEAD_TIME_IN_MILLISECONDS` or `SILENT_RENEWAL_FALLBACK_LEAD_TIME_IN_MILLISECONDS` to override
-the corresponding `config/default.json` values at runtime.
+Set `MAX_SESSION_LIFETIME_IN_MILLISECONDS`, `SILENT_RENEWAL_LEAD_TIME_IN_MILLISECONDS`, or
+`SILENT_RENEWAL_FALLBACK_LEAD_TIME_IN_MILLISECONDS` to override the corresponding `config/default.json` values at
+runtime.
 
 ## Dynatrace runtime configuration
 

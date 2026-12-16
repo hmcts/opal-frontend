@@ -17,6 +17,10 @@
     "scriptUrl": "DYNATRACE_SCRIPT_URL"
   },
   "expiry": {
+    "maxSessionLifetimeInMilliseconds": {
+      "__name": "MAX_SESSION_LIFETIME_IN_MILLISECONDS",
+      "__format": "number"
+    },
     "silentRenewalLeadTimeInMilliseconds": {
       "__name": "SILENT_RENEWAL_LEAD_TIME_IN_MILLISECONDS",
       "__format": "number"

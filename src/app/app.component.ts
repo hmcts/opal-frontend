@@ -1,4 +1,14 @@
-import { Component, NgZone, OnDestroy, OnInit, PLATFORM_ID, computed, inject, DOCUMENT } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  Component,
+  NgZone,
+  OnDestroy,
+  OnInit,
+  PLATFORM_ID,
+  computed,
+  inject,
+  DOCUMENT,
+} from '@angular/core';
 import {
   EMPTY,
   Observable,
@@ -49,12 +59,13 @@ import { HEADER_LINKS, FOOTER_LINKS } from '@hmcts/opal-frontend-common/constant
 import { SSO_ENDPOINTS } from '@hmcts/opal-frontend-common/services/auth-service/constants';
 import { DateService } from '@hmcts/opal-frontend-common/services/date-service';
 import { SessionService } from '@hmcts/opal-frontend-common/services/session-service';
+import type { ISessionTokenExpiry } from '@hmcts/opal-frontend-common/services/session-service/interfaces';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { AppInsightsService } from '@hmcts/opal-frontend-common/services/app-insights-service';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
-import { NAVIGATION_BAR_CONFIGURATION } from './constants/navigation-bar-configuration.constant';
+import { NAVIGATION_BAR_CONFIGURATION } from '@constants/navigation-bar-configuration.constant';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FINES_ROUTING_PATHS } from './flows/fines/routing/constants/fines-routing-paths.constant';
+import { FINES_ROUTING_PATHS } from '@routing/fines/constants/fines-routing-paths.constant';
 import { DASHBOARD_PAGE_DEFAULT_TAB } from './pages/dashboard/constants/dashboard-config-default-tab.constant';
 import { DashboardPageType } from './pages/dashboard/types/dashboard.type';
 import { isDashboardPageType } from './pages/dashboard/constants/dashboard-config.constant';
@@ -65,7 +76,7 @@ import {
   getFeatureFlagReleaseState,
 } from './flows/fines/utils/fines-section-permissions.utils';
 import { RELEASE_1A_1_2_FEATURE_FLAG } from './flows/fines/constants/release-feature-flags.constant';
-import { HIDE_PRIMARY_NAV_ROUTE_DATA_KEY } from './constants/route-data.constant';
+import { HIDE_PRIMARY_NAV_ROUTE_DATA_KEY } from '@constants/route-data.constant';
 import { FINES_ACC_ROUTING_PATHS } from './flows/fines/fines-acc/routing/constants/fines-acc-routing-paths.constant';
 import { FINES_ACC_DEFENDANT_ROUTING_PATHS } from './flows/fines/fines-acc/routing/constants/fines-acc-defendant-routing-paths.constant';
 import { FINES_ACC_MINOR_CREDITOR_ROUTING_PATHS } from './flows/fines/fines-acc/routing/constants/fines-acc-minor-creditor-routing-paths.constant';
@@ -97,9 +108,11 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly location = inject(Location);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly ngZone = inject(NgZone);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly ngUnsubscribe = new Subject<void>();
   private expiryTimerSubscription?: Subscription;
   private silentRenewalTimerSubscription?: Subscription;
+  private absoluteSessionExpiryTimerSubscription?: Subscription;
   private silentRenewalLeadTimeInMilliseconds = 5 * 60 * 1000;
   private silentRenewalFallbackLeadTimeInMilliseconds = 60 * 1000;
   private readonly SILENT_RENEWAL_RETRY_DELAY_IN_MILLISECONDS = 30 * 1000;
@@ -210,11 +223,7 @@ export class AppComponent implements OnInit, OnDestroy {
     }
   }
 
-  /**
-   * Initializes the timeout interval for token expiry.
-   * If the platform is not browser or the token expiry is not available, the method returns early.
-   * Otherwise, it sets up the timer subscription based on the expiry time.
-   */
+  /** Starts the logout countdown and schedules access token renewal from their respective deadlines. */
   private initializeTimeoutInterval(): void {
     if (!this.globalStore.tokenExpiry()) {
       this.logSilentRenewal('Cannot schedule renewal because session expiry has not been loaded.');
@@ -224,12 +233,17 @@ export class AppComponent implements OnInit, OnDestroy {
     const { expiry, warningThresholdInMilliseconds } = this.globalStore.tokenExpiry();
     this.thresholdInMinutes = this.dateService.convertMillisecondsToMinutes(warningThresholdInMilliseconds ?? 0);
 
+    const absoluteExpiry = this.getAbsoluteSessionExpiry();
+    if (absoluteExpiry && Number.isFinite(Date.parse(absoluteExpiry))) {
+      this.setupTimerSub(absoluteExpiry);
+    }
+
     if (!expiry) {
       this.logSilentRenewal('Cannot schedule renewal because the loaded session has no expiry.');
       return;
     }
 
-    this.setupTimerSub(expiry);
+    this.scheduleSilentRenewal(expiry);
   }
 
   /**
@@ -243,17 +257,14 @@ export class AppComponent implements OnInit, OnDestroy {
       .pipe(
         map(() => this.dateService.calculateMinutesDifference(this.dateService.getDateNow(), expiryTime)),
         tap((remainingMinutes) => {
-          this.ngZone.run(() => {
-            this.minutesRemaining$ = of(remainingMinutes);
-            this.showExpiredWarning = remainingMinutes === 0;
-          });
+          this.minutesRemaining$ = of(remainingMinutes);
+          this.showExpiredWarning = remainingMinutes === 0;
+          this.changeDetector.markForCheck();
         }),
         takeWhile((remainingMinutes) => remainingMinutes > 0, true),
         takeUntil(this.ngUnsubscribe),
       )
       .subscribe();
-
-    this.scheduleSilentRenewal(expiry);
   }
 
   /** Schedules one renewal attempt shortly before expiry; the timer is rechecked when a suspended page resumes. */
@@ -287,6 +298,12 @@ export class AppComponent implements OnInit, OnDestroy {
 
   /** Rechecks the absolute expiry after browser timer throttling, sleep, or back-forward cache restoration. */
   private checkSilentRenewalDue(): void {
+    if (this.isAbsoluteSessionExpiryReached()) {
+      this.logSilentRenewal('Absolute session lifetime reached; redirecting to logout.');
+      this.handleRedirect(SSO_ENDPOINTS.logout);
+      return;
+    }
+
     const expiry = this.globalStore.tokenExpiry()?.expiry;
     if (!expiry) {
       this.logSilentRenewal('Page resumed, but no session expiry is available.');
@@ -319,6 +336,11 @@ export class AppComponent implements OnInit, OnDestroy {
 
     const expiryTime = Date.parse(expiry);
     if (!Number.isFinite(expiryTime) || expiryTime <= Date.now()) {
+      if (this.isAbsoluteSessionExpiryReached()) {
+        this.logSilentRenewal('Absolute session lifetime reached; redirecting to logout.');
+        this.handleRedirect(SSO_ENDPOINTS.logout);
+        return;
+      }
       this.logSilentRenewal('Session expired before renewal succeeded; redirecting to login.');
       this.handleRedirect(SSO_ENDPOINTS.login);
       return;
@@ -348,6 +370,11 @@ export class AppComponent implements OnInit, OnDestroy {
               this.handleRedirect(SSO_ENDPOINTS.login);
               return;
             }
+            if (response.status === 'session-expired') {
+              this.logSilentRenewal('Absolute session lifetime reached; redirecting to logout.');
+              this.handleRedirect(SSO_ENDPOINTS.logout);
+              return;
+            }
 
             const renewedExpiryTime = Date.parse(response.expiry);
             if (!Number.isFinite(renewedExpiryTime) || renewedExpiryTime <= Date.now()) {
@@ -356,11 +383,13 @@ export class AppComponent implements OnInit, OnDestroy {
             }
 
             const warningThresholdInMilliseconds = this.globalStore.tokenExpiry()?.warningThresholdInMilliseconds ?? 0;
+            const absoluteExpiry = response.absoluteExpiry ?? this.getAbsoluteSessionExpiry();
             this.globalStore.setTokenExpiry({
               expiry: response.expiry,
+              absoluteExpiry,
               warningThresholdInMilliseconds,
-            });
-            this.showExpiredWarning = false;
+            } as ISessionTokenExpiry & { absoluteExpiry?: string | null });
+            this.scheduleAbsoluteSessionLogout(absoluteExpiry);
             this.silentRenewalAttemptCount = 0;
             this.silentRenewalRetryAfter = 0;
             this.silentRenewalScheduledExpiry = response.expiry;
@@ -445,6 +474,40 @@ export class AppComponent implements OnInit, OnDestroy {
       .subscribe(() => this.checkSilentRenewalDue());
   }
 
+  private getAbsoluteSessionExpiry(): string | null {
+    const tokenExpiry = this.globalStore.tokenExpiry() as
+      | (ISessionTokenExpiry & { absoluteExpiry?: string | null })
+      | null;
+    return tokenExpiry?.absoluteExpiry ?? null;
+  }
+
+  private isAbsoluteSessionExpiryReached(): boolean {
+    const absoluteExpiry = this.getAbsoluteSessionExpiry();
+    if (!absoluteExpiry) {
+      return false;
+    }
+
+    const expiryTime = Date.parse(absoluteExpiry);
+    return !Number.isFinite(expiryTime) || Date.now() >= expiryTime;
+  }
+
+  private scheduleAbsoluteSessionLogout(absoluteExpiry: string | null | undefined): void {
+    this.absoluteSessionExpiryTimerSubscription?.unsubscribe();
+    if (!absoluteExpiry) {
+      return;
+    }
+
+    const expiryTime = Date.parse(absoluteExpiry);
+    if (!Number.isFinite(expiryTime)) {
+      this.handleRedirect(SSO_ENDPOINTS.logout);
+      return;
+    }
+
+    this.absoluteSessionExpiryTimerSubscription = timer(Math.max(0, expiryTime - Date.now()))
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe(() => this.handleRedirect(SSO_ENDPOINTS.logout));
+  }
+
   private logSilentRenewal(message: string, details?: Record<string, unknown>): void {
     console.info('[silent-renew]', message, details ?? '');
   }
@@ -464,7 +527,10 @@ export class AppComponent implements OnInit, OnDestroy {
     this.sessionService
       .getTokenExpiry()
       .pipe(takeUntil(this.ngUnsubscribe))
-      .subscribe(() => {
+      .subscribe((expiryResponse) => {
+        const absoluteExpiry = (expiryResponse as ISessionTokenExpiry & { absoluteExpiry?: string | null })
+          .absoluteExpiry;
+        this.scheduleAbsoluteSessionLogout(absoluteExpiry);
         this.ngZone.runOutsideAngular(() => {
           this.initializeTimeoutInterval();
         });
@@ -651,6 +717,7 @@ export class AppComponent implements OnInit, OnDestroy {
   public ngOnDestroy(): void {
     this.expiryTimerSubscription?.unsubscribe();
     this.silentRenewalTimerSubscription?.unsubscribe();
+    this.absoluteSessionExpiryTimerSubscription?.unsubscribe();
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();
   }

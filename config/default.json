@@ -92,6 +92,7 @@
   },
   "expiry": {
     "testMode": false,
+    "maxSessionLifetimeInMilliseconds": 36000000,
     "silentRenewalLeadTimeInMilliseconds": 300000,
     "silentRenewalFallbackLeadTimeInMilliseconds": 60000,
     "default": {

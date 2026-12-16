@@ -98,7 +98,7 @@ function app(): Express {
     proxyConfiguration,
   } = getRoutesConfig();
 
-  configureApiProxyRoutes(server, proxyConfiguration);
+  configureApiProxyRoutes(server, proxyConfiguration, sessionExpiryConfiguration.maxSessionLifetimeInMilliseconds);
 
   server.get('/health', (_req: Request, res: Response) => {
     res.status(200).send('OK');

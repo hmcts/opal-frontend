@@ -36,6 +36,7 @@ export function getRoutesConfig(): {
     testMode,
     expiryTimeInMilliseconds: config.get<number>(`${expiryConfigPath}.expiryTimeInMilliseconds`),
     warningThresholdInMilliseconds: config.get<number>(`${expiryConfigPath}.warningThresholdInMilliseconds`),
+    maxSessionLifetimeInMilliseconds: config.get<number>('expiry.maxSessionLifetimeInMilliseconds'),
   };
 
   const proxyConfiguration: ProxyConfiguration = {
@@ -85,7 +86,11 @@ export function getRoutesConfig(): {
   };
 }
 
-export function configureApiProxyRoutes(app: Express, proxyConfiguration: ProxyConfiguration): void {
+export function configureApiProxyRoutes(
+  app: Express,
+  proxyConfiguration: ProxyConfiguration,
+  maxSessionLifetimeInMilliseconds?: number,
+): void {
   const ipLoggingEnabled = config.get('features.ip-logging.enabled') as boolean;
   const opalUserServiceProxyTimeoutInMilliseconds = config.get<number>('opal-user-service.timeoutInMilliseconds');
   const opalFinesServiceProxyTimeoutInMilliseconds = config.get<number>('opal-fines-service.timeoutInMilliseconds');
@@ -101,6 +106,7 @@ export function configureApiProxyRoutes(app: Express, proxyConfiguration: ProxyC
         proxyConfiguration.opalFinesServiceUrl,
         ipLoggingEnabled,
         opalFinesServiceProxyTimeoutInMilliseconds,
+        maxSessionLifetimeInMilliseconds,
       ),
     );
   }
@@ -112,6 +118,7 @@ export function configureApiProxyRoutes(app: Express, proxyConfiguration: ProxyC
         proxyConfiguration.opalFileHandlingServiceUrl,
         ipLoggingEnabled,
         proxyConfiguration.timeoutInMilliseconds,
+        maxSessionLifetimeInMilliseconds,
       ),
     );
   }
@@ -119,7 +126,12 @@ export function configureApiProxyRoutes(app: Express, proxyConfiguration: ProxyC
   if (proxyConfiguration.opalUserServiceUrl) {
     app.use(
       '/opal-user-service',
-      OpalApiProxy(proxyConfiguration.opalUserServiceUrl, ipLoggingEnabled, opalUserServiceProxyTimeoutInMilliseconds),
+      OpalApiProxy(
+        proxyConfiguration.opalUserServiceUrl,
+        ipLoggingEnabled,
+        opalUserServiceProxyTimeoutInMilliseconds,
+        maxSessionLifetimeInMilliseconds,
+      ),
     );
   }
 }

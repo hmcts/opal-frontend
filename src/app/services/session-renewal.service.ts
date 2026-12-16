@@ -2,7 +2,10 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable, catchError, finalize, map, of, shareReplay } from 'rxjs';
 
-type SessionRenewalResponse = { status: 'renewed'; expiry: string } | { status: 'interaction-required' };
+type SessionRenewalResponse =
+  | { status: 'renewed'; expiry: string; absoluteExpiry?: string | null }
+  | { status: 'interaction-required' }
+  | { status: 'session-expired' };
 const DEFAULT_SILENT_RENEWAL_LEAD_TIME_IN_MILLISECONDS = 5 * 60 * 1000;
 const DEFAULT_SILENT_RENEWAL_FALLBACK_LEAD_TIME_IN_MILLISECONDS = 60 * 1000;
 
