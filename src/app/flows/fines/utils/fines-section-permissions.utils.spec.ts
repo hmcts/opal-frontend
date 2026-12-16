@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
 import { type INavigationBarConfiguration } from '@app/interfaces/navigation-bar-configuration.interface';
 import { DASHBOARD_PAGE_CONFIGURATION_MAP } from '@app/pages/dashboard/constants/dashboard-config.constant';
 import { DASHBOARD_PAGE_DEFAULT_TAB } from '@app/pages/dashboard/constants/dashboard-config-default-tab.constant';
@@ -15,10 +16,12 @@ import {
   RELEASE_1C_ADMINISTRATION_FEATURE_FLAG,
   RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG,
   RELEASE_1B_FEATURE_FLAG,
+  RELEASE_1B_1_1_FEATURE_FLAG,
   RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG,
   RELEASE_1C_PAYMENT_FEATURE_FLAG,
   RELEASE_1C_WRITE_OFF_FEATURE_FLAG,
   RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
+  RELEASE_1C_SUSPENSE_FEATURE_FLAG,
 } from '../constants/release-feature-flags.constant';
 import { FEATURE_FLAG_SECTION_PERMISSION_EXCLUSIONS } from '../constants/feature-flag-section-permission-exclusions.constant';
 import {
@@ -59,6 +62,25 @@ const createUserStateWithPermissions = (permissionIds: readonly number[]): IOpal
 };
 
 describe('fines-section-permissions.utils', () => {
+  it.each([
+    { permissions: [25], enabled: true, expected: true },
+    { permissions: [26], enabled: true, expected: true },
+    { permissions: [25, 26], enabled: true, expected: true },
+    { permissions: [16], enabled: true, expected: false },
+    { permissions: [24], enabled: true, expected: false },
+    { permissions: [25], enabled: false, expected: false },
+    { permissions: [26], enabled: false, expected: false },
+    { permissions: [25, 26], enabled: false, expected: false },
+  ])(
+    'checks Suspense-only Finance access for $permissions with flag $enabled',
+    ({ permissions, enabled, expected }) => {
+      const flags = getFeatureFlagReleaseState({ [RELEASE_1C_SUSPENSE_FEATURE_FLAG]: enabled });
+      expect(
+        canAccessFinesPrimaryNavigationSection('finance', createUserStateWithPermissions(permissions), flags),
+      ).toBe(expected);
+    },
+  );
+
   const navigationItems: readonly INavigationBarConfiguration[] = [
     { key: 'search', value: 'Search' },
     { key: 'accounts', value: 'Accounts' },
@@ -80,12 +102,14 @@ describe('fines-section-permissions.utils', () => {
     [RELEASE_1A_1_2_FEATURE_FLAG]: true,
     [RELEASE_1A_1_3_FEATURE_FLAG]: true,
     [RELEASE_1B_FEATURE_FLAG]: true,
+    [RELEASE_1B_1_1_FEATURE_FLAG]: true,
     [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true,
     [RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG]: true,
     [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: true,
     [RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG]: true,
     [RELEASE_1C_PAYMENT_FEATURE_FLAG]: true,
     [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: true,
+    [RELEASE_1C_SUSPENSE_FEATURE_FLAG]: true,
   };
   const release1aEnabled = { [RELEASE_1A_FEATURE_FLAG]: true };
   const release1bEnabled = { [RELEASE_1B_FEATURE_FLAG]: true };
@@ -144,12 +168,14 @@ describe('fines-section-permissions.utils', () => {
         [RELEASE_1A_1_2_FEATURE_FLAG]: false,
         [RELEASE_1A_1_3_FEATURE_FLAG]: false,
         [RELEASE_1B_FEATURE_FLAG]: false,
+        [RELEASE_1B_1_1_FEATURE_FLAG]: false,
         [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: false,
         [RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG]: false,
         [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: false,
         [RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG]: false,
         [RELEASE_1C_PAYMENT_FEATURE_FLAG]: false,
         [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: false,
+        [RELEASE_1C_SUSPENSE_FEATURE_FLAG]: false,
       });
 
       expect(getFeatureFlagReleaseState(release1cWriteOffEnabled)).toEqual({
@@ -158,12 +184,14 @@ describe('fines-section-permissions.utils', () => {
         [RELEASE_1A_1_2_FEATURE_FLAG]: false,
         [RELEASE_1A_1_3_FEATURE_FLAG]: false,
         [RELEASE_1B_FEATURE_FLAG]: false,
+        [RELEASE_1B_1_1_FEATURE_FLAG]: false,
         [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true,
         [RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG]: false,
         [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: false,
         [RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG]: false,
         [RELEASE_1C_PAYMENT_FEATURE_FLAG]: false,
         [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: false,
+        [RELEASE_1C_SUSPENSE_FEATURE_FLAG]: false,
       });
 
       expect(getFeatureFlagReleaseState(release1cReportingEnabled)).toEqual({
@@ -172,12 +200,14 @@ describe('fines-section-permissions.utils', () => {
         [RELEASE_1A_1_2_FEATURE_FLAG]: false,
         [RELEASE_1A_1_3_FEATURE_FLAG]: false,
         [RELEASE_1B_FEATURE_FLAG]: false,
+        [RELEASE_1B_1_1_FEATURE_FLAG]: false,
         [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: false,
         [RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG]: true,
         [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: false,
         [RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG]: false,
         [RELEASE_1C_PAYMENT_FEATURE_FLAG]: false,
         [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: false,
+        [RELEASE_1C_SUSPENSE_FEATURE_FLAG]: false,
       });
 
       expect(getFeatureFlagReleaseState(release1cAdministrationEnabled)).toEqual({
@@ -186,12 +216,14 @@ describe('fines-section-permissions.utils', () => {
         [RELEASE_1A_1_2_FEATURE_FLAG]: false,
         [RELEASE_1A_1_3_FEATURE_FLAG]: false,
         [RELEASE_1B_FEATURE_FLAG]: false,
+        [RELEASE_1B_1_1_FEATURE_FLAG]: false,
         [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: false,
         [RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG]: false,
         [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: true,
         [RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG]: false,
         [RELEASE_1C_PAYMENT_FEATURE_FLAG]: false,
         [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: false,
+        [RELEASE_1C_SUSPENSE_FEATURE_FLAG]: false,
       });
 
       expect(getFeatureFlagReleaseState(release1cFinancialMovementsEnabled)).toEqual({
@@ -200,12 +232,14 @@ describe('fines-section-permissions.utils', () => {
         [RELEASE_1A_1_2_FEATURE_FLAG]: false,
         [RELEASE_1A_1_3_FEATURE_FLAG]: false,
         [RELEASE_1B_FEATURE_FLAG]: false,
+        [RELEASE_1B_1_1_FEATURE_FLAG]: false,
         [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: false,
         [RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG]: false,
         [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: false,
         [RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG]: true,
         [RELEASE_1C_PAYMENT_FEATURE_FLAG]: false,
         [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: false,
+        [RELEASE_1C_SUSPENSE_FEATURE_FLAG]: false,
       });
 
       expect(getFeatureFlagReleaseState(release1cBankingInterfacesEnabled)).toEqual({
@@ -214,12 +248,14 @@ describe('fines-section-permissions.utils', () => {
         [RELEASE_1A_1_2_FEATURE_FLAG]: false,
         [RELEASE_1A_1_3_FEATURE_FLAG]: false,
         [RELEASE_1B_FEATURE_FLAG]: false,
+        [RELEASE_1B_1_1_FEATURE_FLAG]: false,
         [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: false,
         [RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG]: false,
         [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: false,
         [RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG]: false,
         [RELEASE_1C_PAYMENT_FEATURE_FLAG]: false,
         [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: true,
+        [RELEASE_1C_SUSPENSE_FEATURE_FLAG]: false,
       });
 
       expect(getFeatureFlagReleaseState({})).toEqual({
@@ -228,12 +264,14 @@ describe('fines-section-permissions.utils', () => {
         [RELEASE_1A_1_2_FEATURE_FLAG]: false,
         [RELEASE_1A_1_3_FEATURE_FLAG]: false,
         [RELEASE_1B_FEATURE_FLAG]: false,
+        [RELEASE_1B_1_1_FEATURE_FLAG]: false,
         [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: false,
         [RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG]: false,
         [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: false,
         [RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG]: false,
         [RELEASE_1C_PAYMENT_FEATURE_FLAG]: false,
         [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: false,
+        [RELEASE_1C_SUSPENSE_FEATURE_FLAG]: false,
       });
     });
   });
@@ -255,12 +293,14 @@ describe('fines-section-permissions.utils', () => {
       expect(getRequiredPermissionIdsForSection('accounts', release1aEnabledWithWriteOffDisabled)).toEqual([
         ACCOUNTS_PERMISSIONS[0],
         ACCOUNTS_PERMISSIONS[1],
+        FINES_PERMISSIONS['publish-fixed-penalty'],
       ]);
     });
 
     it('should keep consolidation Accounts permissions when release-1a is disabled and release-1c-write-off is enabled', () => {
       expect(getRequiredPermissionIdsForSection('accounts', release1aDisabledWithWriteOffEnabled)).toEqual([
         ACCOUNTS_PERMISSIONS[2],
+        FINES_PERMISSIONS['publish-fixed-penalty'],
       ]);
     });
 
@@ -312,14 +352,17 @@ describe('fines-section-permissions.utils', () => {
       expect(isFinesPrimaryNavigationSectionEnabled('finance', release1cFinancialMovementsEnabled)).toBe(true);
     });
 
-    it('should deny Finance navigation visibility when release-1c financial movements is disabled', () => {
-      expect(isFinesPrimaryNavigationSectionEnabled('finance', release1cFinancialMovementsDisabled)).toBe(false);
+    it('should not apply a whole-section flag restriction to Finance', () => {
+      expect(isFinesPrimaryNavigationSectionEnabled('finance', release1cFinancialMovementsDisabled)).toBe(true);
     });
   });
 
   describe('canAccessFinesPrimaryNavigationSection', () => {
-    it('should allow unrestricted dashboard sections when their availability flags are enabled', () => {
-      expect(canAccessFinesPrimaryNavigationSection('finance', null, release1cFinancialMovementsEnabled)).toBe(true);
+    it('should allow Accounts for a fixed penalty publisher when other releases are disabled', () => {
+      const userState = createUserStateWithPermissions([FINES_PERMISSIONS['publish-fixed-penalty']]);
+
+      expect(canAccessFinesPrimaryNavigationSection('accounts', userState, {})).toBe(true);
+      expect(getDashboardLandingType(navigationItems, userState, {})).toBe('accounts');
     });
 
     it('should deny restricted sections when the user lacks permissions', () => {
@@ -422,8 +465,8 @@ describe('fines-section-permissions.utils', () => {
       ).toBe(false);
     });
 
-    it('should allow Finance without permissions when release-1c financial movements is enabled', () => {
-      expect(canAccessFinesPrimaryNavigationSection('finance', null, release1cFinancialMovementsEnabled)).toBe(true);
+    it('should require Finance permissions even when financial movements is enabled', () => {
+      expect(canAccessFinesPrimaryNavigationSection('finance', null, release1cFinancialMovementsEnabled)).toBe(false);
     });
 
     it('should deny Finance access when release-1c financial movements is disabled', () => {
@@ -435,6 +478,68 @@ describe('fines-section-permissions.utils', () => {
         ),
       ).toBe(false);
     });
+  });
+
+  it.each([
+    {
+      name: 'Cash enabled',
+      permission: FINES_PERMISSIONS['process-and-allocate-payments'],
+      cash: true,
+      banking: false,
+      allowed: true,
+    },
+    {
+      name: 'Cash disabled',
+      permission: FINES_PERMISSIONS['process-and-allocate-payments'],
+      cash: false,
+      banking: true,
+      allowed: false,
+    },
+    {
+      name: 'view banking without Cash',
+      permission: FINES_PERMISSIONS['view-interface-files'],
+      cash: false,
+      banking: true,
+      allowed: true,
+    },
+    {
+      name: 'create banking without Cash',
+      permission: FINES_PERMISSIONS['create-interface-files'],
+      cash: false,
+      banking: true,
+      allowed: true,
+    },
+    {
+      name: 'banking disabled',
+      permission: FINES_PERMISSIONS['view-interface-files'],
+      cash: true,
+      banking: false,
+      allowed: false,
+    },
+    {
+      name: 'no enabled features',
+      permission: FINES_PERMISSIONS['process-and-allocate-payments'],
+      cash: false,
+      banking: false,
+      allowed: false,
+    },
+    {
+      name: 'unrelated permission',
+      permission: FINES_PERMISSIONS['search-and-view-accounts'],
+      cash: true,
+      banking: true,
+      allowed: false,
+    },
+  ])('filters Finance access and navigation for $name', ({ permission, cash, banking, allowed }) => {
+    const user = createUserStateWithPermissions([permission]);
+    const flags = {
+      [RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG]: cash,
+      [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: banking,
+    };
+    expect(canAccessFinesPrimaryNavigationSection('finance', user, flags)).toBe(allowed);
+    expect(getAccessiblePrimaryNavigationItems([{ key: 'finance', value: 'Finance' }], user, flags)).toEqual(
+      allowed ? [{ key: 'finance', value: 'Finance' }] : [],
+    );
   });
 
   describe('getAccessiblePrimaryNavigationItems', () => {
@@ -495,9 +600,13 @@ describe('fines-section-permissions.utils', () => {
     });
 
     it('should keep Finance when release-1c financial movements is enabled', () => {
-      expect(getAccessiblePrimaryNavigationItems(navigationItemsWithFinance, null, allReleaseFlagsEnabled)).toEqual([
-        { key: 'finance', value: 'Finance' },
-      ]);
+      expect(
+        getAccessiblePrimaryNavigationItems(
+          navigationItemsWithFinance,
+          createUserStateWithPermissions([FINES_PERMISSIONS['process-and-allocate-payments']]),
+          allReleaseFlagsEnabled,
+        ),
+      ).toEqual([{ key: 'finance', value: 'Finance' }]);
     });
 
     it('should remove Finance when release-1c financial movements is disabled', () => {
@@ -522,7 +631,13 @@ describe('fines-section-permissions.utils', () => {
     it('should fall back to the first accessible navigation item when no priority section is available', () => {
       const financeItems: readonly INavigationBarConfiguration[] = [{ key: 'finance', value: 'Finance' }];
 
-      expect(getDashboardLandingType(financeItems, null, release1cFinancialMovementsEnabled)).toBe('finance');
+      expect(
+        getDashboardLandingType(
+          financeItems,
+          createUserStateWithPermissions([FINES_PERMISSIONS['process-and-allocate-payments']]),
+          release1cFinancialMovementsEnabled,
+        ),
+      ).toBe('finance');
     });
 
     it('should fall back to the default dashboard tab when there are no accessible items', () => {
@@ -536,10 +651,14 @@ describe('fines-section-permissions.utils', () => {
       ];
 
       expect(
-        getDashboardLandingType(navigationItemsWithFinance, createUserStateWithPermissions([REPORTS_PERMISSIONS[0]]), {
-          ...release1cReportingDisabled,
-          ...release1cFinancialMovementsEnabled,
-        }),
+        getDashboardLandingType(
+          navigationItemsWithFinance,
+          createUserStateWithPermissions([REPORTS_PERMISSIONS[0], FINES_PERMISSIONS['process-and-allocate-payments']]),
+          {
+            ...release1cReportingDisabled,
+            ...release1cFinancialMovementsEnabled,
+          },
+        ),
       ).toBe('finance');
     });
 
@@ -550,10 +669,14 @@ describe('fines-section-permissions.utils', () => {
       ];
 
       expect(
-        getDashboardLandingType(navigationItemsWithFinance, createUserStateWithPermissions([ACCOUNTS_PERMISSIONS[0]]), {
-          ...release1aDisabledWithWriteOffEnabled,
-          ...release1cFinancialMovementsEnabled,
-        }),
+        getDashboardLandingType(
+          navigationItemsWithFinance,
+          createUserStateWithPermissions([ACCOUNTS_PERMISSIONS[0], FINES_PERMISSIONS['process-and-allocate-payments']]),
+          {
+            ...release1aDisabledWithWriteOffEnabled,
+            ...release1cFinancialMovementsEnabled,
+          },
+        ),
       ).toBe('finance');
     });
 
@@ -564,10 +687,14 @@ describe('fines-section-permissions.utils', () => {
       ];
 
       expect(
-        getDashboardLandingType(navigationItemsWithFinance, createUserStateWithPermissions([ACCOUNTS_PERMISSIONS[2]]), {
-          ...release1aEnabledWithWriteOffDisabled,
-          ...release1cFinancialMovementsEnabled,
-        }),
+        getDashboardLandingType(
+          navigationItemsWithFinance,
+          createUserStateWithPermissions([ACCOUNTS_PERMISSIONS[2], FINES_PERMISSIONS['process-and-allocate-payments']]),
+          {
+            ...release1aEnabledWithWriteOffDisabled,
+            ...release1cFinancialMovementsEnabled,
+          },
+        ),
       ).toBe('finance');
     });
 
@@ -584,19 +711,53 @@ describe('fines-section-permissions.utils', () => {
   });
 
   describe('filterDashboardConfigByFeatureFlags', () => {
+    it('should include Fixed penalty uploads when release-1a and banking interfaces are enabled', () => {
+      const filteredConfig = filterDashboardConfigByFeatureFlags(DASHBOARD_PAGE_CONFIGURATION_MAP.accounts, {
+        ...release1aEnabledWithWriteOffDisabled,
+        ...release1cBankingInterfacesEnabled,
+      });
+      const draftGroup = filteredConfig.groups.find((group) => group.id === 'draft-accounts');
+      const fixedPenaltyLinks = draftGroup?.links.filter((link) => link.id === 'finesFpuLink');
+
+      expect(fixedPenaltyLinks).toMatchObject([{ permissionIds: [FINES_PERMISSIONS['publish-fixed-penalty']] }]);
+    });
+
+    it.each([
+      ['disabled', { [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: false }],
+      ['missing', {}],
+    ] as const)(
+      'should hide only Fixed penalty uploads when the banking interfaces release flag is %s',
+      (_description, bankingInterfacesFlags) => {
+        const filteredConfig = filterDashboardConfigByFeatureFlags(DASHBOARD_PAGE_CONFIGURATION_MAP.accounts, {
+          ...release1aAndWriteOffEnabled,
+          ...bankingInterfacesFlags,
+        });
+
+        expect(filteredConfig.groups.map((group) => group.id)).toEqual(['draft-accounts', 'account-management']);
+        expect(filteredConfig.groups.flatMap((group) => group.links.map((link) => link.id))).toEqual([
+          'finesCavInputterLink',
+          'finesCavCheckerLink',
+          'finesConsolidationLink',
+        ]);
+      },
+    );
+
     it('should keep feature flag dashboard groups when the matching releases are enabled', () => {
       expect(
         filterDashboardConfigByFeatureFlags(DASHBOARD_PAGE_CONFIGURATION_MAP.accounts, allReleaseFlagsEnabled),
       ).toEqual(DASHBOARD_PAGE_CONFIGURATION_MAP.accounts);
     });
 
-    it('should remove draft Accounts dashboard groups when release-1a is disabled', () => {
-      const filteredConfig = filterDashboardConfigByFeatureFlags(
-        DASHBOARD_PAGE_CONFIGURATION_MAP.accounts,
-        release1aDisabledWithWriteOffEnabled,
-      );
+    it('should remove the draft accounts group including Fixed penalty uploads when release-1a is disabled', () => {
+      const filteredConfig = filterDashboardConfigByFeatureFlags(DASHBOARD_PAGE_CONFIGURATION_MAP.accounts, {
+        ...release1aDisabledWithWriteOffEnabled,
+        ...release1cBankingInterfacesEnabled,
+      });
 
-      expect(filteredConfig.groups.map((group) => group.id)).not.toContain('draft-accounts');
+      expect(filteredConfig.groups.map((group) => group.id)).toEqual(['account-management']);
+      expect(filteredConfig.groups.flatMap((group) => group.links.map((link) => link.id))).toEqual([
+        'finesConsolidationLink',
+      ]);
     });
 
     it('should remove account management dashboard groups when release-1c-write-off is disabled', () => {
@@ -650,20 +811,19 @@ describe('fines-section-permissions.utils', () => {
         filterDashboardConfigByFeatureFlags(DASHBOARD_PAGE_CONFIGURATION_MAP.finance, {
           ...release1cFinancialMovementsEnabled,
           ...release1cBankingInterfacesEnabled,
+          [RELEASE_1C_SUSPENSE_FEATURE_FLAG]: true,
         }),
       ).toEqual(DASHBOARD_PAGE_CONFIGURATION_MAP.finance);
     });
 
-    it('should remove Finance dashboard content when release-1c financial movements is disabled', () => {
-      expect(
-        filterDashboardConfigByFeatureFlags(
-          DASHBOARD_PAGE_CONFIGURATION_MAP.finance,
-          release1cFinancialMovementsDisabled,
-        ),
-      ).toEqual({
-        ...DASHBOARD_PAGE_CONFIGURATION_MAP.finance,
-        groups: [],
+    it('should remove Cash and Banking Interfaces while retaining Suspense when their release flags are disabled', () => {
+      const config = filterDashboardConfigByFeatureFlags(DASHBOARD_PAGE_CONFIGURATION_MAP.finance, {
+        ...release1cFinancialMovementsDisabled,
+        [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: false,
+        [RELEASE_1C_SUSPENSE_FEATURE_FLAG]: true,
       });
+
+      expect(config.groups.map((group) => group.id)).toEqual(['suspense']);
     });
   });
 });

@@ -339,6 +339,17 @@ export class AccountDetailsPaymentTermsActions {
     cy.get(L.banners.success).should('not.exist');
   }
 
+  /** Asserts the Legacy same-day warning and that another request remains available. */
+  public assertPaymentCardRequestedTodayWarning(): void {
+    cy.get(L.banners.paymentCardRequestedToday, this.common.getTimeoutOptions())
+      .should('be.visible')
+      .and(
+        'contain.text',
+        'A payment card has already been requested today. You can still request another payment card if needed.',
+      );
+    cy.get(L.tab.requestPaymentCardLink).should('be.visible');
+  }
+
   /**
    * Asserts the "payment card request already exists" error text is present.
    *

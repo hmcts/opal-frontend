@@ -48,6 +48,21 @@ cypress/e2e/functional/opal/features/release1b/searchAndMatches/
 - Focused feature files make test intent easier to locate and allow the execution environment to distribute independent journeys across workers more effectively.
 - Do not split a feature merely by scenario count. Keep setup, assertions, and business intent coherent, and preserve scenario content when performing a structural reorganisation.
 
+### Functional run performance
+
+The functional runner uses esbuild with the Cucumber preprocessor to bundle each feature and its support code.
+Functional reports link steps to their project-relative TypeScript declarations. Each parallel worker writes failure
+screenshots under `worker-N/` inside the configured screenshots folder. With screenshot cleanup enabled, the
+functional runner removes stale PNGs from previous serial runs and inactive workers under
+`functional-output/screenshots/<browser>/`. Custom screenshot locations use Cypress’s per-worker cleanup. Jenkins
+archives the standard worker folders with the functional output. If post-run cleanup fails, the runner logs a
+warning and returns the functional suite’s exit code.
+
+Jenkins uses timings from the last successful default functional selection to divide features between four workers.
+The checked-in weights provide the initial fallback. Tag, release, directory and extended selections retain the
+default weights. When comparing stage times, record the selection, worker count and slowest worker, including the
+time to finish its reports.
+
 ## Accessibility Coverage
 
 - Accessibility specs live alongside features and should navigate to each page, inject `axe-core`, run scans, and assert no violations.
@@ -77,6 +92,9 @@ cypress/e2e/functional/opal/features/release1b/searchAndMatches/
 - Extract only genuinely shared contracts. Preserve endpoint/method matching, query handling, aliases, and response
   semantics; leave scenario-specific selected-record behaviour with its owner. Keep business assertions in explicit
   expectation methods and mutable scenario data independent.
+- Draft seeding reads the current submitter and business-unit membership from one live user-state response per
+  seed. Restore and validate the checker session for API-only updates, read the checker’s current membership, and
+  return to the original user’s landing page before continuing the UI journey.
 - Controlled reference responses prove frontend behaviour against those contracts. They do not establish deployed
   provider behaviour, live authentication, or permissions. Preserve the scenario's existing live/controlled boundary.
 
