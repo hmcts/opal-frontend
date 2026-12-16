@@ -137,11 +137,14 @@ describe('finesSuspenseItemResultsResolver', () => {
   it('waits for Summary and then for History and source mappings before resolving', async () => {
     const summary = new Subject<typeof OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK>();
     const history = new Subject<typeof FINES_SUSPENSE_ITEM_HISTORY_MOCK>();
+    const sources = new Subject<typeof OPAL_FINES_SOURCE_MAPPINGS_MOCK>();
     getSuspenseItemSummary.mockReturnValue(summary);
     getSuspenseItemHistory.mockReturnValue(history);
+    getSourceMappings.mockReturnValue(sources);
     const received = vi.fn();
     const result = resolve().then(received);
     expect(getSuspenseItemHistory).not.toHaveBeenCalled();
+    expect(getSourceMappings).not.toHaveBeenCalled();
     summary.next(OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK);
     summary.complete();
     expect(getSuspenseItemHistory).toHaveBeenCalledExactlyOnceWith(
@@ -149,8 +152,14 @@ describe('finesSuspenseItemResultsResolver', () => {
       OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK.suspense_item_id,
     );
     expect(received).not.toHaveBeenCalled();
+    expect(getSourceMappings).toHaveBeenCalledOnce();
     history.next(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
     history.complete();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(received).not.toHaveBeenCalled();
+
+    sources.next(OPAL_FINES_SOURCE_MAPPINGS_MOCK);
+    sources.complete();
     await result;
     expect(received).toHaveBeenCalledOnce();
   });

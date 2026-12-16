@@ -3,6 +3,7 @@ import { FinesSuspenseItemHistoryDetailsService } from '../services/fines-suspen
 import { describe, expect, it } from 'vitest';
 import { OPAL_FINES_SOURCE_MAPPINGS_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-source-mappings.mock';
 import { FINES_SUSPENSE_ITEM_HISTORY_MOCK } from '../mocks/fines-suspense-item-history.mock';
+import { FINES_SUSPENSE_ITEM_HISTORY_DETAILS_MOCK as DATA } from '../mocks/fines-suspense-item-history-details.mock';
 import { mapSuspenseHistory } from './fines-suspense-item-history.utils';
 
 describe('mapSuspenseHistory', () => {
@@ -44,6 +45,49 @@ describe('mapSuspenseHistory', () => {
     });
     expect(new Set(rows.map((row) => row.id)).size).toBe(rows.length);
     expect(history).toEqual(before);
+  });
+
+  it('keeps cancelled and dishonoured payment rows with their returned Details and amounts', () => {
+    const history = structuredClone(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
+    const transaction = history.suspense_transactions[0];
+    const creditorDetails = {
+      creditor_account_number: '25000083L',
+      creditor_summary: DATA.creditor,
+      creditor_address: DATA.address,
+    };
+    history.suspense_transactions = [
+      {
+        ...transaction,
+        transaction_id: 1,
+        transaction_type: { transaction_type_code: 'CC', transaction_type_display_name: 'Cancelled cheque' },
+        details: creditorDetails,
+        amount: -25,
+      },
+      {
+        ...transaction,
+        transaction_id: 2,
+        transaction_type: { transaction_type_code: 'FB', transaction_type_display_name: 'Cancelled BACS' },
+        details: creditorDetails,
+        amount: -30,
+      },
+      {
+        ...transaction,
+        transaction_id: 3,
+        transaction_type: { transaction_type_code: 'DQ', transaction_type_display_name: 'Dishonoured cheque' },
+        details: { reversal_description: 'Dishonoured payment' },
+        amount: 55,
+      },
+    ];
+
+    const rows = mapSuspenseHistory(history, [], TestBed.inject(FinesSuspenseItemHistoryDetailsService));
+    const creditorDescription =
+      'Creditor type: Individual | John Smith | 12 High Street, Town, AA1 1AA | Minor creditor: 25000083L';
+    expect(rows).toHaveLength(4);
+    expect(rows[0]).toMatchObject({ Type: 'Cancelled cheque (CC)', Details: creditorDescription, Amount: -25 });
+    expect(rows[1]).toMatchObject({ Type: 'Cancelled BACS (FB)', Details: creditorDescription, Amount: -30 });
+    expect(rows[2]).toMatchObject({ Type: 'Dishonoured cheque (DQ)', Details: 'Dishonoured payment', Amount: 55 });
+    expect(rows[2].details?.line1[0].fragments[0]).toMatchObject({ text: 'Dishonoured payment' });
+    expect(rows[3].Type).toBe('Note');
   });
 
   it('preserves source and returned type wording without making business decisions from display names', () => {

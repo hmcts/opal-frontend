@@ -1,8 +1,6 @@
-const excludedTypes: readonly string[] = ['CC', 'FB', 'DQ'];
 const referenceMethods: readonly string[] = ['PO', 'CQ', 'CT'];
 
 export const FINES_SUSPENSE_ITEM_HISTORY_API_VALUES = {
-  excludedTypes,
   types: { transferOther: 'XP' },
   methods: { creditTransfer: 'CT', withReference: referenceMethods },
   receivedFrom: { thirdParty: 'Third Party' },

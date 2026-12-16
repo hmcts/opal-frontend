@@ -1,14 +1,14 @@
 import { inject, Injectable } from '@angular/core';
-import {
-  IOpalFinesSuspenseAdjustmentDetails,
-  IOpalFinesSuspenseDefendantDetails,
-  IOpalFinesSuspensePayerDetails,
-  IOpalFinesSuspensePaymentDetails,
-  IOpalFinesSuspenseRepaymentDetails,
-  OpalFinesSuspenseAutomaticPaymentDetails,
-  OpalFinesSuspenseManualPaymentDetails,
-} from '@services/fines/opal-fines-service/types/opal-fines-suspense-item-history-details.type';
+import { IOpalFinesSuspenseAdjustmentDetails } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-adjustment-details.interface';
+import { IOpalFinesSuspenseCreditorDetails } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-creditor-details.interface';
+import { IOpalFinesSuspenseDefendantDetails } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-defendant-details.interface';
+import { IOpalFinesSuspensePayerDetails } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-payer-details.interface';
+import { IOpalFinesSuspensePaymentDetails } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-payment-details.interface';
+import { IOpalFinesSuspenseRepaymentDetails } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-repayment-details.interface';
+import { OpalFinesSuspenseAutomaticPaymentDetails } from '@services/fines/opal-fines-service/types/opal-fines-suspense-automatic-payment-details.type';
+import { OpalFinesSuspenseManualPaymentDetails } from '@services/fines/opal-fines-service/types/opal-fines-suspense-manual-payment-details.type';
 import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
+import { OPAL_FINES_CREDITOR_ACCOUNT_TYPES } from '@services/fines/opal-fines-service/constants/opal-fines-creditor-account-types.constant';
 import { IOpalFinesSourceMapping } from '@services/fines/opal-fines-service/interfaces/opal-fines-source-mapping.interface';
 import { IOpalFinesSuspenseItemHistoryTransaction } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-item-history-transaction.interface';
 import { IOpalFinesAccountDefendantDetailsImposition } from '@services/fines/opal-fines-service/interfaces/opal-fines-account-defendant-details-imposition.interface';
@@ -96,6 +96,25 @@ export class FinesSuspenseItemHistoryDetailsService {
   }
 
   /**
+   * Reuses the creditor section for cancelled payments, followed by the account number.
+   * Major creditors and Central Fund use the generic account label rather than "Minor creditor".
+   *
+   * @param details - The creditor summary, structured address and account number supplied by the API.
+   * @returns The creditor description without a repayment method, which this layout does not supply.
+   */
+  private formatCreditor(details: IOpalFinesSuspenseCreditorDetails): string {
+    const accountLabel =
+      details.creditor_summary.creditor_account_type_reference.creditor_account_type ===
+      OPAL_FINES_CREDITOR_ACCOUNT_TYPES.minor
+        ? LABELS.fields.minorCreditor
+        : LABELS.fields.accountNumber;
+    return this.joinParts([
+      ...this.getCreditorDetailsParts(details.creditor_summary, details.creditor_address),
+      this.formatLabelValue(accountLabel, details.creditor_account_number),
+    ]);
+  }
+
+  /**
    * Prevents missing or blank fields from leaving empty separators in a description.
    * Retained values keep their original whitespace; trimming only identifies blank entries.
    *
@@ -165,7 +184,7 @@ export class FinesSuspenseItemHistoryDetailsService {
   }
 
   /**
-   * Shares the creditor section between repayments and adjustments, including the appropriate name layout.
+   * Shares the creditor section between repayments, adjustments and cancelled payments, including the name layout.
    *
    * @param creditor - The creditor summary containing its kind and available individual or organisation name.
    * @param address - The creditor's structured postal address.
@@ -260,14 +279,14 @@ export class FinesSuspenseItemHistoryDetailsService {
    *
    * @param transaction - The financial transaction containing its type code and nullable Details object.
    * @param sources - Reference mappings for payment-source display names.
-   * @returns The display description, or null when Details are absent or no display formatter applies.
+   * @returns The display description, or null when Details are absent or the transaction is a transfer to HMCTS/Other.
    */
   public formatTransactionDetails(
     transaction: IOpalFinesSuspenseItemHistoryTransaction,
     sources: IOpalFinesSourceMapping[],
   ): string | null {
     const code = transaction.transaction_type.transaction_type_code;
-    if (API_VALUES.excludedTypes.includes(code) || code === API_VALUES.types.transferOther) return null;
+    if (code === API_VALUES.types.transferOther) return null;
     const details = transaction.details;
     if (details === null) return null;
     if ('payment_details' in details) return this.formatManualPayment(details, sources);
@@ -275,6 +294,7 @@ export class FinesSuspenseItemHistoryDetailsService {
     if ('imposition_id' in details) return this.formatAdjustment(details);
     if ('defendant_name' in details) return this.formatDefendantTransfer(details);
     if ('creditor_payment_method' in details) return this.formatRepayment(details);
-    return null;
+    if ('creditor_account_number' in details) return this.formatCreditor(details);
+    return details.reversal_description;
   }
 }

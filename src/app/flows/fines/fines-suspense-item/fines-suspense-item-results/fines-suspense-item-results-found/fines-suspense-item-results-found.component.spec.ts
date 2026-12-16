@@ -1,7 +1,8 @@
-import { FinesSuspenseItemHistoryDetailsService } from '../../services/fines-suspense-item-history-details.service';
-import { FINES_SUSPENSE_ITEM_HISTORY_MOCK } from '../../mocks/fines-suspense-item-history.mock';
-import { mapSuspenseHistory } from '../../utils/fines-suspense-item-history.utils';
-import { OPAL_FINES_SOURCE_MAPPINGS_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-source-mappings.mock';
+import { FINES_ACCOUNT_HISTORY_TABLE_ROWS_MOCK } from '../../../fines-acc/fines-account-history-table/mocks/fines-account-history-table-rows.mock';
+import {
+  createHistoryDetails,
+  createHistoryTextPart,
+} from '@hmcts/opal-frontend-common/services/history-transformation-service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FINES_DEFAULT_VALUES } from '../../../constants/fines-default-values.constant';
@@ -144,23 +145,19 @@ describe('FinesSuspenseItemResultsFoundComponent', () => {
     expect(page.textContent).not.toContain('19765002');
   });
 
-  it('renders mapped transactions and notes newest first, comparing times within the same day', () => {
-    const history = structuredClone(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
-    const rows = mapSuspenseHistory(
-      history,
-      OPAL_FINES_SOURCE_MAPPINGS_MOCK,
-      TestBed.inject(FinesSuspenseItemHistoryDetailsService),
-    );
+  it('renders supplied transactions and notes newest first, comparing full timestamps', () => {
+    const rows = structuredClone(FINES_ACCOUNT_HISTORY_TABLE_ROWS_MOCK);
     const before = structuredClone(rows);
     fixture.componentRef.setInput('historyRows', rows);
     fixture.detectChanges();
+
     const tableRows = Array.from(page.querySelectorAll('tbody tr'));
     expect(tableRows).toHaveLength(3);
-    expect(tableRows[0].textContent).toContain('Checking the payment reference.');
-    expect(tableRows[1].textContent).toContain('Later finance user');
+    expect(tableRows[0].textContent).toContain('Finance officer');
+    expect(tableRows[0].textContent).toContain('CR');
+    expect(tableRows[1].textContent).toContain('Payment reversed');
     expect(tableRows[1].textContent).toContain('DR');
-    expect(tableRows[2].textContent).toContain('Auto payment | Account number: 0123456AC | Source: NatWest');
-    expect(tableRows[2].textContent).toContain('CR');
+    expect(tableRows[2].textContent).toContain('Customer called');
     expect(rows).toEqual(before);
     expect(Array.from(page.querySelectorAll('thead th'), (heading) => heading.textContent?.trim())).toEqual([
       'Date',
@@ -172,38 +169,39 @@ describe('FinesSuspenseItemResultsFoundComponent', () => {
   });
 
   it('replaces history rows on another item and removes old rows when cleared', () => {
-    fixture.componentRef.setInput(
-      'historyRows',
-      mapSuspenseHistory(FINES_SUSPENSE_ITEM_HISTORY_MOCK, [], TestBed.inject(FinesSuspenseItemHistoryDetailsService)),
-    );
+    fixture.componentRef.setInput('historyRows', structuredClone(FINES_ACCOUNT_HISTORY_TABLE_ROWS_MOCK));
     fixture.detectChanges();
-    const replacement = structuredClone(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
-    replacement.suspense_transactions = [];
-    replacement.suspense_notes![0].note.note_text = 'A different item note';
-    fixture.componentRef.setInput(
-      'historyRows',
-      mapSuspenseHistory(replacement, [], TestBed.inject(FinesSuspenseItemHistoryDetailsService)),
-    );
+    const noteText = 'A different item note';
+    const replacement = {
+      ...structuredClone(FINES_ACCOUNT_HISTORY_TABLE_ROWS_MOCK[2]),
+      Details: noteText,
+      details: createHistoryDetails([createHistoryTextPart(noteText)]),
+    };
+    fixture.componentRef.setInput('historyRows', [replacement]);
     fixture.detectChanges();
+
     expect(page.querySelectorAll('tbody tr')).toHaveLength(1);
-    expect(page.textContent).toContain('A different item note');
-    expect(page.textContent).not.toContain('Checking the payment reference.');
-    expect(page.textContent).not.toContain('Auto payment');
+    expect(page.textContent).toContain(noteText);
+    expect(page.textContent).not.toContain('Customer called');
+    expect(page.textContent).not.toContain('Payment reversed');
     fixture.componentRef.setInput('historyRows', []);
     fixture.detectChanges();
     expect(page.querySelector('table')).toBeNull();
     expect(page.querySelector('#history-and-notes-no-results')?.textContent).toBe('No results found.');
   });
 
-  it('renders description and note markup as text', () => {
-    const history = structuredClone(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
-    history.suspense_notes![0].note.note_text = '<img src=x onerror="alert(1)">';
-    fixture.componentRef.setInput(
-      'historyRows',
-      mapSuspenseHistory(history, [], TestBed.inject(FinesSuspenseItemHistoryDetailsService)),
-    );
+  it('renders note markup as text', () => {
+    const markup = '<img src=x onerror="alert(1)">';
+    fixture.componentRef.setInput('historyRows', [
+      {
+        ...structuredClone(FINES_ACCOUNT_HISTORY_TABLE_ROWS_MOCK[2]),
+        Details: markup,
+        details: createHistoryDetails([createHistoryTextPart(markup)]),
+      },
+    ]);
     fixture.detectChanges();
+
     expect(page.querySelector('table img')).toBeNull();
-    expect(page.textContent).toContain('<img src=x onerror="alert(1)">');
+    expect(page.textContent).toContain(markup);
   });
 });

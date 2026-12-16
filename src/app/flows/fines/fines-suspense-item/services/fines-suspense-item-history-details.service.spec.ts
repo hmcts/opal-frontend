@@ -285,24 +285,71 @@ describe('FinesSuspenseItemHistoryDetailsService', () => {
     );
   });
 
-  it('returns no description for the null reversal Details emitted by the backend', () => {
-    expect(format(null, 'RV')).toBeNull();
+  it('keeps the transfer-to-HMCTS/Other exclusion', () => {
+    expect(format({ reversal_description: 'Ignored' }, 'XP')).toBeNull();
   });
 
-  it.each(['CC', 'FB', 'DQ', 'XP'])('does not invent a Details formatter for %s', (code) => {
-    expect(format({ reversal_description: 'Ignored' }, code)).toBeNull();
-  });
+  it.each(['Dishonoured Cheque', 'Dishonoured payment'])(
+    'preserves the returned reversal description "%s"',
+    (description) => {
+      expect(format({ reversal_description: description }, 'DQ')).toBe(description);
+    },
+  );
 
   it('returns no description when transaction Details are null', () => {
     expect(format(null)).toBeNull();
   });
 
-  it('leaves unsupported creditor-only Details unformatted', () => {
+  it.each(['CC', 'FB'])('formats individual creditor Details for %s', (code) => {
     expect(
       format(
         { creditor_account_number: '25000083L', creditor_summary: DATA.creditor, creditor_address: DATA.address },
-        'OTHER',
+        code,
       ),
-    ).toBeNull();
+    ).toBe('Creditor type: Individual | John Smith | 12 High Street, Town, AA1 1AA | Minor creditor: 25000083L');
+  });
+
+  it.each(['CC', 'FB'])('formats organisation creditor Details for %s', (code) => {
+    expect(
+      format(
+        {
+          creditor_account_number: '25000083L',
+          creditor_summary: {
+            ...DATA.creditor,
+            minor_creditor_organisation_flag: true,
+            individual_name: null,
+            company_name: { organisation_name: 'Example Creditor Ltd' },
+          },
+          creditor_address: DATA.address,
+        },
+        code,
+      ),
+    ).toBe('Creditor type: Company | Example Creditor Ltd | 12 High Street, Town, AA1 1AA | Minor creditor: 25000083L');
+  });
+
+  it.each([
+    ['MJ', 'Major Creditor', 'Example Major Creditor', 'Example Major Creditor | '],
+    ['CF', 'Central Fund', null, ''],
+  ] as const)('formats %s creditor Details using the generic account label', (type, displayName, name, prefix) => {
+    expect(
+      format(
+        {
+          creditor_account_number: 'EXAMPLE-ACCOUNT',
+          creditor_summary: {
+            ...DATA.creditor,
+            creditor_account_type_reference: {
+              creditor_account_type: type,
+              creditor_account_display_name: displayName,
+            },
+            major_creditor_name: name,
+            minor_creditor_organisation_flag: null,
+            individual_name: null,
+            company_name: null,
+          },
+          creditor_address: DATA.address,
+        },
+        'FB',
+      ),
+    ).toBe(`${prefix}12 High Street, Town, AA1 1AA | Account number: EXAMPLE-ACCOUNT`);
   });
 });
