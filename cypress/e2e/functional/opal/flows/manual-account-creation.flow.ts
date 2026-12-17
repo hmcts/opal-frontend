@@ -1568,9 +1568,9 @@ export class ManualAccountCreationFlow {
     this.requestMonitor.assertLatestDraftAccountCreateOriginatorType(expectedOriginatorType);
   }
 
-  /** Asserts the MAC Draft Account POST contract introduced by PO-10337. */
-  assertLatestDraftAccountCreateHasMacSource(): void {
-    this.requestMonitor.assertLatestDraftAccountCreateHasMacSource();
+  /** Asserts the MAC creation contract for either banking-interface flag state. */
+  assertLatestDraftAccountCreateMatchesContract(): void {
+    this.requestMonitor.assertLatestDraftAccountCreateMatchesContract();
   }
 
   /**
