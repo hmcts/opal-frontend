@@ -1,3 +1,4 @@
+import { provideHttpClient } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { provideRouter, Router, RouterOutlet } from '@angular/router';
 import { RELEASE_1C_WRITE_OFF_FEATURE_FLAG } from '@app/flows/fines/constants/release-feature-flags.constant';
@@ -10,9 +11,11 @@ import { routing } from '@app/flows/fines/fines-acc/routing/fines-acc.routes';
 import { FinesAccountStore } from '@app/flows/fines/fines-acc/stores/fines-acc.store';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
-import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { mount } from 'cypress/angular';
-import { of } from 'rxjs';
+import {
+  interceptDefendantHeader,
+  interceptWriteOffPost,
+} from 'cypress/component/release1b/fineAccountEnquiry/accountEnquiry/intercept/defendantAccountIntercepts';
 
 const buildTags = (): string[] => [
   '@JIRA-STORY:PO-12525',
@@ -49,8 +52,12 @@ class TestRouterOutletComponent {}
 class TestDestinationComponent {}
 
 function mountSelectTypePage(selectedType: TFinesAccWriteOffType | null = null): void {
+  const { accountHeading } = FINES_ACC_WRITE_OFF_ENTRY_MOCK;
+  interceptDefendantHeader(accountId, accountHeading, accountHeading.version);
+
   mount(TestRouterOutletComponent, {
     providers: [
+      provideHttpClient(),
       provideRouter([
         {
           path: accountPath,
@@ -67,13 +74,6 @@ function mountSelectTypePage(selectedType: TFinesAccWriteOffType | null = null):
         },
       ]),
       { provide: LaunchDarklyService, useValue: {} },
-      {
-        provide: OpalFines,
-        useValue: {
-          clearAccountDetailsCache: () => undefined,
-          getDefendantAccountHeadingData: () => of(FINES_ACC_WRITE_OFF_ENTRY_MOCK.accountHeading),
-        },
-      },
     ],
   }).then(({ fixture }) => {
     const router = fixture.debugElement.injector.get(Router);
@@ -86,7 +86,7 @@ function mountSelectTypePage(selectedType: TFinesAccWriteOffType | null = null):
       account_id: accountId,
       account_number: `TEST-${accountId}`,
       party_name: 'Example defendant',
-      base_version: FINES_ACC_WRITE_OFF_ENTRY_MOCK.accountHeading.version,
+      base_version: accountHeading.version,
     });
     accountStore.setWriteOffType(selectedType);
 
@@ -145,6 +145,7 @@ describe('Select Write Off Type', () => {
   it('AC2. should continue with full write-off directly to the full amount page', { tags: [...buildTags()] }, () => {
     mountSelectTypePage();
 
+    cy.contains('main', /pending enforcement case/i).should('not.exist');
     cy.get(fullRadio).check();
     cy.contains('main button', /^Continue$/).click();
 
@@ -189,6 +190,7 @@ describe('Select Write Off Type', () => {
     'AC3. should restore the saved type and return to the same account’s Impositions on Cancel',
     { tags: [...buildTags()] },
     () => {
+      interceptWriteOffPost();
       mountSelectTypePage('partial');
 
       cy.get(partialRadio).should('be.checked');
@@ -196,6 +198,7 @@ describe('Select Write Off Type', () => {
       cy.press(Cypress.Keyboard.Keys.ENTER);
 
       cy.get('@router').its('url').should('equal', `${accountUrl}/details#impositions`);
+      cy.get('@writeOffPost.all').should('have.length', 0);
     },
   );
 
