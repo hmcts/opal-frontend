@@ -36,7 +36,7 @@
         "release-1c-write-off": true,
         "release-1c-auto-enforcement": true,
         "release-1d-data-retention": true,
-        "release-1d-auto-enforcement-config": true,
+        "release-1c-auto-enforcement-config": true,
         "release-1c-rm-financial-movements": true,
         "release-1c-rm-financial-checks": true,
         "release-1c-rm-suspense": true,

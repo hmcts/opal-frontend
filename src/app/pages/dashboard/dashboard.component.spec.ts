@@ -21,7 +21,7 @@ import {
   RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG,
   RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
   RELEASE_1C_SUSPENSE_FEATURE_FLAG,
-  RELEASE_1D_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG,
+  RELEASE_1C_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG,
 } from '@app/flows/fines/constants/release-feature-flags.constant';
 
 describe('DashboardComponent', () => {
@@ -41,7 +41,7 @@ describe('DashboardComponent', () => {
     [RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG]: true,
     [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: true,
     [RELEASE_1C_SUSPENSE_FEATURE_FLAG]: true,
-    [RELEASE_1D_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG]: true,
+    [RELEASE_1C_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG]: true,
   };
 
   const setupComponent = () => {
@@ -273,7 +273,7 @@ describe('DashboardComponent', () => {
       globalStoreMock.featureFlags.mockReturnValue({
         ...DEFAULT_RELEASE_FEATURE_FLAGS,
         [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: administrationEnabled,
-        [RELEASE_1D_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG]: configurationEnabled,
+        [RELEASE_1C_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG]: configurationEnabled,
       });
 
       setupComponent();

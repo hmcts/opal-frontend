@@ -19,7 +19,7 @@ import { of, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   RELEASE_1C_ADMINISTRATION_FEATURE_FLAG,
-  RELEASE_1D_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG,
+  RELEASE_1C_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG,
 } from '../../constants/release-feature-flags.constant';
 import { finesSectionPermissionsGuard } from '../../routing/guards/fines-section-permissions/fines-section-permissions.guard';
 import { FinesAecComponent } from '../fines-aec.component';
@@ -29,7 +29,7 @@ import { FinesAecPlaceholderComponent } from '../fines-aec-placeholder/fines-aec
 import { FinesAecAmendValuesComponent } from '../fines-aec-amend-values/fines-aec-amend-values.component';
 import { FINES_AEC_ROUTING_PATHS } from './constants/fines-aec-routing-paths.constant';
 import { FINES_AEC_ROUTING_TITLES } from './constants/fines-aec-routing-titles.constant';
-import { release1dAutoEnforcementConfigFeatureFlagGuard, routing } from './fines-aec.routes';
+import { release1cAutoEnforcementConfigFeatureFlagGuard, routing } from './fines-aec.routes';
 import { finesAecEnforcementAccountTypeResolver } from './resolvers/fines-aec-enforcement-account-type.resolver';
 
 @Component({ selector: 'app-aec-test-access-denied', template: '<h1>Access denied</h1>' })
@@ -52,7 +52,7 @@ describe('fines aec routes', () => {
     expect(configRoute?.canActivate).toEqual([
       authGuard,
       routePermissionsGuard,
-      release1dAutoEnforcementConfigFeatureFlagGuard,
+      release1cAutoEnforcementConfigFeatureFlagGuard,
     ]);
     expect(configRoute?.data).toEqual({
       routePermissionId: [FINES_PERMISSIONS['auto-enforcement']],
@@ -73,7 +73,7 @@ describe('fines aec routes', () => {
     expect(route?.canActivate).toEqual([
       authGuard,
       routePermissionsGuard,
-      release1dAutoEnforcementConfigFeatureFlagGuard,
+      release1cAutoEnforcementConfigFeatureFlagGuard,
     ]);
     expect(route?.data).toEqual({
       routePermissionId: [FINES_PERMISSIONS['auto-enforcement']],
@@ -95,7 +95,7 @@ describe('fines aec routes', () => {
     expect(route?.canActivate).toEqual([
       authGuard,
       routePermissionsGuard,
-      release1dAutoEnforcementConfigFeatureFlagGuard,
+      release1cAutoEnforcementConfigFeatureFlagGuard,
     ]);
     expect(route?.canDeactivate).toEqual([canDeactivateGuard]);
     expect(route?.runGuardsAndResolvers).toBe('paramsOrQueryParamsChange');
@@ -180,7 +180,7 @@ describe('Auto-enforcement configuration navigation', () => {
     globalStore.setUserState(userState);
     globalStore.setFeatureFlags({
       [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: true,
-      [RELEASE_1D_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG]: true,
+      [RELEASE_1C_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG]: true,
     });
   });
 
@@ -392,7 +392,7 @@ describe('Auto-enforcement configuration navigation', () => {
   ])('denies direct access to %s when Auto-enforcement configuration is disabled', async (url) => {
     globalStore.setFeatureFlags({
       [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: true,
-      [RELEASE_1D_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG]: false,
+      [RELEASE_1C_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG]: false,
     });
 
     const harness = await RouterTestingHarness.create(url);

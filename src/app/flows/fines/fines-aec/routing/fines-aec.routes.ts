@@ -8,10 +8,10 @@ import { FINES_AEC_ROUTING_PATHS } from './constants/fines-aec-routing-paths.con
 import { FINES_AEC_ROUTING_TITLES } from './constants/fines-aec-routing-titles.constant';
 import { FINES_PERMISSIONS } from '@constants/fines-permissions.constant';
 import { finesAecEnforcementAccountTypeResolver } from './resolvers/fines-aec-enforcement-account-type.resolver';
-import { RELEASE_1D_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
+import { RELEASE_1C_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
 
-export const release1dAutoEnforcementConfigFeatureFlagGuard = featureFlagRedirectGuard(
-  RELEASE_1D_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG,
+export const release1cAutoEnforcementConfigFeatureFlagGuard = featureFlagRedirectGuard(
+  RELEASE_1C_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG,
 );
 
 export const routing: Routes = [
@@ -24,7 +24,7 @@ export const routing: Routes = [
     path: FINES_AEC_ROUTING_PATHS.children.config,
     loadComponent: () =>
       import('../fines-aec-config/fines-aec-config.component').then((c) => c.FinesAecConfigComponent),
-    canActivate: [authGuard, routePermissionsGuard, release1dAutoEnforcementConfigFeatureFlagGuard],
+    canActivate: [authGuard, routePermissionsGuard, release1cAutoEnforcementConfigFeatureFlagGuard],
     data: {
       routePermissionId: [FINES_PERMISSIONS['auto-enforcement']],
       title: FINES_AEC_ROUTING_TITLES.children.config,
@@ -35,7 +35,7 @@ export const routing: Routes = [
     path: FINES_AEC_ROUTING_PATHS.children.amendValues,
     loadComponent: () =>
       import('../fines-aec-amend-values/fines-aec-amend-values.component').then((c) => c.FinesAecAmendValuesComponent),
-    canActivate: [authGuard, routePermissionsGuard, release1dAutoEnforcementConfigFeatureFlagGuard],
+    canActivate: [authGuard, routePermissionsGuard, release1cAutoEnforcementConfigFeatureFlagGuard],
     canDeactivate: [canDeactivateGuard],
     runGuardsAndResolvers: 'paramsOrQueryParamsChange',
     data: {
@@ -48,7 +48,7 @@ export const routing: Routes = [
     path: FINES_AEC_ROUTING_PATHS.children.navigation,
     loadComponent: () =>
       import('../fines-aec-placeholder/fines-aec-placeholder.component').then((c) => c.FinesAecPlaceholderComponent),
-    canActivate: [authGuard, routePermissionsGuard, release1dAutoEnforcementConfigFeatureFlagGuard],
+    canActivate: [authGuard, routePermissionsGuard, release1cAutoEnforcementConfigFeatureFlagGuard],
     data: {
       routePermissionId: [FINES_PERMISSIONS['auto-enforcement']],
       title: FINES_AEC_ROUTING_TITLES.children.navigation,
