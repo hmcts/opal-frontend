@@ -1,4 +1,4 @@
-@JIRA-LABEL:auto-enforcement @JIRA-LABEL:accessibility @JIRA-STORY:PO-2459 @JIRA-EPIC:PO-2433 @R1DAutoEnforcementConfig
+@JIRA-LABEL:auto-enforcement @JIRA-LABEL:accessibility @JIRA-STORY:PO-2459 @JIRA-EPIC:PO-2433 @R1CAutoEnforcementConfig
 Feature: Amend enforcement values accessibility
 
   # AC7a and AAC7/AAC8: browser Axe coverage includes layout and colour contrast.

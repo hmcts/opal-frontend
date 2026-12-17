@@ -1,4 +1,4 @@
-@JIRA-LABEL:auto-enforcement @JIRA-STORY:PO-2459 @JIRA-EPIC:PO-2433 @R1DAutoEnforcementConfig
+@JIRA-LABEL:auto-enforcement @JIRA-STORY:PO-2459 @JIRA-EPIC:PO-2433 @R1CAutoEnforcementConfig
 Feature: Amend enforcement values unsaved changes
 
   # RGAC1, RGAC1a and RGAC1b: application navigation, rather than a native browser beforeunload prompt.
