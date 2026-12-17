@@ -67,8 +67,21 @@ function mountDeniedPage(accountId: number): void {
   });
 }
 
+function verifyKeyboardReturnToImpositions(accountId: number): void {
+  const returnUrl = `/${accountPath}/${accountId}/${detailsPath}#${impositions}`;
+  mountDeniedPage(accountId);
+
+  cy.get('#before-content').focus();
+  cy.press(Cypress.Keyboard.Keys.TAB);
+  cy.get('main a').should('have.text', 'Go back').and('be.focused').and('have.attr', 'href', returnUrl);
+  cy.press(Cypress.Keyboard.Keys.ENTER);
+
+  cy.get('@router').its('url').should('equal', returnUrl);
+  cy.get('main h1').should('have.text', 'Account details');
+}
+
 describe('Write Off Denied', () => {
-  it('AC1, AC4. should show the current account and permission denial', { tags: buildTags() }, () => {
+  it('AC1, AC4. should show the current account and permission denial', { tags: [...buildTags()] }, () => {
     mountDeniedPage(77);
 
     cy.get('main h1').should('have.length', 1).and('be.visible');
@@ -81,28 +94,17 @@ describe('Write Off Denied', () => {
     cy.get('main p').should('have.text', 'You do not have the required permissions for this business unit.');
   });
 
-  for (const accountId of [77, 88]) {
-    it(
-      `AC2, AC4. should return to Impositions for account ${accountId} using the keyboard`,
-      { tags: buildTags() },
-      () => {
-        const returnUrl = `/${accountPath}/${accountId}/${detailsPath}#${impositions}`;
-        mountDeniedPage(accountId);
+  it('AC2, AC4. should return to Impositions for account 77 using the keyboard', { tags: [...buildTags()] }, () => {
+    verifyKeyboardReturnToImpositions(77);
+  });
 
-        cy.get('#before-content').focus();
-        cy.press(Cypress.Keyboard.Keys.TAB);
-        cy.get('main a').should('have.text', 'Go back').and('be.focused').and('have.attr', 'href', returnUrl);
-        cy.press(Cypress.Keyboard.Keys.ENTER);
-
-        cy.get('@router').its('url').should('equal', returnUrl);
-        cy.get('main h1').should('have.text', 'Account details');
-      },
-    );
-  }
+  it('AC2, AC4. should return to Impositions for account 88 using the keyboard', { tags: [...buildTags()] }, () => {
+    verifyKeyboardReturnToImpositions(88);
+  });
 
   it(
     'AC2. should return from denial to the same Impositions tab without posting a write-off',
-    { tags: buildTags() },
+    { tags: [...buildTags()] },
     () => {
       const accountId = WRITE_OFF_ACCOUNT_HEADER_MOCK.defendant_account_id;
       const accountUrl = `/${accountPath}/${accountId}`;
@@ -128,7 +130,7 @@ describe('Write Off Denied', () => {
     },
   );
 
-  it('AC3. should offer only Go back', { tags: buildTags() }, () => {
+  it('AC3. should offer only Go back', { tags: [...buildTags()] }, () => {
     mountDeniedPage(77);
 
     cy.get('main a')
@@ -140,7 +142,7 @@ describe('Write Off Denied', () => {
 
   it(
     'AC4. should have no automatically detectable accessibility violations in the denial content',
-    { tags: buildTags() },
+    { tags: [...buildTags()] },
     () => {
       mountDeniedPage(77);
 
