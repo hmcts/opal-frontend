@@ -10,8 +10,6 @@
 !.yarn/releases/
 .yarn/releases/**
 !.yarn/releases/yarn-*.cjs
-!patches/
-!patches/**
 !angular.json
 !tsconfig.json
 !tsconfig.app.json
