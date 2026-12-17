@@ -33,16 +33,15 @@
 
   <div class="content-wrapper">
     <div class="govuk-width-container">
-      @if (globalStore.pageBackLink(); as backLink) {
-        @if (!backLink.hidden?.()) {
-          <div id="page-back-link">
-            @if (pageBackLinkRoute(); as route) {
-              <a class="govuk-back-link" [routerLink]="route">Back</a>
-            } @else {
-              <opal-lib-govuk-back-link [attr.id]="backLink.id" (clickEvent)="backLink.onClick?.($event)" />
-            }
-          </div>
-        }
+      @let backLink = globalStore.pageBackLink();
+      @if ((backLink.path !== null || backLink.onClick !== null) && !backLink.hidden?.()) {
+        <div id="page-back-link">
+          @if (pageBackLinkRoute(); as route) {
+            <a class="govuk-back-link" [routerLink]="route">Back</a>
+          } @else {
+            <opal-lib-govuk-back-link [attr.id]="backLink.id" (clickEvent)="backLink.onClick?.($event)" />
+          }
+        </div>
       }
       <main class="govuk-main-wrapper" id="main-content" role="main">
         @if (minutesRemaining$ | async; as minutes) {

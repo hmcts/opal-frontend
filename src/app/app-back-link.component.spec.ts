@@ -95,6 +95,13 @@ describe('Page Back links in the application shell', () => {
   const getPage = (): BackLinkPageComponent =>
     fixture.debugElement.query(By.directive(BackLinkPageComponent)).componentInstance;
 
+  it('omits the Back link on a direct visit to a page without a registration', async () => {
+    await navigate('/journey/previous');
+
+    expect(fixture.nativeElement.querySelector('#page-back-link')).toBeNull();
+    expect(getBackLink()).toBeNull();
+  });
+
   it('renders a single Back link after the header and before main on direct navigation', async () => {
     await navigate();
     const root = fixture.nativeElement as HTMLElement;

@@ -483,7 +483,7 @@ describe('FinesMciPaymentCategoryCriminalMatchesComponent', () => {
     expect(text).toContain(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0].business_unit_name);
     expect(text).toContain('Search results');
     expect(text).toContain('There are no matching results');
-    expect(TestBed.inject(GlobalStore).pageBackLink()?.hidden?.()).toBe(false);
+    expect(TestBed.inject(GlobalStore).pageBackLink().hidden?.()).toBe(false);
     expect(text).toContain('Check your search');
     expect(text).toContain('and try again.');
     expect(text).not.toContain('Placeholder for PO-3528');
@@ -503,7 +503,7 @@ describe('FinesMciPaymentCategoryCriminalMatchesComponent', () => {
     expect(text).toContain(OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK.refData[0].business_unit_name);
     expect(text).toContain('Search results');
     expect(text).toContain('There are more than 100 results');
-    expect(TestBed.inject(GlobalStore).pageBackLink()?.hidden?.()).toBe(false);
+    expect(TestBed.inject(GlobalStore).pageBackLink().hidden?.()).toBe(false);
     expect(text).toContain('Try searching by account number or full name');
     expect(text).not.toContain('Placeholder for PO-3528');
     expect(link.textContent?.trim()).toBe('Try searching by account number or full name');
@@ -529,7 +529,7 @@ describe('FinesMciPaymentCategoryCriminalMatchesComponent', () => {
     expect(fixture.nativeElement.querySelector('.govuk-caption-m')).toBeNull();
     expect(text).not.toContain('Search criteria cannot be combined');
     expect(text).not.toContain('PO-3529');
-    expect(TestBed.inject(GlobalStore).pageBackLink()?.hidden?.()).toBe(true);
+    expect(TestBed.inject(GlobalStore).pageBackLink().hidden?.()).toBe(true);
     expect(link.textContent?.trim()).toBe('Go back');
     expect(link.getAttribute('href')).toBe(criminalSearchPath);
     expect(

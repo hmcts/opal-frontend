@@ -4012,9 +4012,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@hmcts/opal-frontend-common@file:/Users/mbrooks/workspace/opal-frontend-common-ui-lib/hmcts-opal-frontend-common-0.0.128.tgz::locator=opal-frontend%40workspace%3A.":
-  version: 0.0.128
-  resolution: "@hmcts/opal-frontend-common@file:/Users/mbrooks/workspace/opal-frontend-common-ui-lib/hmcts-opal-frontend-common-0.0.128.tgz#/Users/mbrooks/workspace/opal-frontend-common-ui-lib/hmcts-opal-frontend-common-0.0.128.tgz::hash=a66479&locator=opal-frontend%40workspace%3A."
+"@hmcts/opal-frontend-common@file:/Users/mbrooks/workspace/opal-frontend-common-ui-lib/hmcts-opal-frontend-common-0.0.129.tgz::locator=opal-frontend%40workspace%3A.":
+  version: 0.0.129
+  resolution: "@hmcts/opal-frontend-common@file:/Users/mbrooks/workspace/opal-frontend-common-ui-lib/hmcts-opal-frontend-common-0.0.129.tgz#/Users/mbrooks/workspace/opal-frontend-common-ui-lib/hmcts-opal-frontend-common-0.0.129.tgz::hash=3f838d&locator=opal-frontend%40workspace%3A."
   dependencies:
     "@microsoft/applicationinsights-web": "npm:^3.3.6"
     "@ministryofjustice/frontend": "npm:^12.0.0"
@@ -4036,7 +4036,7 @@ __metadata:
   peerDependenciesMeta:
     "@ngrx/signals":
       optional: true
-  checksum: 10/783bfe5656b80eba1113b0f36c95004d2bdb4065cf05c82eaf905436ce0ef58b16175963043feb40145b676bef3eb9c9d2e7094d3953124be833dbebfaf8302f
+  checksum: 10/393051868544c62022a152d08abb91cfe5dd4614793daaf0662824be04834dc639197d1ead11fb3a03f493a19840d4637b6940c92328827b69e4d55f3f31dd19
   languageName: node
   linkType: hard
 
@@ -16523,7 +16523,7 @@ __metadata:
     "@hmcts/info-provider": "npm:^1.1.0"
     "@hmcts/nodejs-healthcheck": "npm:^1.8.5"
     "@hmcts/nodejs-logging": "npm:^4.0.4"
-    "@hmcts/opal-frontend-common": "file:/Users/mbrooks/workspace/opal-frontend-common-ui-lib/hmcts-opal-frontend-common-0.0.128.tgz"
+    "@hmcts/opal-frontend-common": "file:/Users/mbrooks/workspace/opal-frontend-common-ui-lib/hmcts-opal-frontend-common-0.0.129.tgz"
     "@hmcts/opal-frontend-common-cypress": "npm:0.0.5"
     "@hmcts/opal-frontend-common-node": "file:/Users/mbrooks/workspace/opal-frontend-common-node-lib/hmcts-opal-frontend-common-node-0.0.49.tgz"
     "@hmcts/properties-volume": "npm:^1.1.0"

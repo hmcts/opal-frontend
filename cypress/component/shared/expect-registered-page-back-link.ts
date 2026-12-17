@@ -5,7 +5,7 @@ import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 export function expectRegisteredPageBackLink(): void {
   cy.wrap(null, { log: false }).should(() => {
     const link = TestBed.inject(GlobalStore).pageBackLink();
-    expect(link, 'registered page Back link').to.exist;
-    expect(link?.hidden?.(), 'page Back link visibility').not.to.equal(true);
+    expect(link.path !== null || link.onClick !== null, 'registered page Back link').to.equal(true);
+    expect(link.hidden?.(), 'page Back link visibility').not.to.equal(true);
   });
 }

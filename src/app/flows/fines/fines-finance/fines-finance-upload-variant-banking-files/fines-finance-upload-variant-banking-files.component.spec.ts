@@ -139,7 +139,7 @@ describe('FinesFinanceUploadVariantBankingFilesComponent', () => {
 
     const heading: HTMLElement = fixture.nativeElement.querySelector('h1');
     expect(heading.textContent).toContain('Upload variant banking files');
-    expect(TestBed.inject(GlobalStore).pageBackLink()?.id).toBe('fines-finance-upload-back');
+    expect(TestBed.inject(GlobalStore).pageBackLink().id).toBe('fines-finance-upload-back');
     expect(fixture.nativeElement.querySelector('input[type="file"]').accept).toBe('.dat');
     expect(fixture.nativeElement.querySelector('#fines-finance-upload-empty-state').textContent).toBe(
       'No files uploaded',

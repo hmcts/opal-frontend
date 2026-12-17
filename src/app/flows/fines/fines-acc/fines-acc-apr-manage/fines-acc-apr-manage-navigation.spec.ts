@@ -12,6 +12,7 @@ import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch
 import { OpalUserService } from '@hmcts/opal-frontend-common/services/opal-user-service';
 import { PermissionsService } from '@hmcts/opal-frontend-common/services/permissions-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
+import { GLOBAL_BACK_LINK_STATE } from '@hmcts/opal-frontend-common/stores/global/constants';
 import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
 import { RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
 import { OpalFines } from '../../services/opal-fines-service/opal-fines.service';
@@ -197,7 +198,7 @@ describe('APR Manage navigation from Payment terms', () => {
 
     expect(TestBed.inject(Router).url).toBe(`${detailsUrl}#payment-terms`);
     expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(PaymentTermsHostComponent);
-    expect(TestBed.inject(GlobalStore).pageBackLink()).toBeNull();
+    expect(TestBed.inject(GlobalStore).pageBackLink()).toEqual(GLOBAL_BACK_LINK_STATE);
   });
 
   it('resolves the Manage URL directly for an authorised account', async () => {

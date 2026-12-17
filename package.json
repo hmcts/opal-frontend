@@ -144,7 +144,7 @@
     "@hmcts/info-provider": "^1.1.0",
     "@hmcts/nodejs-healthcheck": "^1.8.5",
     "@hmcts/nodejs-logging": "^4.0.4",
-    "@hmcts/opal-frontend-common": "file:/Users/mbrooks/workspace/opal-frontend-common-ui-lib/hmcts-opal-frontend-common-0.0.128.tgz",
+    "@hmcts/opal-frontend-common": "file:/Users/mbrooks/workspace/opal-frontend-common-ui-lib/hmcts-opal-frontend-common-0.0.129.tgz",
     "@hmcts/opal-frontend-common-node": "file:/Users/mbrooks/workspace/opal-frontend-common-node-lib/hmcts-opal-frontend-common-node-0.0.49.tgz",
     "@hmcts/properties-volume": "^1.1.0",
     "@hmcts/zephyr-automation-nodejs": "0.0.8",

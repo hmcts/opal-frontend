@@ -57,7 +57,7 @@ describe('FinesMciCreateAllocateComponent', () => {
     expect(text).toContain('Allocate tills');
     expect(text).toContain('Select the tills you want to allocate');
     expect(text).toContain('Allocate');
-    expect(TestBed.inject(GlobalStore).pageBackLink()?.path).toBe('/fines/dashboard/finance');
+    expect(TestBed.inject(GlobalStore).pageBackLink().path).toBe('/fines/dashboard/finance');
     const createTillLink = nativeElement.querySelector<HTMLAnchorElement>('#create-till-button');
     expect(createTillLink?.tagName).toBe('A');
     expect(createTillLink?.classList).toContain('govuk-button');

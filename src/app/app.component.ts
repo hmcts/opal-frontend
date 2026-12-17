@@ -135,8 +135,8 @@ export class AppComponent implements OnInit, OnDestroy {
   protected readonly headerLinks = HEADER_LINKS;
   protected readonly footerLinks = FOOTER_LINKS;
   protected readonly pageBackLinkRoute = computed(() => {
-    const path = this.globalStore.pageBackLink()?.path;
-    return path === undefined ? null : this.router.parseUrl(path);
+    const { path } = this.globalStore.pageBackLink();
+    return path === null ? null : this.router.parseUrl(path);
   });
 
   public dateService = inject(DateService);
