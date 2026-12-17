@@ -20,6 +20,7 @@ import {
   RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG,
   RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG,
   RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
+  RELEASE_1C_SUSPENSE_FEATURE_FLAG,
 } from '@app/flows/fines/constants/release-feature-flags.constant';
 
 describe('DashboardComponent', () => {
@@ -38,6 +39,7 @@ describe('DashboardComponent', () => {
     [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: true,
     [RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG]: true,
     [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: true,
+    [RELEASE_1C_SUSPENSE_FEATURE_FLAG]: true,
   };
 
   const setupComponent = () => {
@@ -70,10 +72,71 @@ describe('DashboardComponent', () => {
     }).compileComponents();
   });
 
+  it.each([
+    { name: 'enabled', flags: { [RELEASE_1C_SUSPENSE_FEATURE_FLAG]: true }, visible: true },
+    { name: 'disabled', flags: { [RELEASE_1C_SUSPENSE_FEATURE_FLAG]: false }, visible: false },
+    { name: 'missing', flags: {}, visible: false },
+  ])('should render the Suspense heading and link only when the flag is enabled ($name)', ({ flags, visible }) => {
+    permissionsServiceMock.getUniquePermissions.mockReturnValue([FINES_PERMISSIONS['view-suspense-items']]);
+    globalStoreMock.featureFlags.mockReturnValue({
+      [RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG]: true,
+      [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: true,
+      ...flags,
+    });
+    dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'finance' }));
+    setupComponent();
+
+    const element: HTMLElement = fixture.nativeElement;
+    const suspenseHeading = Array.from(element.querySelectorAll('h2')).find(
+      (heading) => heading.textContent?.trim() === 'Suspense',
+    );
+    const suspenseLink = element.querySelector('a[href="/fines/suspense-item/search"]');
+    expect(Boolean(suspenseHeading)).toBe(visible);
+    expect(Boolean(suspenseLink)).toBe(visible);
+    expect(component.resolvedConfig().groups.map((group) => group.id)).toEqual(
+      visible ? ['suspense', 'cash', 'bankingInterfaces'] : ['cash', 'bankingInterfaces'],
+    );
+  });
+
+  it.each([
+    { name: 'View only', permissions: [25], visible: true },
+    { name: 'Manage only', permissions: [26], visible: true },
+    { name: 'both', permissions: [25, 26], visible: true },
+    { name: 'APR only', permissions: [24], visible: false },
+    { name: 'Cash only', permissions: [16], visible: false },
+  ])('filters the Suspense heading and link for $name', ({ permissions, visible }) => {
+    permissionsServiceMock.getUniquePermissions.mockReturnValue(permissions);
+    dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'finance' }));
+    setupComponent();
+
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelectorAll('a[href="/fines/suspense-item/search"]')).toHaveLength(visible ? 1 : 0);
+    expect(
+      Array.from(element.querySelectorAll('h2')).some((heading) => heading.textContent?.trim() === 'Suspense'),
+    ).toBe(visible);
+  });
+
   it('should create', () => {
     setupComponent();
 
     expect(component).toBeTruthy();
+  });
+
+  it('renders Manage Suspense Items under Suspense before the Cash section', () => {
+    permissionsServiceMock.getUniquePermissions.mockReturnValue([
+      FINES_PERMISSIONS['process-and-allocate-payments'],
+      FINES_PERMISSIONS['view-suspense-items'],
+    ]);
+    dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'finance' }));
+    setupComponent();
+
+    const element: HTMLElement = fixture.nativeElement;
+    const headings = Array.from(element.querySelectorAll('h2')).map((heading) => heading.textContent?.trim());
+    const link = element.querySelector<HTMLAnchorElement>('a[href="/fines/suspense-item/search"]');
+
+    expect(headings.slice(0, 2)).toEqual(['Suspense', 'Cash']);
+    expect(link?.textContent?.trim()).toBe('Manage Suspense Items');
+    expect(link?.target).not.toBe('_blank');
   });
 
   it('should resolve the reports config for the reports dashboard type', () => {
@@ -84,35 +147,37 @@ describe('DashboardComponent', () => {
     expect(component.resolvedConfig()).toEqual(DASHBOARD_PAGE_CONFIGURATION_MAP.reports);
   });
 
-  it('should resolve the accounts config with draft accounts when release-1a is enabled', () => {
+  it('should group and order the existing Accounts links when the releases are enabled', () => {
     setupComponent();
-    dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'accounts' }));
-    fixture.detectChanges();
 
-    expect(component.resolvedConfig()).toEqual(DASHBOARD_PAGE_CONFIGURATION_MAP.accounts);
-    expect(component.resolvedConfig().groups.map((group) => group.id)).toContain('draft-accounts');
+    expect(
+      component.resolvedConfig().groups.map((group) => ({
+        title: group.title,
+        links: group.links.map((link) => link.text),
+      })),
+    ).toEqual([
+      { title: 'Create accounts', links: ['Create accounts', 'Review accounts', 'Fixed penalty uploads'] },
+      { title: 'Manage accounts', links: ['Consolidate accounts'] },
+    ]);
   });
 
-  it('should remove draft accounts from the accounts config when release-1a is disabled', () => {
+  it('should remove the Create accounts section when release-1a is disabled', () => {
     globalStoreMock.featureFlags.mockReturnValue({
       ...DEFAULT_RELEASE_FEATURE_FLAGS,
       [RELEASE_1A_FEATURE_FLAG]: false,
     });
     setupComponent();
 
-    expect(component.resolvedConfig()).toEqual({
-      ...DASHBOARD_PAGE_CONFIGURATION_MAP.accounts,
-      groups: DASHBOARD_PAGE_CONFIGURATION_MAP.accounts.groups.filter((group) => group.id !== 'draft-accounts'),
-    });
-    expect(component.resolvedConfig().groups.map((group) => group.id)).not.toContain('draft-accounts');
+    expect(component.resolvedConfig().groups.flatMap((group) => group.links.map((link) => link.id))).toEqual([
+      'finesConsolidationLink',
+    ]);
   });
 
-  it('should remove draft accounts from the accounts config when release-1a is missing', () => {
-    globalStoreMock.featureFlags.mockReturnValue({});
+  it('should remove the Create accounts section when release-1a is missing', () => {
+    globalStoreMock.featureFlags.mockReturnValue({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true });
     setupComponent();
 
-    expect(component.resolvedConfig().groups.map((group) => group.id)).not.toContain('draft-accounts');
-    expect(component.resolvedConfig().groups.map((group) => group.id)).not.toContain('account-management');
+    expect(component.resolvedConfig().groups.map((group) => group.title)).toEqual(['Manage accounts']);
   });
 
   it('should remove account management from the accounts config when release-1c-write-off is disabled', () => {
@@ -145,12 +210,11 @@ describe('DashboardComponent', () => {
     });
   });
 
-  it('should remove release-flagged account groups from the accounts config when release flags are missing', () => {
+  it('should remove both Accounts sections when all release flags are missing', () => {
     globalStoreMock.featureFlags.mockReturnValue({});
     setupComponent();
 
-    expect(component.resolvedConfig().groups.map((group) => group.id)).not.toContain('draft-accounts');
-    expect(component.resolvedConfig().groups.map((group) => group.id)).not.toContain('account-management');
+    expect(component.resolvedConfig().groups).toEqual([]);
   });
 
   it('should remove reports config from the reports dashboard when release-1c enforcement operational reporting is disabled', () => {

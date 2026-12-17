@@ -1548,6 +1548,10 @@ Then(
   },
 );
 
+Then('the latest draft account create request should match the MAC creation contract', () => {
+  flow().assertLatestDraftAccountCreateMatchesContract();
+});
+
 /**
  * @step Asserts UTC lifecycle timestamps on the latest draft account create response.
  * @description Validates the stored creation and status timestamps are returned in UTC format.

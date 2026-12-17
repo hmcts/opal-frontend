@@ -59,6 +59,7 @@ export async function createApp({
       'opal-frontend.staging.apps.hmcts.net',
       'opal-frontend-staging.staging.apps.hmcts.net',
       'opal-frontend.demo.apps.hmcts.net',
+      'opal-frontend-r1c.demo.apps.hmcts.net',
       'opal-frontend.ithc.apps.hmcts.net',
       'opal-frontend.test.apps.hmcts.net',
       '*.dev.apps.hmcts.net',
