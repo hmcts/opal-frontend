@@ -408,6 +408,26 @@ describe('Minor Creditor Account Enquiry - Amend Minor Creditor Details', () => 
   );
 
   it(
+    'AC2. should send the new sort code as six digits when the feature flag is on',
+    { tags: buildTags('@JIRA-STORY:PO-11892', AMEND_MINOR_CREDITOR_EPIC_TAG) },
+    () => {
+      setupMinorCreditorAmendCompanyScreen(createMinorCreditorAmendCompanyCreditorMock(true), true);
+
+      cy.get(AMEND.bankSortCodeInput).should('have.value', '112233');
+      cy.get(AMEND.bankSortCodeInput).clear().type('02-44-66');
+      cy.get(AMEND.submitButton).click();
+
+      cy.wait('@patchMinorCreditorAccount').its('request.body.payment').should('deep.equal', {
+        pay_by_bacs: true,
+        account_name: 'Amend Minor Co Ltd',
+        sort_code: '024466',
+        account_number: '12345678',
+        account_reference: 'MCREF123',
+      });
+    },
+  );
+
+  it(
     'AC2b: saves a company name change without sending its existing BACS details',
     { tags: [...buildTags(AMEND_MINOR_CREDITOR_STORY_TAG, AMEND_MINOR_CREDITOR_EPIC_TAG), '@JIRA-TEST-KEY:PO-7487'] },
     () => {

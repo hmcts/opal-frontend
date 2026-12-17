@@ -61,7 +61,7 @@ import { FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_INDIVIDUAL_CONTROL_NAMES } f
 import { FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_COMPANY_CONTROL_NAMES } from '../constants/fines-acc-minor-creditor-add-amend-convert-control-names-company.constant';
 import { FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_BACS_CONTROL_NAMES } from '../constants/fines-acc-minor-creditor-add-amend-convert-control-names-bacs.constant';
 import { hasMinorCreditorPaymentChanged } from '../utils/minor-creditor-payment-changed.utils';
-import { normalizeSortCode, sortCodeValidator } from '../../../validators/sort-code.validator';
+import { sortCodeValidator } from '../../../validators/sort-code.validator';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { RELEASE_1A_1_2_FEATURE_FLAG } from '../../../constants/release-feature-flags.constant';
 import { getFeatureFlagReleaseState } from '../../../utils/fines-section-permissions.utils';
@@ -430,12 +430,6 @@ export class FinesAccMinorCreditorAddAmendConvertFormComponent
 
   public override handleFormSubmit(event: SubmitEvent): void {
     this.updateBacsValidation();
-    const sortCodeControl = this.form.get(this.controls.bankSortCode);
-
-    if (this.bacsValidationRequired && this.isR1A12Enabled && sortCodeControl?.valid && sortCodeControl.value) {
-      sortCodeControl.setValue(normalizeSortCode(sortCodeControl.value), { emitEvent: false });
-    }
-
     super.handleFormSubmit(event);
   }
 
