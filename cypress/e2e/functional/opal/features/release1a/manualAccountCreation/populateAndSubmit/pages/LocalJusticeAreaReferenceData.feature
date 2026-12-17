@@ -1,4 +1,4 @@
-@JIRA-LABEL:manual-account-creation @JIRA-STORY:PO-12829
+@JIRA-LABEL:manual-account-creation @JIRA-STORY:PO-12829 @JIRA-EPIC:PO-9031
 @ManualAccountCreation @CourtDetails @LjaBackendTestData
 Feature: LJA reference data created through backend testing support
 

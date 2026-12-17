@@ -32,7 +32,7 @@ Then('the newly created LJA is shown in the manual review Court details summary'
 
 After({ tags: '@LjaBackendTestData' }, () => {
   if (!createdLja) return;
-  deleteLjaReferenceData(createdLja).then(() => {
+  return deleteLjaReferenceData(createdLja).then(() => {
     createdLja = undefined;
   });
 });

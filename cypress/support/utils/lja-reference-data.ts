@@ -38,11 +38,43 @@ const waitForPublishedLja = (code: string, name: string, token: string, attempts
       return cy.wait(1000, { log: false }).then(() => waitForPublishedLja(code, name, token, attempts - 1));
     });
 
-/** Publishes a unique LJA record and waits until the production API exposes it. */
-export const createLjaReferenceData = (): Cypress.Chainable<CreatedLja> => {
+/**
+ * Finds an unused four-digit LJA code, confirming absence through the production API.
+ * @param token The bearer token used to query the fines service.
+ * @param attempts The maximum number of candidate codes to check.
+ * @returns The first code confirmed to be absent.
+ */
+const allocateUnusedLjaCode = (token: string, attempts = 100): Cypress.Chainable<string> => {
+  if (attempts <= 0) throw new Error('Could not find an unused four-digit LJA code after 100 attempts');
+
   const code = `${Math.floor(Math.random() * 9000) + 1000}`;
+  return cy
+    .request({
+      url: `${finesServiceUrl}/local-justice-areas/${code}`,
+      headers: { Authorization: `Bearer ${token}` },
+      failOnStatusCode: false,
+      log: false,
+    })
+    .then((response) => {
+      if (response.status === 200) return allocateUnusedLjaCode(token, attempts - 1);
+      if (
+        response.status === 404 &&
+        response.body?.type === 'https://hmcts.gov.uk/problems/entity-not-found' &&
+        response.body?.status === 404
+      ) {
+        return code;
+      }
+      throw new Error(`Could not confirm whether LJA code ${code} is unused (HTTP ${response.status})`);
+    });
+};
+
+/**
+ * Publishes a unique LJA record and waits until the production API exposes it.
+ * @returns The code and name of the created LJA.
+ */
+export const createLjaReferenceData = (): Cypress.Chainable<CreatedLja> => {
   const name = `Cypress LJA ${Date.now()}`;
-  const message = {
+  const createMessage = (code: string) => ({
     header: {
       message_id: crypto.randomUUID(),
       message_type: 'ReferenceData',
@@ -87,42 +119,78 @@ export const createLjaReferenceData = (): Cypress.Chainable<CreatedLja> => {
         },
       ],
     },
-  };
+  });
 
   return getTestToken().then((token) =>
+    allocateUnusedLjaCode(token).then((code) =>
+      cy
+        .request({
+          method: 'POST',
+          url: `${finesServiceUrl}/testing-support/ref-data/topic?triggerPull=true`,
+          headers: { Authorization: `Bearer ${token}` },
+          body: createMessage(code),
+          failOnStatusCode: false,
+          log: false,
+        })
+        .then((response) => {
+          expect(response.status, `reference data publish response: ${JSON.stringify(response.body)}`).to.eq(202);
+          return waitForPublishedLja(code, name, token).then(() => {
+            return cy.log(`Created scenario LJA ${code}: ${name} is available through the LJA API`).then(() => ({
+              code,
+              name,
+            }));
+          });
+        }),
+    ),
+  );
+};
+
+/**
+ * Deletes the scenario-owned LJA after the scenario completes and verifies it is absent.
+ * @param lja The LJA created and owned by this scenario.
+ * @returns A Cypress chain that completes after deletion or confirms the LJA is already absent.
+ */
+export const deleteLjaReferenceData = (lja: CreatedLja): Cypress.Chainable<unknown> =>
+  getTestToken().then((token) =>
     cy
       .request({
-        url: `${finesServiceUrl}/local-justice-areas/${code}`,
+        url: `${finesServiceUrl}/local-justice-areas/${lja.code}`,
         headers: { Authorization: `Bearer ${token}` },
         failOnStatusCode: false,
         log: false,
       })
       .then((existing) => {
-        if (existing.status !== 404) throw new Error(`Generated LJA code ${code} is already in use`);
-        return cy.request({
-          method: 'POST',
-          url: `${finesServiceUrl}/testing-support/ref-data/topic?triggerPull=true`,
-          headers: { Authorization: `Bearer ${token}` },
-          body: message,
-          failOnStatusCode: false,
-          log: false,
-        });
-      })
-      .then((response) => {
-        expect(response.status, `reference data publish response: ${JSON.stringify(response.body)}`).to.eq(202);
-        return waitForPublishedLja(code, name, token).then(() => ({ code, name }));
+        if (existing.status === 404) {
+          expect(existing.body?.type, `LJA ${lja.code} absence response`).to.eq(
+            'https://hmcts.gov.uk/problems/entity-not-found',
+          );
+          return;
+        }
+        if (existing.status !== 200 || existing.body?.name !== lja.name) {
+          throw new Error(`Refusing to delete LJA ${lja.code}: ownership could not be confirmed`);
+        }
+        return cy
+          .request({
+            method: 'DELETE',
+            url: `${finesServiceUrl}/testing-support/ref-data/LJA/${lja.code}`,
+            headers: { Authorization: `Bearer ${token}` },
+            failOnStatusCode: false,
+            log: false,
+          })
+          .then((response) => {
+            expect(response.status, `delete LJA ${lja.code} response`).to.eq(204);
+            return cy
+              .request({
+                url: `${finesServiceUrl}/local-justice-areas/${lja.code}`,
+                headers: { Authorization: `Bearer ${token}` },
+                failOnStatusCode: false,
+                log: false,
+              })
+              .then((deleted) => {
+                expect(deleted.status, `LJA ${lja.code} should be absent after cleanup`).to.eq(404);
+                expect(deleted.body?.type).to.eq('https://hmcts.gov.uk/problems/entity-not-found');
+                cy.log(`Deleted scenario LJA ${lja.code}: DELETE 204 and entity-not-found 404 confirmed`);
+              });
+          });
       }),
-  );
-};
-
-/** Deletes the scenario-owned LJA after the dependent draft account has been created. */
-export const deleteLjaReferenceData = (lja: CreatedLja): Cypress.Chainable<unknown> =>
-  getTestToken().then((token) =>
-    cy.request({
-      method: 'DELETE',
-      url: `${finesServiceUrl}/testing-support/ref-data/LJA/${lja.code}`,
-      headers: { Authorization: `Bearer ${token}` },
-      failOnStatusCode: false,
-      log: false,
-    }),
   );
