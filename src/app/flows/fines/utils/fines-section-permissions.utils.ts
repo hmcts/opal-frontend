@@ -6,6 +6,7 @@ import { FINES_PRIMARY_NAVIGATION_SECTION_PERMISSIONS } from '../constants/fines
 import { type IDashboardPageConfiguration } from '@hmcts/opal-frontend-common/pages/dashboard-page/interfaces';
 import { FEATURE_FLAG_RELEASE_DASHBOARD_GROUPS } from '../constants/feature-flag-release-dashboard-groups.constant';
 import { FEATURE_FLAG_RELEASE_DASHBOARD_HIGHLIGHTS } from '../constants/feature-flag-release-dashboard-highlights.constant';
+import { FEATURE_FLAG_RELEASE_DASHBOARD_LINKS } from '../constants/feature-flag-release-dashboard-links.constant';
 import { FEATURE_FLAG_SECTION_AVAILABILITY } from '../constants/feature-flag-section-availability.constant';
 import { FEATURE_FLAG_SECTION_PERMISSION_EXCLUSIONS } from '../constants/feature-flag-section-permission-exclusions.constant';
 import { RELEASE_FEATURE_FLAGS } from '../constants/release-feature-flags.constant';
@@ -209,11 +210,11 @@ export const getDashboardLandingType = (
 };
 
 /**
- * Removes dashboard groups that belong to disabled release flags.
+ * Removes dashboard highlights, groups and links that belong to disabled release flags.
  *
  * @param config - The dashboard page configuration to filter.
  * @param featureFlagReleaseState - The current enabled or disabled state of release feature flags.
- * @returns The original dashboard configuration, or a copy with disabled release groups removed.
+ * @returns The original dashboard configuration, or a copy with disabled content removed.
  */
 export const filterDashboardConfigByFeatureFlags = (
   config: IDashboardPageConfiguration,
@@ -228,14 +229,23 @@ export const filterDashboardConfigByFeatureFlags = (
     featureFlagReleaseState,
   );
 
-  if (!disabledDashboardHighlightIds.length && !disabledDashboardGroupIds.length) {
-    return config;
-  }
+  const disabledDashboardLinkIds = getDisabledFeatureFlagValues(
+    FEATURE_FLAG_RELEASE_DASHBOARD_LINKS,
+    featureFlagReleaseState,
+  );
 
   const highlights = config.highlights.filter((highlight) => !disabledDashboardHighlightIds.includes(highlight.id));
-  const groups = config.groups.filter((group) => !disabledDashboardGroupIds.includes(group.id));
+  const groups = config.groups
+    .filter((group) => !disabledDashboardGroupIds.includes(group.id))
+    .map((group) => {
+      const links = group.links.filter((link) => !disabledDashboardLinkIds.includes(link.id));
 
-  return highlights.length === config.highlights.length && groups.length === config.groups.length
+      return links.length === group.links.length ? group : { ...group, links };
+    });
+
+  return highlights.length === config.highlights.length &&
+    groups.length === config.groups.length &&
+    groups.every((group, index) => group === config.groups[index])
     ? config
     : { ...config, highlights, groups };
 };

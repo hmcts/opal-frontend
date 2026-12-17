@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FINES_DASHBOARD_ROUTING_PATHS } from '../constants/fines-dashboard-routing-paths.constant';
 import { FINES_ROUTING_PATHS } from './constants/fines-routing-paths.constant';
+import { FINES_SUSPENSE_ITEM_ROUTING_PATHS } from '../fines-suspense-item/routing/constants/fines-suspense-item-routing-paths.constant';
 import { PRIMARY_NAV_HIDDEN_ROUTE_DATA } from '@app/constants/route-data.constant';
 import {
   RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG,
@@ -88,6 +89,7 @@ describe('fines routes', () => {
   let canDeactivateGuard: unknown;
   let aecRouting: Routes;
   let autoPaymentInRouting: Routes;
+  let fixedPenaltyUploadsRouting: Routes;
   let suspenseItemRouting: Routes;
   let routePermissionsGuard: unknown;
   let childRoutes: Routes;
@@ -111,6 +113,7 @@ describe('fines routes', () => {
       canDeactivateGuardModule,
       aecRoutingModule,
       autoPaymentInRoutingModule,
+      fixedPenaltyUploadsRoutingModule,
       suspenseItemRoutingModule,
       routePermissionsGuardModule,
     ] = await Promise.all([
@@ -122,6 +125,7 @@ describe('fines routes', () => {
       import('@hmcts/opal-frontend-common/guards/can-deactivate'),
       import('../fines-aec/routing/fines-aec.routes'),
       import('../fines-api/routing/fines-api.routes'),
+      import('../fines-fpu/routing/fines-fpu.routes'),
       import('../fines-suspense-item/routing/fines-suspense-item.routes'),
       import('@hmcts/opal-frontend-common/guards/route-permissions'),
     ]);
@@ -143,6 +147,7 @@ describe('fines routes', () => {
     canDeactivateGuard = canDeactivateGuardModule.canDeactivateGuard;
     aecRouting = aecRoutingModule.routing;
     autoPaymentInRouting = autoPaymentInRoutingModule.routing;
+    fixedPenaltyUploadsRouting = fixedPenaltyUploadsRoutingModule.routing;
     suspenseItemRouting = suspenseItemRoutingModule.routing;
     routePermissionsGuard = routePermissionsGuardModule.routePermissionsGuard;
     childRoutes =
@@ -191,8 +196,14 @@ describe('fines routes', () => {
 
     expect(suspenseRoute).toBeDefined();
     expect(suspenseRoute?.children).toBe(suspenseItemRouting);
-    expect(suspenseRoute?.canActivate).toEqual([authGuard, release1cSuspenseFeatureFlagGuard, routePermissionsGuard]);
-    expect(suspenseRoute?.data?.['routePermissionId']).toEqual([25, 26]);
+    expect(suspenseRoute?.canActivate).toEqual([authGuard, release1cSuspenseFeatureFlagGuard]);
+
+    const searchRoute = suspenseRoute?.children?.find(
+      (route) => route.path === FINES_SUSPENSE_ITEM_ROUTING_PATHS.children.search,
+    );
+    expect(searchRoute).toBeDefined();
+    expect(searchRoute?.canActivate).toEqual([routePermissionsGuard]);
+    expect(searchRoute?.data?.['routePermissionId']).toEqual([25, 26]);
   });
 
   it('should guard the draft root as an Accounts section entry route', () => {
@@ -213,6 +224,18 @@ describe('fines routes', () => {
 
     expect(dashboardRoute?.canActivate).toContain(dashboardTypeGuard);
     expect(dashboardRoute?.canActivate).toContain(finesSectionPermissionsGuard);
+  });
+
+  it('should expose Fixed Penalty Uploads as an Accounts journey with cleanup on departure', () => {
+    const fixedPenaltyUploadsRoute = childRoutes.find((route) => route.path === FINES_ROUTING_PATHS.children.fpu.root);
+
+    expect(fixedPenaltyUploadsRoute?.path).toBe('accounts/fixed-penalty-uploads');
+    expect(fixedPenaltyUploadsRoute?.children).toBe(fixedPenaltyUploadsRouting);
+    expect(fixedPenaltyUploadsRoute?.canActivate).toEqual([authGuard, finesSectionPermissionsGuard]);
+    expect(fixedPenaltyUploadsRoute?.canDeactivate).toEqual([canDeactivateGuard]);
+    expect(fixedPenaltyUploadsRoute?.data).toEqual({
+      sectionKey: FINES_DASHBOARD_ROUTING_PATHS.children.accounts,
+    });
   });
 
   it('should guard the manual cash input root as a Finance section entry route', () => {

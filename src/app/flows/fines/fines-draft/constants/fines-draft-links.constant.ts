@@ -8,7 +8,7 @@ import { FINES_DRAFT_TAB_FRAGMENT } from './fines-draft-tab-fragments.constant';
 export const FINES_DRAFT_LINKS: IDashboardPageConfigurationLink[] = [
   {
     id: 'finesCavInputterLink',
-    text: 'Create and Manage Draft Accounts',
+    text: 'Create accounts',
     routerLink: [
       '/',
       FINES_ROUTING_PATHS.root,
@@ -23,7 +23,7 @@ export const FINES_DRAFT_LINKS: IDashboardPageConfigurationLink[] = [
   },
   {
     id: 'finesCavCheckerLink',
-    text: 'Check and Validate Draft Accounts',
+    text: 'Review accounts',
     routerLink: [
       '/',
       FINES_ROUTING_PATHS.root,
