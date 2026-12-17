@@ -3,7 +3,9 @@ import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
 import { IOpalUserBusinessUnitUser } from '@hmcts/opal-frontend-common/services/opal-user-service/interfaces';
 import { FINES_SUSPENSE_ITEM_ACTIONS } from '../constants/fines-suspense-item-actions.constant';
-import { FINES_ACCOUNT_HISTORY_TABLE_ROWS_MOCK } from '../../fines-acc/fines-account-history-table/mocks/fines-account-history-table-rows.mock';
+import { FinesSuspenseItemHistoryDetailsService } from '../services/fines-suspense-item-history-details.service';
+import { FINES_SUSPENSE_ITEM_HISTORY_MOCK } from '../mocks/fines-suspense-item-history.mock';
+import { mapSuspenseHistory } from '../utils/fines-suspense-item-history.utils';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, ParamMap, Data, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
@@ -112,16 +114,14 @@ describe('FinesSuspenseItemResultsComponent', () => {
     expect(fixture.componentInstance.canManageSuspenseItem()).toBe(false);
   });
 
-  it.each([
-    ['Transfer to defendant', FINES_SUSPENSE_ITEM_ACTIONS.transferToDefendant, '125.50'],
-    ['Transfer to HMCTS/Other', FINES_SUSPENSE_ITEM_ACTIONS.transferToHmctsOrOther, '125.50'],
-    ['Repay to defendant', FINES_SUSPENSE_ITEM_ACTIONS.repayToDefendant, '125.50'],
-    ['Repay to third party', FINES_SUSPENSE_ITEM_ACTIONS.repayToThirdParty, '125.50'],
-    ['Reverse', FINES_SUSPENSE_ITEM_ACTIONS.reverse, '125.50'],
-    ['Reverse', FINES_SUSPENSE_ITEM_ACTIONS.reverse, '0.00'],
-  ] as const)(
-    'captures %s (%s) at balance %s before navigating for the displayed reference',
-    (label, action, balance) => {
+  describe.each(['0.00', '125.50'])('management actions for balance %s', (balance) => {
+    it.each([
+      ['Transfer to defendant', FINES_SUSPENSE_ITEM_ACTIONS.transferToDefendant],
+      ['Transfer to HMCTS/Other', FINES_SUSPENSE_ITEM_ACTIONS.transferToHmctsOrOther],
+      ['Repay to defendant', FINES_SUSPENSE_ITEM_ACTIONS.repayToDefendant],
+      ['Repay to third party', FINES_SUSPENSE_ITEM_ACTIONS.repayToThirdParty],
+      ['Reverse', FINES_SUSPENSE_ITEM_ACTIONS.reverse],
+    ])('captures %s before requesting the rejection route for the displayed reference', (label, action) => {
       setRoles([role(22, FINES_PERMISSIONS['manage-suspense-items'])]);
       showResult(balance);
       const store = TestBed.inject(FinesSuspenseItemStore);
@@ -137,13 +137,12 @@ describe('FinesSuspenseItemResultsComponent', () => {
       fixture.detectChanges();
       const button = Array.from(page.querySelectorAll('button')).find((item) => item.textContent?.trim() === label)!;
       button.click();
-
       expect(store.selectedAction()).toBe(action);
       expect(navigate).toHaveBeenCalledExactlyOnceWith(['/', 'fines', 'suspense-item', '001234', 'action-reject']);
       expect(store.searchCriteria()?.reference).toBe('001234');
       expect(fixture.componentInstance.stateUnsavedChanges).toBe(true);
-    },
-  );
+    });
+  });
 
   it('blocks action handling without permission, without a result, and during a search', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -178,7 +177,11 @@ describe('FinesSuspenseItemResultsComponent', () => {
     routeData.next({
       results: {
         summary: OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK,
-        historyRows: structuredClone(FINES_ACCOUNT_HISTORY_TABLE_ROWS_MOCK),
+        historyRows: mapSuspenseHistory(
+          FINES_SUSPENSE_ITEM_HISTORY_MOCK,
+          [],
+          TestBed.inject(FinesSuspenseItemHistoryDetailsService),
+        ),
         creatingTransactionDetails: 'Creating payment details',
       },
     });
@@ -201,7 +204,11 @@ describe('FinesSuspenseItemResultsComponent', () => {
     routeData.next({
       results: {
         summary: OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK,
-        historyRows: structuredClone(FINES_ACCOUNT_HISTORY_TABLE_ROWS_MOCK),
+        historyRows: mapSuspenseHistory(
+          FINES_SUSPENSE_ITEM_HISTORY_MOCK,
+          [],
+          TestBed.inject(FinesSuspenseItemHistoryDetailsService),
+        ),
         creatingTransactionDetails: 'Creating payment details',
       },
     });

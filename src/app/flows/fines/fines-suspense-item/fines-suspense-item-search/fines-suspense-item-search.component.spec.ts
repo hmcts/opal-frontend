@@ -1,3 +1,4 @@
+import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-business-unit-ref-data.mock';
 import { IOpalFinesBusinessUnitRefData } from '@services/fines/opal-fines-service/interfaces/opal-fines-business-unit-ref-data.interface';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -12,9 +13,13 @@ import { FinesSuspenseItemSearchComponent } from './fines-suspense-item-search.c
 describe('FinesSuspenseItemSearchComponent', () => {
   let fixture: ComponentFixture<FinesSuspenseItemSearchComponent>;
   let component: FinesSuspenseItemSearchComponent;
+  const getSuspenseItemSummary = vi.fn();
+  const clearCache = vi.fn();
   let businessUnits: IOpalFinesBusinessUnitRefData;
 
   beforeEach(async () => {
+    getSuspenseItemSummary.mockReset();
+    clearCache.mockReset();
     businessUnits = {
       count: 2,
       refData: FINES_SUSPENSE_ITEM_SEARCH_BUSINESS_UNITS_MOCK.map((item) => ({
@@ -25,7 +30,11 @@ describe('FinesSuspenseItemSearchComponent', () => {
     };
     await TestBed.configureTestingModule({
       imports: [FinesSuspenseItemSearchComponent],
-      providers: [provideRouter([]), { provide: ActivatedRoute, useValue: { snapshot: { data: { businessUnits } } } }],
+      providers: [
+        { provide: OpalFines, useValue: { getSuspenseItemSummary, clearCache } },
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { data: { businessUnits } } } },
+      ],
     }).compileComponents();
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(FinesSuspenseItemSearchComponent);
@@ -113,21 +122,28 @@ describe('FinesSuspenseItemSearchComponent', () => {
     expect(store.selectedBusinessUnitName()).toBe('Test business unit');
   });
 
-  it.each(['001234', '0009999999'])('opens results with the normalised reference %s and matching BU', (reference) => {
-    fixture.detectChanges();
-    const child: FinesSuspenseItemSearchFormComponent = fixture.debugElement.query(
-      By.directive(FinesSuspenseItemSearchFormComponent),
-    ).componentInstance;
-    child.form.setValue({ fsis_business_unit_id: 22, fsis_suspense_reference_number: reference });
-    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  it.each(['001234', '0009999999'])(
+    'opens temporary results with the normalised reference %s and matching BU without requesting a summary',
+    (reference) => {
+      fixture.detectChanges();
+      const child: FinesSuspenseItemSearchFormComponent = fixture.debugElement.query(
+        By.directive(FinesSuspenseItemSearchFormComponent),
+      ).componentInstance;
+      child.form.setValue({ fsis_business_unit_id: 22, fsis_suspense_reference_number: reference });
+      fixture.nativeElement
+        .querySelector('form')
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
-    expect(TestBed.inject(Router).navigate).toHaveBeenCalledExactlyOnceWith(
-      ['/', 'fines', 'suspense-item', reference.replace(/^0+/, ''), 'results'],
-      { onSameUrlNavigation: 'reload' },
-    );
-    expect(TestBed.inject(FinesSuspenseItemStore).selectedBusinessUnitId()).toBe(22);
-    expect(TestBed.inject(FinesSuspenseItemStore).selectedBusinessUnitName()).toBe('Test business unit');
-  });
+      expect(TestBed.inject(Router).navigate).toHaveBeenCalledExactlyOnceWith(
+        ['/', 'fines', 'suspense-item', reference.replace(/^0+/, ''), 'results'],
+        { onSameUrlNavigation: 'reload' },
+      );
+      expect(TestBed.inject(FinesSuspenseItemStore).selectedBusinessUnitId()).toBe(22);
+      expect(TestBed.inject(FinesSuspenseItemStore).selectedBusinessUnitName()).toBe('Test business unit');
+      expect(getSuspenseItemSummary).not.toHaveBeenCalled();
+      expect(clearCache).not.toHaveBeenCalled();
+    },
+  );
 
   it('does not navigate when submitted criteria have no BU', () => {
     fixture.detectChanges();
@@ -136,6 +152,7 @@ describe('FinesSuspenseItemSearchComponent', () => {
       nestedFlow: false,
     });
     expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
+    expect(getSuspenseItemSummary).not.toHaveBeenCalled();
   });
 
   it('keeps the accepted search during pending navigation and replaces it on the next submission', async () => {
@@ -176,18 +193,20 @@ describe('FinesSuspenseItemSearchComponent', () => {
     expect(store.searchCriteria()?.reference).toBe('5678');
   });
 
-  it('passes the supplied reference to navigation without numeric conversion', () => {
-    fixture.detectChanges();
-    component.handleFormSubmit({
-      formData: { fsis_business_unit_id: 22, fsis_suspense_reference_number: '001234' },
-      nestedFlow: false,
-    });
-
-    expect(TestBed.inject(Router).navigate).toHaveBeenCalledExactlyOnceWith(
-      ['/', 'fines', 'suspense-item', '001234', 'results'],
-      { onSameUrlNavigation: 'reload' },
-    );
-  });
+  it.each(['001234', '0', '0000', '1234567'])(
+    'preserves the entered reference %s in the URL without numeric conversion',
+    (reference) => {
+      fixture.detectChanges();
+      component.handleFormSubmit({
+        formData: { fsis_business_unit_id: 22, fsis_suspense_reference_number: reference },
+        nestedFlow: false,
+      });
+      expect(TestBed.inject(Router).navigate).toHaveBeenCalledExactlyOnceWith(
+        ['/', 'fines', 'suspense-item', reference, 'results'],
+        { onSameUrlNavigation: 'reload' },
+      );
+    },
+  );
 
   it('requires confirmation after editing but allows navigation after a valid submission', () => {
     fixture.detectChanges();

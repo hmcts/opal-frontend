@@ -40,44 +40,54 @@ describe('FinesSuspenseItemResultsSearchFormComponent', () => {
     expect(component.form.pristine).toBe(true);
   });
 
-  it('normalises the visible reference before validating and submitting it', () => {
+  it.each([
+    ['001234', '1234'],
+    ['100200', '100200'],
+    ['9876543', '9876543'],
+    ['0'.repeat(100) + '9876543', '9876543'],
+  ])('normalises %s before validating and submitting the reference', (reference, normalised) => {
     const submitted = vi.fn();
     component['formSubmit'].subscribe(submitted);
-    enterReference('001234');
+    enterReference(reference);
     submit();
-
     expect(submitted).toHaveBeenCalledExactlyOnceWith({
-      formData: { fsir_suspense_reference_number: '1234' },
+      formData: { fsir_suspense_reference_number: normalised },
       nestedFlow: false,
     });
-    expect(page.querySelector<HTMLInputElement>('#fsir_suspense_reference_number')!.value).toBe('1234');
+    expect(page.querySelector<HTMLInputElement>('#fsir_suspense_reference_number')!.value).toBe(normalised);
     expect(page.querySelector('.govuk-error-summary')).toBeNull();
   });
 
   it.each([
     ['', 'Enter suspense reference number'],
+    ['0', 'Enter suspense reference number'],
     ['0000', 'Enter suspense reference number'],
+    ['0'.repeat(100), 'Enter suspense reference number'],
+    ['abc', 'Enter suspense reference number in the correct format'],
+    ['12a3', 'Enter suspense reference number in the correct format'],
+    ['12.3', 'Enter suspense reference number in the correct format'],
+    ['-1', 'Enter suspense reference number in the correct format'],
+    ['+1', 'Enter suspense reference number in the correct format'],
+    ['1e3', 'Enter suspense reference number in the correct format'],
+    ['12 34', 'Enter suspense reference number in the correct format'],
+    [' 123', 'Enter suspense reference number in the correct format'],
+    ['123 ', 'Enter suspense reference number in the correct format'],
+    [' ', 'Enter suspense reference number in the correct format'],
     ['a'.repeat(8), 'Enter suspense reference number in the correct format'],
     ['9'.repeat(8), 'Reference number must be 7 characters or fewer'],
-  ])('blocks invalid reference %s with summary and inline errors', (reference, message) => {
+    ['0'.repeat(20) + '9'.repeat(8), 'Reference number must be 7 characters or fewer'],
+  ])('blocks invalid reference %s with linked summary and inline errors', (reference, message) => {
     const submitted = vi.fn();
     component['formSubmit'].subscribe(submitted);
     enterReference(reference);
     submit();
-
     expect(submitted).not.toHaveBeenCalled();
     expect(page.querySelector('.govuk-error-summary')?.textContent).toContain(message);
     expect(page.querySelector('.govuk-error-message')?.textContent).toContain(message);
-  });
-
-  it('links the error summary to the reference input', () => {
-    enterReference('');
-    submit();
+    const link = page.querySelector<HTMLAnchorElement>('.govuk-error-summary a')!;
     const scrollTo = vi.spyOn(component, 'scrollTo').mockImplementation(() => undefined);
-
-    page.querySelector<HTMLAnchorElement>('.govuk-error-summary a')!.click();
-
-    expect(scrollTo).toHaveBeenCalledExactlyOnceWith('fsir_suspense_reference_number');
+    link.click();
+    expect(scrollTo).toHaveBeenCalledWith('fsir_suspense_reference_number');
   });
 
   it('allows correction after an invalid search and clears the displayed errors', () => {

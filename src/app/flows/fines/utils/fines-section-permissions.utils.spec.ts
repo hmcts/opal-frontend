@@ -465,6 +465,10 @@ describe('fines-section-permissions.utils', () => {
       ).toBe(false);
     });
 
+    it('should require Finance permissions even when financial movements is enabled', () => {
+      expect(canAccessFinesPrimaryNavigationSection('finance', null, release1cFinancialMovementsEnabled)).toBe(false);
+    });
+
     it('should deny Finance access when release-1c financial movements is disabled', () => {
       expect(
         canAccessFinesPrimaryNavigationSection(

@@ -1,25 +1,39 @@
+import { TestBed } from '@angular/core/testing';
+import { FinesSuspenseItemHistoryDetailsService } from '../services/fines-suspense-item-history-details.service';
 import { describe, expect, it } from 'vitest';
-import { FINES_ACCOUNT_HISTORY_TABLE_ROWS_MOCK } from '../../fines-acc/fines-account-history-table/mocks/fines-account-history-table-rows.mock';
+import { OPAL_FINES_SOURCE_MAPPINGS_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-source-mappings.mock';
+import { FINES_SUSPENSE_ITEM_HISTORY_MOCK } from '../mocks/fines-suspense-item-history.mock';
+import { mapSuspenseHistory } from './fines-suspense-item-history.utils';
 import { getCreatingTransactionDetails } from './fines-suspense-item-creating-transaction.utils';
 
 describe('getCreatingTransactionDetails', () => {
   it.each([false, true])(
     'uses the oldest full financial timestamp independently of input order (reversed: %s)',
     (reversed) => {
-      const [oldest, later, olderNote] = structuredClone(FINES_ACCOUNT_HISTORY_TABLE_ROWS_MOCK);
-      const financialRows = reversed ? [later, oldest] : [oldest, later];
-      const rows = [...financialRows, olderNote];
+      const history = structuredClone(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
+      if (reversed) history.suspense_transactions.reverse();
+      history.suspense_notes![0].posted_details.posted_date = '2020-01-01T00:00:00';
+      const rows = mapSuspenseHistory(
+        history,
+        OPAL_FINES_SOURCE_MAPPINGS_MOCK,
+        TestBed.inject(FinesSuspenseItemHistoryDetailsService),
+      );
       const before = structuredClone(rows);
 
-      expect(getCreatingTransactionDetails(rows, 2)).toBe('Payment reversed');
+      expect(getCreatingTransactionDetails(rows, history.suspense_transactions.length)).toBe(
+        'Auto payment | Account number: 0123456AC | Source: NatWest',
+      );
       expect(rows).toEqual(before);
     },
   );
 
   it('reuses the already formatted description without formatting it again', () => {
-    const rows = structuredClone(FINES_ACCOUNT_HISTORY_TABLE_ROWS_MOCK);
+    const rows = mapSuspenseHistory(
+      FINES_SUSPENSE_ITEM_HISTORY_MOCK,
+      [],
+      TestBed.inject(FinesSuspenseItemHistoryDetailsService),
+    );
     rows[0].Details = 'Already formatted creating transaction';
-
     expect(getCreatingTransactionDetails(rows, 2)).toBe('Already formatted creating transaction');
   });
 
@@ -28,15 +42,17 @@ describe('getCreatingTransactionDetails', () => {
   });
 
   it('returns null when there are notes but no financial transactions', () => {
-    const note = structuredClone(FINES_ACCOUNT_HISTORY_TABLE_ROWS_MOCK[2]);
-
-    expect(getCreatingTransactionDetails([note], 0)).toBeNull();
+    const history = { ...FINES_SUSPENSE_ITEM_HISTORY_MOCK, suspense_transactions: [] };
+    const rows = mapSuspenseHistory(history, [], TestBed.inject(FinesSuspenseItemHistoryDetailsService));
+    expect(rows).toHaveLength(1);
+    expect(getCreatingTransactionDetails(rows, 0)).toBeNull();
   });
 
   it('returns null when the oldest transaction has no Details instead of using a later description', () => {
-    const rows = structuredClone(FINES_ACCOUNT_HISTORY_TABLE_ROWS_MOCK);
-    rows[0].details = null;
-
+    const history = structuredClone(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
+    history.suspense_transactions[1].posted_details.posted_date = '2026-12-01T08:00:00';
+    const rows = mapSuspenseHistory(history, [], TestBed.inject(FinesSuspenseItemHistoryDetailsService));
+    expect(rows[0].Details).toContain('Auto payment');
     expect(getCreatingTransactionDetails(rows, 2)).toBeNull();
   });
 });
