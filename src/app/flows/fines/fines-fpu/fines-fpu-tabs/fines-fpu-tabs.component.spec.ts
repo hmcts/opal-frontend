@@ -6,6 +6,7 @@ import { IOpalUserState } from '@hmcts/opal-frontend-common/services/opal-user-s
 import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
+import { IOpalFinesDraftAccountParams } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-account-params.interface';
 import { IOpalFinesDraftAccountsResponse } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-account-data.interface';
 import { IOpalFinesDraftAccountsSummary } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-accounts-summary.interface';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
@@ -56,14 +57,21 @@ describe('FinesFpuTabsComponent', () => {
       ],
     })),
   });
-  let opalFines: { getDraftAccounts: ReturnType<typeof vi.fn>; clearDraftAccountsCache: ReturnType<typeof vi.fn> };
+  let opalFines: {
+    getDraftAccounts: ReturnType<typeof vi.fn<OpalFines['getDraftAccounts']>>;
+    clearDraftAccountsCache: ReturnType<typeof vi.fn>;
+    getDraftAccountCount: ReturnType<typeof vi.fn>;
+  };
   let store: InstanceType<typeof FinesFpuStore>;
   let userState: IOpalUserState;
 
   beforeEach(() => {
     opalFines = {
-      getDraftAccounts: vi.fn().mockReturnValue(of(response(draftAccount(1), draftAccount(2)))),
+      getDraftAccounts: vi
+        .fn<OpalFines['getDraftAccounts']>()
+        .mockReturnValue(of(response(draftAccount(1), draftAccount(2)))),
       clearDraftAccountsCache: vi.fn(),
+      getDraftAccountCount: vi.fn().mockReturnValue(of({ count: 0 })),
     };
     userState = userWithPublishPermission([78, 80]);
 
@@ -75,7 +83,16 @@ describe('FinesFpuTabsComponent', () => {
             children: [{ path: '', component: FinesFpuTabsComponent }],
           },
         ]),
-        { provide: OpalFines, useValue: opalFines },
+        {
+          provide: OpalFines,
+          useValue: {
+            ...opalFines,
+            getDraftAccounts: (params: IOpalFinesDraftAccountParams) =>
+              params.statuses?.includes('PUBLISHING_FAILED')
+                ? of({ count: 0, summaries: [] })
+                : opalFines.getDraftAccounts(params),
+          },
+        },
       ],
     });
     TestBed.inject(GlobalStore).setUserState(userState);
@@ -83,8 +100,8 @@ describe('FinesFpuTabsComponent', () => {
   });
 
   const clickTab = async (harness: RouterTestingHarness, text: string): Promise<void> => {
-    const link = Array.from(harness.routeNativeElement!.querySelectorAll<HTMLAnchorElement>('nav a')).find(
-      (item) => item.textContent?.trim() === text,
+    const link = Array.from(harness.routeNativeElement!.querySelectorAll<HTMLAnchorElement>('nav a')).find((item) =>
+      item.textContent?.trim().startsWith(text),
     );
     expect(link).toBeDefined();
 
@@ -210,19 +227,21 @@ describe('FinesFpuTabsComponent', () => {
   });
 
   it.each([
-    ['published', 'Published'],
-    ['upload-errors', 'Upload errors'],
-  ])('should support a direct #%s link without requesting To publish data', async (fragment, label) => {
+    ['published', 'Published', 'This page is for future implementation.'],
+    ['upload-errors', 'Upload errors', 'No system processing errors.'],
+  ])('should support a direct #%s link without requesting To publish data', async (fragment, label, content) => {
     const harness = await RouterTestingHarness.create(`${uploadsUrl}#${fragment}`);
 
     expect(harness.routeNativeElement?.querySelector('h2')?.textContent).toBe(label);
-    expect(harness.routeNativeElement?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe(label);
-    expect(harness.routeNativeElement?.textContent).toContain('This page is for future implementation.');
+    expect(
+      harness.routeNativeElement?.querySelector('[aria-current="page"]')?.textContent?.trim().startsWith(label),
+    ).toBe(true);
+    expect(harness.routeNativeElement?.textContent).toContain(content);
     expect(harness.routeNativeElement?.querySelector('table')).toBeNull();
     expect(store.fragment()).toBe(fragment);
     expect(store.tabData()).toBeNull();
     expect(opalFines.getDraftAccounts).not.toHaveBeenCalled();
-    expect(opalFines.clearDraftAccountsCache).not.toHaveBeenCalled();
+    expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledTimes(fragment === 'upload-errors' ? 1 : 0);
   });
 
   it('should request fresh rows when returning to To publish through the navigation links', async () => {
@@ -402,12 +421,14 @@ describe('FinesFpuTabsComponent', () => {
 
     expect(router.url).toBe(`${uploadsUrl}#${fragment}`);
     expect(harness.routeNativeElement?.querySelector('h2')?.textContent).toBe(label);
-    expect(harness.routeNativeElement?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe(label);
+    expect(
+      harness.routeNativeElement?.querySelector('[aria-current="page"]')?.textContent?.trim().startsWith(label),
+    ).toBe(true);
     expect(store.fragment()).toBe(fragment);
     expect(store.tabData()).toBeNull();
     expect(harness.routeNativeElement?.querySelector('table')).toBeNull();
     expect(opalFines.getDraftAccounts).toHaveBeenCalledTimes(2);
-    expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledTimes(2);
+    expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledTimes(fragment === 'upload-errors' ? 4 : 2);
   });
 
   it('should stop a pending request from updating the store after the tabs are destroyed', async () => {

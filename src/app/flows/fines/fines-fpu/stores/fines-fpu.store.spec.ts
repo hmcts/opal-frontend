@@ -121,6 +121,8 @@ describe('FinesFpuStore', () => {
     store.setTabData(businessUnits);
     store.setSelectedBusinessUnitIds([78, 80]);
     store.setUnsavedChanges(true);
+    store.recordResolution('EXAMPLE, Defendant');
+    store.recordPublication();
 
     store.resetFinesFpuState();
 
@@ -129,5 +131,7 @@ describe('FinesFpuStore', () => {
     expect(store.businessUnits()).toEqual([]);
     expect(store.selectedBusinessUnitIds()).toEqual([]);
     expect(store.unsavedChanges()).toBe(false);
+    expect(store.consumeResolvedDefendantName()).toBeNull();
+    expect(store.publicationRevision()).toBe(0);
   });
 });

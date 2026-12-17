@@ -23,6 +23,40 @@ describe('FinesFpuPayloadService', () => {
     });
   });
 
+  it('restricts upload errors to business units where the user can publish fixed penalties', () => {
+    expect(service.buildUploadErrorParams(FINES_FPU_PAYLOAD_USER_STATE_MOCK)).toEqual({
+      source: 'VPFPO',
+      businessUnitIds: [78, 12, 90],
+      statuses: ['PUBLISHING_FAILED'],
+    });
+  });
+
+  it('maps the selected draft account and its failure information to an upload error row', () => {
+    const summary = {
+      ...FINES_FPU_PAYLOAD_DRAFT_ACCOUNT_SUMMARY_MOCK,
+      draft_account_id: 21,
+      account_status: 'Publishing Failed',
+      status_message: 'Test failure',
+      account_snapshot: {
+        ...FINES_FPU_PAYLOAD_DRAFT_ACCOUNT_SUMMARY_MOCK.account_snapshot,
+        defendant_name: 'Example Defendant',
+        ticket_number: 'TEST-21',
+        issuing_authority: 'Example issuing authority',
+      },
+    };
+
+    expect(service.mapUploadErrors([summary], [78])).toEqual([
+      {
+        draftAccountId: 21,
+        name: 'Example Defendant',
+        error: 'Test failure',
+        ticketNumber: 'TEST-21',
+        issuingAuthority: 'Example issuing authority',
+        businessUnitName: 'Zedford',
+      },
+    ]);
+  });
+
   it('returns only business unit summary fields for the To publish table', () => {
     const response = { count: 1, summaries: [FINES_FPU_PAYLOAD_DRAFT_ACCOUNT_SUMMARY_MOCK] };
 

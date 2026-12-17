@@ -1518,6 +1518,28 @@ describe('OpalFines', () => {
     }
   });
 
+  it.each(['list', 'count'] as const)('requests VPFPO upload errors in %s mode', (mode) => {
+    const filters = { source: 'VPFPO' as const, statuses: ['PUBLISHING_FAILED'], businessUnitIds: [78, 80] };
+    const result = mode === 'count' ? { count: 1 } : OPAL_FINES_DRAFT_ACCOUNTS_MOCK;
+    const read = () => (mode === 'count' ? service.getDraftAccountCount(filters) : service.getDraftAccounts(filters));
+
+    for (let call = 0; call < 2; call++) {
+      if (mode === 'list') {
+        service.clearDraftAccountsCache();
+      }
+      const received = vi.fn();
+      read().subscribe(received);
+      const request = httpMock.expectOne((request) => request.url === OPAL_FINES_PATHS.draftAccounts);
+      expect(request.request.method).toBe('GET');
+      expect(request.request.params.getAll('business_unit')).toEqual(['78', '80']);
+      expect(request.request.params.get('source')).toBe('VPFPO');
+      expect(request.request.params.get('status')).toBe('PUBLISHING_FAILED');
+      expect(request.request.params.get('restrict')).toBe(mode === 'count' ? 'counts' : null);
+      request.flush(result);
+      expect(received).toHaveBeenCalledExactlyOnceWith(result);
+    }
+  });
+
   it('should clear the draft accounts cache', () => {
     const filters = OPAL_FINES_DRAFT_ACCOUNT_PARAMS_MOCK;
 

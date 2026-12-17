@@ -1,16 +1,19 @@
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnDestroy, OnInit, viewChild } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { AbstractTabData } from '@hmcts/opal-frontend-common/components/abstract/abstract-tab-data';
 import {
   MojSubNavigationComponent,
   MojSubNavigationItemComponent,
 } from '@hmcts/opal-frontend-common/components/moj/moj-sub-navigation';
+import { MojNotificationBadgeComponent } from '@hmcts/opal-frontend-common/components/moj/moj-notification-badge';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { IOpalFinesDraftAccountsResponse } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-account-data.interface';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import {
   catchError,
+  combineLatest,
   defer,
   distinctUntilChanged,
   EMPTY,
@@ -29,6 +32,7 @@ import { FINES_ROUTING_PATHS } from '../../routing/constants/fines-routing-paths
 import { FINES_FPU_TAB_FRAGMENTS } from '../constants/fines-fpu-tab-fragments.constant';
 import { FINES_FPU_ROUTE_DATA_KEYS } from '../constants/fines-fpu-route-data-keys.constant';
 import { FinesFpuToPublishComponent } from '../fines-fpu-to-publish/fines-fpu-to-publish.component';
+import { FinesFpuUploadErrorsComponent } from '../fines-fpu-upload-errors/fines-fpu-upload-errors.component';
 import { IFinesFpuBusinessUnit } from '../interfaces/fines-fpu-business-unit.interface';
 import { FinesFpuPayloadService } from '../services/fines-fpu-payload.service';
 import { FinesFpuStore } from '../stores/fines-fpu.store';
@@ -40,7 +44,9 @@ import { FinesFpuStore } from '../stores/fines-fpu.store';
     RouterLink,
     MojSubNavigationComponent,
     MojSubNavigationItemComponent,
+    MojNotificationBadgeComponent,
     FinesFpuToPublishComponent,
+    FinesFpuUploadErrorsComponent,
   ],
   templateUrl: './fines-fpu-tabs.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,9 +55,15 @@ export class FinesFpuTabsComponent extends AbstractTabData implements OnInit, On
   private readonly globalStore = inject(GlobalStore);
   private readonly opalFines = inject(OpalFines);
   private readonly payloadService = inject(FinesFpuPayloadService);
+  private readonly uploadErrors = viewChild(FinesFpuUploadErrorsComponent);
   private readonly destroy$ = new Subject<void>();
+  private readonly fragment$ = this.activatedRoute.fragment.pipe(
+    map((fragment) => this.normaliseFragment(fragment)),
+    distinctUntilChanged(),
+  );
 
-  protected readonly finesFpuStore = inject(FinesFpuStore);
+  private readonly finesFpuStore = inject(FinesFpuStore);
+  private readonly publicationRevision$ = toObservable(this.finesFpuStore.publicationRevision);
   protected readonly fragments = FINES_FPU_TAB_FRAGMENTS;
   protected readonly accountsDashboardRoute = [
     '/',
@@ -59,6 +71,9 @@ export class FinesFpuTabsComponent extends AbstractTabData implements OnInit, On
     FINES_DASHBOARD_ROUTING_PATHS.root,
     FINES_DASHBOARD_ROUTING_PATHS.children.accounts,
   ];
+
+  protected readonly activeUploadErrorCount = computed(() => this.uploadErrors()?.count() ?? null);
+  protected readonly uploadErrorCount$ = this.setupUploadErrorCountStream();
 
   public tabData$!: Observable<IFinesFpuBusinessUnit[] | null>;
 
@@ -83,12 +98,8 @@ export class FinesFpuTabsComponent extends AbstractTabData implements OnInit, On
     let pendingResolvedDraftAccounts = this.activatedRoute.snapshot.data[FINES_FPU_ROUTE_DATA_KEYS.draftAccounts] as
       | IOpalFinesDraftAccountsResponse
       | undefined;
-    const fragment$ = this.activatedRoute.fragment.pipe(
-      map((fragment) => this.normaliseFragment(fragment)),
-      distinctUntilChanged(),
-    );
 
-    return fragment$.pipe(
+    return this.fragment$.pipe(
       switchMap((fragment): Observable<IFinesFpuBusinessUnit[] | null> => {
         const resolvedDraftAccounts = pendingResolvedDraftAccounts;
         pendingResolvedDraftAccounts = undefined;
@@ -110,6 +121,28 @@ export class FinesFpuTabsComponent extends AbstractTabData implements OnInit, On
       tap((tabData) => this.finesFpuStore.setTabData(tabData)),
       takeUntil(this.destroy$),
       shareReplay({ bufferSize: 1, refCount: true }),
+    );
+  }
+
+  private setupUploadErrorCountStream(): Observable<number | null> {
+    return combineLatest([this.fragment$, this.publicationRevision$]).pipe(
+      switchMap(([fragment]) => {
+        if (fragment === this.fragments.uploadErrors) {
+          return of(null);
+        }
+
+        const params = this.payloadService.buildUploadErrorParams(this.globalStore.userState());
+        if (!params.businessUnitIds?.length) {
+          return of(0);
+        }
+
+        return this.opalFines.getDraftAccountCount(params).pipe(
+          map(({ count }) => count),
+          catchError(() => EMPTY),
+          startWith(null),
+        );
+      }),
+      takeUntil(this.destroy$),
     );
   }
 
