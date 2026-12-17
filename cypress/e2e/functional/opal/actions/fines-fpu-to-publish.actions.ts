@@ -10,6 +10,38 @@ export class FinesFpuToPublishActions {
     cy.intercept('GET', '**/opal-fines-service/draft-accounts**').as('getFpuDraftAccounts');
   }
 
+  /** Supplies an empty VPFPO draft list independently of shared test data. */
+  public stubEmptyDraftAccounts(): void {
+    cy.intercept(
+      { method: 'GET', pathname: '/opal-fines-service/draft-accounts', query: { source: 'VPFPO' } },
+      { count: 0, summaries: [] },
+    ).as('getFpuDraftAccounts');
+  }
+
+  /** Supplies submitted drafts for two business units in the signed-in user's request. */
+  public stubPopulatedDraftAccounts(): void {
+    cy.intercept(
+      { method: 'GET', pathname: '/opal-fines-service/draft-accounts', query: { source: 'VPFPO' } },
+      (request) => {
+        const businessUnitIds = [...new Set(new URL(request.url).searchParams.getAll('business_unit').map(Number))];
+        expect(businessUnitIds, 'business units available for publication').to.have.length.greaterThan(1);
+
+        const summaries = [
+          { businessUnitId: businessUnitIds[0], name: 'Eastshire' },
+          { businessUnitId: businessUnitIds[0], name: 'Eastshire' },
+          { businessUnitId: businessUnitIds[1], name: 'Westshire' },
+        ].map(({ businessUnitId, name }, index) => ({
+          business_unit_id: businessUnitId,
+          draft_account_id: index + 1,
+          account_status: 'Submitted',
+          account_snapshot: { business_unit_name: name },
+        }));
+
+        request.reply({ count: summaries.length, summaries });
+      },
+    ).as('getFpuDraftAccounts');
+  }
+
   /** Asserts that the To publish request uses the VPFPO source. */
   public assertDraftAccountsRequest(): void {
     cy.wait('@getFpuDraftAccounts').its('request.url').should('include', 'source=VPFPO');

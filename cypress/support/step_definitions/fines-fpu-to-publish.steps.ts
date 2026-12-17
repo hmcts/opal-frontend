@@ -1,4 +1,4 @@
-import { Then, When } from '@badeball/cypress-cucumber-preprocessor';
+import { Given, Then, When } from '@badeball/cypress-cucumber-preprocessor';
 import type { DataTable } from '@badeball/cypress-cucumber-preprocessor';
 import { FinesFpuToPublishActions } from '../../e2e/functional/opal/actions/fines-fpu-to-publish.actions';
 import { log } from '../utils/log.helper';
@@ -7,6 +7,14 @@ const toPublish = (): FinesFpuToPublishActions => new FinesFpuToPublishActions()
 
 When('I monitor the Fixed Penalty To publish draft accounts request', () => {
   toPublish().monitorDraftAccountsRequest();
+});
+
+Given('no VPFPO draft accounts are awaiting publication', () => {
+  toPublish().stubEmptyDraftAccounts();
+});
+
+Given('VPFPO draft accounts are awaiting publication for two business units', () => {
+  toPublish().stubPopulatedDraftAccounts();
 });
 
 Then('the Fixed Penalty To publish request uses source {string}', (source: string) => {
