@@ -12,6 +12,7 @@ This is an [Angular SSR](https://angular.dev/guide/ssr) application. There are t
 - [Engineering and Agent Guidance](#engineering-and-agent-guidance)
 - [Local Development Strategy](#local-development-strategy)
 - [Production Server](#5-production-server)
+- [Session expiry and silent renewal configuration](#session-expiry-and-silent-renewal-configuration)
 - [Dynatrace runtime configuration](#dynatrace-runtime-configuration)
 - [Running Unit Tests](#running-unit-tests)
 - [Running End-to-End Tests](#running-end-to-end-tests)
@@ -682,6 +683,23 @@ We are using [axe-core](https://github.com/dequelabs/axe-core) and [cypress-axe]
 Run the production server and once running you can run the smoke or functional test commands.
 
 > See [opal-frontend-common-ui-lib](https://github.com/hmcts/opal-frontend-common-ui-lib), [opal-frontend-common-node-lib](https://github.com/hmcts/opal-frontend-common-node-lib), and [opal-frontend-common-cypress-lib](https://github.com/hmcts/opal-frontend-common-cypress-lib) for usage and build instructions.
+
+## Session expiry and silent renewal configuration
+
+Silent renewal timing is configured in `config/default.json` under `expiry`. Values are milliseconds:
+
+- `maxSessionLifetimeInMilliseconds` controls the fixed maximum time from login before the app performs a full SSO
+  logout. The warning banner counts down to this deadline using the configured `warningThresholdInMilliseconds`.
+  Silent access-token renewal does not extend this deadline. The default is `36000000` (10 hours).
+- `silentRenewalLeadTimeInMilliseconds` controls how long before the current access-token expiry the frontend first
+  attempts silent renewal. The default is `300000` (5 minutes).
+- `silentRenewalFallbackLeadTimeInMilliseconds` controls the shorter lead time used for a renewed token when its
+  returned expiry is already inside the configured lead-time window. This avoids immediately repeating a successful
+  renewal. The default is `60000` (1 minute).
+
+Set `MAX_SESSION_LIFETIME_IN_MILLISECONDS`, `SILENT_RENEWAL_LEAD_TIME_IN_MILLISECONDS`, or
+`SILENT_RENEWAL_FALLBACK_LEAD_TIME_IN_MILLISECONDS` to override the corresponding `config/default.json` values at
+runtime.
 
 ## Dynatrace runtime configuration
 

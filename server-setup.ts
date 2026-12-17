@@ -26,6 +26,8 @@ export function getRoutesConfig(): {
   opalUserServiceConfiguration: OpalUserServiceConfiguration;
   userStateConfiguration: UserStateConfiguration;
   proxyConfiguration: ProxyConfiguration;
+  silentRenewalLeadTimeInMilliseconds: number;
+  silentRenewalFallbackLeadTimeInMilliseconds: number;
 } {
   const testMode = config.get<boolean>('expiry.testMode');
   const expiryConfigPath = testMode ? 'expiry.test' : 'expiry.default';
@@ -34,6 +36,7 @@ export function getRoutesConfig(): {
     testMode,
     expiryTimeInMilliseconds: config.get<number>(`${expiryConfigPath}.expiryTimeInMilliseconds`),
     warningThresholdInMilliseconds: config.get<number>(`${expiryConfigPath}.warningThresholdInMilliseconds`),
+    maxSessionLifetimeInMilliseconds: config.get<number>('expiry.maxSessionLifetimeInMilliseconds'),
   };
 
   const proxyConfiguration: ProxyConfiguration = {
@@ -76,10 +79,18 @@ export function getRoutesConfig(): {
     opalUserServiceConfiguration,
     userStateConfiguration,
     proxyConfiguration,
+    silentRenewalLeadTimeInMilliseconds: config.get<number>('expiry.silentRenewalLeadTimeInMilliseconds'),
+    silentRenewalFallbackLeadTimeInMilliseconds: config.get<number>(
+      'expiry.silentRenewalFallbackLeadTimeInMilliseconds',
+    ),
   };
 }
 
-export function configureApiProxyRoutes(app: Express, proxyConfiguration: ProxyConfiguration): void {
+export function configureApiProxyRoutes(
+  app: Express,
+  proxyConfiguration: ProxyConfiguration,
+  maxSessionLifetimeInMilliseconds?: number,
+): void {
   const ipLoggingEnabled = config.get('features.ip-logging.enabled') as boolean;
   const opalUserServiceProxyTimeoutInMilliseconds = config.get<number>('opal-user-service.timeoutInMilliseconds');
   const opalFinesServiceProxyTimeoutInMilliseconds = config.get<number>('opal-fines-service.timeoutInMilliseconds');
@@ -95,6 +106,7 @@ export function configureApiProxyRoutes(app: Express, proxyConfiguration: ProxyC
         proxyConfiguration.opalFinesServiceUrl,
         ipLoggingEnabled,
         opalFinesServiceProxyTimeoutInMilliseconds,
+        maxSessionLifetimeInMilliseconds,
       ),
     );
   }
@@ -106,6 +118,7 @@ export function configureApiProxyRoutes(app: Express, proxyConfiguration: ProxyC
         proxyConfiguration.opalFileHandlingServiceUrl,
         ipLoggingEnabled,
         proxyConfiguration.timeoutInMilliseconds,
+        maxSessionLifetimeInMilliseconds,
       ),
     );
   }
@@ -113,7 +126,12 @@ export function configureApiProxyRoutes(app: Express, proxyConfiguration: ProxyC
   if (proxyConfiguration.opalUserServiceUrl) {
     app.use(
       '/opal-user-service',
-      OpalApiProxy(proxyConfiguration.opalUserServiceUrl, ipLoggingEnabled, opalUserServiceProxyTimeoutInMilliseconds),
+      OpalApiProxy(
+        proxyConfiguration.opalUserServiceUrl,
+        ipLoggingEnabled,
+        opalUserServiceProxyTimeoutInMilliseconds,
+        maxSessionLifetimeInMilliseconds,
+      ),
     );
   }
 }

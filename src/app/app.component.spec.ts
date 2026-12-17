@@ -1,4 +1,4 @@
-import { FINES_PERMISSIONS } from './constants/fines-permissions.constant';
+import { FINES_PERMISSIONS } from '@constants/fines-permissions.constant';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AppComponent } from './app.component';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -28,7 +28,7 @@ import { CustomDeferredLiveRegionAnnouncement } from '@hmcts/opal-frontend-commo
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSpyObj } from './testing/create-spy-obj.helper';
 import { FINES_DASHBOARD_ROUTING_PATHS } from './flows/fines/constants/fines-dashboard-routing-paths.constant';
-import { FINES_ROUTING_PATHS } from './flows/fines/routing/constants/fines-routing-paths.constant';
+import { FINES_ROUTING_PATHS } from '@routing/fines/constants/fines-routing-paths.constant';
 import { FINES_DRAFT_ROUTING_PATHS } from './flows/fines/fines-draft/routing/constants/fines-draft-routing-paths.constant';
 import { ACCOUNTS_PERMISSIONS } from './flows/fines/constants/accounts-permissions.constant';
 import { REPORTS_PERMISSIONS } from './flows/fines/constants/reports-permissions.constant';
@@ -43,7 +43,7 @@ import {
   RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG,
   RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
 } from './flows/fines/constants/release-feature-flags.constant';
-import { HIDE_PRIMARY_NAV_ROUTE_DATA_KEY } from './constants/route-data.constant';
+import { HIDE_PRIMARY_NAV_ROUTE_DATA_KEY } from '@constants/route-data.constant';
 import { FINES_ACC_ROUTING_PATHS } from './flows/fines/fines-acc/routing/constants/fines-acc-routing-paths.constant';
 import { FINES_ACC_DEFENDANT_ROUTING_PATHS } from './flows/fines/fines-acc/routing/constants/fines-acc-defendant-routing-paths.constant';
 import { FINES_ACC_MINOR_CREDITOR_ROUTING_PATHS } from './flows/fines/fines-acc/routing/constants/fines-acc-minor-creditor-routing-paths.constant';
@@ -291,23 +291,94 @@ describe('AppComponent - browser', () => {
     expect(component['ngUnsubscribe'].complete).toHaveBeenCalled();
   });
 
+  it('should redirect through SSO logout when the absolute session deadline is reached', () => {
+    vi.useFakeTimers();
+    const fixture = TestBed.createComponent(AppComponent);
+    const component = fixture.componentInstance;
+    const redirectSpy = vi.spyOn(component, 'handleRedirect').mockImplementation(() => {});
+
+    component['scheduleAbsoluteSessionLogout'](new Date(Date.now() + 1_000).toISOString());
+    vi.advanceTimersByTime(1_000);
+
+    expect(redirectSpy).toHaveBeenCalledExactlyOnceWith(SSO_ENDPOINTS.logout);
+    fixture.destroy();
+    vi.useRealTimers();
+  });
+
+  it('should log out on page resume when the absolute session deadline has passed', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const component = fixture.componentInstance;
+    globalStore.setTokenExpiry({
+      expiry: new Date(Date.now() + 60_000).toISOString(),
+      warningThresholdInMilliseconds: 0,
+      absoluteExpiry: new Date(Date.now() - 1_000).toISOString(),
+    } as never);
+    const redirectSpy = vi.spyOn(component, 'handleRedirect').mockImplementation(() => {});
+
+    component['checkSilentRenewalDue']();
+
+    expect(redirectSpy).toHaveBeenCalledExactlyOnceWith(SSO_ENDPOINTS.logout);
+    fixture.destroy();
+  });
+
   it('should show expired warning when remaining minutes is zero', () => {
     vi.useFakeTimers();
     const fixture = TestBed.createComponent(AppComponent);
     const component = fixture.componentInstance;
-    const expiryTime = DateTime.now().toISO();
-    globalStore.setTokenExpiry({ expiry: expiryTime, warningThresholdInMilliseconds: 300000 }); // 5 minutes
+    const tokenExpiry = {
+      expiry: null,
+      absoluteExpiry: DateTime.now().toISO(),
+      warningThresholdInMilliseconds: 300000,
+    };
+    globalStore.setTokenExpiry(tokenExpiry);
     dateService.convertMillisecondsToMinutes.mockReturnValue(5);
     dateService.calculateMinutesDifference.mockReturnValue(0);
 
-    component.showExpiredWarning = true;
-
-    fixture.detectChanges();
+    component['initializeTimeoutInterval']();
+    vi.advanceTimersByTime(0);
 
     expect(component.showExpiredWarning).toBe(true);
 
-    vi.runOnlyPendingTimers();
+    fixture.destroy();
     vi.useRealTimers();
+  });
+
+  it('should count down to logout while scheduling renewal from the access token expiry', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const component = fixture.componentInstance;
+    const now = DateTime.now();
+    const tokenExpiry = {
+      expiry: now.plus({ minutes: 2 }).toISO(),
+      absoluteExpiry: now.plus({ hours: 8 }).toISO(),
+      warningThresholdInMilliseconds: 300000,
+    };
+    globalStore.setTokenExpiry(tokenExpiry);
+
+    component['initializeTimeoutInterval']();
+
+    expect(dateService.getFromIso).toHaveBeenCalledExactlyOnceWith(tokenExpiry.absoluteExpiry);
+    expect(component['silentRenewalScheduledExpiry']).toBe(tokenExpiry.expiry);
+    fixture.destroy();
+  });
+
+  it('renders the warning after the logout countdown emits without another user action', async () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const component = fixture.componentInstance;
+    const tokenExpiry = {
+      expiry: null,
+      absoluteExpiry: DateTime.now().plus({ minutes: 5 }).toISO(),
+      warningThresholdInMilliseconds: 300000,
+    };
+    dateService.convertMillisecondsToMinutes.mockReturnValue(5);
+    dateService.calculateMinutesDifference.mockReturnValue(5);
+    vi.spyOn(component['sessionService'], 'getTokenExpiry').mockReturnValue(of(tokenExpiry));
+    globalStore.setTokenExpiry(tokenExpiry);
+
+    fixture.autoDetectChanges();
+
+    await vi.waitFor(() => {
+      expect(fixture.nativeElement.textContent).toContain('Your session will expire in 5 minutes');
+    });
   });
 
   it('should return early when token expiry is not available', () => {

@@ -91,16 +91,23 @@ function app(): Express {
 
   const {
     sessionExpiryConfiguration,
+    silentRenewalLeadTimeInMilliseconds,
+    silentRenewalFallbackLeadTimeInMilliseconds,
     routesConfiguration,
     opalUserServiceConfiguration,
     userStateConfiguration,
     proxyConfiguration,
   } = getRoutesConfig();
 
-  configureApiProxyRoutes(server, proxyConfiguration);
+  configureApiProxyRoutes(server, proxyConfiguration, sessionExpiryConfiguration.maxSessionLifetimeInMilliseconds);
 
   server.get('/health', (_req: Request, res: Response) => {
     res.status(200).send('OK');
+  });
+
+  server.get('/session-renewal-config', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ silentRenewalLeadTimeInMilliseconds, silentRenewalFallbackLeadTimeInMilliseconds });
   });
 
   new Routes().enableFor({
