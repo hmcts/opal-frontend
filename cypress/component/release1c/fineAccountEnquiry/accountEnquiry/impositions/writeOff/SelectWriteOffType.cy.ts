@@ -16,7 +16,7 @@ import { of } from 'rxjs';
 
 const buildTags = (): string[] => [
   '@JIRA-STORY:PO-12525',
-  '@JIRA-EPIC:PO-3685',
+  '@JIRA-EPIC:PO-12491',
   '@JIRA-LABEL:account-enquiry',
   '@R1CWriteOff',
 ];
@@ -103,7 +103,7 @@ function checkWriteOffAccessibility(): void {
 }
 
 describe('Select Write Off Type', () => {
-  it('AC1. should identify the account and show both write-off options unselected', { tags: buildTags() }, () => {
+  it('AC1. should identify the account and show both write-off options unselected', { tags: [...buildTags()] }, () => {
     mountSelectTypePage();
 
     cy.contains('main h1', 'What type of write-off do you want to do?').should('be.visible');
@@ -120,7 +120,7 @@ describe('Select Write Off Type', () => {
 
   it(
     'AC1, AC4. should show both validation errors and focus the radios from the summary link',
-    { tags: buildTags() },
+    { tags: [...buildTags()] },
     () => {
       mountSelectTypePage();
 
@@ -142,7 +142,7 @@ describe('Select Write Off Type', () => {
     },
   );
 
-  it('AC2. should continue with full write-off directly to the full amount page', { tags: buildTags() }, () => {
+  it('AC2. should continue with full write-off directly to the full amount page', { tags: [...buildTags()] }, () => {
     mountSelectTypePage();
 
     cy.get(fullRadio).check();
@@ -158,7 +158,7 @@ describe('Select Write Off Type', () => {
   it(
     'AC2, AC4. should select partial write-off with the keyboard and continue to select impositions',
     {
-      tags: buildTags(),
+      tags: [...buildTags()],
     },
     () => {
       mountSelectTypePage();
@@ -187,7 +187,7 @@ describe('Select Write Off Type', () => {
 
   it(
     'AC3. should restore the saved type and return to the same account’s Impositions on Cancel',
-    { tags: buildTags() },
+    { tags: [...buildTags()] },
     () => {
       mountSelectTypePage('partial');
 
@@ -201,7 +201,7 @@ describe('Select Write Off Type', () => {
 
   it(
     'AC3. should preserve a changed selection when the user dismisses the Cancel warning',
-    { tags: buildTags() },
+    { tags: [...buildTags()] },
     () => {
       mountSelectTypePage('partial');
       const confirm = cy.stub().returns(false);
@@ -216,7 +216,7 @@ describe('Select Write Off Type', () => {
     },
   );
 
-  it('AC3. should warn before browser unload when the selection changes', { tags: buildTags() }, () => {
+  it('AC3. should warn before browser unload when the selection changes', { tags: [...buildTags()] }, () => {
     mountSelectTypePage('partial');
 
     cy.window().then((win) => {
@@ -234,7 +234,7 @@ describe('Select Write Off Type', () => {
 
   it(
     'AC4. should expose a radio legend and have no Axe violations before and after validation',
-    { tags: buildTags() },
+    { tags: [...buildTags()] },
     () => {
       mountSelectTypePage();
 

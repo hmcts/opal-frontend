@@ -40,6 +40,7 @@ const IMPOSITIONS_EPIC_TAG = '@JIRA-EPIC:PO-979';
 const WRITE_OFF_STORY_TAG = '@JIRA-STORY:PO-12522';
 const WRITE_OFF_EPIC_TAG = '@JIRA-EPIC:PO-12491';
 const WRITE_OFF_LABEL = /^\s*Write off\s*$/;
+const WRITE_OFF_TYPE_HEADING = /What type of write-off do you want to do\?\s*$/;
 
 const buildTags = (...tags: string[]): string[] => [...tags, ACCOUNT_ENQUIRY_JIRA_LABEL, '@R1B'];
 
@@ -324,7 +325,7 @@ describe('PO-12522 Write Off acceptance', () => {
 
       getVisibleWriteOffButton().click();
       cy.get<Router>('@router').its('url').should('eq', selectTypeUrl);
-      cy.contains('h1', /select write[ -]off type/i).should('be.visible');
+      cy.contains('h1', WRITE_OFF_TYPE_HEADING).should('be.visible');
     },
   );
 
@@ -498,7 +499,7 @@ describe('PO-12522 Write Off acceptance', () => {
         router.navigateByUrl(`${WRITE_OFF_ACCOUNT_PATH_PREFIX}${selectTypeUrl}`),
       );
       cy.get<Router>('@router').its('url').should('eq', `${WRITE_OFF_ACCOUNT_PATH_PREFIX}${selectTypeUrl}`);
-      cy.contains('h1', /select write[ -]off type/i).should('be.visible');
+      cy.contains('h1', WRITE_OFF_TYPE_HEADING).should('be.visible');
     },
   );
 
