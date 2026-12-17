@@ -20,10 +20,12 @@ export const FEATURE_FLAG_RELEASE_PERMISSIONS: FeatureFlagReleasePermissions = {
   [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: [
     FINES_PERMISSIONS['view-interface-files'],
     FINES_PERMISSIONS['create-interface-files'],
+    FINES_PERMISSIONS['publish-fixed-penalty'],
   ],
   [RELEASE_1A_FEATURE_FLAG]: [
     FINES_PERMISSIONS['create-and-manage-draft-accounts'],
     FINES_PERMISSIONS['check-and-validate-draft-accounts'],
+    FINES_PERMISSIONS['publish-fixed-penalty'],
   ],
   [RELEASE_1B_FEATURE_FLAG]: [FINES_PERMISSIONS['search-and-view-accounts']],
   [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: [FINES_PERMISSIONS['consolidate']],

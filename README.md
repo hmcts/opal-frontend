@@ -237,6 +237,10 @@ yarn dev:ssr
 
 Leave `FEATURE_FLAGS_OVERRIDE` unset or set to `false` in deployed environments so Launch Darkly remains the source of truth.
 
+Fixed penalty uploads requires both `release-1a` and `release-1c-banking-interfaces`. For local overrides, set
+`RELEASE_1A_ENABLED=true` and `RELEASE_1C_BANKING_INTERFACES_ENABLED=true`. Users also need the publish fixed penalty
+permission.
+
 The same-day payment card warning requires both `is-legacy-mode` and `release-1b-1-1` to be set to boolean `true` in Launch Darkly.
 
 ## Build

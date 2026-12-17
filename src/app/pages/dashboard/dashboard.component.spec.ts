@@ -156,7 +156,7 @@ describe('DashboardComponent', () => {
         links: group.links.map((link) => link.text),
       })),
     ).toEqual([
-      { title: 'Create accounts', links: ['Create accounts', 'Review accounts', 'Fixed penalty uploads'] },
+      { title: 'Create accounts', links: ['Create accounts', 'Review accounts', 'Fixed Penalty uploads'] },
       { title: 'Manage accounts', links: ['Consolidate accounts'] },
     ]);
   });
