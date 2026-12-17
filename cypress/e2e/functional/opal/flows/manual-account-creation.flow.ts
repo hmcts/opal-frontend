@@ -484,8 +484,7 @@ export class ManualAccountCreationFlow {
     }
 
     const hasLjaRow = body.some(
-      (row) =>
-        /court/i.test(row[sectionIndex] ?? '') && /local justice area|sending area/i.test(row[fieldIndex] ?? ''),
+      (row) => /court/i.test(row[sectionIndex] ?? '') && /local justice area|sending area/i.test(row[fieldIndex] ?? ''),
     );
     if (hasLjaRow) {
       throw new Error('Do not provide an LJA row when using the seeded LJA account flow');
