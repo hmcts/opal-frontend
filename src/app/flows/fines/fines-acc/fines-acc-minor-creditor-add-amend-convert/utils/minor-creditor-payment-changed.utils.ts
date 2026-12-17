@@ -1,6 +1,15 @@
 import { normalizeSortCode } from '../../../validators/sort-code.validator';
 import { IFinesAccMinorCreditorAddAmendConvertState } from '../interfaces/fines-acc-minor-creditor-add-amend-convert-state.interface';
 
+/**
+ * Detects whether an amendment needs to send the payment group. Bank details are compared only
+ * when the submitted payment method is BACS.
+ *
+ * @param initialState - The form state populated from the saved creditor details.
+ * @param formState - The current amend form state.
+ * @param allowSortCodeSeparators - Whether spaces and hyphens are ignored when comparing sort codes.
+ * @returns Whether the payment method or an active BACS field has changed.
+ */
 export function hasMinorCreditorPaymentChanged(
   initialState: IFinesAccMinorCreditorAddAmendConvertState,
   formState: IFinesAccMinorCreditorAddAmendConvertState,

@@ -110,6 +110,14 @@ export class FinesAccPayloadService {
     );
   }
 
+  /**
+   * Builds the complete payment group for a BACS change, with explicit nulls when BACS is turned off.
+   * Sort codes are normalized when the release setting allows separators.
+   *
+   * @param initialState - The form state populated from the saved creditor details.
+   * @param formState - The submitted amend form state.
+   * @returns The payment group, or undefined if the existing payment details should be preserved.
+   */
   private buildMinorCreditorPaymentUpdate(
     initialState: IFinesAccMinorCreditorAddAmendConvertState,
     formState: IFinesAccMinorCreditorAddAmendConvertState,
@@ -514,11 +522,12 @@ export class FinesAccPayloadService {
   }
 
   /**
-   * Builds the update payload for amending minor creditor account details.
+   * Builds a PATCH with party and address details, adding the complete payment group only when
+   * payment settings change. The existing payment hold is preserved.
    *
-   * @param currentData - The current creditor-tab data from the API
-   * @param formState - The submitted minor creditor amend form state
-   * @returns The payload object conforming to the minor creditor update API contract
+   * @param currentData - The current creditor-tab data from the API.
+   * @param formState - The submitted minor creditor amend form state.
+   * @returns The minor creditor amendment payload.
    */
   public buildMinorCreditorAccountAmendPayload(
     currentData: IOpalFinesAccountMinorCreditorCreditor,

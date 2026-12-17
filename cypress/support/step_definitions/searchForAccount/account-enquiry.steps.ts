@@ -887,26 +887,48 @@ When('I go to the Creditor tab', () => {
   accountEnquiryFlow().goToCreditorTab();
 });
 
+/**
+ * @step Verifies the live Fines Service mode before publishing the test account.
+ *
+ * @param mode - Use the runner's configured mode or require Legacy explicitly.
+ */
 Given(/^the Fines Service is running in "(configured|Legacy)" mode$/, (mode: 'configured' | 'Legacy') => {
   accountEnquiryFlow().assertFinesServiceMode(mode);
 });
 
+/** @step Returns to the minor creditor overview, where the payment hold action is available. */
 When('I go to the minor creditor At a glance tab', () => {
   minorCreditorDetails().goToAtAGlance();
 });
 
+/**
+ * @step Confirms the payment hold action and waits for the resulting status.
+ *
+ * @param action - Whether to add or remove the hold.
+ */
 When(/^I (add|remove) the minor creditor payment hold$/, (action: 'add' | 'remove') => {
   minorCreditorDetails().changePaymentHold(action === 'add');
 });
 
+/** @step Reloads the account so the next assertions check the saved state. */
 When('I refresh the minor creditor account', () => {
   minorCreditorDetails().refresh();
 });
 
+/**
+ * @step Checks the payment hold banner and available action on At a glance.
+ *
+ * @param status - The expected hold state.
+ */
 Then(/^the minor creditor payments should be (on hold|off hold)$/, (status: 'on hold' | 'off hold') => {
   minorCreditorDetails().assertPaymentHoldStatus(status === 'on hold');
 });
 
+/**
+ * @step Verifies that the payment method is BACS and checks all four bank details on the Creditor tab.
+ *
+ * @param table - Expected bank account name, sort code, bank account number and payment reference.
+ */
 Then('the minor creditor BACS details should be:', (table: DataTable) => {
   minorCreditorDetails().assertBacsDetails(table.rowsHash());
 });

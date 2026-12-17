@@ -46,9 +46,9 @@ export class FinesAccPaymentHoldAddRemoveComponent implements OnDestroy {
   }
 
   /**
-   * Handles the addition or removal of a payment hold based on the current action.
-   * After a successful update, it sets a success message if applicable and navigates back to the minor creditor details page.
-   * If an error occurs during the update, it catches the error and prevents further actions.
+   * Sends a hold-only update using the account's current version and business unit.
+   * On success, clears both detail caches before returning to At a glance and sets a success
+   * message when configured. On failure, leaves the user on the confirmation page.
    */
   public handlePaymentHold(): void {
     this.opalFinesService

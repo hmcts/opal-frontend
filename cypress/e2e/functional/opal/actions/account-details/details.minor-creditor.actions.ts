@@ -6,7 +6,7 @@ import { createScopedLogger } from '../../../../../support/utils/log.helper';
 
 const log = createScopedLogger('AccountDetailsMinorCreditorActions');
 
-/** Actions for the Creditor tab summary on a minor creditor account. */
+/** Actions for payment holds and creditor details on a minor creditor account. */
 export class AccountDetailsMinorCreditorActions {
   private static readonly HEADER_SUMMARY_OVERRIDE_ALIAS = 'minorCreditorHeaderSummaryOverride';
   private static readonly REPAYMENT_HEADER_SUMMARY_OVERRIDE_ALIAS = 'minorCreditorRepaymentHeaderSummaryOverride';
@@ -63,7 +63,8 @@ export class AccountDetailsMinorCreditorActions {
   }
 
   /**
-   * Verifies the payment method and each bank detail on the Creditor tab.
+   * Verifies the payment method and all four bank fields on the Creditor tab, comparing the sort
+   * code as six digits regardless of display separators.
    *
    * @param details - Expected bank details from the scenario table.
    */

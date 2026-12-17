@@ -101,6 +101,11 @@ const setupRemovePaymentHoldPage = (
   atAGlance: ReturnType<typeof createMinorCreditorAtAGlanceWithoutDefendantMock>,
 ) => setupPaymentHoldPage('remove', userState, atAGlance);
 
+/**
+ * Checks the target account, version and business unit, and verifies the PATCH updates only the hold.
+ *
+ * @param holdPayment - The expected hold value in the request body.
+ */
 const assertHoldPatch = (holdPayment: boolean) => {
   cy.wait('@patchMinorCreditorAccount')
     .its('request')

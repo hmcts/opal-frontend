@@ -150,7 +150,7 @@ export function interceptMinorCreditorCreditor(
 }
 
 /**
- * Intercepts the PATCH request that updates a minor creditor account.
+ * Stubs a successful minor creditor PATCH with the account ID and a new ETag.
  *
  * @param accountId - The unique identifier for the minor creditor account.
  * @returns Cypress chainable object with the alias 'patchMinorCreditorAccount'.

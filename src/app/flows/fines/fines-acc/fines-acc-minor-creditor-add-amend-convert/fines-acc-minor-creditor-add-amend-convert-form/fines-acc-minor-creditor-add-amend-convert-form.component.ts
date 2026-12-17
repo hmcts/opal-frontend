@@ -194,6 +194,12 @@ export class FinesAccMinorCreditorAddAmendConvertFormComponent
     });
   }
 
+  /**
+   * Creates a control whose validators run only when the amendment will submit BACS details.
+   *
+   * @param validators - The rules to apply when BACS validation is required.
+   * @returns The control with conditional validation.
+   */
   private createBacsControl(validators: ValidatorFn[]): FormControl {
     const validate = Validators.compose(validators);
     return this.createFormControl([(control) => (this.bacsValidationRequired && validate ? validate(control) : null)]);
@@ -340,6 +346,11 @@ export class FinesAccMinorCreditorAddAmendConvertFormComponent
     }
   }
 
+  /**
+   * Revalidates the full BACS group when the requirement to submit BACS details changes.
+   * Saved BACS values can remain as they are during an unrelated edit. Suppress validation
+   * events so recalculating validity does not trigger this check again.
+   */
   private updateBacsValidation(): void {
     const formData: IFinesAccMinorCreditorAddAmendConvertState = this.form.getRawValue();
     const shouldValidate =
@@ -359,6 +370,7 @@ export class FinesAccMinorCreditorAddAmendConvertFormComponent
 
   /**
    * Sets up dynamic validation for the form controls based on changes to the creditor type and payment details.
+   * Rechecks whether BACS validation is required as the form values change.
    */
   private setupDynamicValidation(): void {
     this.subscribeValidation(() => {
@@ -428,6 +440,11 @@ export class FinesAccMinorCreditorAddAmendConvertFormComponent
     super.ngOnInit();
   }
 
+  /**
+   * Refreshes the BACS validation requirement before the shared submit handler checks form validity.
+   *
+   * @param event - The form submit event.
+   */
   public override handleFormSubmit(event: SubmitEvent): void {
     this.updateBacsValidation();
     super.handleFormSubmit(event);

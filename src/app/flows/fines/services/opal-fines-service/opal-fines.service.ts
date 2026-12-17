@@ -1698,11 +1698,13 @@ export class OpalFines {
   }
 
   /**
-   * Updates/Patches new data to a minor creditor account.
+   * Sends a partial update to a minor creditor account.
    *
    * @param accountId - The unique identifier of the minor creditor account to update.
-   * @param payload - The payload containing the updated account information.
-   * @returns An Observable that emits the creditor account ID returned by the PATCH.
+   * @param payload - The account groups to update, including an independent payment hold when applicable.
+   * @param version - The current account version sent in the If-Match header when supplied.
+   * @param businessUnitId - The account's business unit ID sent in the Business-Unit-Id header when supplied.
+   * @returns An Observable that emits the PATCH response body containing the creditor account ID.
    */
   public updateMinorCreditorAccount(
     accountId: number,
@@ -1723,8 +1725,7 @@ export class OpalFines {
   }
 
   /**
-   * Retrieves the minor creditor account details. Used for the creditor tab.
-   * If the account details for the specified tab are not already cached, it makes an HTTP request to fetch the data and caches it for future use.
+   * Retrieves and caches the minor creditor's Creditor tab data, including the account version from the ETag header.
    *
    * @param account_id - The ID of the minor creditor account.
    * @returns An Observable that emits the account details for the creditor tab.
