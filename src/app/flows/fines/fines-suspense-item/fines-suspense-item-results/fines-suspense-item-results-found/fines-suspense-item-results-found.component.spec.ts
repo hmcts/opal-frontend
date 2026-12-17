@@ -1,4 +1,5 @@
-import { FinesSuspenseItemHistoryDetailsService } from '../../services/fines-suspense-item-history-details.service';
+import { HistoryTransformationService } from '@hmcts/opal-frontend-common/services/history-transformation-service';
+import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
 import { FINES_SUSPENSE_ITEM_HISTORY_MOCK } from '../../mocks/fines-suspense-item-history.mock';
 import { mapSuspenseHistory } from '../../utils/fines-suspense-item-history.utils';
 import { OPAL_FINES_SOURCE_MAPPINGS_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-source-mappings.mock';
@@ -149,7 +150,8 @@ describe('FinesSuspenseItemResultsFoundComponent', () => {
     const rows = mapSuspenseHistory(
       history,
       OPAL_FINES_SOURCE_MAPPINGS_MOCK,
-      TestBed.inject(FinesSuspenseItemHistoryDetailsService),
+      TestBed.inject(HistoryTransformationService),
+      TestBed.inject(UtilsService),
     );
     const before = structuredClone(rows);
     fixture.componentRef.setInput('historyRows', rows);
@@ -159,7 +161,9 @@ describe('FinesSuspenseItemResultsFoundComponent', () => {
     expect(tableRows[0].textContent).toContain('Checking the payment reference.');
     expect(tableRows[1].textContent).toContain('Later finance user');
     expect(tableRows[1].textContent).toContain('DR');
-    expect(tableRows[2].textContent).toContain('Auto payment | Account number: 0123456AC | Source: NatWest');
+    expect(tableRows[2].textContent?.replace(/\s+/g, ' ')).toContain(
+      'Auto payment | Account number: 0123456AC | Source: NatWest',
+    );
     expect(tableRows[2].textContent).toContain('CR');
     expect(rows).toEqual(before);
     expect(Array.from(page.querySelectorAll('thead th'), (heading) => heading.textContent?.trim())).toEqual([
@@ -174,7 +178,12 @@ describe('FinesSuspenseItemResultsFoundComponent', () => {
   it('replaces history rows on another item and removes old rows when cleared', () => {
     fixture.componentRef.setInput(
       'historyRows',
-      mapSuspenseHistory(FINES_SUSPENSE_ITEM_HISTORY_MOCK, [], TestBed.inject(FinesSuspenseItemHistoryDetailsService)),
+      mapSuspenseHistory(
+        FINES_SUSPENSE_ITEM_HISTORY_MOCK,
+        [],
+        TestBed.inject(HistoryTransformationService),
+        TestBed.inject(UtilsService),
+      ),
     );
     fixture.detectChanges();
     const replacement = structuredClone(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
@@ -182,7 +191,7 @@ describe('FinesSuspenseItemResultsFoundComponent', () => {
     replacement.suspense_notes![0].note.note_text = 'A different item note';
     fixture.componentRef.setInput(
       'historyRows',
-      mapSuspenseHistory(replacement, [], TestBed.inject(FinesSuspenseItemHistoryDetailsService)),
+      mapSuspenseHistory(replacement, [], TestBed.inject(HistoryTransformationService), TestBed.inject(UtilsService)),
     );
     fixture.detectChanges();
     expect(page.querySelectorAll('tbody tr')).toHaveLength(1);
@@ -200,10 +209,35 @@ describe('FinesSuspenseItemResultsFoundComponent', () => {
     history.suspense_notes![0].note.note_text = '<img src=x onerror="alert(1)">';
     fixture.componentRef.setInput(
       'historyRows',
-      mapSuspenseHistory(history, [], TestBed.inject(FinesSuspenseItemHistoryDetailsService)),
+      mapSuspenseHistory(history, [], TestBed.inject(HistoryTransformationService), TestBed.inject(UtilsService)),
     );
     fixture.detectChanges();
     expect(page.querySelector('table img')).toBeNull();
     expect(page.textContent).toContain('<img src=x onerror="alert(1)">');
+  });
+  it.each([
+    ['<img src=x onerror="alert(1)">', '<img src=x onerror="alert(1)">'],
+    ['', '—'],
+  ])('renders the fallback for an unknown event named %j as plain text', (name, expected) => {
+    const rows = mapSuspenseHistory(
+      {
+        suspense_transactions: [
+          {
+            ...FINES_SUSPENSE_ITEM_HISTORY_MOCK.suspense_transactions[0],
+            transaction_type: { transaction_type_code: 'NEW', transaction_type_display_name: name },
+            details: { new_layout: { internal_field: 'Not display text' } },
+          },
+        ],
+      },
+      [],
+      TestBed.inject(HistoryTransformationService),
+      TestBed.inject(UtilsService),
+    );
+    fixture.componentRef.setInput('historyRows', rows);
+    fixture.detectChanges();
+    expect(page.querySelector('#history-and-notes-details-0')?.textContent?.trim()).toBe(expected);
+    expect(page.querySelector('table img')).toBeNull();
+    expect(page.textContent).not.toContain('Not display text');
+    expect(page.textContent).not.toContain('[object Object]');
   });
 });

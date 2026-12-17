@@ -1,6 +1,11 @@
 import { IOpalFinesSuspenseItemHistory } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-item-history.interface';
 
-export const FINES_SUSPENSE_ITEM_HISTORY_MOCK: IOpalFinesSuspenseItemHistory = {
+const automaticPayment: Record<string, unknown> = {
+  originator_reference: '0123456AC',
+  payment_source: 'NATWEST',
+};
+
+export const FINES_SUSPENSE_ITEM_HISTORY_MOCK = {
   business_unit_id: 77,
   suspense_item_id: 19765001,
   suspense_transactions: [
@@ -9,7 +14,7 @@ export const FINES_SUSPENSE_ITEM_HISTORY_MOCK: IOpalFinesSuspenseItemHistory = {
       transaction_type: { transaction_type_code: 'UN', transaction_type_display_name: 'Unidentified' },
       posted_details: { posted_date: '2026-12-01T09:00:00', posted_by: 'TEST', posted_by_name: 'Test finance user' },
       amount: 150,
-      details: { originator_reference: '0123456AC', payment_source: 'NATWEST' },
+      details: automaticPayment,
     },
     {
       transaction_id: 29765002,
@@ -30,4 +35,4 @@ export const FINES_SUSPENSE_ITEM_HISTORY_MOCK: IOpalFinesSuspenseItemHistory = {
       posted_details: { posted_date: '2026-12-02T10:00:00', posted_by: 'TEST', posted_by_name: 'Notes user' },
     },
   ],
-};
+} satisfies IOpalFinesSuspenseItemHistory;

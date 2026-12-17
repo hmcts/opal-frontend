@@ -1,22 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { OpalFinesSuspenseItemHistoryDetails } from '@services/fines/opal-fines-service/types/opal-fines-suspense-item-history-details.type';
+import {
+  HistoryTransformationService,
+  THistoryDetailsRawItem,
+} from '@hmcts/opal-frontend-common/services/history-transformation-service';
+import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
 import { OPAL_FINES_SOURCE_MAPPINGS_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-source-mappings.mock';
 import { FINES_SUSPENSE_ITEM_HISTORY_MOCK } from '../mocks/fines-suspense-item-history.mock';
 import { FINES_SUSPENSE_ITEM_HISTORY_DETAILS_MOCK as DATA } from '../mocks/fines-suspense-item-history-details.mock';
 import { TestBed } from '@angular/core/testing';
-import { FinesSuspenseItemHistoryDetailsService } from './fines-suspense-item-history-details.service';
+import { mapSuspenseHistory } from './fines-suspense-item-history.utils';
 
-const format = (details: OpalFinesSuspenseItemHistoryDetails | null, code = 'UN') =>
-  TestBed.inject(FinesSuspenseItemHistoryDetailsService).formatTransactionDetails(
+const format = (details: unknown, code = 'UN') => {
+  const [row] = mapSuspenseHistory(
     {
-      ...FINES_SUSPENSE_ITEM_HISTORY_MOCK.suspense_transactions[0],
-      transaction_type: { transaction_type_code: code, transaction_type_display_name: 'Returned type' },
-      details,
+      suspense_transactions: [
+        {
+          ...FINES_SUSPENSE_ITEM_HISTORY_MOCK.suspense_transactions[0],
+          transaction_type: { transaction_type_code: code, transaction_type_display_name: 'Returned type' },
+          details,
+        },
+      ],
     },
     OPAL_FINES_SOURCE_MAPPINGS_MOCK,
+    TestBed.inject(HistoryTransformationService),
+    TestBed.inject(UtilsService),
   );
+  return row.details === null ? null : row.Details;
+};
 
-describe('FinesSuspenseItemHistoryDetailsService', () => {
+describe('suspense history details transformation', () => {
   it('formats backend manual payer details without a defendant link in the specified order', () => {
     expect(format({ payment_details: DATA.payment, payer_details: DATA.payer }, 'OF')).toBe(
       'Manual payment | Received from: Defendant | Method: CT | Source: allpay | Reference: Payment reference | Payer: Individual | Mr John Smith | 12 High Street, Town',
@@ -53,7 +65,7 @@ describe('FinesSuspenseItemHistoryDetailsService', () => {
   });
 
   it('allows nullable manual information and an omitted payment source from the backend', () => {
-    const details: OpalFinesSuspenseItemHistoryDetails = JSON.parse(`{
+    const details: THistoryDetailsRawItem = JSON.parse(`{
       "payment_details": { "received_from": null, "payment_method": "CT", "payment_reference": null },
       "payer_details": null
     }`);
@@ -201,7 +213,7 @@ describe('FinesSuspenseItemHistoryDetailsService', () => {
     ],
     ['only the creditor postcode is returned', { postcode: 'AA1 1AA' }, 'AA1 1AA'],
   ])('formats the backend response when %s', (_, address, expectedAddress) => {
-    const details: OpalFinesSuspenseItemHistoryDetails = JSON.parse(`{
+    const details: THistoryDetailsRawItem = JSON.parse(`{
       "creditor_account_number": "25000083L",
       "creditor_summary": {
         "creditor_account_id": 123,
@@ -351,5 +363,41 @@ describe('FinesSuspenseItemHistoryDetailsService', () => {
         'FB',
       ),
     ).toBe(`${prefix}12 High Street, Town, AA1 1AA | Account number: EXAMPLE-ACCOUNT`);
+  });
+  it.each(['XP', 'RV', 'DQ', 'UN'])('keeps absent details empty for the known event %s', (code) => {
+    expect(format(null, code)).toBeNull();
+  });
+
+  it.each([
+    [{ reversal_description: 'Returned explanation' }, 'Returned explanation'],
+    [{ relevant_details: 'Investigate this entry' }, 'Investigate this entry'],
+    [{ unfamiliar: { nested: 'Not a display field' } }, 'Returned type'],
+    [{ reversal_description: { nested: 'Unknown structure' } }, 'Returned type'],
+    [{ reversal_description: '   ', relevant_details: '' }, 'Returned type'],
+    [null, 'Returned type'],
+  ])('falls back for an unknown event with details %j', (details, expected) => {
+    expect(format(details, 'NEW')).toBe(expected);
+  });
+
+  it('uses the event name for an unfamiliar layout of a known event', () => {
+    expect(format({ new_layout: { value: 'unrecognised' } }, 'RP')).toBe('Returned type');
+  });
+
+  it('omits missing nested values while preserving zero account and imposition identifiers', () => {
+    expect(
+      format(
+        {
+          defendant_account_number: 0,
+          defendant_name: null,
+          imposition_id: 0,
+          creditor_summary: null,
+          creditor_address: null,
+        },
+        'IN',
+      ),
+    ).toBe('Defendant: 0 | Imposition: 0');
+  });
+  it('uses the event name when a known transaction returns scalar details', () => {
+    expect(format('Unstructured response', 'RP')).toBe('Returned type');
   });
 });

@@ -239,4 +239,28 @@ describe('finesSuspenseItemResultsResolver', () => {
     await expect(result).rejects.toBe(error);
     expect(store.selectedBusinessUnitId()).toBe(23);
   });
+  it('reuses the unknown-event fallback in the creating-transaction summary', async () => {
+    getSuspenseItemHistory.mockReturnValue(
+      of({
+        suspense_transactions: [
+          {
+            ...FINES_SUSPENSE_ITEM_HISTORY_MOCK.suspense_transactions[0],
+            transaction_type: { transaction_type_code: 'NEW', transaction_type_display_name: 'New event' },
+            details: { new_layout: 'Unrecognised' },
+          },
+        ],
+      }),
+    );
+    const result = (await resolve())!;
+    expect(result.historyRows).toHaveLength(1);
+    expect(result.historyRows[0]).toMatchObject({ Type: 'New event (NEW)', Details: 'New event', Amount: 150 });
+    expect(result.creatingTransactionDetails).toBe('New event');
+  });
+  it('does not treat a note as the creating transaction when the transaction collection is absent', async () => {
+    getSuspenseItemHistory.mockReturnValue(of({ suspense_notes: FINES_SUSPENSE_ITEM_HISTORY_MOCK.suspense_notes }));
+    const result = (await resolve())!;
+    expect(result.historyRows).toHaveLength(1);
+    expect(result.historyRows[0].Details).toBe('Checking the payment reference.');
+    expect(result.creatingTransactionDetails).toBeNull();
+  });
 });

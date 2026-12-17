@@ -3,7 +3,8 @@ import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
 import { IOpalUserBusinessUnitUser } from '@hmcts/opal-frontend-common/services/opal-user-service/interfaces';
 import { FINES_SUSPENSE_ITEM_ACTIONS } from '../constants/fines-suspense-item-actions.constant';
-import { FinesSuspenseItemHistoryDetailsService } from '../services/fines-suspense-item-history-details.service';
+import { HistoryTransformationService } from '@hmcts/opal-frontend-common/services/history-transformation-service';
+import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
 import { FINES_SUSPENSE_ITEM_HISTORY_MOCK } from '../mocks/fines-suspense-item-history.mock';
 import { mapSuspenseHistory } from '../utils/fines-suspense-item-history.utils';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -180,7 +181,8 @@ describe('FinesSuspenseItemResultsComponent', () => {
         historyRows: mapSuspenseHistory(
           FINES_SUSPENSE_ITEM_HISTORY_MOCK,
           [],
-          TestBed.inject(FinesSuspenseItemHistoryDetailsService),
+          TestBed.inject(HistoryTransformationService),
+          TestBed.inject(UtilsService),
         ),
         creatingTransactionDetails: 'Creating payment details',
       },
@@ -207,7 +209,8 @@ describe('FinesSuspenseItemResultsComponent', () => {
         historyRows: mapSuspenseHistory(
           FINES_SUSPENSE_ITEM_HISTORY_MOCK,
           [],
-          TestBed.inject(FinesSuspenseItemHistoryDetailsService),
+          TestBed.inject(HistoryTransformationService),
+          TestBed.inject(UtilsService),
         ),
         creatingTransactionDetails: 'Creating payment details',
       },
