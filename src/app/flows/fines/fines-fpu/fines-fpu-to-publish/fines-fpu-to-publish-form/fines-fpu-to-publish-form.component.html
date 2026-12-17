@@ -1,10 +1,26 @@
-<div class="govuk-form-group" [formGroup]="form">
-  <fieldset class="govuk-fieldset">
-    <legend class="govuk-fieldset__legend govuk-visually-hidden">Select business units</legend>
-    <app-fines-fpu-to-publish-table-wrapper
-      [businessUnits]="businessUnits"
-      [selectedBusinessUnitIds]="form.controls.selectedBusinessUnitIds.value"
-      (selectedBusinessUnitIdsChange)="handleSelectionChanged($event)"
-    ></app-fines-fpu-to-publish-table-wrapper>
-  </fieldset>
-</div>
+@let selectionError = formControlErrorMessages[businessUnitSelection.fieldId];
+@if (publishing) {
+  <opal-lib-custom-deferred-live-region-announcement message="Submitting Fixed Penalty tickets for publishing." />
+}
+<form [formGroup]="form" (ngSubmit)="handleFormSubmit($event)" [attr.aria-busy]="publishing">
+  <div
+    class="govuk-form-group govuk-!-margin-bottom-0 govuk-!-width-two-thirds"
+    [class.govuk-form-group--error]="selectionError"
+  >
+    <fieldset class="govuk-fieldset" [attr.aria-describedby]="selectionError ? businessUnitSelection.errorId : null">
+      <legend class="govuk-fieldset__legend govuk-visually-hidden">Select business units</legend>
+      @if (selectionError) {
+        <p [id]="businessUnitSelection.errorId" class="govuk-error-message">
+          <span class="govuk-visually-hidden">Error:</span> {{ selectionError }}
+        </p>
+      }
+      <app-fines-fpu-to-publish-table-wrapper
+        [businessUnits]="businessUnits"
+        [selectedBusinessUnitIds]="form.controls[businessUnitSelection.fieldId].value"
+        (selectedBusinessUnitIdsChange)="handleSelectionChanged($event)"
+      />
+    </fieldset>
+  </div>
+
+  <button opalLibGovukButton buttonId="fines-fpu-register-and-publish" type="submit">Register and publish</button>
+</form>

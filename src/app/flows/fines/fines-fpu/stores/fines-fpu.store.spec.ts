@@ -68,6 +68,22 @@ describe('FinesFpuStore', () => {
     expect(store.selectedBusinessUnitIds()).toEqual([80]);
   });
 
+  it('invalidates published rows immediately and reconciles selections against the refresh', () => {
+    store.setTabData(businessUnits);
+    store.setSelectedBusinessUnitIds([78, 80]);
+
+    store.recordPublication();
+
+    expect(store.publicationRevision()).toBe(1);
+    expect(store.businessUnits()).toEqual([]);
+    store.setTabData([businessUnits[1]]);
+    expect(store.selectedBusinessUnitIds()).toEqual([80]);
+
+    store.recordPublication();
+    expect(store.publicationRevision()).toBe(2);
+    expect(store.businessUnits()).toEqual([]);
+  });
+
   it('should retain only unique available selections in the displayed business unit order', () => {
     store.setBusinessUnits(businessUnits);
 
@@ -118,6 +134,8 @@ describe('FinesFpuStore', () => {
 
   it('should reset the complete journey state', () => {
     store.setFragment('published');
+    store.recordPublication();
+    store.setSuccessMessage('2 Fixed Penalty tickets have been submitted for publishing.');
     store.setTabData(businessUnits);
     store.setSelectedBusinessUnitIds([78, 80]);
     store.setUnsavedChanges(true);
@@ -125,6 +143,8 @@ describe('FinesFpuStore', () => {
     store.resetFinesFpuState();
 
     expect(store.fragment()).toBe('to-publish');
+    expect(store.publicationRevision()).toBe(0);
+    expect(store.successMessage()).toBeNull();
     expect(store.tabData()).toBeNull();
     expect(store.businessUnits()).toEqual([]);
     expect(store.selectedBusinessUnitIds()).toEqual([]);

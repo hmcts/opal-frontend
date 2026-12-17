@@ -6,4 +6,6 @@ export const FINES_FPU_STATE: IFinesFpuState = {
   tabData: null,
   selectedBusinessUnitIds: [],
   unsavedChanges: false,
+  publicationRevision: 0,
+  successMessage: null,
 };

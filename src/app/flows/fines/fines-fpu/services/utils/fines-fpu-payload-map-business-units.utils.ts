@@ -1,8 +1,7 @@
 import { IOpalUserState } from '@hmcts/opal-frontend-common/services/opal-user-service/interfaces';
-import { OPAL_FINES_DRAFT_ACCOUNT_STATUSES } from '@services/fines/opal-fines-service/constants/opal-fines-draft-account-statues.constant';
 import { IOpalFinesDraftAccountsResponse } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-account-data.interface';
 import { IFinesFpuBusinessUnit } from '../../interfaces/fines-fpu-business-unit.interface';
-import { getFinesFpuPublishBusinessUnitIds } from './fines-fpu-publish-business-unit-ids.utils';
+import { getFinesFpuEligibleDraftAccounts } from './fines-fpu-eligible-draft-accounts.utils';
 
 /**
  * Groups submitted draft accounts into eligible business unit ticket totals.
@@ -15,20 +14,9 @@ export function mapFinesFpuDraftAccountsToBusinessUnits(
   response: IOpalFinesDraftAccountsResponse,
   userState: IOpalUserState,
 ): IFinesFpuBusinessUnit[] {
-  const permittedBusinessUnitIds = new Set(getFinesFpuPublishBusinessUnitIds(userState));
-  const draftAccountIds = new Set<number>();
   const businessUnits = new Map<number, IFinesFpuBusinessUnit>();
 
-  for (const summary of response.summaries) {
-    if (
-      !permittedBusinessUnitIds.has(summary.business_unit_id) ||
-      summary.account_status !== OPAL_FINES_DRAFT_ACCOUNT_STATUSES.submitted ||
-      draftAccountIds.has(summary.draft_account_id)
-    ) {
-      continue;
-    }
-
-    draftAccountIds.add(summary.draft_account_id);
+  for (const summary of getFinesFpuEligibleDraftAccounts(response.summaries, userState)) {
     const businessUnit = businessUnits.get(summary.business_unit_id);
 
     if (businessUnit) {

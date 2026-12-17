@@ -23,6 +23,21 @@ describe('FinesFpuPayloadService', () => {
     });
   });
 
+  it('builds one publish item per eligible, selected draft using the mocked batch contract', () => {
+    const eligible = FINES_FPU_PAYLOAD_DRAFT_ACCOUNT_SUMMARY_MOCK;
+    const drafts = [
+      eligible,
+      eligible,
+      { ...eligible, draft_account_id: 102, business_unit_id: 12 },
+      { ...eligible, draft_account_id: 103, business_unit_id: 34 },
+      { ...eligible, draft_account_id: 104, account_status: OPAL_FINES_DRAFT_ACCOUNT_STATUSES.published },
+    ];
+    expect(service.buildPublishPayload(drafts, FINES_FPU_PAYLOAD_USER_STATE_MOCK, [78, 34])).toEqual([
+      { draftAccountId: 101, accountStatus: 'Publishing Pending', reasonText: null, timelineData: null },
+    ]);
+    expect(service.buildPublishPayload(drafts, FINES_FPU_PAYLOAD_USER_STATE_MOCK, [])).toEqual([]);
+  });
+
   it('returns only business unit summary fields for the To publish table', () => {
     const response = { count: 1, summaries: [FINES_FPU_PAYLOAD_DRAFT_ACCOUNT_SUMMARY_MOCK] };
 
