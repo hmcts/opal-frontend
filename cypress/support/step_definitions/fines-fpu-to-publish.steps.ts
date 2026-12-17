@@ -13,6 +13,10 @@ Given('no VPFPO draft accounts are awaiting publication', () => {
   toPublish().stubEmptyDraftAccounts();
 });
 
+Given('VPFPO draft accounts are awaiting publication for two business units', () => {
+  toPublish().stubPopulatedDraftAccounts();
+});
+
 Then('the Fixed Penalty To publish request uses source {string}', (source: string) => {
   log('assert', 'Checking Fixed Penalty To publish request source', { source });
   toPublish().assertDraftAccountsRequest();
