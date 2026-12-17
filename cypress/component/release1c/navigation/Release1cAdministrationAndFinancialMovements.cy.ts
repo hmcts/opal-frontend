@@ -16,6 +16,7 @@ import {
   RELEASE_1C_ADMINISTRATION_FEATURE_FLAG,
   RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG,
   RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
+  RELEASE_1C_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG,
 } from '@app/flows/fines/constants/release-feature-flags.constant';
 import { FINES_PERMISSIONS } from 'src/app/constants/fines-permissions.constant';
 import { FINES_DASHBOARD_ROUTING_PATHS } from 'src/app/flows/fines/constants/fines-dashboard-routing-paths.constant';
@@ -30,6 +31,7 @@ const FIXED_PENALTY_UPLOADS_LINK = '#finesFpuLink';
 type FeatureFlags = Record<string, boolean>;
 
 const DEFAULT_RELEASE_FEATURE_FLAGS = {
+  [RELEASE_1C_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG]: true,
   [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: true,
   [RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG]: true,
 };
@@ -161,14 +163,15 @@ describe(
     );
 
     it(
-      'shows the Administration dashboard placeholder when release-1c-administration is enabled',
+      'shows the Administration dashboard when release-1c-administration is enabled',
       { tags: ['@R1CAdministration', '@JIRA-TEST-KEY:PO-8353'] },
       () => {
-        setupDashboardComponent(FINES_DASHBOARD_ROUTING_PATHS.children.administration, {});
+        setupDashboardComponent(FINES_DASHBOARD_ROUTING_PATHS.children.administration, {}, [
+          FINES_PERMISSIONS['auto-enforcement'],
+        ]);
 
         cy.contains('h1', 'Administration').should('be.visible');
-        cy.contains('h2', 'Pending development').should('be.visible');
-        cy.get('#testAdministrationLink').should('be.visible').and('contain.text', 'Test Administration Link');
+        cy.get(AUTO_ENFORCEMENT_CONFIGURATION_LINK).should('be.visible');
       },
     );
 
@@ -263,13 +266,14 @@ describe(
       'hides Administration dashboard content when release-1c-administration is disabled',
       { tags: ['@R1CAdministrationOff', '@JIRA-TEST-KEY:PO-8354'] },
       () => {
-        setupDashboardComponent(FINES_DASHBOARD_ROUTING_PATHS.children.administration, {
-          [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: false,
-        });
+        setupDashboardComponent(
+          FINES_DASHBOARD_ROUTING_PATHS.children.administration,
+          { [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: false },
+          [FINES_PERMISSIONS['auto-enforcement']],
+        );
 
         cy.contains('h1', 'Administration').should('be.visible');
-        cy.contains('h2', 'Pending development').should('not.exist');
-        cy.get('#testAdministrationLink').should('not.exist');
+        cy.get(AUTO_ENFORCEMENT_CONFIGURATION_LINK).should('not.exist');
       },
     );
 

@@ -21,7 +21,7 @@ import {
   RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG,
   RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
   RELEASE_1C_SUSPENSE_FEATURE_FLAG,
-  RELEASE_1D_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG,
+  RELEASE_1C_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG,
 } from '@app/flows/fines/constants/release-feature-flags.constant';
 
 describe('DashboardComponent', () => {
@@ -41,7 +41,7 @@ describe('DashboardComponent', () => {
     [RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG]: true,
     [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: true,
     [RELEASE_1C_SUSPENSE_FEATURE_FLAG]: true,
-    [RELEASE_1D_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG]: true,
+    [RELEASE_1C_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG]: true,
   };
 
   const setupComponent = () => {
@@ -236,12 +236,12 @@ describe('DashboardComponent', () => {
   });
 
   it('should resolve the administration config when release-1c-administration is enabled', () => {
-    setupComponent();
     dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'administration' }));
-    fixture.detectChanges();
+    setupComponent();
 
     expect(component.resolvedConfig()).toEqual(DASHBOARD_PAGE_CONFIGURATION_MAP.administration);
-    expect(component.resolvedConfig().groups.map((group) => group.id)).toContain('administration-placeholder');
+    expect(component.resolvedConfig().highlights.map((link) => link.id)).toEqual(['autoEnforcementConfigurationLink']);
+    expect(component.resolvedConfig().groups).toEqual([]);
   });
 
   it('should remove administration content when release-1c-administration is disabled', () => {
@@ -249,12 +249,12 @@ describe('DashboardComponent', () => {
       ...DEFAULT_RELEASE_FEATURE_FLAGS,
       [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: false,
     });
-    setupComponent();
     dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'administration' }));
-    fixture.detectChanges();
+    setupComponent();
 
     expect(component.resolvedConfig()).toEqual({
       ...DASHBOARD_PAGE_CONFIGURATION_MAP.administration,
+      highlights: [],
       groups: [],
     });
   });
@@ -266,22 +266,22 @@ describe('DashboardComponent', () => {
     [true, true],
     [true, undefined],
   ])(
-    'applies Administration flag %s to the panel and configuration flag %s to its link',
+    'gates the Auto-enforcement link on the Administration flag (%s) and configuration flag (%s)',
     (administrationEnabled, configurationEnabled) => {
       dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'administration' }));
       permissionsServiceMock.getUniquePermissions.mockReturnValue([FINES_PERMISSIONS['auto-enforcement']]);
       globalStoreMock.featureFlags.mockReturnValue({
         ...DEFAULT_RELEASE_FEATURE_FLAGS,
         [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: administrationEnabled,
-        [RELEASE_1D_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG]: configurationEnabled,
+        [RELEASE_1C_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG]: configurationEnabled,
       });
 
       setupComponent();
 
-      expect(fixture.nativeElement.querySelector('#autoEnforcementConfigurationLink') !== null).toBe(
+      expect(fixture.nativeElement.querySelector('h1')?.textContent.trim()).toBe('Administration');
+      expect(fixture.nativeElement.querySelector('a#autoEnforcementConfigurationLink') !== null).toBe(
         administrationEnabled === true && configurationEnabled === true,
       );
-      expect(fixture.nativeElement.querySelector('#testAdministrationLink') !== null).toBe(administrationEnabled);
     },
   );
 
@@ -291,8 +291,8 @@ describe('DashboardComponent', () => {
 
     setupComponent();
 
+    expect(fixture.nativeElement.querySelector('h1')?.textContent.trim()).toBe('Administration');
     expect(fixture.nativeElement.querySelector('#autoEnforcementConfigurationLink')).toBeNull();
-    expect(fixture.nativeElement.querySelector('#testAdministrationLink')).not.toBeNull();
   });
 
   it('should resolve the finance config when release-1c-financial-movements is enabled', () => {
