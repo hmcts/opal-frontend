@@ -1,0 +1,71 @@
+<div class="moj-scrollable-pane" role="region" aria-labelledby="fines-fpu-upload-errors-heading" tabindex="0">
+  <opal-lib-govuk-table
+    id="fines-fpu-upload-errors-table"
+    caption="Fixed Penalty tickets with upload errors"
+    captionClasses="govuk-visually-hidden"
+  >
+    <ng-container head>
+      <th opal-lib-govuk-table-heading>Name</th>
+      <th opal-lib-govuk-table-heading>Error</th>
+      <th opal-lib-govuk-table-heading>Ticket number</th>
+      <th opal-lib-govuk-table-heading>Issuing authority</th>
+      <th opal-lib-govuk-table-heading>Business unit</th>
+    </ng-container>
+    <ng-container body>
+      @for (row of linkRows(); track row.draftAccountId) {
+        <tr opal-lib-govuk-table-body-row>
+          <th class="govuk-table__header govuk-!-font-weight-regular" scope="row">
+            <a
+              class="govuk-link"
+              [id]="'fines-fpu-upload-error-' + row.draftAccountId"
+              [routerLink]="detailsRoute"
+              [queryParams]="row.queryParams"
+            >
+              @if (row.name) {
+                {{ row.name }}
+              } @else if (row.ticketNumber) {
+                Ticket {{ row.ticketNumber }}
+              } @else {
+                Draft account {{ row.draftAccountId }}
+              }
+              <span class="govuk-visually-hidden"
+                >, review upload error for draft account {{ row.draftAccountId }}</span
+              >
+            </a>
+          </th>
+          <td opal-lib-govuk-table-body-row-data [id]="'fines-fpu-upload-errors-error-' + row.draftAccountId">
+            @if (row.error) {
+              {{ row.error }}
+            } @else {
+              <app-fines-not-provided />
+            }
+          </td>
+          <td opal-lib-govuk-table-body-row-data [id]="'fines-fpu-upload-errors-ticket-number-' + row.draftAccountId">
+            @if (row.ticketNumber) {
+              {{ row.ticketNumber }}
+            } @else {
+              <app-fines-not-provided />
+            }
+          </td>
+          <td
+            opal-lib-govuk-table-body-row-data
+            [id]="'fines-fpu-upload-errors-issuing-authority-' + row.draftAccountId"
+          >
+            @if (row.issuingAuthority) {
+              {{ row.issuingAuthority }}
+            } @else {
+              <app-fines-not-provided />
+            }
+          </td>
+          <td opal-lib-govuk-table-body-row-data [id]="'fines-fpu-upload-errors-business-unit-' + row.draftAccountId">
+            @if (row.businessUnitName) {
+              {{ row.businessUnitName }}
+            } @else {
+              <app-fines-not-provided />
+            }
+          </td>
+        </tr>
+      }
+    </ng-container>
+  </opal-lib-govuk-table>
+</div>

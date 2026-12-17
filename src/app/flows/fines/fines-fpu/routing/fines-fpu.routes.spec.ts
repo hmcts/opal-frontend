@@ -9,6 +9,7 @@ import { OpalUserService } from '@hmcts/opal-frontend-common/services/opal-user-
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
 import { IOpalUserState } from '@hmcts/opal-frontend-common/services/opal-user-service/interfaces';
+import { IOpalFinesDraftAccountParams } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-account-params.interface';
 import { IOpalFinesDraftAccountsResponse } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-account-data.interface';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { filter, firstValueFrom, of, Subject } from 'rxjs';
@@ -39,7 +40,12 @@ describe('fines FPU routes', () => {
     [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: false,
   };
   let permissionIds: number[];
-  let opalFines: { getDraftAccounts: ReturnType<typeof vi.fn>; clearDraftAccountsCache: ReturnType<typeof vi.fn> };
+  let uploadErrorAccounts: IOpalFinesDraftAccountsResponse;
+  let opalFines: {
+    getDraftAccounts: ReturnType<typeof vi.fn<OpalFines['getDraftAccounts']>>;
+    clearDraftAccountsCache: ReturnType<typeof vi.fn>;
+    getDraftAccountCount: ReturnType<typeof vi.fn>;
+  };
 
   const userState = (): IOpalUserState => ({
     ...structuredClone(OPAL_USER_STATE_MOCK),
@@ -57,9 +63,11 @@ describe('fines FPU routes', () => {
 
   beforeEach(() => {
     permissionIds = [FINES_PERMISSIONS['publish-fixed-penalty']];
+    uploadErrorAccounts = { count: 0, summaries: [] };
     opalFines = {
-      getDraftAccounts: vi.fn().mockReturnValue(of({ count: 0, summaries: [] })),
+      getDraftAccounts: vi.fn<OpalFines['getDraftAccounts']>().mockReturnValue(of({ count: 0, summaries: [] })),
       clearDraftAccountsCache: vi.fn(),
+      getDraftAccountCount: vi.fn().mockReturnValue(of({ count: 0 })),
     };
 
     const fixedPenaltyUploadsRoute = finesRouting
@@ -89,7 +97,16 @@ describe('fines FPU routes', () => {
             initializeLaunchDarklyClient: () => undefined,
           },
         },
-        { provide: OpalFines, useValue: opalFines },
+        {
+          provide: OpalFines,
+          useValue: {
+            ...opalFines,
+            getDraftAccounts: (params: IOpalFinesDraftAccountParams) =>
+              params.statuses?.includes('PUBLISHING_FAILED')
+                ? of(uploadErrorAccounts)
+                : opalFines.getDraftAccounts(params),
+          },
+        },
         {
           provide: OpalUserService,
           useValue: {
@@ -175,7 +192,7 @@ describe('fines FPU routes', () => {
       expect(harness.routeNativeElement?.querySelector('h2')?.textContent).toBe('To register and publish');
       expect(harness.routeNativeElement?.querySelector('table')?.textContent).toContain('Zedford');
       expect(opalFines.getDraftAccounts).toHaveBeenCalledOnce();
-      expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledOnce();
+      expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledTimes(fragment === 'upload-errors' ? 2 : 1);
 
       await harness.navigateByUrl(`${fixedPenaltyUploadsUrl}#${fragment}`);
       await harness.navigateByUrl(`${fixedPenaltyUploadsUrl}#to-publish`);
@@ -185,7 +202,7 @@ describe('fines FPU routes', () => {
       );
       expect(harness.routeNativeElement?.querySelector('table')).toBeNull();
       expect(opalFines.getDraftAccounts).toHaveBeenCalledTimes(2);
-      expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledTimes(2);
+      expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledTimes(fragment === 'upload-errors' ? 4 : 2);
     },
   );
 
@@ -204,11 +221,47 @@ describe('fines FPU routes', () => {
     expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledOnce();
   });
 
+  it('opens the selected failed ticket and returns to the refreshed Upload errors tab', async () => {
+    const summary = FINES_FPU_PAYLOAD_DRAFT_ACCOUNT_SUMMARY_MOCK;
+    uploadErrorAccounts = {
+      count: 2,
+      summaries: [101, 102].map((id) => ({
+        ...summary,
+        draft_account_id: id,
+        account_status: 'Publishing Failed',
+        account_snapshot: { ...summary.account_snapshot, defendant_name: 'EXAMPLE, Alex' },
+      })),
+    };
+    const uploadErrorsUrl = `${fixedPenaltyUploadsUrl}#upload-errors`;
+    const harness = await RouterTestingHarness.create(uploadErrorsUrl);
+    const router = TestBed.inject(Router);
+    const links = harness.routeNativeElement!.querySelectorAll<HTMLAnchorElement>('tbody a');
+    expect(links).toHaveLength(2);
+    links[1].click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(router.url).toBe(`${fixedPenaltyUploadsUrl}/ticket-history-details?draftAccountId=102`);
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Ticket history details');
+    expect(TestBed.inject(Title).getTitle()).toBe('OPAL - Ticket history details');
+
+    uploadErrorAccounts = { count: 0, summaries: [] };
+    harness.routeNativeElement!.querySelector<HTMLAnchorElement>('a.govuk-back-link')!.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(router.url).toBe(uploadErrorsUrl);
+    expect(harness.routeNativeElement?.querySelector('#fines-fpu-upload-errors-empty')?.textContent?.trim()).toBe(
+      'No system processing errors.',
+    );
+    expect(harness.routeNativeElement?.querySelector('tbody')).toBeNull();
+  });
+
   it.each([
     {
       reason: 'Banking Interfaces is disabled',
       flags: { ...enabledFlags, [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: false },
-      fragment: '',
+      fragment: '#upload-errors',
     },
     {
       reason: 'Banking Interfaces is missing',
@@ -228,6 +281,7 @@ describe('fines FPU routes', () => {
 
     expect(TestBed.inject(Router).url).toBe('/access-denied');
     expect(opalFines.getDraftAccounts).not.toHaveBeenCalled();
+    expect(opalFines.getDraftAccountCount).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -242,5 +296,15 @@ describe('fines FPU routes', () => {
     expect(TestBed.inject(Router).url).toBe('/access-denied');
     expect(harness.routeNativeElement?.querySelector('#fines-fpu-heading')).toBeNull();
     expect(opalFines.getDraftAccounts).not.toHaveBeenCalled();
+  });
+
+  it('requires Publish Fixed Penalties permission for direct entry to ticket history details', async () => {
+    permissionIds = [FINES_PERMISSIONS['check-and-validate-draft-accounts']];
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(
+      `${fixedPenaltyUploadsUrl}/ticket-history-details?draftAccountId=102`,
+      AccessDeniedDestinationComponent,
+    );
+    expect(TestBed.inject(Router).url).toBe('/access-denied');
   });
 });

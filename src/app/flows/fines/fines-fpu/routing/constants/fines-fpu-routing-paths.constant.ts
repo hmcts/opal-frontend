@@ -2,5 +2,5 @@ import { IChildRoutingPaths } from '@hmcts/opal-frontend-common/pages/routing/in
 
 export const FINES_FPU_ROUTING_PATHS: IChildRoutingPaths = {
   root: 'accounts/fixed-penalty-uploads',
-  children: {},
+  children: { ticketHistoryDetails: 'ticket-history-details' },
 };
