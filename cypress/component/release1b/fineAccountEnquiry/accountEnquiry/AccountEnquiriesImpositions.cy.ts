@@ -38,7 +38,7 @@ const ACCOUNT_ENQUIRY_JIRA_LABEL = '@JIRA-LABEL:account-enquiry';
 const IMPOSITIONS_STORY_TAG = '@JIRA-STORY:PO-2079';
 const IMPOSITIONS_EPIC_TAG = '@JIRA-EPIC:PO-979';
 const WRITE_OFF_STORY_TAG = '@JIRA-STORY:PO-12522';
-const WRITE_OFF_EPIC_TAG = '@JIRA-EPIC:PO-3685';
+const WRITE_OFF_EPIC_TAG = '@JIRA-EPIC:PO-12491';
 const WRITE_OFF_LABEL = /^\s*Write off\s*$/;
 
 const buildTags = (...tags: string[]): string[] => [...tags, ACCOUNT_ENQUIRY_JIRA_LABEL, '@R1B'];
