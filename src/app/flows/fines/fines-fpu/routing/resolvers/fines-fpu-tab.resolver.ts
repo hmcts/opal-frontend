@@ -12,7 +12,7 @@ import { FINES_FPU_RESOLVER_EMPTY_RESPONSE } from './constants/fines-fpu-resolve
  * Resolves submitted fixed penalty draft accounts before the To publish page is displayed.
  *
  * @param route - The requested route, including its initial tab fragment.
- * @returns Draft accounts for permitted business units, or an empty response for placeholder tabs or no permissions.
+ * @returns Draft accounts for permitted business units, or an empty response on other tabs or without eligible permissions.
  */
 export const finesFpuTabResolver: ResolveFn<IOpalFinesDraftAccountsResponse> = (route) => {
   if (route.fragment === FINES_FPU_TAB_FRAGMENTS.published || route.fragment === FINES_FPU_TAB_FRAGMENTS.uploadErrors) {

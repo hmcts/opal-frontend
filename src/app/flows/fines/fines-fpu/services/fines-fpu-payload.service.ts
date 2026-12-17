@@ -3,8 +3,12 @@ import { IOpalUserState } from '@hmcts/opal-frontend-common/services/opal-user-s
 import { IOpalFinesDraftAccountParams } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-account-params.interface';
 import { IOpalFinesDraftAccountsResponse } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-account-data.interface';
 import { IFinesFpuBusinessUnit } from '../interfaces/fines-fpu-business-unit.interface';
+import { IFinesFpuPublishedAccount } from '../interfaces/fines-fpu-published-account.interface';
+import { IFinesFpuPublishedDraftAccount } from '../interfaces/fines-fpu-published-draft-account.interface';
 import { buildFinesFpuDraftAccountParams } from './utils/fines-fpu-payload-build-draft-account-params.utils';
 import { mapFinesFpuDraftAccountsToBusinessUnits } from './utils/fines-fpu-payload-map-business-units.utils';
+import { buildFinesFpuPublishedDraftAccountParams } from './utils/fines-fpu-payload-build-published-draft-account-params.utils';
+import { mapFinesFpuPublishedAccounts } from './utils/fines-fpu-payload-map-published-accounts.utils';
 
 @Injectable({
   providedIn: 'root',
@@ -32,5 +36,16 @@ export class FinesFpuPayloadService {
     userState: IOpalUserState,
   ): IFinesFpuBusinessUnit[] {
     return mapFinesFpuDraftAccountsToBusinessUnits(response, userState);
+  }
+
+  public buildPublishedDraftAccountParams(
+    userState: IOpalUserState,
+    publicationDay: string,
+  ): IOpalFinesDraftAccountParams {
+    return buildFinesFpuPublishedDraftAccountParams(userState, publicationDay);
+  }
+
+  public mapPublishedDraftAccounts(summaries: IFinesFpuPublishedDraftAccount[]): IFinesFpuPublishedAccount[] {
+    return mapFinesFpuPublishedAccounts(summaries);
   }
 }

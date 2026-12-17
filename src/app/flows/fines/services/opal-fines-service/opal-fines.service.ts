@@ -22,7 +22,7 @@ import { IS_LEGACY_MODE_FEATURE_FLAG } from '@app/flows/fines/constants/environm
 import { IOpalFinesLocalJusticeArea } from '@services/fines/opal-fines-service/interfaces/opal-fines-local-justice-area.interface';
 import { IOpalFinesLocalJusticeAreaRefData } from '@services/fines/opal-fines-service/interfaces/opal-fines-local-justice-area-ref-data.interface';
 
-import { map, Observable, shareReplay } from 'rxjs';
+import { map, Observable, shareReplay, takeLast } from 'rxjs';
 import { IOpalFinesOffencesNonSnakeCase } from './interfaces/opal-fines-offences-non-snake-case.interface';
 import { IOpalFinesOffencesRefData } from './interfaces/opal-fines-offences-ref-data.interface';
 import { IOpalFinesResults } from './interfaces/opal-fines-results.interface';
@@ -196,6 +196,8 @@ export class OpalFines {
       statuses: [...(filters.statuses ?? [])].sort((a, b) => a.localeCompare(b)),
       submittedBy: [...(filters.submittedBy ?? [])].sort((a, b) => a.localeCompare(b)),
       notSubmittedBy: [...(filters.notSubmittedBy ?? [])].sort((a, b) => a.localeCompare(b)),
+      accountStatusDateFrom: filters.accountStatusDateFrom ?? [],
+      accountStatusDateTo: filters.accountStatusDateTo ?? [],
     });
   }
 
@@ -755,7 +757,11 @@ export class OpalFines {
 
       this.cache.draftAccountsCache$[cacheKey] = this.http
         .get<IOpalFinesDraftAccountsResponse>(OPAL_FINES_PATHS.draftAccounts, this.withRetrySafeReadOptions({ params }))
-        .pipe(shareReplay(1));
+        .pipe(
+          shareReplay({ bufferSize: 1, refCount: true }),
+          // Let the cache complete before route resolvers unsubscribe after the first value.
+          takeLast(1),
+        );
     }
 
     return this.cache.draftAccountsCache$[cacheKey];
