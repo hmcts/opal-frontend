@@ -3,12 +3,12 @@ appVersion: '1.0'
 description: A Helm chart for opal-frontend
 name: opal-frontend
 home: https://github.com/hmcts/opal-frontend/
-version: 0.0.358
+version: 0.0.361
 maintainers:
   - name: HMCTS Opal team
 dependencies:
   - name: nodejs
-    version: 3.3.1
+    version: 3.3.2
     repository: 'oci://hmctsprod.azurecr.io/helm'
   - name: redis
     version: 25.5.3
@@ -19,7 +19,7 @@ dependencies:
     repository: 'oci://registry-1.docker.io/bitnamicharts'
     condition: postgresql.enabled
   - name: opal-fines-service
-    version: 0.0.114
+    version: 0.0.126
     repository: 'oci://hmctsprod.azurecr.io/helm'
     condition: opal-fines-service.enabled
   - name: servicebus

@@ -6,10 +6,12 @@
  * while centralizing the nested override shapes merged into draft fixtures.
  */
 
+import { isLegacy } from '../../e2e';
+
 export type DraftAccountSeedOverrides = Record<string, unknown>;
 
 const FIXED_PENALTY_ORIGINATORS = [
-  { originator_id: 34, originator_name: 'City of London Central Ticket Office' },
+  { prosecutor_id: 34, prosecutor_code: '048', originator_name: 'City of London Central Ticket Office' },
 ] as const;
 
 export const DEFAULT_FIXED_PENALTY_ISSUING_AUTHORITY = 'City of London Central Ticket Office';
@@ -18,7 +20,7 @@ const normalizeOriginatorName = (value: string): string => value.trim().toLowerC
 
 export const resolveFixedPenaltyOriginator = (
   issuingAuthority: string,
-): { originator_id: number; originator_name: string } => {
+): { originator_id: number | string; originator_name: string } => {
   const originator = FIXED_PENALTY_ORIGINATORS.find(
     ({ originator_name }) => normalizeOriginatorName(originator_name) === normalizeOriginatorName(issuingAuthority),
   );
@@ -30,7 +32,10 @@ export const resolveFixedPenaltyOriginator = (
     );
   }
 
-  return { ...originator };
+  return {
+    originator_id: isLegacy ? originator.prosecutor_id : originator.prosecutor_code,
+    originator_name: originator.originator_name,
+  };
 };
 
 /**

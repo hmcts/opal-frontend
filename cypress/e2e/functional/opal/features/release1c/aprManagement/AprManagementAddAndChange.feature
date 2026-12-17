@@ -8,6 +8,7 @@ Feature: View, add and change alternate payment references
       | last name                 | AprMain{uniq}   |
       | prosecutor case reference | APRM{uniqUpper} |
 
+  @JIRA-TEST-KEY:PO-12437
   Scenario: The management page lists the references for the selected defendant account
     When I open APR Management for defendant "AprMain{uniq}"
     And I submit alternate payment reference "OTHER{uniqUpper}"
@@ -23,12 +24,14 @@ Feature: View, add and change alternate payment references
     Then the current alternate payment references include "MAIN{uniqUpper}"
     And the current alternate payment references exclude "OTHER{uniqUpper}"
 
+  @JIRA-TEST-KEY:PO-12438
   Scenario: Add a valid alternate payment reference
     When I open APR Management for defendant "AprMain{uniq}"
     Then there are no alternate payment references for the current account
     When I submit alternate payment reference "NEW{uniqUpper}"
     Then the current alternate payment references include "NEW{uniqUpper}"
 
+  @JIRA-TEST-KEY:PO-12439
   Scenario: Add a reference that is already used in a different business unit
     When I open APR Management for defendant "AprMain{uniq}"
     And I submit alternate payment reference "SHARED{uniqUpper}"
@@ -43,6 +46,7 @@ Feature: View, add and change alternate payment references
     And I submit alternate payment reference "SHARED{uniqUpper}"
     Then the current alternate payment references include "SHARED{uniqUpper}"
 
+  @JIRA-TEST-KEY:PO-12440
   Scenario: Change an existing alternate payment reference
     When I open APR Management for defendant "AprMain{uniq}"
     And I submit alternate payment reference "OLD{uniqUpper}"

@@ -194,7 +194,7 @@ export function registerScreenshotTasks(on: Cypress.PluginEvents, config: Cypres
   on('task', {
     'screenshot:saveEvidence': saveEvidenceScreenshot,
     'screenshot:cleanupEmptyDirs': async () => {
-      await cleanupEmptyScreenshotDirs();
+      await cleanupEmptyScreenshotDirs(configuredRoot);
       return null;
     },
   });
@@ -232,7 +232,8 @@ async function removeEmptyDirs(dir: string, isRoot: boolean): Promise<void> {
  * Remove empty subdirectories under the screenshots root folder.
  * @param root - Optional screenshots root (defaults to the configured screenshots folder).
  */
-export async function cleanupEmptyScreenshotDirs(root?: string): Promise<void> {
+export async function cleanupEmptyScreenshotDirs(root?: string | false): Promise<void> {
+  if (root === false) return;
   const target = root && root.trim() ? path.resolve(root) : screenshotsRoot;
   await removeEmptyDirs(target, true);
 }

@@ -3,9 +3,11 @@
  * @description Cypress configuration, plugin wiring, and reporting setup for Opal.
  */
 import { defineConfig } from 'cypress';
+import createBundler from '@bahmutov/cypress-esbuild-preprocessor';
+import { createEsbuildPlugin } from '@badeball/cypress-cucumber-preprocessor/esbuild';
 import { applyExtendedTestSelection } from '@hmcts/opal-frontend-common-cypress';
 import { mergeZephyrReports, cleanZephyrReports } from '@hmcts/zephyr-automation-nodejs';
-import { readFileSync } from 'node:fs';
+import { linkSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 import {
@@ -163,6 +165,28 @@ async function setupNodeEvents(
 ): Promise<Cypress.PluginConfigOptions> {
   applyExtendedTestSelection(config);
   const e2eTsconfigPath = path.resolve(__dirname, 'e2e.tsconfig.json');
+  const useFunctionalBundler = process.env.TEST_STAGE === 'functional' && config.isTextTerminal;
+  const worker = process.env.CYPRESS_THREAD;
+  const workerFolder = useFunctionalBundler && worker && /^\d+$/.test(worker) ? `worker-${worker}` : undefined;
+  if (workerFolder && typeof config.screenshotsFolder === 'string' && config.screenshotsFolder) {
+    // Each Cypress process clears its screenshots folder at startup.
+    const root = path.resolve(config.projectRoot, config.screenshotsFolder);
+    config.screenshotsFolder = path.join(root, workerFolder);
+    const markers = process.env.OPAL_FUNCTIONAL_SCREENSHOT_WORKERS;
+    const screenshotsBase = path.resolve(config.projectRoot, 'functional-output', 'screenshots');
+    const relative = path.relative(screenshotsBase, root);
+    if (
+      markers &&
+      config.trashAssetsBeforeRuns &&
+      relative &&
+      !relative.startsWith('..') &&
+      !path.isAbsolute(relative)
+    ) {
+      const marker = path.join(markers, workerFolder);
+      writeFileSync(marker + '.tmp', config.screenshotsFolder);
+      renameSync(marker + '.tmp', marker);
+    }
+  }
 
   await addCucumberPreprocessorPlugin(on, config, {
     omitAfterScreenshotHandler: true,
@@ -208,8 +232,7 @@ async function setupNodeEvents(
     },
   });
 
-  on(
-    'file:preprocessor',
+  const createWebpackPreprocessor = () =>
     webpackPreprocessor({
       webpackOptions: {
         // IMPORTANT: use a valid sourcemap mode, not false,
@@ -261,8 +284,24 @@ async function setupNodeEvents(
           ],
         },
       },
-    }),
-  );
+    });
+
+  const preprocess = useFunctionalBundler
+    ? createBundler({
+        absWorkingDir: config.projectRoot,
+        tsconfig: e2eTsconfigPath,
+        target: 'es2022',
+        plugins: [createEsbuildPlugin(config, { prettySourceMap: true })],
+      })
+    : createWebpackPreprocessor();
+
+  on('file:preprocessor', (file) => {
+    if (workerFolder) {
+      // Workers bundle the same support file. Give each source-map writer its own directory.
+      file.outputPath = path.join(path.dirname(file.outputPath), workerFolder, path.basename(file.outputPath));
+    }
+    return preprocess(file);
+  });
 
   setupBrowserLaunch(on);
 
@@ -280,7 +319,7 @@ async function setupNodeEvents(
       await afterRunHandler(config, results);
     } finally {
       await releaseEvidenceResetLock();
-      await cleanupEmptyScreenshotDirs(config.screenshotsFolder as string | undefined);
+      await cleanupEmptyScreenshotDirs(config.screenshotsFolder);
     }
   });
 
@@ -290,7 +329,7 @@ async function setupNodeEvents(
       await afterSpecHandler(config, spec, results);
     } finally {
       await releaseEvidenceResetLock();
-      await cleanupEmptyScreenshotDirs(config.screenshotsFolder as string | undefined);
+      await cleanupEmptyScreenshotDirs(config.screenshotsFolder);
     }
   });
 
@@ -359,7 +398,7 @@ export default defineConfig({
     TAGS: process.env.TAGS || '',
     DEV_DEFAULT_APP_MODE: process.env.DEV_DEFAULT_APP_MODE || '',
     DEFAULT_APP_MODE: process.env.DEFAULT_APP_MODE || '',
-    LEGACY_ENABLED: process.env.LEGACY_ENABLED || false,
+    LEGACY_ENABLED: process.env.LEGACY_ENABLED === 'true',
     JCDE_OVERRIDE: process.env.JCDE_OVERRIDE || 'false',
     omitFiltered: true,
     filterSpecs: true,
@@ -427,6 +466,55 @@ export default defineConfig({
       // eslint-disable-next-line @typescript-eslint/no-var-requires
       const { plugin: cypressGrepPlugin } = require('@cypress/grep/plugin');
       cypressGrepPlugin(config);
+      config.env.messagesOutput = `${process.env.TEST_STAGE}-output/prod/cucumber/${process.env.TEST_MODE}-report-${process.env.CYPRESS_THREAD}.ndjson`;
+
+      const worker = process.env.CYPRESS_THREAD;
+      const runDirectory = process.env.OPAL_COMPONENT_RUN_DIR;
+      if (config.isTextTerminal && runDirectory && worker && /^[1-9]\d*$/.test(worker)) {
+        // The CI parent clears the shared evidence directories and merges reports once all workers exit.
+        config.trashAssetsBeforeRuns = false;
+
+        // Mocha has no spec path for an empty suite. Cypress supplies it after the reporter finishes.
+        const junitOptions = config.reporterOptions.mochaJunitReporterReporterOptions;
+        const junitDirectory = path.resolve(config.projectRoot, path.dirname(junitOptions.mochaFile));
+        const workerXml = path.join(junitDirectory, `.worker-${worker}.xml`);
+        junitOptions.mochaFile = workerXml;
+        junitOptions.includePending = true;
+        on('after:spec', (spec) => {
+          const specHash = createHash('sha256').update(spec.relative.split(path.sep).join('/')).digest('hex');
+          renameSync(workerXml, path.join(junitDirectory, `component-test-output-${specHash}.xml`));
+        });
+
+        on('after:run', (results) => {
+          const runs = 'runs' in results ? results.runs : [];
+          const failed =
+            !('runs' in results) ||
+            results.totalFailed > 0 ||
+            runs.some((run) => Boolean(run.error) || run.stats?.failures !== 0);
+          const specs = runs.map((run) => ({
+            path: run.spec.relative.split(path.sep).join('/'),
+            tests: run.stats?.tests ?? null,
+          }));
+          const manifest = path.join(runDirectory, `worker-${worker}.json`);
+          const temporary = `${manifest}.${process.pid}.tmp`;
+          writeFileSync(temporary, JSON.stringify({ worker, failed, specs }), { flag: 'wx' });
+          // Publish complete JSON exclusively. An interrupted or duplicate worker leaves evidence for the parent.
+          linkSync(temporary, manifest);
+          // The scheduler reads these timing records to weight the next run. Mocha omits empty specs.
+          runs.forEach((run, index) => {
+            if (!run.stats) return;
+            const file = specs[index].path;
+            const { startedAt, endedAt } = run.stats;
+            const duration = run.stats.duration ?? Date.parse(endedAt) - Date.parse(startedAt);
+            if (!Number.isFinite(duration) || duration < 0) throw new Error(`Invalid Cypress duration for ${file}`);
+            const timing = path.join(config.projectRoot, 'runner-results', `worker-${worker}-${index}.json`);
+            writeFileSync(timing, JSON.stringify({ ...run.stats, file, duration }), { flag: 'wx' });
+          });
+          unlinkSync(temporary);
+        });
+        return config;
+      }
+
       // eslint-disable-next-line @typescript-eslint/no-var-requires
       require('cypress-mochawesome-reporter/plugin')(on);
 
@@ -441,7 +529,6 @@ export default defineConfig({
           dedupe: true,
         });
       });
-      config.env.messagesOutput = `${process.env.TEST_STAGE}-output/prod/cucumber/${process.env.TEST_MODE}-report-${process.env.CYPRESS_THREAD}.ndjson`;
       return config;
     },
   },

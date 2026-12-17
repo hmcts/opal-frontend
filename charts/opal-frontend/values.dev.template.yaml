@@ -13,11 +13,14 @@ nodejs:
     OPAL_FINES_SERVICE_API_URL: ${DEV_OPAL_FINES_SERVICE_URL}
     OPAL_USER_SERVICE_API_URL: https://opal-user-service.staging.platform.hmcts.net
     FRONTEND_HOSTNAME: https://${SERVICE_FQDN}
+    DYNATRACE_ENABLED: "${DYNATRACE_ENABLED}"
+    DYNATRACE_SCRIPT_URL: "${DYNATRACE_SCRIPT_URL}"
     FEATURES_LAUNCH_DARKLY_ENABLED: true
     FEATURES_SSO_ENABLED: false
     FEATURES_APP_INSIGHTS_ENABLED: false
     FEATURES_IP_LOGGING_ENABLED: true
     FEATURE_FLAGS_OVERRIDE: ${OVERRIDE_FEATURE_FLAGS}
+    IS_LEGACY_MODE: ${IS_LEGACY_MODE}
 opal-fines-service:
   enabled: ${DEV_ENABLE_OPAL_FINES_SERVICE}
   java:
@@ -41,6 +44,8 @@ opal-fines-service:
     keyVaults:
       opal:
         secrets:
+          - name: managed-redis-connection-string
+            alias: REDIS_CONNECTION_STRING
           - name: app-insights-connection-string
             alias: app-insights-connection-string
           - name: AzureADTenantId
@@ -73,16 +78,10 @@ opal-fines-service:
       OPAL_LEGACY_GATEWAY_URL: ${DEV_OPAL_LEGACY_GATEWAY_URL}
       OPAL_LEGACY_GATEWAY_USERNAME: ${OPAL_LEGACY_GATEWAY_USERNAME}
       OPAL_LEGACY_GATEWAY_PASSWORD: ${OPAL_LEGACY_GATEWAY_PASSWORD}
-      LAUNCH_DARKLY_ENABLED: false
+      LAUNCH_DARKLY_ENABLED: true
       SERVICEBUS_LOGGING_PDPL_QUEUE_NAME: "{{ .Release.Name}}-servicebus-logging-pdpl"
       SERVICEBUS_LOGGING_PDPL_PROTOCOL: amqps
-      OPAL_REDIS_ENABLED: true
-      REDIS_CONNECTION_STRING: redis://${SERVICE_NAME}-hmcts-redis-master:6379
       OPAL_REDIS_ENABLED: false
-      RELEASE_1A_ENABLED: true
-      RELEASE_1B_ENABLED: true
-      RELEASE_1C_WRITE_OFF_ENABLED: true
-      RELEASE_1C_PAYMENT_ENABLED: true
 postgresql:
   enabled: ${DEV_ENABLE_OPAL_FINES_SERVICE}
   image:
