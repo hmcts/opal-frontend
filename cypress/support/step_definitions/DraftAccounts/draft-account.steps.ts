@@ -647,7 +647,7 @@ Given('a published account exists with an individual minor creditor:', (table: D
       prosecutor_case_reference: prosecutorCaseReference,
       defendant: {
         forenames: 'Minor',
-        surname: `Creditor Seed ${lastName}`,
+        surname: `Creditor Seed ${lastName}`.slice(0, 30),
         parent_guardian: {
           dob: '1980-02-15',
         },
@@ -723,7 +723,7 @@ Given('a published account exists with a company minor creditor:', (table: DataT
       prosecutor_case_reference: prosecutorCaseReference,
       defendant: {
         forenames: 'Minor',
-        surname: `Creditor Seed ${companyName}`,
+        surname: `Creditor Seed ${companyName}`.slice(0, 30),
         parent_guardian: {
           dob: '1980-02-15',
         },
