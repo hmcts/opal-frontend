@@ -6,7 +6,6 @@ ENV CYPRESS_INSTALL_BINARY=0
 
 COPY --chown=hmcts:hmcts package.json yarn.lock .yarnrc.yml ./
 COPY --chown=hmcts:hmcts .yarn/ ./.yarn/
-COPY --chown=hmcts:hmcts patches/ ./patches/
 RUN corepack yarn install --immutable
 
 FROM dependencies AS build
@@ -17,8 +16,7 @@ RUN corepack yarn build:ssr
 
 FROM dependencies AS production-dependencies
 
-# The full install applied patches. Its postinstall needs the development-only patch-package binary.
-RUN npm pkg delete scripts.postinstall && corepack yarn workspaces focus --all --production
+RUN corepack yarn workspaces focus --all --production
 
 FROM hmctsprod.azurecr.io/base/node:24-alpine AS runtime
 
