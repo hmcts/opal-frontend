@@ -328,9 +328,21 @@ describe('PO-12522 Write Off acceptance', () => {
     getVisibleWriteOffButton();
   };
 
+  const verifyWriteOffHidden = (options: IWriteOffEntryOptions) => {
+    verifyEligibleControl();
+    cy.then(() => openImpositions(options));
+    cy.contains('button', WRITE_OFF_LABEL).should('not.exist');
+  };
+
+  const verifyWriteOffHiddenForStatus = (code: string, name: string) => {
+    verifyWriteOffHidden({
+      heading: { account_status_reference: { account_status_code: code, account_status_display_name: name } },
+    });
+  };
+
   it(
     'AC1, AC2. should show Write off and open Select Write Off Type for the owning business unit',
-    { tags: buildWriteOffTags() },
+    { tags: [...buildWriteOffTags()] },
     () => {
       openImpositions();
 
@@ -342,7 +354,7 @@ describe('PO-12522 Write Off acceptance', () => {
 
   it(
     'AC1, AC2. should show Write off and open Write Off Denied for a grant held only in another business unit',
-    { tags: buildWriteOffTags() },
+    { tags: [...buildWriteOffTags()] },
     () => {
       openImpositions({ grant: 'other' });
 
@@ -358,44 +370,54 @@ describe('PO-12522 Write Off acceptance', () => {
     account_status_display_name: 'TFO Out (S/NI)',
   };
 
-  const unavailableCases = [
-    { reason: 'the user has no Write Off grant', options: { grant: 'none' } },
-    { reason: 'the release flag is disabled', options: { releaseEnabled: false } },
-    { reason: 'the account balance is zero', options: { heading: { payment_state_summary: zeroBalance } } },
-    {
-      reason: 'a TFO Out (S/NI) account has a zero balance',
-      options: {
+  it('AC1. should hide Write off when the user has no Write Off grant', { tags: [...buildWriteOffTags()] }, () => {
+    verifyWriteOffHidden({ grant: 'none' });
+  });
+
+  it('AC1. should hide Write off when the release flag is disabled', { tags: [...buildWriteOffTags()] }, () => {
+    verifyWriteOffHidden({ releaseEnabled: false });
+  });
+
+  it('AC1. should hide Write off when the account balance is zero', { tags: [...buildWriteOffTags()] }, () => {
+    verifyWriteOffHidden({ heading: { payment_state_summary: zeroBalance } });
+  });
+
+  it(
+    'AC1. should hide Write off when a TFO Out (S/NI) account has a zero balance',
+    { tags: [...buildWriteOffTags()] },
+    () => {
+      verifyWriteOffHidden({
         heading: {
           account_status_reference: transferredToScotlandOrNorthernIreland,
           payment_state_summary: zeroBalance,
         },
-      },
+      });
     },
-    ...[
-      ['CS', 'Consolidated'],
-      ['WO', 'Written off'],
-      ['TA', 'TFO to be acknowledged'],
-      ['TO', 'TFO Out (E/W)'],
-    ].map(([code, name]) => ({
-      reason: `the account is ${name}`,
-      options: {
-        heading: { account_status_reference: { account_status_code: code, account_status_display_name: name } },
-      },
-    })),
-  ] satisfies { reason: string; options: IWriteOffEntryOptions }[];
+  );
 
-  unavailableCases.forEach(({ reason, options }) => {
-    it(`AC1. should hide Write off when ${reason}`, { tags: buildWriteOffTags() }, () => {
-      verifyEligibleControl();
-      cy.then(() => openImpositions(options));
+  it('AC1. should hide Write off when the account is Consolidated', { tags: [...buildWriteOffTags()] }, () => {
+    verifyWriteOffHiddenForStatus('CS', 'Consolidated');
+  });
 
-      cy.contains('button', WRITE_OFF_LABEL).should('not.exist');
-    });
+  it('AC1. should hide Write off when the account is Written off', { tags: [...buildWriteOffTags()] }, () => {
+    verifyWriteOffHiddenForStatus('WO', 'Written off');
+  });
+
+  it(
+    'AC1. should hide Write off when the account is TFO to be acknowledged',
+    { tags: [...buildWriteOffTags()] },
+    () => {
+      verifyWriteOffHiddenForStatus('TA', 'TFO to be acknowledged');
+    },
+  );
+
+  it('AC1. should hide Write off when the account is TFO Out (E/W)', { tags: [...buildWriteOffTags()] }, () => {
+    verifyWriteOffHiddenForStatus('TO', 'TFO Out (E/W)');
   });
 
   it(
     'AC1. should show Write off for an otherwise eligible TFO Out (S/NI) account',
-    { tags: buildWriteOffTags() },
+    { tags: [...buildWriteOffTags()] },
     () => {
       openImpositions({ heading: { account_status_reference: transferredToScotlandOrNorthernIreland } });
 
@@ -403,89 +425,96 @@ describe('PO-12522 Write Off acceptance', () => {
     },
   );
 
-  [
-    { state: 'false', value: false },
-    { state: 'null', value: null },
-    { state: 'omitted', value: undefined },
-  ].forEach(({ state, value }) => {
-    it(`AC3. should hide Write off when allow_writeoffs is ${state}`, { tags: buildWriteOffTags() }, () => {
-      verifyEligibleControl();
-      cy.then(() => openImpositions({ heading: { allow_writeoffs: value } }));
-
-      cy.contains('button', WRITE_OFF_LABEL).should('not.exist');
-    });
+  it('AC3. should hide Write off when allow_writeoffs is false', { tags: [...buildWriteOffTags()] }, () => {
+    verifyWriteOffHidden({ heading: { allow_writeoffs: false } });
   });
 
-  it('AC3. should keep Write off hidden while the account heading is refreshed', { tags: buildWriteOffTags() }, () => {
-    verifyEligibleControl();
-    cy.then(() => openImpositions({ impositionsETag: '"older-version"' }));
-
-    const refreshedETag = '"write-off-account-v2"';
-    let releaseHeading: (() => void) | undefined;
-    cy.intercept('GET', headingEndpoint, (request) => {
-      return new Cypress.Promise<void>((resolve) => {
-        releaseHeading = () => {
-          request.reply({ body: WRITE_OFF_ACCOUNT_HEADER_MOCK, headers: { ETag: refreshedETag } });
-          resolve();
-        };
-      });
-    }).as('refreshWriteOffHeading');
-    cy.then(() => {
-      interceptImpositions(
-        accountId,
-        OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK,
-        refreshedETag,
-      );
-    });
-
-    cy.contains(VERSION_CONTROL.refreshLink, 'Refresh').click();
-    cy.wrap(null).should(() => expect(releaseHeading).to.be.a('function'));
-    cy.contains('button', WRITE_OFF_LABEL).should('not.exist');
-    cy.then(() => releaseHeading?.());
-    cy.wait('@refreshWriteOffHeading');
-    cy.wait('@getImpositions');
-
-    cy.contains('button', WRITE_OFF_LABEL).should('be.visible');
+  it('AC3. should hide Write off when allow_writeoffs is null', { tags: [...buildWriteOffTags()] }, () => {
+    verifyWriteOffHidden({ heading: { allow_writeoffs: null } });
   });
 
-  it('AC3. should keep Write off hidden if refreshing the account heading fails', { tags: buildWriteOffTags() }, () => {
-    verifyEligibleControl();
-    cy.then(() => openImpositions({ impositionsETag: '"older-version"', useAppErrorHandling: true }));
-
-    const uncaughtHeadingErrors: string[] = [];
-    cy.on('uncaught:exception', (error) => {
-      if (error.message.includes('Http failure response for') && error.message.includes(`${headingEndpoint}: 404`)) {
-        // Record the uncaught refresh error separately from the AC3 UI assertions.
-        uncaughtHeadingErrors.push(error.message);
-        return false;
-      }
-      return undefined;
-    });
-
-    cy.intercept('GET', headingEndpoint, {
-      statusCode: 404,
-      headers: { 'Content-Type': 'application/problem+json' },
-      body: WRITE_OFF_HEADING_NOT_FOUND_MOCK,
-    }).as('unavailableWriteOffHeading');
-    cy.contains(VERSION_CONTROL.refreshLink, 'Refresh').click();
-    cy.wait('@unavailableWriteOffHeading').its('response.statusCode').should('eq', 404);
-
-    cy.get<Router>('@router').its('url').should('eq', `/${PAGES_ROUTING_PATHS.children.internalServerError}`);
-    cy.contains('h1', PAGES_ROUTING_TITLES.children.internalServerError).should('be.visible');
-    cy.contains('button', WRITE_OFF_LABEL).should('not.exist');
-    cy.then(() => {
-      if (uncaughtHeadingErrors.length > 0) {
-        cy.addTestContext({
-          title: 'Separate application issue: uncaught account heading refresh error',
-          value: uncaughtHeadingErrors,
-        });
-      }
-    });
+  it('AC3. should hide Write off when allow_writeoffs is omitted', { tags: [...buildWriteOffTags()] }, () => {
+    verifyWriteOffHidden({ heading: { allow_writeoffs: undefined } });
   });
 
   it(
+    'AC3. should keep Write off hidden while the account heading is refreshed',
+    { tags: [...buildWriteOffTags()] },
+    () => {
+      verifyEligibleControl();
+      cy.then(() => openImpositions({ impositionsETag: '"older-version"' }));
+
+      const refreshedETag = '"write-off-account-v2"';
+      let releaseHeading: (() => void) | undefined;
+      cy.intercept('GET', headingEndpoint, (request) => {
+        return new Cypress.Promise<void>((resolve) => {
+          releaseHeading = () => {
+            request.reply({ body: WRITE_OFF_ACCOUNT_HEADER_MOCK, headers: { ETag: refreshedETag } });
+            resolve();
+          };
+        });
+      }).as('refreshWriteOffHeading');
+      cy.then(() => {
+        interceptImpositions(
+          accountId,
+          OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK,
+          refreshedETag,
+        );
+      });
+
+      cy.contains(VERSION_CONTROL.refreshLink, 'Refresh').click();
+      cy.wrap(null).should(() => expect(releaseHeading).to.be.a('function'));
+      cy.contains('button', WRITE_OFF_LABEL).should('not.exist');
+      cy.then(() => releaseHeading?.());
+      cy.wait('@refreshWriteOffHeading');
+      cy.wait('@getImpositions');
+
+      cy.contains('button', WRITE_OFF_LABEL).should('be.visible');
+    },
+  );
+
+  it(
+    'AC3. should keep Write off hidden if refreshing the account heading fails',
+    { tags: [...buildWriteOffTags()] },
+    () => {
+      verifyEligibleControl();
+      cy.then(() => openImpositions({ impositionsETag: '"older-version"', useAppErrorHandling: true }));
+
+      const uncaughtHeadingErrors: string[] = [];
+      cy.on('uncaught:exception', (error) => {
+        if (error.message.includes('Http failure response for') && error.message.includes(`${headingEndpoint}: 404`)) {
+          // Record the uncaught refresh error separately from the AC3 UI assertions.
+          uncaughtHeadingErrors.push(error.message);
+          return false;
+        }
+        return undefined;
+      });
+
+      cy.intercept('GET', headingEndpoint, {
+        statusCode: 404,
+        headers: { 'Content-Type': 'application/problem+json' },
+        body: WRITE_OFF_HEADING_NOT_FOUND_MOCK,
+      }).as('unavailableWriteOffHeading');
+      cy.contains(VERSION_CONTROL.refreshLink, 'Refresh').click();
+      cy.wait('@unavailableWriteOffHeading').its('response.statusCode').should('eq', 404);
+
+      cy.get<Router>('@router').its('url').should('eq', `/${PAGES_ROUTING_PATHS.children.internalServerError}`);
+      cy.contains('h1', PAGES_ROUTING_TITLES.children.internalServerError).should('be.visible');
+      cy.contains('button', WRITE_OFF_LABEL).should('not.exist');
+      cy.then(() => {
+        if (uncaughtHeadingErrors.length > 0) {
+          cy.addTestContext({
+            title: 'Separate application issue: uncaught account heading refresh error',
+            value: uncaughtHeadingErrors,
+          });
+        }
+      });
+    },
+  );
+
+  it(
     'AC4. should open the direct Select Write Off Type URL for an eligible account',
-    { tags: buildWriteOffTags() },
+    { tags: [...buildWriteOffTags()] },
     () => {
       openImpositions({ withApplicationPath: true });
 
@@ -499,7 +528,7 @@ describe('PO-12522 Write Off acceptance', () => {
 
   it(
     'AC4. should return a direct form URL to Impositions when eligibility is unconfirmed',
-    { tags: buildWriteOffTags() },
+    { tags: [...buildWriteOffTags()] },
     () => {
       openImpositions({ heading: { allow_writeoffs: false }, withApplicationPath: true });
 
@@ -514,7 +543,7 @@ describe('PO-12522 Write Off acceptance', () => {
 });
 
 describe('Account Enquiry Impositions actions', () => {
-  it('AC1. should render individual buttons for two available actions', { tags: buildWriteOffTags() }, () => {
+  it('AC1. should render individual buttons for two available actions', { tags: [...buildWriteOffTags()] }, () => {
     mountImpositionsActions(2);
 
     cy.get(IMPOSITIONS.standaloneActions).should('have.length', 2);
@@ -522,7 +551,7 @@ describe('Account Enquiry Impositions actions', () => {
     cy.get(IMPOSITIONS.actionsMenuToggle).should('not.exist');
   });
 
-  it('AC1. should render the Actions menu for three available actions', { tags: buildWriteOffTags() }, () => {
+  it('AC1. should render the Actions menu for three available actions', { tags: [...buildWriteOffTags()] }, () => {
     mountImpositionsActions(3);
 
     cy.get(IMPOSITIONS.actionsMenu).should('not.be.visible');
@@ -536,7 +565,7 @@ describe('Account Enquiry Impositions actions', () => {
 
   it(
     'AC2, AC5. should navigate to the same destination using the keyboard in both presentations',
-    { tags: buildWriteOffTags('@JIRA-LABEL:accessibility') },
+    { tags: [...buildWriteOffTags('@JIRA-LABEL:accessibility')] },
     () => {
       mountImpositionsActions(2);
       cy.contains('a', 'Impositions tab').focus();
@@ -559,7 +588,7 @@ describe('Account Enquiry Impositions actions', () => {
 
   it(
     'AC2, AC5. should select Write off by pointer after a keyboard-opened menu loses focus without a target',
-    { tags: buildWriteOffTags('@JIRA-LABEL:accessibility') },
+    { tags: [...buildWriteOffTags('@JIRA-LABEL:accessibility')] },
     () => {
       mountImpositionsActions(3);
 
@@ -581,7 +610,7 @@ describe('Account Enquiry Impositions actions', () => {
 
   it(
     'AC5. should close the Actions menu when Tab moves focus back to the table',
-    { tags: buildWriteOffTags('@JIRA-LABEL:accessibility') },
+    { tags: [...buildWriteOffTags('@JIRA-LABEL:accessibility')] },
     () => {
       mountImpositionsActions(3);
 
@@ -598,7 +627,7 @@ describe('Account Enquiry Impositions actions', () => {
 
   it(
     'AC5. should pass Axe checks for the individual actions and expanded menu',
-    { tags: buildWriteOffTags('@JIRA-LABEL:accessibility') },
+    { tags: [...buildWriteOffTags('@JIRA-LABEL:accessibility')] },
     () => {
       mountImpositionsActions(2);
       cy.injectAxe({ axeCorePath: 'node_modules/axe-core/axe.min.js' });
