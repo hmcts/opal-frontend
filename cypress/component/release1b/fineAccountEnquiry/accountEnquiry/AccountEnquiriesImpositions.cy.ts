@@ -1,17 +1,24 @@
+/// <reference types="cypress-mochawesome-reporter" />
+
 import { DefaultUrlSerializer, provideRouter, Router } from '@angular/router';
 import { mount } from 'cypress/angular';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-details-impositions.mock';
 import { FinesAccDefendantDetailsImpositionsTabComponent } from 'src/app/flows/fines/fines-acc/fines-acc-defendant-details/fines-acc-defendant-details-impositions-tab/fines-acc-defendant-details-impositions-tab.component';
+import { PAGES_ROUTING_PATHS, PAGES_ROUTING_TITLES } from '@hmcts/opal-frontend-common/pages/routing/constants';
+import { FINES_ACC_DEFENDANT_ROUTING_PATHS } from 'src/app/flows/fines/fines-acc/routing/constants/fines-acc-defendant-routing-paths.constant';
 import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from 'src/app/flows/fines/fines-acc/routing/constants/fines-acc-write-off-routing-paths.constant';
+import { FINES_ACC_WRITE_OFF_ROUTING_TITLES } from 'src/app/flows/fines/fines-acc/routing/constants/fines-acc-write-off-routing-titles.constant';
 import {
   ACCOUNT_ENQUIRY_IMPOSITIONS_ELEMENTS as IMPOSITIONS,
   getImpositionsCell,
   getImpositionsPaginationItem,
 } from '../../../../shared/selectors/account-enquiry/account.enquiry.impositions.locators';
+import { DOM_ELEMENTS as VERSION_CONTROL } from '../../../../shared/selectors/account-enquiry/account.enquiry.version-control.locators';
 import { interceptAuthenticatedUser, interceptUserState } from 'cypress/component/CommonIntercepts/CommonIntercepts';
 import { USER_STATE_MOCK_PERMISSION_BU77 } from '../../../CommonIntercepts/CommonUserState.mocks';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK } from './mocks/defendant_details_at_glance_mock';
 import { DEFENDANT_HEADER_MOCK } from './mocks/defendant_details_mock';
+import { WRITE_OFF_ACCOUNT_HEADER_MOCK, WRITE_OFF_HEADING_NOT_FOUND_MOCK } from './mocks/write-off-entry.mock';
 import {
   interceptAtAGlance,
   interceptDefendantHeader,
@@ -19,6 +26,11 @@ import {
 } from './intercept/defendantAccountIntercepts';
 import { IComponentProperties } from './setup/setupComponent.interface';
 import { setupAccountEnquiryComponent } from './setup/SetupComponent';
+import {
+  type IWriteOffEntryOptions,
+  setupWriteOffEntry,
+  WRITE_OFF_ACCOUNT_PATH_PREFIX,
+} from './setup/WriteOffEntrySetup';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { RELEASE_1A_1_2_FEATURE_FLAG } from 'src/app/flows/fines/constants/release-feature-flags.constant';
 
@@ -50,7 +62,7 @@ const buildWriteOffTags = (...tags: string[]): string[] => [
   '@R1CWriteOff',
 ];
 
-const { root: writeOffRoot, selectType } = FINES_ACC_WRITE_OFF_ROUTING_PATHS;
+const { root: writeOffRoot, selectType, denied } = FINES_ACC_WRITE_OFF_ROUTING_PATHS;
 const selectWriteOffTypePath = `../${writeOffRoot}/${selectType}`;
 const urlSerializer = new DefaultUrlSerializer();
 
@@ -279,6 +291,224 @@ describe('Account Enquiry Impositions', () => {
       cy.get(IMPOSITIONS.paginationText).should('contain', 'Showing 26 to 33 of 33 total results');
       expectCellText(getImpositionsCell('creditor', 0), 'Major Creditor 23');
       cy.get(IMPOSITIONS.component).should('not.contain.text', 'Central Funds');
+    },
+  );
+});
+
+describe('PO-12522 Write Off acceptance', () => {
+  const accountId = WRITE_OFF_ACCOUNT_HEADER_MOCK.defendant_account_id;
+  const accountUrl = `/${FINES_ACC_DEFENDANT_ROUTING_PATHS.root}/${accountId}`;
+  const impositionsUrl = `${accountUrl}/${FINES_ACC_DEFENDANT_ROUTING_PATHS.children.details}#impositions`;
+  const selectTypeUrl = `${accountUrl}/${writeOffRoot}/${selectType}`;
+  const deniedUrl = `${accountUrl}/${writeOffRoot}/${denied}`;
+  const headingEndpoint = `/opal-fines-service/defendant-accounts/${accountId}/header-summary`;
+
+  beforeEach(() => {
+    interceptAuthenticatedUser();
+  });
+
+  const openImpositions = (options?: IWriteOffEntryOptions) => {
+    setupWriteOffEntry(options);
+    cy.wait('@getImpositions');
+    cy.get(IMPOSITIONS.table).should('be.visible');
+  };
+
+  const getVisibleWriteOffButton = () =>
+    cy.get(IMPOSITIONS.component).then(($tab) => {
+      // The table and its actions render from the same tab data, so inspect the rendered state once.
+      const $button = $tab.find('button').filter((_, button) => WRITE_OFF_LABEL.test(button.textContent ?? ''));
+      expect($button, 'Write off button in the rendered Impositions tab').to.have.length(1);
+      expect($button).to.be.visible;
+      return $button;
+    });
+
+  const verifyEligibleControl = () => {
+    // Establish that this build can show the action before testing an individual condition that hides it.
+    openImpositions();
+    getVisibleWriteOffButton();
+  };
+
+  it(
+    'AC1, AC2. should show Write off and open Select Write Off Type for the owning business unit',
+    { tags: buildWriteOffTags() },
+    () => {
+      openImpositions();
+
+      getVisibleWriteOffButton().click();
+      cy.get<Router>('@router').its('url').should('eq', selectTypeUrl);
+      cy.contains('h1', /select write[ -]off type/i).should('be.visible');
+    },
+  );
+
+  it(
+    'AC1, AC2. should show Write off and open Write Off Denied for a grant held only in another business unit',
+    { tags: buildWriteOffTags() },
+    () => {
+      openImpositions({ grant: 'other' });
+
+      getVisibleWriteOffButton().click();
+      cy.get<Router>('@router').its('url').should('eq', deniedUrl);
+      cy.contains('h1', FINES_ACC_WRITE_OFF_ROUTING_TITLES.children.denied).should('be.visible');
+    },
+  );
+
+  const zeroBalance = { ...WRITE_OFF_ACCOUNT_HEADER_MOCK.payment_state_summary, account_balance: 0 };
+  const transferredToScotlandOrNorthernIreland = {
+    account_status_code: 'TS',
+    account_status_display_name: 'TFO Out (S/NI)',
+  };
+
+  const unavailableCases = [
+    { reason: 'the user has no Write Off grant', options: { grant: 'none' } },
+    { reason: 'the release flag is disabled', options: { releaseEnabled: false } },
+    { reason: 'the account balance is zero', options: { heading: { payment_state_summary: zeroBalance } } },
+    {
+      reason: 'a TFO Out (S/NI) account has a zero balance',
+      options: {
+        heading: {
+          account_status_reference: transferredToScotlandOrNorthernIreland,
+          payment_state_summary: zeroBalance,
+        },
+      },
+    },
+    ...[
+      ['CS', 'Consolidated'],
+      ['WO', 'Written off'],
+      ['TA', 'TFO to be acknowledged'],
+      ['TO', 'TFO Out (E/W)'],
+    ].map(([code, name]) => ({
+      reason: `the account is ${name}`,
+      options: {
+        heading: { account_status_reference: { account_status_code: code, account_status_display_name: name } },
+      },
+    })),
+  ] satisfies { reason: string; options: IWriteOffEntryOptions }[];
+
+  unavailableCases.forEach(({ reason, options }) => {
+    it(`AC1. should hide Write off when ${reason}`, { tags: buildWriteOffTags() }, () => {
+      verifyEligibleControl();
+      cy.then(() => openImpositions(options));
+
+      cy.contains('button', WRITE_OFF_LABEL).should('not.exist');
+    });
+  });
+
+  it(
+    'AC1. should show Write off for an otherwise eligible TFO Out (S/NI) account',
+    { tags: buildWriteOffTags() },
+    () => {
+      openImpositions({ heading: { account_status_reference: transferredToScotlandOrNorthernIreland } });
+
+      getVisibleWriteOffButton();
+    },
+  );
+
+  [
+    { state: 'false', value: false },
+    { state: 'null', value: null },
+    { state: 'omitted', value: undefined },
+  ].forEach(({ state, value }) => {
+    it(`AC3. should hide Write off when allow_writeoffs is ${state}`, { tags: buildWriteOffTags() }, () => {
+      verifyEligibleControl();
+      cy.then(() => openImpositions({ heading: { allow_writeoffs: value } }));
+
+      cy.contains('button', WRITE_OFF_LABEL).should('not.exist');
+    });
+  });
+
+  it('AC3. should keep Write off hidden while the account heading is refreshed', { tags: buildWriteOffTags() }, () => {
+    verifyEligibleControl();
+    cy.then(() => openImpositions({ impositionsETag: '"older-version"' }));
+
+    const refreshedETag = '"write-off-account-v2"';
+    let releaseHeading: (() => void) | undefined;
+    cy.intercept('GET', headingEndpoint, (request) => {
+      return new Cypress.Promise<void>((resolve) => {
+        releaseHeading = () => {
+          request.reply({ body: WRITE_OFF_ACCOUNT_HEADER_MOCK, headers: { ETag: refreshedETag } });
+          resolve();
+        };
+      });
+    }).as('refreshWriteOffHeading');
+    cy.then(() => {
+      interceptImpositions(
+        accountId,
+        OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK,
+        refreshedETag,
+      );
+    });
+
+    cy.contains(VERSION_CONTROL.refreshLink, 'Refresh').click();
+    cy.wrap(null).should(() => expect(releaseHeading).to.be.a('function'));
+    cy.contains('button', WRITE_OFF_LABEL).should('not.exist');
+    cy.then(() => releaseHeading?.());
+    cy.wait('@refreshWriteOffHeading');
+    cy.wait('@getImpositions');
+
+    cy.contains('button', WRITE_OFF_LABEL).should('be.visible');
+  });
+
+  it('AC3. should keep Write off hidden if refreshing the account heading fails', { tags: buildWriteOffTags() }, () => {
+    verifyEligibleControl();
+    cy.then(() => openImpositions({ impositionsETag: '"older-version"', useAppErrorHandling: true }));
+
+    const uncaughtHeadingErrors: string[] = [];
+    cy.on('uncaught:exception', (error) => {
+      if (error.message.includes('Http failure response for') && error.message.includes(`${headingEndpoint}: 404`)) {
+        // Record the uncaught refresh error separately from the AC3 UI assertions.
+        uncaughtHeadingErrors.push(error.message);
+        return false;
+      }
+      return undefined;
+    });
+
+    cy.intercept('GET', headingEndpoint, {
+      statusCode: 404,
+      headers: { 'Content-Type': 'application/problem+json' },
+      body: WRITE_OFF_HEADING_NOT_FOUND_MOCK,
+    }).as('unavailableWriteOffHeading');
+    cy.contains(VERSION_CONTROL.refreshLink, 'Refresh').click();
+    cy.wait('@unavailableWriteOffHeading').its('response.statusCode').should('eq', 404);
+
+    cy.get<Router>('@router').its('url').should('eq', `/${PAGES_ROUTING_PATHS.children.internalServerError}`);
+    cy.contains('h1', PAGES_ROUTING_TITLES.children.internalServerError).should('be.visible');
+    cy.contains('button', WRITE_OFF_LABEL).should('not.exist');
+    cy.then(() => {
+      if (uncaughtHeadingErrors.length > 0) {
+        cy.addTestContext({
+          title: 'Separate application issue: uncaught account heading refresh error',
+          value: uncaughtHeadingErrors,
+        });
+      }
+    });
+  });
+
+  it(
+    'AC4. should open the direct Select Write Off Type URL for an eligible account',
+    { tags: buildWriteOffTags() },
+    () => {
+      openImpositions({ withApplicationPath: true });
+
+      cy.get<Router>('@router').then((router) =>
+        router.navigateByUrl(`${WRITE_OFF_ACCOUNT_PATH_PREFIX}${selectTypeUrl}`),
+      );
+      cy.get<Router>('@router').its('url').should('eq', `${WRITE_OFF_ACCOUNT_PATH_PREFIX}${selectTypeUrl}`);
+      cy.contains('h1', /select write[ -]off type/i).should('be.visible');
+    },
+  );
+
+  it(
+    'AC4. should return a direct form URL to Impositions when eligibility is unconfirmed',
+    { tags: buildWriteOffTags() },
+    () => {
+      openImpositions({ heading: { allow_writeoffs: false }, withApplicationPath: true });
+
+      cy.get<Router>('@router').then((router) =>
+        router.navigateByUrl(`${WRITE_OFF_ACCOUNT_PATH_PREFIX}${selectTypeUrl}`),
+      );
+      cy.get<Router>('@router').its('url').should('eq', `${WRITE_OFF_ACCOUNT_PATH_PREFIX}${impositionsUrl}`);
+      cy.get(IMPOSITIONS.table).should('be.visible');
+      cy.contains('button', WRITE_OFF_LABEL).should('not.exist');
     },
   );
 });
