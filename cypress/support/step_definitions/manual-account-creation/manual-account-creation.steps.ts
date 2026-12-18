@@ -1548,8 +1548,8 @@ Then(
   },
 );
 
-Then('the latest draft account create request should use MAC as the source', () => {
-  flow().assertLatestDraftAccountCreateHasMacSource();
+Then('the latest draft account create request should match the MAC creation contract', () => {
+  flow().assertLatestDraftAccountCreateMatchesContract();
 });
 
 /**

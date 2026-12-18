@@ -927,6 +927,10 @@ Then('I can see a table containing the child accounts', () => {
   accountEnquiryFlow().assertConsolidatedAccountsTableVisible();
 });
 
+Then('I can see a table containing the child accounts using fixture {string}', (fixturePath: string) => {
+  accountEnquiryFlow().assertLegacyConsolidatedAccountsTable(fixturePath);
+});
+
 /**
  * @step Views the first child account record from the consolidated accounts table.
  */
