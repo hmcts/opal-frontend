@@ -473,6 +473,12 @@ export function interceptImpositions(
     .as('getImpositions');
 }
 
+export function interceptWriteOffPost() {
+  return cy
+    .intercept({ method: 'POST', pathname: '**/defendant-accounts/*/impositions/write-off' }, { statusCode: 204 })
+    .as('writeOffPost');
+}
+
 export function interceptHistoryAndNotes(
   accountId: string | number,
   mockData: IOpalFinesAccountDefendantDetailsHistoryAndNotesTabRefData,

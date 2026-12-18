@@ -71,12 +71,14 @@ const finesAccountBusinessUnitResolverProvider = {
 export const release1cBankingInterfacesFeatureFlagGuard = featureFlagRedirectGuard(
   RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
 );
+
+/** Applies the Write Off release flag to navigation, including direct visits to a Write Off URL. */
 const release1cWriteOffFeatureFlagGuard = featureFlagRedirectGuard(RELEASE_1C_WRITE_OFF_FEATURE_FLAG);
 
-/** Loads the entry destinations until their dedicated screens are available. */
-const loadWriteOffEntryPlaceholder = () =>
-  import('../fines-acc-write-off/fines-acc-write-off-entry-placeholder/fines-acc-write-off-entry-placeholder.component').then(
-    (c) => c.FinesAccWriteOffEntryPlaceholderComponent,
+/** Loads the shared placeholder for Full Write Off Amount and Select Impositions until those screens are available. */
+const loadWriteOffPlaceholder = () =>
+  import('../fines-acc-write-off/fines-acc-write-off-placeholder/fines-acc-write-off-placeholder.component').then(
+    (c) => c.FinesAccWriteOffPlaceholderComponent,
   );
 
 export const routing: Routes = [
@@ -463,11 +465,29 @@ export const routing: Routes = [
           },
           {
             path: `${FINES_ACC_WRITE_OFF_ROUTING_PATHS.root}/${FINES_ACC_WRITE_OFF_ROUTING_PATHS.selectType}`,
-            loadComponent: loadWriteOffEntryPlaceholder,
+            loadComponent: () =>
+              import('../fines-acc-write-off/fines-acc-write-off-select-type/fines-acc-write-off-select-type.component').then(
+                (c) => c.FinesAccWriteOffSelectTypeComponent,
+              ),
             canActivate: [finesAccStateGuard, release1cWriteOffFeatureFlagGuard],
+            canDeactivate: [canDeactivateGuard],
             title: `OPAL - ${FINES_ACC_WRITE_OFF_ROUTING_TITLES.children.selectType}`,
             data: { title: FINES_ACC_WRITE_OFF_ROUTING_TITLES.children.selectType },
             resolve: { writeOffEligibility: finesAccWriteOffEligibilityResolver('allowed') },
+          },
+          {
+            path: `${FINES_ACC_WRITE_OFF_ROUTING_PATHS.root}/${FINES_ACC_WRITE_OFF_ROUTING_PATHS.amount.replace(':type', 'full')}`,
+            loadComponent: loadWriteOffPlaceholder,
+            canActivate: [finesAccStateGuard, release1cWriteOffFeatureFlagGuard],
+            data: { title: FINES_ACC_WRITE_OFF_ROUTING_TITLES.children.fullAmount },
+            resolve: { titleResolver: TitleResolver },
+          },
+          {
+            path: `${FINES_ACC_WRITE_OFF_ROUTING_PATHS.root}/${FINES_ACC_WRITE_OFF_ROUTING_PATHS.selectImpositions}`,
+            loadComponent: loadWriteOffPlaceholder,
+            canActivate: [finesAccStateGuard, release1cWriteOffFeatureFlagGuard],
+            data: { title: FINES_ACC_WRITE_OFF_ROUTING_TITLES.children.selectImpositions },
+            resolve: { titleResolver: TitleResolver },
           },
           {
             path: `${FINES_ACC_WRITE_OFF_ROUTING_PATHS.root}/${FINES_ACC_WRITE_OFF_ROUTING_PATHS.denied}`,

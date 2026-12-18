@@ -356,14 +356,26 @@ describe('Defendant Account Details navigation', () => {
   });
 
   it.each([
-    { grant: 'owning business unit', target: selectType, title: 'Select Write Off Type' },
-    { grant: 'other business unit only', target: denied, title: 'You cannot write off this account' },
-  ])('opens $target from Impositions with a $grant grant', async ({ target, title }) => {
+    {
+      grant: 'owning business unit',
+      target: selectType,
+      title: 'Select Write Off Type',
+      heading: 'What type of write-off do you want to do?',
+    },
+    {
+      grant: 'other business unit only',
+      target: denied,
+      title: 'You cannot write off this account',
+      heading: 'You cannot write off this account',
+    },
+  ])('opens $target from Impositions with a $grant grant', async ({ target, title, heading }) => {
     if (target === denied) setWriteOffGrants([Number(firstHeading.business_unit_summary.business_unit_id) + 1]);
     const router = TestBed.inject(Router);
     const http = TestBed.inject(HttpTestingController);
     const harness = await RouterTestingHarness.create();
     await showImpositions(harness, http);
+    const accountStore = TestBed.inject(FinesAccountStore);
+    accountStore.setWriteOffType('partial');
 
     const button = writeOffButton(harness);
     expect(button?.textContent?.trim()).toBe('Write off');
@@ -374,11 +386,14 @@ describe('Defendant Account Details navigation', () => {
     await entered;
     expect(router.url).toBe(`${detailsUrl}/123/${writeOffRoot}/${target}`);
     harness.detectChanges();
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain(title);
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain(heading);
     expect(TestBed.inject(Title).getTitle()).toBe(`OPAL - ${title}`);
-    expect(harness.routeNativeElement?.querySelector('a')?.getAttribute('href')).toBe(
-      `${detailsUrl}/123/details#impositions`,
-    );
+    if (target === denied) {
+      expect(harness.routeNativeElement?.querySelector('a')?.getAttribute('href')).toBe(
+        `${detailsUrl}/123/details#impositions`,
+      );
+    }
+    expect(accountStore.writeOffType()).toBe(target === selectType ? null : 'partial');
     http.verify();
   });
 

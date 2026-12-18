@@ -10,6 +10,7 @@ import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from '@app/flows/fines/fines-acc/ro
 import { FinesAccountStore } from '@app/flows/fines/fines-acc/stores/fines-acc.store';
 import { mount } from 'cypress/angular';
 import { interceptAuthenticatedUser } from 'cypress/component/CommonIntercepts/auth/AuthIntercepts';
+import { interceptWriteOffPost } from 'cypress/component/release1b/fineAccountEnquiry/accountEnquiry/intercept/defendantAccountIntercepts';
 import { WRITE_OFF_ACCOUNT_HEADER_MOCK } from 'cypress/component/release1b/fineAccountEnquiry/accountEnquiry/mocks/write-off-entry.mock';
 import { setupWriteOffEntry } from 'cypress/component/release1b/fineAccountEnquiry/accountEnquiry/setup/WriteOffEntrySetup';
 import { ACCOUNT_ENQUIRY_IMPOSITIONS_ELEMENTS as IMPOSITIONS } from 'cypress/shared/selectors/account-enquiry/account.enquiry.impositions.locators';
@@ -108,10 +109,7 @@ describe('Write Off Denied', () => {
     () => {
       const accountId = WRITE_OFF_ACCOUNT_HEADER_MOCK.defendant_account_id;
       const accountUrl = `/${accountPath}/${accountId}`;
-      cy.intercept(
-        { method: 'POST', pathname: '**/defendant-accounts/*/impositions/write-off' },
-        { statusCode: 204 },
-      ).as('writeOffPost');
+      interceptWriteOffPost();
       interceptAuthenticatedUser();
       setupWriteOffEntry({ grant: 'other', withApplicationPath: true });
       cy.wait('@getImpositions');
