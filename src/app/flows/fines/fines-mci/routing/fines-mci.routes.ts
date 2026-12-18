@@ -346,7 +346,7 @@ export const routing: Routes = [
               import('../fines-mci-create-till/fines-mci-create-till-delete/fines-mci-create-till-delete.component').then(
                 (c) => c.FinesMciCreateTillDeleteComponent,
               ),
-            canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+            canActivate: [routePermissionsGuard, finesMciFlowStateGuard],
             canDeactivate: [canDeactivateGuard],
             data: {
               heading: FINES_MCI_ROUTING_TITLES.children.createTillDelete,
