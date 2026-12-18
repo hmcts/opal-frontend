@@ -662,9 +662,10 @@ export class OpalFines {
       ? this.withRetrySafeReadOptions({ params: { include_welsh: true } }, handleErrorsLocally)
       : this.retrySafeReadOptions(handleErrorsLocally);
 
-    return (definitions[variant] ??= this.http
+    definitions[variant] ??= this.http
       .get<IOpalFinesResultRefData>(`${OPAL_FINES_PATHS.resultsRefData}/${resultId}`, options)
-      .pipe(shareReplay(1)));
+      .pipe(shareReplay(1));
+    return definitions[variant];
   }
 
   /**

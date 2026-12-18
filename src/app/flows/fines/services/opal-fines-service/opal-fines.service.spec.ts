@@ -2463,6 +2463,17 @@ describe('OpalFines', () => {
     expect(service['cache']['defendantAccountAtAGlanceCache$']).toBeNull();
   });
 
+  it('clears only the selected key in a record-backed cache', () => {
+    const responses = service['cache'].defendantAccountPartyCache$;
+    const party = of(OPAL_FINES_ACCOUNT_DEFENDANT_ACCOUNT_PARTY_MOCK);
+    responses['1:10:false'] = party;
+    responses['2:20:false'] = party;
+
+    service.clearCache('defendantAccountPartyCache$', '1:10:false');
+
+    expect(responses).toEqual({ '2:20:false': party });
+  });
+
   it('should ignore unknown cache keys when clearing cache', () => {
     const originalCache = structuredClone(service['cache']);
 

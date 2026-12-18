@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, provideRouter, RedirectCommand, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { OPAL_FINES_RESULT_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-result-ref-data.mock';
@@ -165,6 +165,16 @@ describe('enforcementActionResultResolver', () => {
 
     expect(TestBed.inject(Router).url).toBe(`${accountPath}/details#enforcement`);
     expect(api.getResult).not.toHaveBeenCalled();
+  });
+
+  it('builds an Enforcement redirect from the root when the snapshot has no parent', () => {
+    const router = TestBed.inject(Router);
+    const redirect = TestBed.runInInjectionContext(() =>
+      enforcementActionDeniedResultResolver(router.routerState.snapshot.root, router.routerState.snapshot),
+    );
+
+    expect(redirect).toBeInstanceOf(RedirectCommand);
+    expect(router.serializeUrl((redirect as RedirectCommand).redirectTo)).toBe('/details#enforcement');
   });
 
   it('redirects if a result ID is missing', async () => {

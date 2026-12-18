@@ -415,6 +415,30 @@ describe('FinesAccEnfActionAddFormComponent', () => {
     expect(component.selectedCheckboxOptions(fieldWithoutMax)).toEqual([]);
   });
 
+  it('keeps a radio ID distinct when another option uses its position as a fallback', () => {
+    createComponent(false);
+    expect(
+      component.radioOptionInputName('type', '1', 0, [
+        { name: 'One', value: '1' },
+        { name: 'Empty value', value: '' },
+      ]),
+    ).toBe(component.inputName('type') + '-1-0');
+  });
+
+  it('preserves a supplied English date hint and associates decimal errors with their input', () => {
+    createComponent(false);
+    const field = {
+      ...FINES_ACC_ENF_ACTION_ADD_FORM_FIELDS_MOCK[0],
+      parameterName: 'hearingdate',
+      hint: 'Use the date on the notice',
+    };
+    expect(component.dateHint(field)).toBe(field.hint);
+
+    component.formControlErrorMessages[field.controlName] = 'Enter a valid amount';
+    const inputId = component.inputName(field.controlName);
+    expect(component.decimalDescribedBy(field)).toBe(`${inputId}-hint ${inputId}-error-message`);
+  });
+
   it('should not create payment term controls when payment terms are hidden', () => {
     createComponent(false);
 
