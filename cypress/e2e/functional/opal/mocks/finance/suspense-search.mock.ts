@@ -30,3 +30,23 @@ export const SUSPENSE_SEARCH_SUMMARIES: Readonly<Record<string, SuspenseSummaryF
   '77/1234': buildSummary(77, 'Camberwell Green', '1234', 1004, '375.00'),
   '77/1234567': buildSummary(77, 'Camberwell Green', '1234567', 1005, '250.00'),
 };
+
+const historyById = Object.fromEntries(
+  Object.values(SUSPENSE_SEARCH_SUMMARIES).map(
+    (summary) =>
+      [
+        summary.suspense_item_id,
+        {
+          business_unit_id: summary.business_unit_details.business_unit_id,
+          suspense_item_id: summary.suspense_item_id,
+          suspense_transactions: [],
+          suspense_notes: [],
+        },
+      ] as const,
+  ),
+);
+
+export const SUSPENSE_SEARCH_RESULTS_MOCK = {
+  historyById,
+  sourceMappings: [],
+};

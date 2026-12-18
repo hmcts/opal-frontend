@@ -26,6 +26,7 @@ const tills = 'tills';
 const processInterfaceJobs = 'interface-jobs/process';
 
 export const OPAL_FINES_PATHS: IOpalFinesPaths = {
+  suspenseItems: `${baseUrl}suspense-items`,
   suspenseAccounts: `${baseUrl}suspense-accounts`,
   businessUnitRefData: `${baseUrl}${businessUnit}`,
   businessUnitOutstandingAutoPaymentCount: `${baseUrl}${businessUnit}${outstandingAutoPaymentCount}`,

@@ -1,4 +1,5 @@
-import { IOpalFinesSuspenseItemSummary } from './interfaces/opal-fines-suspense-item-summary.interface';
+import { IOpalFinesSuspenseItemHistory } from './interfaces/opal-fines-suspense-item-history.interface';
+import { OpalFinesSuspenseItemSummaryResponse } from './types/opal-fines-suspense-item-summary-response.type';
 import { IOpalFinesDefendantAccountMaster } from './interfaces/opal-fines-defendant-account-master.interface';
 import { IOpalFinesAprPayload } from './interfaces/opal-fines-apr-payload.interface';
 import { IOpalFinesSourceMapping } from './interfaces/opal-fines-source-mapping.interface';
@@ -411,6 +412,23 @@ export class OpalFines {
   }
 
   /**
+   * Fetches the suspense item's financial transactions and notes afresh for every search.
+   *
+   * @param businessUnitId - The item's business unit, sent in the Business-Unit-Id request header.
+   * @param suspenseItemId - The internal suspense item ID returned by Summary, not the searched reference number.
+   * @returns An observable of the item's history response containing its financial transactions and notes.
+   */
+  public getSuspenseItemHistory(
+    businessUnitId: number,
+    suspenseItemId: number,
+  ): Observable<IOpalFinesSuspenseItemHistory> {
+    return this.http.get<IOpalFinesSuspenseItemHistory>(
+      `${OPAL_FINES_PATHS.suspenseItems}/${suspenseItemId}/history`,
+      this.withRetrySafeReadOptions({ headers: { 'Business-Unit-Id': businessUnitId.toString() } }),
+    );
+  }
+
+  /**
    * Looks up the user-facing reference within a BU. Keep the reference as text
    * to avoid numeric precision loss; search forms remove leading zeroes before submission.
    * Cached by BU/reference until a new search or journey exit clears it.
@@ -419,10 +437,13 @@ export class OpalFines {
    * @param reference - The user-entered suspense reference, preserved as text and URL-encoded for the request.
    * @returns An observable of the item summary, or an empty summary on HTTP 200 when no item matches.
    */
-  public getSuspenseItemSummary(businessUnitId: number, reference: string): Observable<IOpalFinesSuspenseItemSummary> {
+  public getSuspenseItemSummary(
+    businessUnitId: number,
+    reference: string,
+  ): Observable<OpalFinesSuspenseItemSummaryResponse> {
     const url = `${OPAL_FINES_PATHS.suspenseAccounts}/${businessUnitId}/suspense-items/${encodeURIComponent(reference)}/summary`;
     this.cache.suspenseItemSummaryCache$[url] ??= this.http
-      .get<IOpalFinesSuspenseItemSummary>(url, this.retrySafeReadOptions())
+      .get<OpalFinesSuspenseItemSummaryResponse>(url, this.retrySafeReadOptions())
       .pipe(shareReplay({ bufferSize: 1, refCount: true }));
     return this.cache.suspenseItemSummaryCache$[url];
   }
