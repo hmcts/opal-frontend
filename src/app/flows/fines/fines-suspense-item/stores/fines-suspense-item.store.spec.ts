@@ -17,6 +17,7 @@ describe('FinesSuspenseItemStore', () => {
     expect(store.searchCriteria()).toBeNull();
     expect(store.selectedAction()).toBeNull();
     expect(store.unsavedChanges()).toBe(false);
+    expect(store.resolveBusinessUnitId()).toBeNull();
   });
 
   it.each(Object.values(FINES_SUSPENSE_ITEM_ACTIONS))('records %s and clears it on a new search', (action) => {
@@ -54,6 +55,7 @@ describe('FinesSuspenseItemStore', () => {
     store.setSearchCriteria({ businessUnitId: 22, businessUnitName: 'Submitted BU', reference: '1234' });
     store.setSelectedBusinessUnit(35, 'Amended BU');
 
+    expect(store.resolveBusinessUnitId()).toBe(22);
     expect(store.searchCriteria()).toEqual({ businessUnitId: 22, businessUnitName: 'Submitted BU', reference: '1234' });
     store.setSearchCriteria({ businessUnitId: 35, businessUnitName: 'Amended BU', reference: '5678' });
     expect(store.searchCriteria()).toEqual({ businessUnitId: 35, businessUnitName: 'Amended BU', reference: '5678' });

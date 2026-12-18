@@ -32,6 +32,8 @@ import { RELEASE_1C_SUSPENSE_FEATURE_FLAG } from '../../constants/release-featur
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
 import { authGuard } from '@hmcts/opal-frontend-common/guards/auth';
+import { FINES_SUSPENSE_ITEM_ACTIONS } from '../constants/fines-suspense-item-actions.constant';
+import { FinesSuspenseItemActionRejectComponent } from '../fines-suspense-item-action-reject/fines-suspense-item-action-reject.component';
 
 @Component({
   imports: [RouterLink],
@@ -114,6 +116,110 @@ describe('Suspense item navigation', () => {
     });
     getLoggedInUserState.mockReturnValue(of(user));
   }
+
+  describe.each(['0.00', '125.50'])('action rejection for balance %s', (balance) => {
+    it.each([
+      ['Transfer to defendant', FINES_SUSPENSE_ITEM_ACTIONS.transferToDefendant],
+      ['Transfer to HMCTS/Other', FINES_SUSPENSE_ITEM_ACTIONS.transferToHmctsOrOther],
+      ['Repay to defendant', FINES_SUSPENSE_ITEM_ACTIONS.repayToDefendant],
+      ['Repay to third party', FINES_SUSPENSE_ITEM_ACTIONS.repayToThirdParty],
+      ['Reverse', FINES_SUSPENSE_ITEM_ACTIONS.reverse],
+    ])('opens the placeholder through the real router after clicking %s', async (label, action) => {
+      const user = structuredClone(OPAL_USER_STATE_MOCK);
+      user.business_unit_users = [
+        {
+          ...user.business_unit_users[0],
+          business_unit_id: OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK.business_unit_details.business_unit_id,
+          permissions: [
+            { permission_id: FINES_PERMISSIONS['manage-suspense-items'], permission_name: 'Manage suspense items' },
+          ],
+        },
+      ];
+      getLoggedInUserState.mockReturnValue(of(user));
+      TestBed.inject(GlobalStore).setUserState(user);
+      TestBed.inject(FinesSuspenseItemStore).setSearchCriteria({
+        businessUnitId: OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK.business_unit_details.business_unit_id,
+        businessUnitName: OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK.business_unit_details.business_unit_name,
+        reference: '1234',
+      });
+      getSuspenseItemSummary.mockReturnValue(of({ ...OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK, balance }));
+      const harness = await RouterTestingHarness.create('/fines/suspense-item/1234/results');
+      expect(harness.routeNativeElement!.querySelector('#suspense-item-balance')?.textContent).toContain(`£${balance}`);
+      harness.routeNativeElement!.querySelector<HTMLButtonElement>('.moj-button-menu__toggle-button')!.click();
+      harness.detectChanges();
+      const button = Array.from(harness.routeNativeElement!.querySelectorAll('button')).find(
+        (item) => item.textContent?.trim() === label,
+      )!;
+
+      button.click();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+
+      expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/1234/action-reject');
+      expect(harness.routeDebugElement!.query(By.directive(FinesSuspenseItemActionRejectComponent))).not.toBeNull();
+      expect(TestBed.inject(Title).getTitle()).toContain('Cannot transfer, repay or reverse');
+      expect(TestBed.inject(FinesSuspenseItemStore).selectedAction()).toBe(action);
+      expect(getSuspenseItemSummary).toHaveBeenCalledOnce();
+    });
+  });
+
+  it.each(['missing search', 'different reference', 'missing action'])(
+    'returns the rejection URL to Search with %s',
+    async (context) => {
+      setUserPermissions([FINES_PERMISSIONS['manage-suspense-items']]);
+      const store = TestBed.inject(FinesSuspenseItemStore);
+      store.setSelectedAction(FINES_SUSPENSE_ITEM_ACTIONS.reverse);
+      if (context === 'missing search') {
+        store.resetStore();
+      } else if (context === 'different reference') {
+        store.setSearchCriteria({ businessUnitId: 22, businessUnitName: 'Test BU', reference: '5678' });
+        store.setSelectedAction(FINES_SUSPENSE_ITEM_ACTIONS.reverse);
+      } else {
+        store.setSearchCriteria({ businessUnitId: 22, businessUnitName: 'Test BU', reference: '1234' });
+      }
+
+      const harness = await RouterTestingHarness.create('/fines/suspense-item/1234/action-reject');
+
+      expect(TestBed.inject(Router).url).toBe('/fines/suspense-item/search');
+      expect(harness.routeDebugElement!.query(By.directive(FinesSuspenseItemActionRejectComponent))).toBeNull();
+      expect(getSuspenseItemSummary).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['view only', 'manage another BU', 'no roles'])('denies direct rejection access with %s', async (access) => {
+    const user = structuredClone(OPAL_USER_STATE_MOCK);
+    user.business_unit_users =
+      access === 'no roles'
+        ? []
+        : [
+            {
+              ...user.business_unit_users[0],
+              business_unit_id: access === 'manage another BU' ? 35 : 22,
+              permissions: [
+                {
+                  permission_id:
+                    access === 'view only'
+                      ? FINES_PERMISSIONS['view-suspense-items']
+                      : FINES_PERMISSIONS['manage-suspense-items'],
+                  permission_name: 'Test permission',
+                },
+              ],
+            },
+          ];
+    getLoggedInUserState.mockReturnValue(of(user));
+    TestBed.inject(FinesSuspenseItemStore).setSearchCriteria({
+      businessUnitId: 22,
+      businessUnitName: 'Test BU',
+      reference: '1234',
+    });
+    TestBed.inject(FinesSuspenseItemStore).setSelectedAction(FINES_SUSPENSE_ITEM_ACTIONS.reverse);
+
+    const harness = await RouterTestingHarness.create('/fines/suspense-item/1234/action-reject');
+
+    expect(TestBed.inject(Router).url).toBe('/access-denied');
+    expect(harness.routeDebugElement!.query(By.directive(FinesSuspenseItemActionRejectComponent))).toBeNull();
+    expect(getSuspenseItemSummary).not.toHaveBeenCalled();
+  });
 
   it('redirects a direct results URL without BU context to search before requesting a summary', async () => {
     TestBed.inject(FinesSuspenseItemStore).resetStore();

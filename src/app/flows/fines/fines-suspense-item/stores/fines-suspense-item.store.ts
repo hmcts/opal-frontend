@@ -12,6 +12,10 @@ export const FinesSuspenseItemStore = signalStore(
     unsavedChanges: false,
   })),
   withMethods((store) => ({
+    /** Supplies the submitted business unit to the shared permission guard, independently of draft edits. */
+    resolveBusinessUnitId(): number | null {
+      return store.searchCriteria()?.businessUnitId ?? null;
+    },
     setSelectedBusinessUnit(selectedBusinessUnitId: number | null, selectedBusinessUnitName: string | null): void {
       patchState(store, { selectedBusinessUnitId, selectedBusinessUnitName });
     },

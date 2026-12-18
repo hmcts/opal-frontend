@@ -5,6 +5,12 @@ import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
 import { routePermissionsGuard } from '@hmcts/opal-frontend-common/guards/route-permissions';
 import { finesSuspenseBusinessUnitsResolver } from './resolvers/fines-suspense-business-units.resolver';
 import { Routes } from '@angular/router';
+import {
+  BUSINESS_UNIT_ID_RESOLVER,
+  businessUnitRoutePermissionsGuard,
+} from '@hmcts/opal-frontend-common/guards/business-unit-route-permissions';
+import { FinesSuspenseItemStore } from '../stores/fines-suspense-item.store';
+import { finesSuspenseItemActionRejectContextGuard } from './guards/fines-suspense-item-action-reject-context.guard';
 import { TitleResolver } from '@hmcts/opal-frontend-common/resolvers/title';
 import { FINES_SUSPENSE_ITEM_ROUTING_PATHS } from './constants/fines-suspense-item-routing-paths.constant';
 import { FINES_SUSPENSE_ITEM_ROUTING_TITLES } from './constants/fines-suspense-item-routing-titles.constant';
@@ -48,6 +54,27 @@ export const routing: Routes = [
     resolve: {
       title: TitleResolver,
       results: finesSuspenseItemResultsResolver,
+    },
+  },
+  {
+    path: FINES_SUSPENSE_ITEM_ROUTING_PATHS.children.actionReject,
+    canActivate: [
+      finesSuspenseItemFlowStateGuard,
+      finesSuspenseItemActionRejectContextGuard,
+      businessUnitRoutePermissionsGuard,
+    ],
+    providers: [{ provide: BUSINESS_UNIT_ID_RESOLVER, useExisting: FinesSuspenseItemStore }],
+    runGuardsAndResolvers: 'always',
+    loadComponent: () =>
+      import('../fines-suspense-item-action-reject/fines-suspense-item-action-reject.component').then(
+        (c) => c.FinesSuspenseItemActionRejectComponent,
+      ),
+    data: {
+      title: FINES_SUSPENSE_ITEM_ROUTING_TITLES.children.actionReject,
+      routePermissionId: [FINES_PERMISSIONS['manage-suspense-items']],
+    },
+    resolve: {
+      title: TitleResolver,
     },
   },
 ];
