@@ -27,6 +27,28 @@ describe('getCreatingTransactionDetails', () => {
     },
   );
 
+  it.each([false, true])('uses the lower transaction ID when full timestamps tie (reversed: %s)', (reversed) => {
+    const history = structuredClone(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
+    const [payment, transfer] = history.suspense_transactions;
+    // Different digit lengths ensure the IDs are compared numerically, rather than alphabetically.
+    payment.transaction_id = 9;
+    transfer.transaction_id = 10;
+    transfer.posted_details.posted_date = payment.posted_details.posted_date;
+    history.suspense_transactions = [transfer, payment];
+    if (reversed) history.suspense_transactions.reverse();
+    const rows = mapSuspenseHistory(
+      history,
+      OPAL_FINES_SOURCE_MAPPINGS_MOCK,
+      TestBed.inject(HistoryTransformationService),
+    );
+    const before = structuredClone(rows);
+
+    expect(getCreatingTransactionDetails(rows, history.suspense_transactions.length)).toBe(
+      'Auto payment | Account number: 0123456AC | Source: NatWest',
+    );
+    expect(rows).toEqual(before);
+  });
+
   it('reuses the already formatted description without formatting it again', () => {
     const rows = mapSuspenseHistory(FINES_SUSPENSE_ITEM_HISTORY_MOCK, [], TestBed.inject(HistoryTransformationService));
     rows[0].Details = 'Already formatted creating transaction';
