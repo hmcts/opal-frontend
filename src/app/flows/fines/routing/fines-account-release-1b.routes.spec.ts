@@ -1,3 +1,4 @@
+import { RELEASE_1B_1_1_FEATURE_FLAG } from '../constants/release-feature-flags.constant';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
@@ -49,7 +50,7 @@ describe('Add enforcement action release gate', () => {
     const globalStore = TestBed.inject(GlobalStore);
     globalStore.setAuthenticated(true);
     globalStore.setUserState(structuredClone(OPAL_USER_STATE_MOCK));
-    globalStore.setFeatureFlags({ 'release-1b': false });
+    globalStore.setFeatureFlags({ 'release-1b': false, [RELEASE_1B_1_1_FEATURE_FLAG]: true });
 
     const selectionUrl = [
       '',

@@ -1,3 +1,4 @@
+import { RELEASE_1B_1_1_FEATURE_FLAG } from '@app/flows/fines/constants/release-feature-flags.constant';
 import { DOM_ELEMENTS as ENF_ACTION_SELECT } from '../../../../shared/selectors/account-enquiry/account.enquiry.enforcement-action-select.locators';
 import { DOM_ELEMENTS as ENF_ACTION_ADD } from '../accountEnquiry/locators/account.enquiry.enforcement-action-add.locators';
 import { ACCOUNT_ENQUIRY_ENFORCEMENT_STATUS_ELEMENTS as ENF } from '../../../../shared/selectors/account-enquiry/account.enquiry.enforcement.locators';
@@ -300,7 +301,7 @@ const interceptEmploymentRequiredAction = () => {
     {
       method: 'GET',
       pathname: '/opal-fines-service/results',
-      query: { result_ids: EMPLOYMENT_REQUIRED_ACTION.result_id, ...PERMITTED_RESULTS_QUERY },
+      query: { result_ids: EMPLOYMENT_REQUIRED_ACTION.result_id, active: 'true' },
     },
     {
       statusCode: 200,
@@ -2250,7 +2251,15 @@ describe('Enforcement action results filtering', () => {
       req.reply({ count: refData.length, refData });
     }).as('getPermittedResults');
 
-    setupAccountEnquiryComponent({ ...COMPONENT_PROPERTIES, accountId });
+    setupAccountEnquiryComponent({
+      ...COMPONENT_PROPERTIES,
+      accountId,
+      globalStoreFactory: () => {
+        const store = buildSeededGlobalStore(USER_STATE_MOCK_PERMISSION_BU77);
+        store.setFeatureFlags({ [RELEASE_1B_1_1_FEATURE_FLAG]: true });
+        return store;
+      },
+    });
     cy.get(ENF.addEnforcementActionLink).click();
   }
 

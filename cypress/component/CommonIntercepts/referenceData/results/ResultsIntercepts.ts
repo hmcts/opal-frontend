@@ -84,7 +84,7 @@ export function interceptNextPermittedEnforcementActionsEmpty() {
 }
 
 /**
- * Intercepts the next-permitted-enforcement-actions request for a set of result IDs.
+ * Stubs the original permitted-results lookup for explicit IDs when the revised lookup is disabled.
  *
  * @param resultIds - Result IDs expected in the query and returned from the mock dataset.
  * @returns Cypress chainable aliased as `getNextPermittedEnfActions`.
@@ -98,7 +98,7 @@ export function interceptNextPermittedEnforcementActions(resultIds: string[]) {
     {
       method: 'GET',
       pathname: '/opal-fines-service/results',
-      query: { active: 'true', enforcement: 'true', manual_enforcement_only: 'true', generates_hearing: 'false' },
+      query: { active: 'true' },
     },
     (request) => {
       const requestedIds = new URL(request.url).searchParams.getAll('result_ids');
