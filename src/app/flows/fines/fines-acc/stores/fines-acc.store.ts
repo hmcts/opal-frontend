@@ -3,6 +3,7 @@ import { computed } from '@angular/core';
 import { FINES_ACC_STORE_STATE } from '../constants/fines-acc-store-state.constant';
 import { IFinesAccountState } from '../interfaces/fines-acc-state-interface';
 import { TFinesAccWriteOffType } from '../fines-acc-write-off/types/fines-acc-write-off-type.type';
+import { IFinesAccWriteOffSelection } from '../fines-acc-write-off/interfaces/fines-acc-write-off-selection.interface';
 
 export const FinesAccountStore = signalStore(
   { providedIn: 'root' },
@@ -28,12 +29,22 @@ export const FinesAccountStore = signalStore(
         patchState(store, {
           ...accountState,
           ...(store.account_id() !== accountState.account_id
-            ? { aprManageReturnUrl: FINES_ACC_STORE_STATE.aprManageReturnUrl }
+            ? {
+                aprManageReturnUrl: FINES_ACC_STORE_STATE.aprManageReturnUrl,
+                writeOffType: null,
+                writeOffSelection: null,
+              }
             : {}),
         });
       },
       setWriteOffType: (writeOffType: TFinesAccWriteOffType | null) => {
         patchState(store, { writeOffType });
+      },
+      setWriteOffSelection: (writeOffSelection: IFinesAccWriteOffSelection | null) => {
+        patchState(store, { writeOffSelection });
+      },
+      clearWriteOff: () => {
+        patchState(store, { writeOffType: null, writeOffSelection: null });
       },
       setAprManageReturnUrl: (url: string) => {
         patchState(store, { aprManageReturnUrl: url });

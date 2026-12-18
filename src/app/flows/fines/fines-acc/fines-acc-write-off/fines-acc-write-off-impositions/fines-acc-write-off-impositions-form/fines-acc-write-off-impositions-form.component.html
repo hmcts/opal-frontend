@@ -1,0 +1,32 @@
+<opal-lib-govuk-error-summary [errors]="formErrorSummaryMessage" (errorClick)="scrollTo($event)" />
+<opal-lib-govuk-heading-with-caption
+  [captionText]="caption()"
+  headingText="Select impositions to write off against"
+  headingClasses="govuk-heading-l govuk-!-margin-bottom-6"
+/>
+
+<form [formGroup]="form" (ngSubmit)="handleFormSubmit($event)" class="govuk-form">
+  @let error = formControlErrorMessages['selectedImpositionIds'];
+  <fieldset
+    class="govuk-fieldset govuk-form-group govuk-!-margin-bottom-4"
+    [class.govuk-form-group--error]="error"
+    [attr.aria-describedby]="error ? 'selectedImpositionIds-error' : null"
+  >
+    <legend class="govuk-visually-hidden">Impositions to write off</legend>
+    @if (error) {
+      <p class="govuk-error-message" id="selectedImpositionIds-error">
+        <span class="govuk-visually-hidden">Error:</span> {{ error }}
+      </p>
+    }
+    <app-fines-acc-write-off-impositions-table
+      [rows]="rows()"
+      [selectedIds]="form.controls.selectedImpositionIds.value"
+      (toggleAll)="onToggleAll($event)"
+      (rowSelectionChange)="onRowSelectionChange($event)"
+    />
+  </fieldset>
+  <div class="govuk-button-group">
+    <button opalLibGovukButton buttonId="write-off-impositions-continue" type="submit">Continue</button>
+    <opal-lib-govuk-cancel-link cancelLinkText="Cancel" (linkClickEvent)="cancelRequested.emit()" />
+  </div>
+</form>

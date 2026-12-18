@@ -41,7 +41,7 @@ export class FinesAccWriteOffSelectTypeComponent extends AbstractFormParentBaseC
 
     const accountId = Number(this.currentRoute.snapshot.paramMap.get('accountId'));
     if (await this.writeOffRouter.navigateByUrl(getWriteOffImpositionsUrl(this.writeOffRouter, accountId))) {
-      this.accountStore.setWriteOffType(null);
+      this.accountStore.clearWriteOff();
     }
   }
 
@@ -70,7 +70,13 @@ export class FinesAccWriteOffSelectTypeComponent extends AbstractFormParentBaseC
       );
     } finally {
       this.continuing = false;
-      if (!navigated) this.accountStore.setWriteOffType(previousType);
+      if (this.accountStore.account_id() === accountId) {
+        if (!navigated) {
+          this.accountStore.setWriteOffType(previousType);
+        } else if (type === 'full') {
+          this.accountStore.setWriteOffSelection(null);
+        }
+      }
     }
   }
 }

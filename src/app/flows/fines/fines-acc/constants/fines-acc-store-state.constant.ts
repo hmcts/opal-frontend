@@ -8,4 +8,5 @@ export const FINES_ACC_STORE_STATE: IFinesAccStoreState = {
   successMessage: null,
   aprManageReturnUrl: null,
   writeOffType: null,
+  writeOffSelection: null,
 };
