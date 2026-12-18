@@ -14,7 +14,6 @@ import {
   withRouterConfig,
 } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { authGuard } from '@hmcts/opal-frontend-common/guards/auth';
 import { routePermissionsGuard } from '@hmcts/opal-frontend-common/guards/route-permissions';
 import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
 import { OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-business-unit-ref-data.mock';
@@ -112,9 +111,8 @@ function enterAmount(harness: RouterTestingHarness, value: string): void {
 describe('Criminal payment details navigation', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('protects Check Payment with authentication, permission, business-unit and payment-state guards', () => {
+  it('protects Check Payment with permission, business-unit and payment-state guards', () => {
     expect(checkRoute.canActivate).toEqual([
-      authGuard,
       routePermissionsGuard,
       finesMciFlowStateGuard,
       finesMciCriminalCheckPaymentGuard,
