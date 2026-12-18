@@ -1,0 +1,17 @@
+<div class="govuk-grid-column-full">
+  <opal-lib-govuk-heading-with-caption
+    [captionText]="caption()"
+    headingText="You cannot write off this account"
+    headingClasses="govuk-heading-l govuk-!-margin-bottom-6"
+  />
+
+  <p class="govuk-body govuk-!-margin-bottom-6">You do not have the required permissions for this business unit.</p>
+
+  <a
+    class="govuk-link button-link govuk-link--no-visited-state"
+    [routerLink]="accountDetailsLink"
+    [fragment]="impositionsFragment"
+    aria-label="Go back to Impositions"
+    >Go back</a
+  >
+</div>
