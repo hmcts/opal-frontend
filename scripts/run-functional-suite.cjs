@@ -74,13 +74,23 @@ function runFunctionalSuite(args, runSuite = runOpalSuite) {
   }
 }
 
-if (require.main === module) {
-  try {
-    process.exitCode = runFunctionalSuite(process.argv.slice(2));
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : error);
-    process.exitCode ||= 1;
+async function main(args) {
+  if (args.includes('--legacy-demo-parallel')) {
+    const { runLegacyDemo } = require('./run-legacy-demo.cjs');
+    return runLegacyDemo(args, process.cwd(), process.env);
   }
+  return runFunctionalSuite(args);
+}
+
+if (require.main === module) {
+  main(process.argv.slice(2))
+    .then((code) => {
+      process.exitCode = code;
+    })
+    .catch((error) => {
+      console.error(error instanceof Error ? error.message : error);
+      process.exitCode ||= 1;
+    });
 }
 
 module.exports = { removeStaleScreenshots, runFunctionalSuite };
