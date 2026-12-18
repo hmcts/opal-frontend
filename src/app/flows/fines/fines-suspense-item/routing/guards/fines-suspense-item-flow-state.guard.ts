@@ -5,7 +5,7 @@ import { FINES_SUSPENSE_ITEM_ROUTING_PATHS } from '../constants/fines-suspense-i
 import { FinesSuspenseItemStore } from '../../stores/fines-suspense-item.store';
 
 /**
- * Requires the latest submitted search before resolving results. Older browser-history
+ * Requires the latest submitted search before opening results or rejection. Older browser-history
  * URLs return to Search so an old reference cannot be paired with a newer business unit.
  * A browser refresh also returns to Search because the criteria are held in memory.
  */

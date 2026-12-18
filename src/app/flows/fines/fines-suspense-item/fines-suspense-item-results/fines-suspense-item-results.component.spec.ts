@@ -198,6 +198,7 @@ describe('FinesSuspenseItemResultsComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('h1')?.textContent).toBe('Suspense item not found');
     expect(fixture.nativeElement.querySelector('app-fines-suspense-item-results-found')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#suspense-item-balance')).toBeNull();
   });
 
   it('updates the found child when new route data arrives and keeps draft reference edits out of the summary', () => {
@@ -249,11 +250,6 @@ describe('FinesSuspenseItemResultsComponent', () => {
       'the suspense item does not exist in this business unit',
     ]);
     expect(content.querySelectorAll('h2, h3, h4, h5, h6')).toHaveLength(0);
-  });
-
-  it('shows no item summary, history or management controls in the not-found content', () => {
-    const page: HTMLElement = fixture.nativeElement;
-    const content = page.querySelector('.govuk-grid-column-two-thirds')!;
 
     expect(content.querySelector('table, dl, button, a, select, input')).toBeNull();
     expect(content.textContent).not.toMatch(/History and notes|Transfer|Repay|Reverse|Add suspense note/);
@@ -355,6 +351,8 @@ describe('FinesSuspenseItemResultsComponent', () => {
   it.each(['cancelled', 'rejected'])(
     'restores the parent warning after %s navigation and allows a retry',
     async (outcome) => {
+      const store = TestBed.inject(FinesSuspenseItemStore);
+      const previousCriteria = store.searchCriteria();
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
       if (outcome === 'cancelled') {
         navigate.mockResolvedValueOnce(false);
@@ -373,6 +371,7 @@ describe('FinesSuspenseItemResultsComponent', () => {
       expect(fixture.componentInstance['canDeactivate']()).toBe(false);
       expect(TestBed.inject(FinesSuspenseItemStore).unsavedChanges()).toBe(true);
       expect(input.value).toBe('5678');
+      expect(store.searchCriteria()).toEqual(previousCriteria);
 
       navigate.mockResolvedValueOnce(true);
       submit();
@@ -381,6 +380,7 @@ describe('FinesSuspenseItemResultsComponent', () => {
       expect(TestBed.inject(FinesSuspenseItemStore).unsavedChanges()).toBe(false);
       expect(fixture.componentInstance['canDeactivate']()).toBe(true);
       expect(navigate).toHaveBeenCalledTimes(2);
+      expect(store.searchCriteria()).toEqual({ ...previousCriteria, reference: '5678' });
     },
   );
 
@@ -445,10 +445,13 @@ describe('FinesSuspenseItemResultsComponent', () => {
       formData: { fsir_suspense_reference_number: '005678' },
       nestedFlow: false,
     });
+    const store = TestBed.inject(FinesSuspenseItemStore);
+    const submittedCriteria = store.searchCriteria();
     fixture.destroy();
     failNavigation(new Error('Navigation failed after leaving'));
     await Promise.resolve();
-    expect(TestBed.inject(FinesSuspenseItemStore).unsavedChanges()).toBe(false);
+    expect(store.unsavedChanges()).toBe(false);
+    expect(store.searchCriteria()).toEqual(submittedCriteria);
   });
 
   it('ignores a second parent submission until the first navigation finishes', async () => {
@@ -469,17 +472,23 @@ describe('FinesSuspenseItemResultsComponent', () => {
     expect(navigate).toHaveBeenCalledTimes(2);
   });
 
-  it('updates the input when the existing results page receives another route reference', () => {
+  it('uses the displayed route reference for actions while ignoring unsubmitted edits', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    setRoles([role(22, FINES_PERMISSIONS['manage-suspense-items'])]);
+    showResult();
     const page: HTMLElement = fixture.nativeElement;
     const input = page.querySelector<HTMLInputElement>('#fsir_suspense_reference_number')!;
     input.value = 'draft';
     input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    fixture.componentInstance.handleActionSelected(FINES_SUSPENSE_ITEM_ACTIONS.transferToDefendant);
+    expect(navigate).toHaveBeenLastCalledWith(['/', 'fines', 'suspense-item', '001234', 'action-reject']);
 
     routeParameters.next(convertToParamMap({ suspenseItemId: '005678' }));
     fixture.detectChanges();
-
     expect(input.value).toBe('005678');
     expect(TestBed.inject(FinesSuspenseItemStore).unsavedChanges()).toBe(false);
-    expect(page.querySelector('h1')?.textContent).toBe('Suspense item not found');
+    fixture.componentInstance.handleActionSelected(FINES_SUSPENSE_ITEM_ACTIONS.transferToDefendant);
+    expect(navigate).toHaveBeenLastCalledWith(['/', 'fines', 'suspense-item', '005678', 'action-reject']);
   });
 });

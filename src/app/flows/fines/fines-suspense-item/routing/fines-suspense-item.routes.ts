@@ -63,7 +63,12 @@ export const routing: Routes = [
       finesSuspenseItemActionRejectContextGuard,
       businessUnitRoutePermissionsGuard,
     ],
-    providers: [{ provide: BUSINESS_UNIT_ID_RESOLVER, useExisting: FinesSuspenseItemStore }],
+    providers: [
+      {
+        provide: BUSINESS_UNIT_ID_RESOLVER,
+        useExisting: FinesSuspenseItemStore,
+      },
+    ],
     runGuardsAndResolvers: 'always',
     loadComponent: () =>
       import('../fines-suspense-item-action-reject/fines-suspense-item-action-reject.component').then(
