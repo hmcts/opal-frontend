@@ -104,18 +104,17 @@ describe('Global Version Control Mechanism - Component Tests', () => {
     { tags: [...buildTags('@JIRA-STORY:PO-2140'), '@JIRA-EPIC:PO-2239', '@JIRA-TEST-KEY:PO-4236'] },
     () => {
       const initialAccountEtag = '"1"';
-      const updatedAccountVersion = '2';
-      const updatedAccountEtag = `"${updatedAccountVersion}"`;
+      const updatedAccountEtag = '"2"';
 
       interceptDefendantHeader(77, DEFENDANT_HEADER_MOCK, initialAccountEtag);
-      interceptAtAGlance(77, OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK, initialAccountEtag);
+      interceptAtAGlance(77, OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK, updatedAccountEtag);
       interceptDefendantDetails(
         77,
         {
-          version: updatedAccountVersion,
+          version: DEFENDANT_HEADER_MOCK.version,
           defendant_account_party: OPAL_FINES_ACCOUNT_DEFENDANT_ACCOUNT_PARTY_MOCK.defendant_account_party,
         },
-        updatedAccountEtag,
+        initialAccountEtag,
       );
       interceptPaymentTerms(77, OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_PAYMENT_TERMS_LATEST_MOCK, updatedAccountEtag);
       interceptResultByCode('REM');
@@ -135,16 +134,15 @@ describe('Global Version Control Mechanism - Component Tests', () => {
 
       cy.wait('@getDefendantHeaderSummary');
       cy.wait('@getAtAGlance');
-      cy.get(DOM_ELEMENTS.warningBanner).should('not.exist');
-
-      // Subsequent tab requests see the updated account, including a return to At a glance.
-      interceptAtAGlance(77, OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK, updatedAccountEtag);
-      cy.get(DOM_ELEMENTS.defendantTab).click();
-      cy.wait('@getDefendantDetails');
       cy.get(DOM_ELEMENTS.warningBanner).should('be.visible').and('have.attr', 'type', 'warning');
       cy.get(DOM_ELEMENTS.warningBannerIcon).should('have.attr', 'type', 'warning');
       cy.get(DOM_ELEMENTS.bannerText).should('contain', 'Some information on this page may be out of date');
       cy.get(DOM_ELEMENTS.refreshLink).should('contain', 'Refresh').and('be.visible');
+
+      // The Defendant response matches the original header after At a glance raised the warning.
+      cy.get(DOM_ELEMENTS.defendantTab).click();
+      cy.wait('@getDefendantDetails');
+      cy.get(DOM_ELEMENTS.warningBanner).should('be.visible').and('have.attr', 'type', 'warning');
 
       cy.get(DOM_ELEMENTS.paymentTermsTab).click();
       cy.wait('@getPaymentTerms');
@@ -192,7 +190,7 @@ describe('Global Version Control Mechanism - Component Tests', () => {
 
       cy.get(DOM_ELEMENTS.warningBanner).should('exist');
 
-      // Wait for at-a-glance to load and verify warning banner appears
+      cy.wait('@getDefendantHeaderSummary');
       cy.wait('@getAtAGlance');
       cy.get(DOM_ELEMENTS.warningBanner).should('exist');
 
@@ -209,8 +207,11 @@ describe('Global Version Control Mechanism - Component Tests', () => {
       interceptAtAGlance(77, OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK, newEtag);
       // Click refresh link
       cy.get(DOM_ELEMENTS.refreshLink).click();
+      cy.wait('@getDefendantHeaderSummary');
+      cy.wait('@getAtAGlance');
 
       // Verify green success banner is displayed with correct content
+      cy.get(DOM_ELEMENTS.warningBannerIcon).should('not.exist');
       cy.get(DOM_ELEMENTS.successBanner).should('exist');
       cy.get(DOM_ELEMENTS.successBanner).should('have.attr', 'type', 'success');
       cy.get(DOM_ELEMENTS.successBannerIcon).should('exist');
