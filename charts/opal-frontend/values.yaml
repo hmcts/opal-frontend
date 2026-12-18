@@ -12,6 +12,7 @@ nodejs:
         - opal-frontend-cookie-secret
         - opal-frontend-csrf-secret
         - launch-darkly-client-id
+        - launch-darkly-sdk-key
         - AzureADClientId
         - AzureADClientSecret
         - AzureADTenantId

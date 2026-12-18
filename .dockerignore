@@ -15,7 +15,10 @@
 !tsconfig.app.json
 !tsconfig.server.json
 !server.ts
-!server-setup.ts
+!server/
+!server/**
+server/*.test.ts
+server/**/*.test.ts
 !src/
 !src/**
 src/*.spec.ts
