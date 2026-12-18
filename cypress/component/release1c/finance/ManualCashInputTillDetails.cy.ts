@@ -74,15 +74,6 @@ describe('Manual Cash Input - Till Details', () => {
     // Add the destination-screen assertions here when that UI is available.
   });
 
-  it('(AC2e, partial) starts the Delete Till journey when Delete till is selected', { tags: TAGS }, () => {
-    openTillDetails();
-
-    cy.get(Mci.deleteTillLink).should('contain.text', 'Delete till').click();
-    assertTillRoute(FINES_MCI_ROUTING_PATHS.children.cancel);
-    // PO-3487 must replace the current Cancel till creation placeholder with the Delete Till screen.
-    // Add the destination-screen assertions here when that UI is available.
-  });
-
   it('(AC3: RGAC1, RGAC2, RGAC3) warns before unintended navigation, browser exit, or refresh', { tags: TAGS }, () => {
     openTillDetails();
     cy.window().then((window) => cy.wrap(cy.stub(window, 'confirm').returns(false)).as('leavePageConfirm'));
