@@ -7,7 +7,6 @@ import { RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG } from '../..
 import { FINES_ROUTING_PATHS } from '../../routing/constants/fines-routing-paths.constant';
 import { finesRouting } from '../../routing/fines.routes';
 import { PAGES_ROUTING_PATHS } from '@hmcts/opal-frontend-common/pages/routing/constants';
-import { AuthService } from '@hmcts/opal-frontend-common/services/auth-service';
 import { OpalUserService } from '@hmcts/opal-frontend-common/services/opal-user-service';
 import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
@@ -69,7 +68,6 @@ describe('Reports navigation permissions', () => {
           ...stubReportViews([{ ...finesRoute, children: [reportsRoute] }]),
           { path: PAGES_ROUTING_PATHS.children.accessDenied, component: ReportRouteStubComponent },
         ]),
-        { provide: AuthService, useValue: { checkAuthenticated: () => of(true) } },
         { provide: OpalUserService, useValue: { getLoggedInUserState } },
         {
           provide: GlobalStore,

@@ -1,7 +1,5 @@
 import { Routes } from '@angular/router';
 import { of } from 'rxjs';
-import { AuthService } from '@hmcts/opal-frontend-common/services/auth-service';
-import { REDIRECT_TO_SSO } from '@hmcts/opal-frontend-common/guards/auth';
 import { OpalUserService } from '@hmcts/opal-frontend-common/services/opal-user-service';
 import { routing } from 'src/app/flows/fines/fines-acc/routing/fines-acc.routes';
 import {
@@ -64,16 +62,6 @@ const setupConvertRoute = ({
     globalStoreFactory: () => buildSeededGlobalStore(userState),
     finesAccountStoreFactory: () => buildSeededAccountStore(accountId),
     additionalProviders: [
-      {
-        provide: AuthService,
-        useValue: {
-          checkAuthenticated: () => of(true),
-        },
-      },
-      {
-        provide: REDIRECT_TO_SSO,
-        useValue: cy.stub().as('redirectToSso'),
-      },
       {
         provide: OpalUserService,
         useValue: {

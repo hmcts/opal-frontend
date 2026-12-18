@@ -174,6 +174,16 @@ The application's home page will be available at **http://localhost:4000**.
 
 **Note** this is running the [Angular SSR](https://angular.dev/guide/ssr) application and expects the [opal-fines-service](https://github.com/hmcts/opal-fines-service) to also be running locally to function correctly.
 
+##### Server rendering and session checks
+
+Angular renders the full public error pages at `/error/concurrency-failure`, `/error/permission-denied` and `/error/internal-server`. For other document URLs, including direct links and unknown paths, it renders the Fines shell with an empty router outlet. The browser then runs the application routes and checks the session before showing protected content. Express continues to handle authentication, APIs, assets and health checks.
+
+To verify that the production server renders the shell without making session or account requests, run the following from the repository root on a system with Unix sockets. The tests use a local listener and need no backend services.
+
+```bash
+corepack yarn build:ssr && node --test scripts/ssr-session.test.cjs
+```
+
 #### 6. Redis (Optional)
 
 By default Redis is disabled for local development. If desired, start up a Redis instance locally:
