@@ -366,7 +366,7 @@ describe('FinesAccEnfActionAddComponent', () => {
   it.each(['NOENF', 'WOC', 'COLLO', 'REM', 'SUMM', 'BWTD', 'CWN', 'REW'])(
     'should show the success message for %s only after the save succeeds',
     (resultId) => {
-      activatedRouteStub.snapshot.data.enforcementActionResult.result_id = resultId;
+      activatedRouteStub.snapshot.data.enforcementActionAdd.result.result_id = resultId;
       const response = new Subject<object>();
       mockOpalFinesService.addEnforcementAction.mockReturnValue(response);
       createComponent();
