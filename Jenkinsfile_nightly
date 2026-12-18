@@ -144,6 +144,12 @@ String failureResult = 'FAILURE'
 @Field String functionalOutputRoot = 'functional-output'
 @Field String smokeOutputRoot = 'smoke-output'
 @Field String functionalProdArtifactsPath = 'functional-output/prod/**'
+@Field String nightlyWeightsDir = 'cypress/parallel/weights'
+@Field String nightlyWeightsArtifactDir = "${nightlyWeightsDir}/pipeline"
+@Field String nightlyWeightsRestoreDir = "${nightlyWeightsDir}/restore"
+@Field String nightlySmokeWeights = 'smoke-parallel-weights.json'
+@Field String nightlyFunctionalWeights = 'functional-parallel-weights.json'
+@Field String nightlyMasterJob = 'HMCTS_Nightly/opal-frontend/master'
 @Field int zeroIndex = 0
 @Field String nightlyTestUrlStaging = 'https://opal-frontend.staging.apps.hmcts.net/'
 @Field String nightlyTestUrlDemo = 'https://opal-frontend.demo.apps.hmcts.net/'
@@ -733,25 +739,51 @@ void waitForLegacyHealthCheck() {
   }
 }
 
-// Archive updated parallel weight files for reuse by later nightly runs.
-void archiveNightlyWeightArtifacts() {
-  script {
-    String sourceJobName = env.JOB_NAME
-    String pipelineDir = 'cypress/parallel/weights/pipeline'
-    String weightsDir = 'cypress/parallel/weights'
-    String smokeWeights = 'smoke-parallel-weights.json'
-    String functionalWeights = 'functional-parallel-weights.json'
-
-    sh "mkdir -p ${pipelineDir}"
-    sh "cp -r ${weightsDir}/${smokeWeights} ${pipelineDir}/"
-    sh "cp -r ${weightsDir}/${functionalWeights} ${pipelineDir}/"
-
-    sh "echo 'Archiving weight files in ${sourceJobName}'"
-    archiveArtifact("${pipelineDir}/${smokeWeights}")
-    archiveArtifact("${pipelineDir}/${functionalWeights}")
-    archiveArtifact('cypress/reports/smokeXmlReport.html')
-    archiveArtifact('cypress/reports/functionalXmlReport.html')
+Map readNightlyWeights(String path) {
+  if (!fileExists(path)) {
+    return [:]
   }
+
+  Object weights
+  try {
+    weights = readJSON(file: path, returnPojo: true)
+  } catch (net.sf.json.JSONException e) {
+    return [:]
+  }
+  if (!(weights instanceof Map)) {
+    return [:]
+  }
+
+  boolean validEntries = weights.every { String spec, Object timing ->
+    return spec.endsWith('.feature') && timing instanceof Map &&
+      timing.time instanceof Number && timing.time >= 0 && timing.time <= Long.MAX_VALUE &&
+      timing.weight instanceof Number && timing.weight >= 0 && timing.weight <= Integer.MAX_VALUE
+  }
+  return validEntries && weights.values().any { it.time > 0 && it.weight > 0 } ? (Map) weights : [:]
+}
+
+long nightlyWeightModifiedAt(String fileName) {
+  def matches = findFiles(glob: "${nightlyWeightsDir}/${fileName}")
+  return matches ? matches[0].lastModified : -1L
+}
+
+// Cypress can leave its input file in place when it skips the suite or fails before generating weights.
+void archiveFreshNightlyWeights(String fileName, long previousModifiedAt) {
+  if (nightlyWeightModifiedAt(fileName) <= previousModifiedAt) {
+    echo "No fresh Cypress weights generated for ${fileName}."
+    return
+  }
+
+  Map weights = readNightlyWeights("${nightlyWeightsDir}/${fileName}")
+  if (!weights) {
+    echo "Skipping invalid Cypress weights for ${fileName}."
+    return
+  }
+
+  String artifactPath = "${nightlyWeightsArtifactDir}/${fileName}"
+  writeJSON file: artifactPath, json: weights
+  echo "Archiving fresh Cypress weights for ${fileName}."
+  archiveArtifact(artifactPath)
 }
 
 // Copy generated legacy demo report artifacts into a dedicated directory for publishing.
@@ -1130,10 +1162,12 @@ void runSmokeStage(
   String browserToRun
 ) {
   runNightlyStage(enabled, smokeStageName, failureResultValue, 'Smoke tests failed') {
+    long previousWeightsModifiedAt = nightlyWeightModifiedAt(nightlySmokeWeights)
     try {
       resetStageLogs(browserToRun)
       builder.yarn('test:smoke')
     } finally {
+      archiveFreshNightlyWeights(nightlySmokeWeights, previousWeightsModifiedAt)
       copyZephyrReports(smokeOutputRoot, "${smokeOutputRoot}/prod/${browserToRun}")
       prepareStageLogs(browserToRun, "${smokeOutputRoot}")
       archiveArtifact("${smokeOutputRoot}/prod/**")
@@ -1145,6 +1179,7 @@ void runSmokeStage(
         'smoke-report.html',
         "${browserToRun.capitalize()} Smoke Test Report"
       )
+      archiveArtifact('cypress/reports/smokeXmlReport.html')
     }
   }
 }
@@ -1159,11 +1194,13 @@ void runFunctionalStage(
 ) {
   runNightlyStage(enabled, 'Functional Tests', failureResultValue, 'Functional tests failed') {
     String functionalCommand = shouldRunWithZephyr ? 'zephyr:test:functional' : 'test:functional'
+    long previousWeightsModifiedAt = nightlyWeightModifiedAt(nightlyFunctionalWeights)
 
     try {
       resetStageLogs(browserToRun)
       builder.yarn(functionalCommand)
     } finally {
+      archiveFreshNightlyWeights(nightlyFunctionalWeights, previousWeightsModifiedAt)
       copyZephyrReports(functionalOutputRoot, "${functionalOutputRoot}/prod/${browserToRun}")
       prepareStageLogs(browserToRun, "${functionalOutputRoot}/prod/${browserToRun}")
       archiveArtifact(functionalProdArtifactsPath)
@@ -1176,7 +1213,7 @@ void runFunctionalStage(
         "${browserToRun}-report.html",
         "${browserToRun.capitalize()} Functional Test Report"
       )
-      archiveNightlyWeightArtifacts()
+      archiveArtifact('cypress/reports/functionalXmlReport.html')
     }
   }
 }
@@ -1211,71 +1248,78 @@ void runLegacyStage(
   }
 }
 
-// Restore cached parallel weight files from the previous successful nightly run.
-void performArtifactOperations() {
-  sh 'mkdir -p cypress/parallel/weights/pipeline'
-
-  sh '''
-    echo "Listing all artifacts before copy artifacts:"
-    ls -l1a cypress/parallel/weights/
-    ls -l1a cypress/parallel/weights/pipeline/
-    '''
-
-  script {
-    String projectName = 'HMCTS_Nightly/opal-frontend/master'
-    try {
+// Resolve the pending files from this build while keeping any weights already restored from a newer one.
+boolean copyNightlyWeights(String sourceJob, Object selector, List<String> pendingWeights) {
+  String filter = pendingWeights.collect { "${nightlyWeightsArtifactDir}/${it}" }.join(',')
+  try {
+    dir(nightlyWeightsRestoreDir) {
+      deleteDir()
       copyArtifacts(
-        projectName: projectName,
-        selector: lastSuccessful(),
-        filter: '**/cypress/parallel/weights/pipeline/*'
+        projectName: "/${sourceJob}",
+        selector: selector,
+        filter: filter,
+        flatten: true,
+        optional: true,
+        resultVariableSuffix: 'NIGHTLY_WEIGHTS'
       )
-    } catch (hudson.AbortException e) {
-      echo "Error copying artifacts: ${e}"
+    }
+  } catch (hudson.AbortException e) {
+    echo "Error copying Cypress weights from ${sourceJob}: ${e.message}"
+    return false
+  }
+
+  for (String fileName in pendingWeights.toList()) {
+    String candidatePath = "${nightlyWeightsRestoreDir}/${fileName}"
+    if (!fileExists(candidatePath)) {
+      continue
+    }
+    Map weights = readNightlyWeights(candidatePath)
+    String sourceBuild = "${sourceJob} #${env.COPYARTIFACT_BUILD_NUMBER_NIGHTLY_WEIGHTS}"
+    if (!weights) {
+      echo "Skipping invalid Cypress weights for ${fileName} from ${sourceBuild}."
+      continue
     }
 
-    sh '''
-      echo "Listing all artifacts after copy artifacts:"
-      ls -l1a cypress/parallel/weights/
-      ls -l1a cypress/parallel/weights/pipeline/
-      '''
+    writeJSON file: "${nightlyWeightsDir}/${fileName}", json: weights
+    pendingWeights.remove(fileName)
+    echo "Restored ${fileName} from ${sourceBuild}."
+  }
+  return true
+}
+
+void restoreNightlyWeights() {
+  List<String> pendingWeights = []
+  if (params.Smoke) {
+    pendingWeights.add(nightlySmokeWeights)
+  }
+  if (params.Functional) {
+    pendingWeights.add(nightlyFunctionalWeights)
+  }
+  if (!pendingWeights) {
+    return
   }
 
-  try {
-    sh '''
-        PIPELINE_DIR='cypress/parallel/weights/pipeline'
-        WEIGHTS_DIR='cypress/parallel/weights'
-
-        if [ -f "$PIPELINE_DIR/smoke-parallel-weights.json" ]; then
-            mv "$PIPELINE_DIR/smoke-parallel-weights.json" \
-              "$WEIGHTS_DIR/smoke-parallel-weights.json"
-            echo "Moved smoke-parallel-weights.json"
-        else
-            echo "smoke-parallel-weights.json not found, skipping move"
-        fi
-        if [ -f "$PIPELINE_DIR/functional-parallel-weights.json" ]; then
-            mv "$PIPELINE_DIR/functional-parallel-weights.json" \
-              "$WEIGHTS_DIR/functional-parallel-weights.json"
-            echo "Moved functional-parallel-weights.json"
-        else
-            echo "functional-parallel-weights.json not found, skipping move"
-        fi
-        if [ -f "$PIPELINE_DIR/component-parallel-weights.json" ]; then
-            mv "$PIPELINE_DIR/component-parallel-weights.json" \
-              "$WEIGHTS_DIR/component-parallel-weights.json"
-            echo "Moved component-parallel-weights.json"
-        else
-            echo "component-parallel-weights.json not found, skipping move"
-        fi
-        '''
-  } catch (hudson.AbortException e) {
-    echo "Artifacts not found or copy failed: ${e}"
+  String sourceJob = env.JOB_NAME
+  def previousBuild = currentBuild.previousCompletedBuild
+  while (pendingWeights && previousBuild) {
+    // A different stage may have failed after the suite successfully published weights.
+    if (!copyNightlyWeights(sourceJob, specific(previousBuild.number.toString()), pendingWeights)) {
+      break
+    }
+    if (pendingWeights) {
+      previousBuild = previousBuild.previousCompletedBuild
+    }
   }
 
-  sh '''
-    echo "Listing all copied artifacts:"
-    ls -l1a cypress/parallel/weights/
-    ls -l1a cypress/parallel/weights/pipeline/
-    '''
+  if (pendingWeights && sourceJob != nightlyMasterJob) {
+    copyNightlyWeights(nightlyMasterJob, lastSuccessful(), pendingWeights)
+  }
+  dir(nightlyWeightsRestoreDir) {
+    deleteDir()
+  }
+  for (String fileName in pendingWeights) {
+    echo "No valid archived Cypress weights for ${fileName}. Using the checked-in file."
+  }
 }
 
 // Set the default nightly functional spec glob.
@@ -1311,7 +1355,7 @@ withNightlyPipeline(type, product, component) {
     }
     env.BROWSER_TO_RUN = resolveSelectedNightlyBrowser()
     echo "Using browser for this pipeline run: ${env.BROWSER_TO_RUN}"
-    performArtifactOperations()
+    restoreNightlyWeights()
     setupTestSpecifications()
   }
 
