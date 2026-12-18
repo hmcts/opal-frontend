@@ -25,7 +25,7 @@ import java.time.ZonedDateTime
 @Field String uatTechnicalSuiteR1aAndR1bChoice = 'R1AAndR1B'
 @Field String functionalR1aCommand = 'test:functional:r1a'
 @Field String functionalR1aAndR1bDrop1Command = 'test:functional:r1a_and_r1b_drop1'
-@Field String functionalR1abCommand = 'test:functional:r1ab'
+@Field String functionalR1abCommand = 'test:functional:r1ab:parallel'
 @Field String functionalR1bDrop1Command = 'test:functional:r1b_drop1'
 @Field String functionalR1bOffCommand = 'test:functional:r1bOff'
 @Field String functionalR1aOffCommand = 'test:functional:r1aOff'
@@ -149,6 +149,7 @@ String failureResult = 'FAILURE'
 @Field String nightlyWeightsRestoreDir = "${nightlyWeightsDir}/restore"
 @Field String nightlySmokeWeights = 'smoke-parallel-weights.json'
 @Field String nightlyFunctionalWeights = 'functional-parallel-weights.json'
+@Field String nightlyR1abDemoWeights = 'r1ab-legacy-demo-parallel-weights.json'
 @Field String nightlyMasterJob = 'HMCTS_Nightly/opal-frontend/master'
 @Field int zeroIndex = 0
 @Field String nightlyTestUrlStaging = 'https://opal-frontend.staging.apps.hmcts.net/'
@@ -1111,7 +1112,7 @@ void runR1aAndR1bLegacyDemoStage(
   boolean shouldRunWithZephyr,
   String browserToRun
 ) {
-  String r1abCommand = shouldRunWithZephyr ? 'zephyr:test:r1ab_legacy_demo' : functionalR1abCommand
+  String r1abCommand = shouldRunWithZephyr ? 'zephyr:test:r1ab_legacy_demo:parallel' : functionalR1abCommand
   runDemoLegacyStage([
     enabled           : enabled,
     stageName         : 'R1A and R1B Legacy Demo',
@@ -1124,7 +1125,13 @@ void runR1aAndR1bLegacyDemoStage(
     reportName        : "R1A and R1B Legacy Demo Functional Test Report (${browserToRun})",
     browserToRun      : browserToRun,
   ]) {
-    builder.yarn(r1abCommand)
+    env.NIGHTLY_R1AB_DEMO_WEIGHTS = 'true'
+    long previousWeightsModifiedAt = nightlyWeightModifiedAt(nightlyR1abDemoWeights)
+    try {
+      builder.yarn(r1abCommand)
+    } finally {
+      archiveFreshNightlyWeights(nightlyR1abDemoWeights, previousWeightsModifiedAt)
+    }
   }
 }
 
@@ -1249,8 +1256,14 @@ void runLegacyStage(
 }
 
 // Resolve the pending files from this build while keeping any weights already restored from a newer one.
-boolean copyNightlyWeights(String sourceJob, Object selector, List<String> pendingWeights) {
-  String filter = pendingWeights.collect { "${nightlyWeightsArtifactDir}/${it}" }.join(',')
+boolean copyNightlyWeights(
+  String sourceJob, Object selector, List<String> pendingWeights, boolean canHaveR1abDemoWeights = true
+) {
+  List<String> candidates = pendingWeights.findAll { canHaveR1abDemoWeights || it != nightlyR1abDemoWeights }
+  if (!candidates) {
+    return true
+  }
+  String filter = candidates.collect { "${nightlyWeightsArtifactDir}/${it}" }.join(',')
   try {
     dir(nightlyWeightsRestoreDir) {
       deleteDir()
@@ -1268,7 +1281,7 @@ boolean copyNightlyWeights(String sourceJob, Object selector, List<String> pendi
     return false
   }
 
-  for (String fileName in pendingWeights.toList()) {
+  for (String fileName in candidates) {
     String candidatePath = "${nightlyWeightsRestoreDir}/${fileName}"
     if (!fileExists(candidatePath)) {
       continue
@@ -1295,6 +1308,9 @@ void restoreNightlyWeights() {
   if (params.Functional) {
     pendingWeights.add(nightlyFunctionalWeights)
   }
+  if (isSelectedLegacyDemoSuite(legacyDemoSuiteR1abChoice)) {
+    pendingWeights.add(nightlyR1abDemoWeights)
+  }
   if (!pendingWeights) {
     return
   }
@@ -1303,7 +1319,10 @@ void restoreNightlyWeights() {
   def previousBuild = currentBuild.previousCompletedBuild
   while (pendingWeights && previousBuild) {
     // A different stage may have failed after the suite successfully published weights.
-    if (!copyNightlyWeights(sourceJob, specific(previousBuild.number.toString()), pendingWeights)) {
+    // Builds before the parallel demo was introduced cannot have its cache.
+    boolean canHaveR1abDemoWeights = pendingWeights.contains(nightlyR1abDemoWeights) &&
+      previousBuild.buildVariables?.NIGHTLY_R1AB_DEMO_WEIGHTS == 'true'
+    if (!copyNightlyWeights(sourceJob, specific(previousBuild.number.toString()), pendingWeights, canHaveR1abDemoWeights)) {
       break
     }
     if (pendingWeights) {
@@ -1318,7 +1337,7 @@ void restoreNightlyWeights() {
     deleteDir()
   }
   for (String fileName in pendingWeights) {
-    echo "No valid archived Cypress weights for ${fileName}. Using the checked-in file."
+    echo "No valid archived Cypress weights for ${fileName}. Using workspace defaults."
   }
 }
 

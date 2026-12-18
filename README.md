@@ -477,10 +477,10 @@ The nightly Jenkins pipeline runs its stages in this order after checkout and te
 - `Component Tests` runs when `Component=true`.
 - `Smoke Tests` runs when `Smoke=true`.
 - `Functional Tests` runs when `Functional=true`.
-- `LEGACY_DEMO_SUITE` selects which optional demo legacy stage runs. The supported values are `R1A_AND_R1B_DROP1` (default), `R1A`, `R1A_AND_R1B`, `R1B_OFF`, `R1A_OFF`, `R1A_AND_R1B_OFF`, and `NONE`.
+- `LEGACY_DEMO_SUITE` selects which optional demo legacy stage runs. The supported values are `R1A_AND_R1B` (default), `R1A_AND_R1B_DROP1`, `R1A`, `R1B_DROP1`, `R1B_OFF`, `R1A_OFF`, `R1A_AND_R1B_OFF`, and `NONE`.
 - `R1A Legacy Demo` runs when `LEGACY_DEMO_SUITE=R1A`. It points `TEST_URL` at `https://opal-frontend.demo.apps.hmcts.net/`, switches app mode to legacy, and runs `yarn test:functional:r1a`.
 - `R1A and R1B Drop1 Legacy Demo` runs when `LEGACY_DEMO_SUITE=R1A_AND_R1B_DROP1`. It uses the same demo legacy flow and runs `yarn test:functional:r1a_and_r1b_drop1`.
-- `R1A and R1B Legacy Demo` runs when `LEGACY_DEMO_SUITE=R1A_AND_R1B`. It uses the same demo legacy flow and runs `yarn test:functional:r1ab`, including R1B Drops 1, 2 and 3.
+- `R1A and R1B Legacy Demo` runs when `LEGACY_DEMO_SUITE=R1A_AND_R1B`. It runs `yarn test:functional:r1ab:parallel` through the shared Cypress runner on up to four workers. It uses the same scenario selection as `yarn test:functional:r1ab`, including R1B Drops 1, 2 and 3. When Jenkins has no valid cached timings, the scheduler uses the checked-in `cypress/parallel/weights/r1ab-legacy-demo-parallel-weights.json`, seeded from all 84 features in the 17 December 2026 serial nightly. Jenkins restores newer valid timings when available.
 - `RunUatTech=true` enables the selected nightly UAT-Technical suite.
 - `UAT_TECHNICAL_SUITE=R1A` runs `yarn test:functional:uat_legacy_r1a`.
 - `UAT_TECHNICAL_SUITE=R1BDrop1` with `LEGACY_URL=DEV` runs `yarn test:functional:uat_legacy_r1b_drop1_jcde`.
@@ -798,6 +798,7 @@ Zephyr Automation is a tool for integrating test results and ticket management b
 - `zephyr:test:r1a_legacy_demo`: Reset outputs, run the R1A legacy demo functional suite, then create a Zephyr execution from the functional Cucumber JSON report.
 - `zephyr:test:r1a_and_r1b_drop1_legacy_demo`: Reset outputs, run the R1A and R1BDrop1 legacy demo functional suite, then create a Zephyr execution from the functional Cucumber JSON report.
 - `zephyr:test:r1ab_legacy_demo`: Reset outputs, run the R1A and R1B legacy demo functional suite, then create a Zephyr execution from the functional Cucumber JSON report.
+- `zephyr:test:r1ab_legacy_demo:parallel`: Run the nightly parallel R1A and R1B Legacy Demo and create a Zephyr execution from the merged Cucumber JSON report.
 - `zephyr:test:r1b_drop1_legacy_demo`: Reset outputs, run the R1BDrop1 legacy demo functional suite, then create a Zephyr execution from the functional Cucumber JSON report.
 - `zephyr:test:r1b_drop2_legacy_demo`: Reset outputs, run the R1BDrop2 legacy demo functional suite, then create a Zephyr execution from the functional Cucumber JSON report.
 - `zephyr:test:r1b_drop1_and_r1b_drop2_legacy_demo`: Reset outputs, run the combined R1BDrop1 and R1BDrop2 legacy demo functional suite, then create a Zephyr execution from the functional Cucumber JSON report.

@@ -71,4 +71,7 @@ test('R1A/R1B legacy demo includes all R1B drops while excluding UAT, skipped, s
     assert.equal(selected.evaluate([tag]), false);
   }
   assert.ok(scripts['zephyr:test:r1ab_legacy_demo'].includes('yarn test:functional:r1ab --reset'));
+  assert.equal(scripts['test:functional:r1ab:parallel'], 'yarn test:functional:r1ab --legacy-demo-parallel');
+  assert.ok(scripts['zephyr:test:r1ab_legacy_demo:parallel'].includes('yarn test:functional:r1ab:parallel'));
+  assert.ok(scripts['zephyr:test:r1ab_legacy_demo:parallel'].includes('yarn zephyr:cucumber:functional:jira-execute'));
 });
