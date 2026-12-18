@@ -4,7 +4,7 @@ nodejs:
   ingressHost: ${SERVICE_FQDN}
   environment:
     FRONTEND_HOSTNAME: https://${SERVICE_FQDN}
-    OPAL_FINES_SERVICE_API_URL: http://${SERVICE_NAME}-opal-fines-service
+    OPAL_FINES_SERVICE_API_URL: http://${SERVICE_NAME}-opal-fines-service.staging.platform.hmcts.net
     OPAL_USER_SERVICE_API_URL: https://opal-user-service{{ include `opal.envSuffix` . }}.staging.platform.hmcts.net
     DYNATRACE_ENABLED: "${DYNATRACE_ENABLED}"
     DYNATRACE_SCRIPT_URL: "${DYNATRACE_SCRIPT_URL}"
