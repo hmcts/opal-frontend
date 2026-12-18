@@ -70,24 +70,32 @@ describe('Global Version Control Mechanism - Component Tests', () => {
 
       setupAccountEnquiryComponent(componentProperties);
 
+      cy.wait('@getDefendantHeaderSummary');
+      cy.wait('@getAtAGlance');
       cy.get(DOM_ELEMENTS.warningBanner).should('not.exist');
       cy.get(DOM_ELEMENTS.atAGlanceTab).should('be.visible');
 
-      // Navigate to other tabs - warning should not exist
-      cy.get(DOM_ELEMENTS.defendantTab).click();
-      cy.get(DOM_ELEMENTS.warningBanner).should('not.exist');
+      const tabs = [
+        { selector: DOM_ELEMENTS.defendantTab, request: '@getDefendantDetails' },
+        { selector: DOM_ELEMENTS.paymentTermsTab, request: '@getPaymentTerms' },
+        { selector: DOM_ELEMENTS.enforcementTab, request: '@getEnforcementStatus' },
+        { selector: DOM_ELEMENTS.impositionsTab, request: '@getImpositions' },
+        { selector: DOM_ELEMENTS.historyNotesTab, request: '@getHistoryAndNotes' },
+        { selector: DOM_ELEMENTS.atAGlanceTab, request: '@getAtAGlance' },
+      ] as const;
 
-      cy.get(DOM_ELEMENTS.paymentTermsTab).click();
-      cy.get(DOM_ELEMENTS.warningBanner).should('not.exist');
+      for (const previousVisits of [0, 1]) {
+        for (const { selector, request } of tabs) {
+          const previousRequests = previousVisits + (selector === DOM_ELEMENTS.atAGlanceTab ? 1 : 0);
+          cy.get(`${request}.all`).should('have.length', previousRequests);
+          cy.get(selector).click();
+          cy.wait(request);
+          cy.get(`${request}.all`).should('have.length', previousRequests + 1);
+          cy.get(DOM_ELEMENTS.warningBanner).should('not.exist');
+        }
+      }
 
-      cy.get(DOM_ELEMENTS.enforcementTab).click();
-      cy.get(DOM_ELEMENTS.warningBanner).should('not.exist');
-
-      cy.get(DOM_ELEMENTS.impositionsTab).click();
-      cy.get(DOM_ELEMENTS.warningBanner).should('not.exist');
-
-      cy.get(DOM_ELEMENTS.historyNotesTab).click();
-      cy.get(DOM_ELEMENTS.warningBanner).should('not.exist');
+      cy.get('@getDefendantHeaderSummary.all').should('have.length', 1);
     },
   );
 
@@ -95,51 +103,69 @@ describe('Global Version Control Mechanism - Component Tests', () => {
     '(AC2a, AC2b, AC2bi) When navigating to a new tab with version changes, tab displays with orange warning banner matching design',
     { tags: [...buildTags('@JIRA-STORY:PO-2140'), '@JIRA-EPIC:PO-2239', '@JIRA-TEST-KEY:PO-4236'] },
     () => {
-      // Use different ETags to simulate version changes
-      const headerEtag = 'W/"version-1"';
-      const atAGlanceEtag = 'W/"version-2"';
-      const paymentTermsEtag = 'W/"version-3"';
-      const impositionsEtag = 'W/"version-4"';
+      const initialAccountEtag = '"1"';
+      const updatedAccountVersion = '2';
+      const updatedAccountEtag = `"${updatedAccountVersion}"`;
 
-      interceptDefendantHeader(77, DEFENDANT_HEADER_MOCK, headerEtag);
+      interceptDefendantHeader(77, DEFENDANT_HEADER_MOCK, initialAccountEtag);
+      interceptAtAGlance(77, OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK, initialAccountEtag);
       interceptDefendantDetails(
         77,
         {
-          version: DEFENDANT_HEADER_MOCK.version, // Use same version as header to show they match
+          version: updatedAccountVersion,
           defendant_account_party: OPAL_FINES_ACCOUNT_DEFENDANT_ACCOUNT_PARTY_MOCK.defendant_account_party,
         },
-        headerEtag, // Use headerEtag to match the header version
+        updatedAccountEtag,
       );
-      interceptAtAGlance(77, OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK, atAGlanceEtag);
-      interceptPaymentTerms(77, OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_PAYMENT_TERMS_LATEST_MOCK, paymentTermsEtag);
+      interceptPaymentTerms(77, OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_PAYMENT_TERMS_LATEST_MOCK, updatedAccountEtag);
       interceptResultByCode('REM');
-      interceptEnforcementStatus(77, OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK, '123');
-      interceptImpositions(77, OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK, impositionsEtag);
-      interceptHistoryAndNotes(77, OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_HISTORY_AND_NOTES_TAB_REF_DATA_MOCK, '123');
+      interceptEnforcementStatus(
+        77,
+        OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK,
+        updatedAccountEtag,
+      );
+      interceptImpositions(77, OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK, updatedAccountEtag);
+      interceptHistoryAndNotes(
+        77,
+        OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_HISTORY_AND_NOTES_TAB_REF_DATA_MOCK,
+        updatedAccountEtag,
+      );
 
       setupAccountEnquiryComponent(componentProperties);
 
-      cy.get(DOM_ELEMENTS.warningBanner).should('exist');
-      cy.get(DOM_ELEMENTS.warningBanner).should('have.attr', 'type', 'warning');
+      cy.wait('@getDefendantHeaderSummary');
+      cy.wait('@getAtAGlance');
+      cy.get(DOM_ELEMENTS.warningBanner).should('not.exist');
+
+      // Subsequent tab requests see the updated account, including a return to At a glance.
+      interceptAtAGlance(77, OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK, updatedAccountEtag);
+      cy.get(DOM_ELEMENTS.defendantTab).click();
+      cy.wait('@getDefendantDetails');
+      cy.get(DOM_ELEMENTS.warningBanner).should('be.visible').and('have.attr', 'type', 'warning');
       cy.get(DOM_ELEMENTS.warningBannerIcon).should('have.attr', 'type', 'warning');
       cy.get(DOM_ELEMENTS.bannerText).should('contain', 'Some information on this page may be out of date');
       cy.get(DOM_ELEMENTS.refreshLink).should('contain', 'Refresh').and('be.visible');
 
-      // Navigate to other tabs - warning should persist
-      cy.get(DOM_ELEMENTS.defendantTab).click();
-      cy.get(DOM_ELEMENTS.warningBanner).should('exist');
-
       cy.get(DOM_ELEMENTS.paymentTermsTab).click();
+      cy.wait('@getPaymentTerms');
       cy.get(DOM_ELEMENTS.warningBanner).should('exist');
 
       cy.get(DOM_ELEMENTS.enforcementTab).click();
+      cy.wait('@getEnforcementStatus');
       cy.get(DOM_ELEMENTS.warningBanner).should('exist');
 
       cy.get(DOM_ELEMENTS.impositionsTab).click();
+      cy.wait('@getImpositions');
       cy.get(DOM_ELEMENTS.warningBanner).should('exist');
 
       cy.get(DOM_ELEMENTS.historyNotesTab).click();
+      cy.wait('@getHistoryAndNotes');
       cy.get(DOM_ELEMENTS.warningBanner).should('exist');
+
+      cy.get(DOM_ELEMENTS.atAGlanceTab).click();
+      cy.wait('@getAtAGlance');
+      cy.get(DOM_ELEMENTS.warningBanner).should('exist');
+      cy.get('@getDefendantHeaderSummary.all').should('have.length', 1);
     },
   );
 
