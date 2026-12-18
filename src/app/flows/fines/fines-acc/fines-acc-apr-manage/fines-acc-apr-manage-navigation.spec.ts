@@ -64,8 +64,9 @@ class AccessDeniedHostComponent {}
 
 describe('APR Manage navigation from Payment terms', () => {
   const detailsUrl = '/fines/account/defendant/123/details';
-  const manageUrl = '/fines/account/defendant/123/alternate/payment/reference/manage';
-  const deniedUrl = '/fines/account/defendant/123/alternate/payment/reference/denied';
+  const aprUrl = '/fines/account/defendant/123/alternate/payment/reference';
+  const manageUrl = `${aprUrl}/manage`;
+  const deniedUrl = `${aprUrl}/denied`;
   let bankingInterfacesEnabled: boolean;
   let permittedBusinessUnitId: number;
   let references: IOpalFinesApr[];
@@ -203,14 +204,17 @@ describe('APR Manage navigation from Payment terms', () => {
     expect(TestBed.inject(Router).url).toBe(`${detailsUrl}#payment-terms`);
   });
 
-  it('redirects direct entry to the shared denied page when banking interfaces is disabled', async () => {
-    bankingInterfacesEnabled = false;
-    const harness = await RouterTestingHarness.create(manageUrl);
+  it.each(['manage', 'add', 'change', 'delete', 'denied'])(
+    'redirects direct entry to APR %s when banking interfaces is disabled',
+    async (page) => {
+      bankingInterfacesEnabled = false;
+      const harness = await RouterTestingHarness.create(`${aprUrl}/${page}?alternatePaymentReferenceId=11`);
 
-    expect(TestBed.inject(Router).url).toBe('/access-denied');
-    expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(AccessDeniedHostComponent);
-    expect(opalFines.getAprs).not.toHaveBeenCalled();
-  });
+      expect(TestBed.inject(Router).url).toBe('/access-denied');
+      expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(AccessDeniedHostComponent);
+      expect(opalFines.getAprs).not.toHaveBeenCalled();
+    },
+  );
 
   it('denies the visible link when permission 24 is granted only in another business unit', async () => {
     permittedBusinessUnitId = 78;
