@@ -59,7 +59,9 @@ import { FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_CONTROL_NAMES } from '../con
 import { FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_CREDITOR_TYPES } from '../constants/fines-acc-minor-creditor-add-amend-convert-creditor-types.constant';
 import { FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_INDIVIDUAL_CONTROL_NAMES } from '../constants/fines-acc-minor-creditor-add-amend-convert-control-names-individual.constant';
 import { FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_COMPANY_CONTROL_NAMES } from '../constants/fines-acc-minor-creditor-add-amend-convert-control-names-company.constant';
-import { normalizeSortCode, sortCodeValidator } from '../../../validators/sort-code.validator';
+import { FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_BACS_CONTROL_NAMES } from '../constants/fines-acc-minor-creditor-add-amend-convert-control-names-bacs.constant';
+import { hasMinorCreditorPaymentChanged } from '../utils/minor-creditor-payment-changed.utils';
+import { sortCodeValidator } from '../../../validators/sort-code.validator';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { RELEASE_1A_1_2_FEATURE_FLAG } from '../../../constants/release-feature-flags.constant';
 import { getFeatureFlagReleaseState } from '../../../utils/fines-section-permissions.utils';
@@ -70,6 +72,7 @@ const ALPHANUMERIC_WITH_SPACES_PATTERN_VALIDATOR = patternValidator(
   'alphanumericTextPattern',
 );
 const NUMERIC_PATTERN_VALIDATOR = patternValidator(NUMERIC_PATTERN, 'numericalTextPattern');
+const NON_WHITESPACE_REQUIRED_VALIDATOR = patternValidator(/\S/, 'required');
 @Component({
   selector: 'app-fines-acc-minor-creditor-add-amend-convert-form',
   imports: [
@@ -100,6 +103,7 @@ export class FinesAccMinorCreditorAddAmendConvertFormComponent
 {
   private readonly finesAccStore = inject(FinesAccountStore);
   private readonly globalStore = inject(GlobalStore);
+  private bacsValidationRequired = false;
   protected override formSubmit = new EventEmitter<IFinesAccMinorCreditorAddAmendConvertForm>();
   protected readonly accountNumber = this.finesAccStore.getAccountNumber();
   protected readonly partyName = this.finesAccStore.party_name();
@@ -191,6 +195,17 @@ export class FinesAccMinorCreditorAddAmendConvertFormComponent
   }
 
   /**
+   * Creates a control whose validators run only when the amendment will submit BACS details.
+   *
+   * @param validators - The rules to apply when BACS validation is required.
+   * @returns The control with conditional validation.
+   */
+  private createBacsControl(validators: ValidatorFn[]): FormControl {
+    const validate = Validators.compose(validators);
+    return this.createFormControl([(control) => (this.bacsValidationRequired && validate ? validate(control) : null)]);
+  }
+
+  /**
    * Builds detached BACS payment detail controls for the nested-form helpers.
    */
   private buildPaymentDetailControls(): FormGroup {
@@ -204,19 +219,24 @@ export class FinesAccMinorCreditorAddAmendConvertFormComponent
       : [Validators.required, Validators.minLength(6), Validators.maxLength(6), NUMERIC_PATTERN_VALIDATOR];
 
     return new FormGroup({
-      [this.controls.bankAccountName]: this.createFormControl([
+      [this.controls.bankAccountName]: this.createBacsControl([
         Validators.required,
+        NON_WHITESPACE_REQUIRED_VALIDATOR,
         Validators.maxLength(18),
         SINGLE_ASCII_CHARACTERS_PATTERN_VALIDATOR,
       ]),
-      [this.controls.bankSortCode]: this.createFormControl(sortCodeValidators),
-      [this.controls.bankAccountNumber]: this.createFormControl([
+      [this.controls.bankSortCode]: this.createBacsControl(sortCodeValidators),
+      [this.controls.bankAccountNumber]: this.createBacsControl([
         Validators.required,
         Validators.minLength(6),
         Validators.maxLength(8),
         NUMERIC_PATTERN_VALIDATOR,
       ]),
-      [this.controls.bankAccountReference]: this.createFormControl([Validators.required, Validators.maxLength(18)]),
+      [this.controls.bankAccountReference]: this.createBacsControl([
+        Validators.required,
+        NON_WHITESPACE_REQUIRED_VALIDATOR,
+        Validators.maxLength(18),
+      ]),
     });
   }
 
@@ -327,7 +347,30 @@ export class FinesAccMinorCreditorAddAmendConvertFormComponent
   }
 
   /**
+   * Revalidates the full BACS group when the requirement to submit BACS details changes.
+   * Saved BACS values can remain as they are during an unrelated edit. Suppress validation
+   * events so recalculating validity does not trigger this check again.
+   */
+  private updateBacsValidation(): void {
+    const formData: IFinesAccMinorCreditorAddAmendConvertState = this.form.getRawValue();
+    const shouldValidate =
+      formData.facc_minor_creditor_pay_by_bacs === true &&
+      hasMinorCreditorPaymentChanged(this.initialFormData.formData, formData, this.isR1A12Enabled);
+
+    if (this.bacsValidationRequired === shouldValidate) {
+      return;
+    }
+
+    this.bacsValidationRequired = shouldValidate;
+    for (const name of FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_BACS_CONTROL_NAMES) {
+      this.form.get(name)?.updateValueAndValidity({ onlySelf: true, emitEvent: false });
+    }
+    this.form.updateValueAndValidity({ emitEvent: false });
+  }
+
+  /**
    * Sets up dynamic validation for the form controls based on changes to the creditor type and payment details.
+   * Rechecks whether BACS validation is required as the form values change.
    */
   private setupDynamicValidation(): void {
     this.subscribeValidation(() => {
@@ -339,6 +382,8 @@ export class FinesAccMinorCreditorAddAmendConvertFormComponent
       this.handlePaymentDetailsChange(this.form.get(this.controls.payByBacs)?.value === true);
       this.resetErrorMessages();
     }, this.form.get(this.controls.payByBacs));
+
+    this.subscribeValidation(() => this.updateBacsValidation(), this.form);
   }
 
   /**
@@ -395,13 +440,13 @@ export class FinesAccMinorCreditorAddAmendConvertFormComponent
     super.ngOnInit();
   }
 
+  /**
+   * Refreshes the BACS validation requirement before the shared submit handler checks form validity.
+   *
+   * @param event - The form submit event.
+   */
   public override handleFormSubmit(event: SubmitEvent): void {
-    const sortCodeControl = this.form.get(this.controls.bankSortCode);
-
-    if (this.isR1A12Enabled && sortCodeControl?.valid && sortCodeControl.value) {
-      sortCodeControl.setValue(normalizeSortCode(sortCodeControl.value), { emitEvent: false });
-    }
-
+    this.updateBacsValidation();
     super.handleFormSubmit(event);
   }
 

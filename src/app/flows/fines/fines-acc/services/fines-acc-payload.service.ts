@@ -32,8 +32,10 @@ import { IOpalFinesUpdateDefendantAccountCollectionOrder } from '@services/fines
 import { IAbstractFormBaseForm } from '@hmcts/opal-frontend-common/components/abstract/abstract-form-base/interfaces';
 import { IFinesAccEnfColloChangeFormState } from '../fines-acc-enf-collo-change/interfaces/fines-acc-enf-collo-change-form-state.interface';
 import { FINES_ACC_COLLECTION_ORDER_PAYLOAD_DEFAULTS } from './constants/fines-acc-collection-order-payload-defaults.constant';
-import { IOpalFinesUpdateMinorCreditorAccountPayload } from '../../services/opal-fines-service/interfaces/opal-fines-update-minor-creditor-account-payload.interface';
-import { IOpalFinesAccountMinorCreditorAtAGlance } from '../../services/opal-fines-service/interfaces/opal-fines-account-minor-creditor-at-a-glance.interface';
+import {
+  IOpalFinesMinorCreditorPaymentUpdate,
+  IOpalFinesUpdateMinorCreditorAccountPayload,
+} from '../../services/opal-fines-service/interfaces/opal-fines-update-minor-creditor-account-payload.interface';
 import { normalizeSortCode } from '../../validators/sort-code.validator';
 import { RELEASE_1A_1_2_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
 import { getFeatureFlagReleaseState } from '../../utils/fines-section-permissions.utils';
@@ -45,6 +47,7 @@ import { IOpalFinesAddEnforcementActionPayload } from '../../services/opal-fines
 import { buildEnforcementActionAddPayload } from './utils/fines-acc-payload-build-enforcement-action-add.utils';
 import { IOpalFinesAccountMinorCreditorCreditor } from '../../services/opal-fines-service/interfaces/opal-fines-account-minor-creditor-creditor.interface';
 import { IFinesAccMinorCreditorAddAmendConvertState } from '../fines-acc-minor-creditor-add-amend-convert/interfaces/fines-acc-minor-creditor-add-amend-convert-state.interface';
+import { hasMinorCreditorPaymentChanged } from '../fines-acc-minor-creditor-add-amend-convert/utils/minor-creditor-payment-changed.utils';
 import { transformMinorCreditorAccountPayload } from './utils/fines-acc-payload-transform-minor-creditor-data.utils';
 import { IFinesAccDefendantDetailsHistoryAndNotesFilterForm } from '../fines-acc-defendant-details/fines-acc-defendant-details-history-and-notes-tab/interfaces/fines-acc-defendant-details-history-and-notes-filter-form.interface';
 import { IOpalFinesDefendantAccountHistoryParams } from '@services/fines/opal-fines-service/interfaces/opal-fines-defendant-account-history-params.interface';
@@ -105,6 +108,35 @@ export class FinesAccPayloadService {
         .business_unit_users.find((businessUnitUser) => businessUnitUser.business_unit_id === businessUnitId)
         ?.business_unit_user_id ?? null
     );
+  }
+
+  /**
+   * Builds the complete payment group for a BACS change, with explicit nulls when BACS is turned off.
+   * Sort codes are normalized when the release setting allows separators.
+   *
+   * @param initialState - The form state populated from the saved creditor details.
+   * @param formState - The submitted amend form state.
+   * @returns The payment group, or undefined if the existing payment details should be preserved.
+   */
+  private buildMinorCreditorPaymentUpdate(
+    initialState: IFinesAccMinorCreditorAddAmendConvertState,
+    formState: IFinesAccMinorCreditorAddAmendConvertState,
+  ): IOpalFinesMinorCreditorPaymentUpdate | undefined {
+    const allowSortCodeSeparators = this.release1A12Enabled;
+    if (!hasMinorCreditorPaymentChanged(initialState, formState, allowSortCodeSeparators)) {
+      return undefined;
+    }
+
+    const payByBacs = formState.facc_minor_creditor_pay_by_bacs === true;
+    const sortCode = formState.facc_minor_creditor_bank_sort_code;
+    const submittedSortCode = allowSortCodeSeparators ? normalizeSortCode(sortCode) : sortCode;
+    return {
+      pay_by_bacs: payByBacs,
+      account_name: payByBacs ? formState.facc_minor_creditor_bank_account_name : null,
+      sort_code: payByBacs ? submittedSortCode : null,
+      account_number: payByBacs ? formState.facc_minor_creditor_bank_account_number : null,
+      account_reference: payByBacs ? formState.facc_minor_creditor_bank_account_reference : null,
+    };
   }
 
   /**
@@ -490,28 +522,21 @@ export class FinesAccPayloadService {
   }
 
   /**
-   * Builds the update payload for amending minor creditor account details.
+   * Builds a PATCH with party and address details, adding the complete payment group only when
+   * payment settings change. The existing payment hold is preserved.
    *
-   * @param currentData - The current creditor-tab data from the API
-   * @param formState - The submitted minor creditor amend form state
-   * @returns The payload object conforming to the minor creditor update API contract
+   * @param currentData - The current creditor-tab data from the API.
+   * @param formState - The submitted minor creditor amend form state.
+   * @returns The minor creditor amendment payload.
    */
   public buildMinorCreditorAccountAmendPayload(
     currentData: IOpalFinesAccountMinorCreditorCreditor,
     formState: IFinesAccMinorCreditorAddAmendConvertState,
-  ): IOpalFinesUpdateMinorCreditorAccountPayload {
+  ) {
     const isCompany = formState.facc_minor_creditor_creditor_type === 'company';
-    const hasBacsDetails = formState.facc_minor_creditor_pay_by_bacs === true;
-    let sortCode: string | null = null;
-
-    if (hasBacsDetails) {
-      sortCode = this.release1A12Enabled
-        ? normalizeSortCode(formState.facc_minor_creditor_bank_sort_code)
-        : formState.facc_minor_creditor_bank_sort_code;
-    }
+    const payment = this.buildMinorCreditorPaymentUpdate(this.mapMinorCreditorAccountPayload(currentData), formState);
 
     return {
-      creditor_account_id: currentData.creditor_account_id,
       party_details: {
         party_id: currentData.party_details.party_id,
         organisation_flag: isCompany,
@@ -543,15 +568,8 @@ export class FinesAccPayloadService {
         address_line_5: formState.facc_minor_creditor_address_line_5,
         postcode: formState.facc_minor_creditor_post_code,
       },
-      payment: {
-        pay_by_bacs: hasBacsDetails,
-        hold_payment: currentData.payment.hold_payment,
-        account_name: hasBacsDetails ? formState.facc_minor_creditor_bank_account_name : null,
-        sort_code: sortCode,
-        account_number: hasBacsDetails ? formState.facc_minor_creditor_bank_account_number : null,
-        account_reference: hasBacsDetails ? formState.facc_minor_creditor_bank_account_reference : null,
-      },
-    };
+      ...(payment && { payment }),
+    } satisfies IOpalFinesUpdateMinorCreditorAccountPayload;
   }
 
   /**
@@ -641,25 +659,6 @@ export class FinesAccPayloadService {
           ...partyDetails,
           ...(partyDetails.organisation_flag ? { organisation_details } : { individual_details }),
         },
-      },
-    };
-  }
-
-  /**
-   * Builds the base payload for updating a minor creditor account.
-   * @param data - The minor creditor account at a glance data
-   * @returns The payload object conforming to the IOpalFinesUpdateMinorCreditorAccountPayload interface
-   */
-  public buildMinorCreditorAccountUpdatePayload(
-    data: IOpalFinesAccountMinorCreditorAtAGlance,
-  ): IOpalFinesUpdateMinorCreditorAccountPayload {
-    return {
-      creditor_account_id: data.creditor_account_id,
-      party_details: data.party,
-      address: data.address,
-      payment: {
-        pay_by_bacs: data.payment.is_bacs,
-        hold_payment: data.payment.hold_payment,
       },
     };
   }

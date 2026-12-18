@@ -22,11 +22,13 @@ import { MINOR_CREDITOR_AMEND_ELEMENTS as AMEND } from '../../../../shared/selec
 import { mount } from 'cypress/angular';
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
+import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { FinesAccountStore } from 'src/app/flows/fines/fines-acc/stores/fines-acc.store';
 import { FinesAccMinorCreditorAddAmendConvertFormComponent } from 'src/app/flows/fines/fines-acc/fines-acc-minor-creditor-add-amend-convert/fines-acc-minor-creditor-add-amend-convert-form/fines-acc-minor-creditor-add-amend-convert-form.component';
 import { FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_FORM } from 'src/app/flows/fines/fines-acc/fines-acc-minor-creditor-add-amend-convert/constants/fines-acc-minor-creditor-add-amend-convert-form.constant';
 import { IFinesAccMinorCreditorAddAmendConvertState } from 'src/app/flows/fines/fines-acc/fines-acc-minor-creditor-add-amend-convert/interfaces/fines-acc-minor-creditor-add-amend-convert-state.interface';
 import { FINES_PERMISSIONS } from 'src/app/constants/fines-permissions.constant';
+import { RELEASE_1A_1_2_FEATURE_FLAG } from 'src/app/flows/fines/constants/release-feature-flags.constant';
 
 const ACCOUNT_ENQUIRY_JIRA_LABEL = '@JIRA-LABEL:account-enquiry';
 const AMEND_MINOR_CREDITOR_STORY_TAG = '@JIRA-STORY:PO-1984';
@@ -74,9 +76,11 @@ const setupMinorCreditorAmendScreen = (creditorData = createMinorCreditorAmendCr
   cy.get(AMEND.form).should('exist');
 };
 
-const setupMinorCreditorAmendCompanyScreen = () => {
+const setupMinorCreditorAmendCompanyScreen = (
+  creditorData = createMinorCreditorAmendCompanyCreditorMock(true),
+  allowSortCodeSeparators = false,
+) => {
   const header = createMinorCreditorAmendHeaderMock();
-  const creditorData = createMinorCreditorAmendCompanyCreditorMock(true);
 
   header.party.organisation_flag = true;
   header.party.organisation_details = { organisation_name: 'Amend Minor Co Ltd', organisation_aliases: null };
@@ -89,6 +93,11 @@ const setupMinorCreditorAmendCompanyScreen = () => {
 
   setupAccountEnquiryComponent({
     ...componentProperties,
+    globalStoreFactory: () => {
+      const store = new GlobalStore();
+      store.setFeatureFlags({ [RELEASE_1A_1_2_FEATURE_FLAG]: allowSortCodeSeparators });
+      return store;
+    },
     finesAccountStoreFactory: () =>
       buildSeededAccountStore(MINOR_CREDITOR_ACCOUNT_ID, {
         account_number: header.creditor.account_number,
@@ -253,12 +262,10 @@ describe('Minor Creditor Account Enquiry - Amend Minor Creditor Details', () => 
     () => {
       mountMinorCreditorAmendForm({
         ...getValidIndividualMinorCreditorFormOverrides(),
-        facc_minor_creditor_bank_account_name: null,
-        facc_minor_creditor_bank_sort_code: null,
-        facc_minor_creditor_bank_account_number: null,
-        facc_minor_creditor_bank_account_reference: null,
+        facc_minor_creditor_pay_by_bacs: false,
       });
 
+      cy.get(AMEND.payByBacsLabel).click();
       cy.get(AMEND.submitButton).click();
       cy.get(AMEND.errorSummary).should('contain.text', 'Enter name on account');
       cy.get(AMEND.errorSummary).should('contain.text', 'Enter sort code');
@@ -268,14 +275,81 @@ describe('Minor Creditor Account Enquiry - Amend Minor Creditor Details', () => 
   );
 
   it(
+    'AC2. should require a non-blank BACS account name and payment reference before saving',
+    { tags: buildTags('@JIRA-STORY:PO-11892', AMEND_MINOR_CREDITOR_EPIC_TAG) },
+    () => {
+      setupMinorCreditorAmendCompanyScreen();
+
+      cy.get(AMEND.bankAccountNameInput).clear().type('   ');
+      cy.get(AMEND.bankAccountReferenceInput).clear().type('   ');
+      cy.get(AMEND.submitButton).click();
+
+      cy.get(AMEND.errorSummary).should('contain.text', 'Enter name on account');
+      cy.get(AMEND.errorSummary).should('contain.text', 'Enter payment reference');
+      cy.get('@patchMinorCreditorAccount.all').should('have.length', 0);
+
+      cy.get(AMEND.bankAccountNameInput).clear().type('Updated Account');
+      cy.get(AMEND.bankAccountReferenceInput).clear().type('NEWREF');
+      cy.get(AMEND.submitButton).click();
+
+      cy.wait('@patchMinorCreditorAccount')
+        .its('request.body.payment')
+        .should('include', { account_name: 'Updated Account', account_reference: 'NEWREF' });
+    },
+  );
+
+  it(
+    'AC2. should save an address edit with unchanged whitespace-only BACS details',
+    { tags: buildTags('@JIRA-STORY:PO-11892', AMEND_MINOR_CREDITOR_EPIC_TAG) },
+    () => {
+      const creditor = createMinorCreditorAmendCompanyCreditorMock(true);
+      creditor.payment.account_name = '   ';
+      creditor.payment.account_reference = '   ';
+      setupMinorCreditorAmendCompanyScreen(creditor);
+
+      cy.get(AMEND.addressLine1Input).clear().type('2 Test Street');
+      cy.get(AMEND.submitButton).click();
+
+      cy.wait('@patchMinorCreditorAccount')
+        .its('request.body')
+        .should((body) => {
+          expect(body.address.address_line_1).to.eq('2 Test Street');
+          expect(body).to.have.all.keys('party_details', 'address');
+        });
+    },
+  );
+
+  it(
+    'AC2. should validate the unchanged account name when the payment reference changes',
+    { tags: buildTags('@JIRA-STORY:PO-11892', AMEND_MINOR_CREDITOR_EPIC_TAG) },
+    () => {
+      const creditor = createMinorCreditorAmendCompanyCreditorMock(true);
+      creditor.payment.account_name = '   ';
+      setupMinorCreditorAmendCompanyScreen(creditor);
+
+      cy.get(AMEND.bankAccountReferenceInput).clear().type('NEWREF');
+      assertMinorCreditorAmendErrorSummary('Enter name on account');
+      cy.get('@patchMinorCreditorAccount.all').should('have.length', 0);
+
+      cy.get(AMEND.bankAccountReferenceInput).clear().type('MCREF123');
+      cy.get(AMEND.companyNameInput).clear().type('Updated Minor Co Ltd');
+      cy.get(AMEND.submitButton).click();
+
+      cy.wait('@patchMinorCreditorAccount')
+        .its('request.body')
+        .should((body) => {
+          expect(body.party_details.organisation_details.organisation_name).to.eq('Updated Minor Co Ltd');
+          expect(body).to.have.all.keys('party_details', 'address');
+        });
+    },
+  );
+
+  it(
     'AC3b.iv: shows an error when the BACS account number has fewer than 6 digits',
     { tags: [...buildTags(AMEND_MINOR_CREDITOR_STORY_TAG, AMEND_MINOR_CREDITOR_EPIC_TAG), '@JIRA-TEST-KEY:PO-7484'] },
     () => {
-      mountMinorCreditorAmendForm({
-        ...getValidIndividualMinorCreditorFormOverrides(),
-        facc_minor_creditor_bank_account_number: '12345',
-      });
-
+      mountMinorCreditorAmendForm(getValidIndividualMinorCreditorFormOverrides());
+      cy.get(AMEND.bankAccountNumberInput).clear().type('12345');
       assertMinorCreditorAmendErrorSummary('Account number must be between 6 and 8 digits long');
     },
   );
@@ -284,11 +358,8 @@ describe('Minor Creditor Account Enquiry - Amend Minor Creditor Details', () => 
     'AC3b.v: shows an error when the BACS account number contains non-numerical characters',
     { tags: [...buildTags(AMEND_MINOR_CREDITOR_STORY_TAG, AMEND_MINOR_CREDITOR_EPIC_TAG), '@JIRA-TEST-KEY:PO-7485'] },
     () => {
-      mountMinorCreditorAmendForm({
-        ...getValidIndividualMinorCreditorFormOverrides(),
-        facc_minor_creditor_bank_account_number: '12AB56',
-      });
-
+      mountMinorCreditorAmendForm(getValidIndividualMinorCreditorFormOverrides());
+      cy.get(AMEND.bankAccountNumberInput).clear().type('12AB56');
       assertMinorCreditorAmendErrorSummary('Enter a valid account number like 00733445');
     },
   );
@@ -297,17 +368,67 @@ describe('Minor Creditor Account Enquiry - Amend Minor Creditor Details', () => 
     'AC3b.vi: shows sort code validation errors for invalid BACS sort codes',
     { tags: [...buildTags(AMEND_MINOR_CREDITOR_STORY_TAG, AMEND_MINOR_CREDITOR_EPIC_TAG), '@JIRA-TEST-KEY:PO-7486'] },
     () => {
-      mountMinorCreditorAmendForm({
-        ...getValidIndividualMinorCreditorFormOverrides(),
-        facc_minor_creditor_bank_sort_code: '12AB56',
-      });
-
+      mountMinorCreditorAmendForm(getValidIndividualMinorCreditorFormOverrides());
+      cy.get(AMEND.bankSortCodeInput).clear().type('12AB56');
       assertMinorCreditorAmendErrorSummary('Enter a valid sort code like 309430');
     },
   );
 
   it(
-    'AC2b: saves amended company minor creditor details with BACS and returns to the creditor tab',
+    'AC2. should reject added sort-code separators when the feature flag is off',
+    { tags: buildTags('@JIRA-STORY:PO-11892', AMEND_MINOR_CREDITOR_EPIC_TAG) },
+    () => {
+      setupMinorCreditorAmendCompanyScreen(createMinorCreditorAmendCompanyCreditorMock(true), false);
+
+      cy.get(AMEND.bankSortCodeInput).should('have.value', '112233');
+      cy.get(AMEND.bankSortCodeInput).clear().type('11-22-33');
+      assertMinorCreditorAmendErrorSummary('Enter a valid sort code like 309430');
+      cy.get('@patchMinorCreditorAccount.all').should('have.length', 0);
+    },
+  );
+
+  it(
+    'AC2. should omit payment for a sort-code formatting change when the feature flag is on',
+    { tags: buildTags('@JIRA-STORY:PO-11892', AMEND_MINOR_CREDITOR_EPIC_TAG) },
+    () => {
+      setupMinorCreditorAmendCompanyScreen(createMinorCreditorAmendCompanyCreditorMock(true), true);
+
+      cy.get(AMEND.bankSortCodeInput).should('have.value', '112233');
+      cy.get(AMEND.bankSortCodeInput).clear().type('11-22-33');
+      cy.get(AMEND.addressLine1Input).clear().type('2 Test Street');
+      cy.get(AMEND.submitButton).click();
+
+      cy.wait('@patchMinorCreditorAccount')
+        .its('request.body')
+        .should((body) => {
+          expect(body.address.address_line_1).to.eq('2 Test Street');
+          expect(body).to.have.all.keys('party_details', 'address');
+        });
+    },
+  );
+
+  it(
+    'AC2. should send the new sort code as six digits when the feature flag is on',
+    { tags: buildTags('@JIRA-STORY:PO-11892', AMEND_MINOR_CREDITOR_EPIC_TAG) },
+    () => {
+      setupMinorCreditorAmendCompanyScreen(createMinorCreditorAmendCompanyCreditorMock(true), true);
+
+      cy.get(AMEND.bankSortCodeInput).should('have.value', '112233');
+      cy.get(AMEND.bankSortCodeInput).clear().type('02-44-66');
+      cy.get(AMEND.submitButton).click();
+
+      cy.wait('@patchMinorCreditorAccount').its('request.body.payment').should('deep.equal', {
+        pay_by_bacs: true,
+        account_name: 'Amend Minor Co Ltd',
+        sort_code: '024466',
+        account_number: '12345678',
+        account_reference: 'MCREF123',
+      });
+    },
+  );
+
+  it(
+    'AC2b: saves a company name change without sending its existing BACS details',
     { tags: [...buildTags(AMEND_MINOR_CREDITOR_STORY_TAG, AMEND_MINOR_CREDITOR_EPIC_TAG), '@JIRA-TEST-KEY:PO-7487'] },
     () => {
       setupMinorCreditorAmendCompanyScreen();
@@ -328,16 +449,64 @@ describe('Minor Creditor Account Enquiry - Amend Minor Creditor Details', () => 
         .should((body) => {
           expect(body.party_details.organisation_flag).to.eq(true);
           expect(body.party_details.organisation_details.organisation_name).to.eq('Updated Minor Co Ltd');
-          expect(body.payment.pay_by_bacs).to.eq(true);
-          expect(body.payment.account_name).to.eq('Amend Minor Co Ltd');
-          expect(body.payment.sort_code).to.eq('112233');
-          expect(body.payment.account_number).to.eq('12345678');
-          expect(body.payment.account_reference).to.eq('MCREF123');
+          expect(body).to.have.all.keys('party_details', 'address');
         });
 
       cy.get('@routerNavigate').should('have.been.calledWithMatch', ['details'], {
         fragment: 'creditor',
       });
+    },
+  );
+
+  it(
+    'sends the complete payment group when the bank reference changes',
+    {
+      tags: buildTags(AMEND_MINOR_CREDITOR_STORY_TAG, AMEND_MINOR_CREDITOR_EPIC_TAG),
+    },
+    () => {
+      setupMinorCreditorAmendCompanyScreen();
+
+      cy.get(AMEND.bankAccountReferenceInput).clear().type('NEWREF');
+      cy.get(AMEND.submitButton).click();
+
+      cy.wait('@patchMinorCreditorAccount')
+        .its('request.body')
+        .should((body) => {
+          expect(body).to.have.all.keys('party_details', 'address', 'payment');
+          expect(body.payment).to.deep.equal({
+            pay_by_bacs: true,
+            account_name: 'Amend Minor Co Ltd',
+            sort_code: '112233',
+            account_number: '12345678',
+            account_reference: 'NEWREF',
+          });
+        });
+    },
+  );
+
+  it(
+    'sends explicit nulls for all bank fields when BACS is turned off',
+    {
+      tags: buildTags(AMEND_MINOR_CREDITOR_STORY_TAG, AMEND_MINOR_CREDITOR_EPIC_TAG),
+    },
+    () => {
+      setupMinorCreditorAmendCompanyScreen();
+
+      cy.get(AMEND.payByBacsLabel).click();
+      cy.get(AMEND.submitButton).click();
+
+      cy.wait('@patchMinorCreditorAccount')
+        .its('request.body')
+        .should((body) => {
+          expect(body).to.have.all.keys('party_details', 'address', 'payment');
+          expect(body.payment).to.deep.equal({
+            pay_by_bacs: false,
+            account_name: null,
+            sort_code: null,
+            account_number: null,
+            account_reference: null,
+          });
+        });
     },
   );
 });
