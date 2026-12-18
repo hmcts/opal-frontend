@@ -4,9 +4,8 @@ import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { httpErrorInterceptor } from '@hmcts/opal-frontend-common/interceptors/http-error';
 import { AppInsightsService } from '@hmcts/opal-frontend-common/services/app-insights-service';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
-import { SessionService } from '@hmcts/opal-frontend-common/services/session-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
-import { NEVER, of } from 'rxjs';
+import { of } from 'rxjs';
 import { AppComponent } from 'src/app/app.component';
 import { FinesAccAprAddChangeComponent } from 'src/app/flows/fines/fines-acc/fines-acc-apr-add-change/fines-acc-apr-add-change.component';
 import { FinesAccAprAddChangeFormComponent } from 'src/app/flows/fines/fines-acc/fines-acc-apr-add-change/fines-acc-apr-add-change-form/fines-acc-apr-add-change-form.component';
@@ -42,7 +41,6 @@ describe('Add Alternate Payment Reference', () => {
             resolve: { aprs: () => ({ references: [], version: '"7"' }) },
           },
         ]),
-        { provide: SessionService, useValue: { getTokenExpiry: () => NEVER } },
         { provide: AppInsightsService, useValue: { logPageView: () => null, logException: () => null } },
         {
           provide: LaunchDarklyService,

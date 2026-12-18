@@ -6,7 +6,7 @@ import SessionStorage from '@hmcts/opal-frontend-common-node/session/session-sto
 import OpalApiProxy from '@hmcts/opal-frontend-common-node/proxy/opal-api-proxy';
 import { AppInsights } from '@hmcts/opal-frontend-common-node/app-insights';
 import { LaunchDarkly } from '@hmcts/opal-frontend-common-node/launch-darkly';
-import {
+import type {
   ExpiryConfiguration,
   ProxyConfiguration,
   RoutesConfiguration,

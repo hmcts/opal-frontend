@@ -5,10 +5,9 @@ import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch
 import { IOpalUserState } from '@hmcts/opal-frontend-common/services/opal-user-service/interfaces';
 import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
 import { PermissionsService } from '@hmcts/opal-frontend-common/services/permissions-service';
-import { SessionService } from '@hmcts/opal-frontend-common/services/session-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { mount } from 'cypress/angular';
-import { BehaviorSubject, NEVER } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
 import { FINES_PERMISSIONS } from 'src/app/constants/fines-permissions.constant';
 import { AppComponent } from 'src/app/app.component';
 import { DashboardComponent } from 'src/app/pages/dashboard/dashboard.component';
@@ -67,12 +66,6 @@ describe('WriteOffRelease1cFeatureToggles', () => {
           {
             provide: GlobalStore,
             useFactory: () => createGlobalStore(createUserStateWithPermissions(permissionIds), featureFlags),
-          },
-          {
-            provide: SessionService,
-            useValue: {
-              getTokenExpiry: () => NEVER,
-            },
           },
           {
             provide: AppInsightsService,

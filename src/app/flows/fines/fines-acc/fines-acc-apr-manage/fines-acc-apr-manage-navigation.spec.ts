@@ -148,6 +148,7 @@ describe('APR Manage navigation from Payment terms', () => {
         {
           provide: GlobalStore,
           useValue: {
+            authenticated: () => true,
             featureFlags: () => ({ [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: bankingInterfacesEnabled }),
           },
         },

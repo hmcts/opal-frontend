@@ -389,7 +389,7 @@ export class GlobalApiInterceptorActions {
 
   /**
    * Asserts the global API error banner has cleared.
-   * @remarks Allows unrelated global alerts, such as session expiry warnings, to remain visible.
+   * @remarks Allows unrelated global alerts to remain visible.
    * @example
    * actions.assertGlobalApiBannerCleared();
    */

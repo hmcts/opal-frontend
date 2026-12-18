@@ -855,3 +855,31 @@ The following tags can be used in your test scenarios to control ticket creation
 
 - Tags are case-sensitive and must be used exactly as shown.
 - `yarn check:jira:test-metadata` uses `@hmcts/opal-frontend-common-cypress` to enforce the covered-test Jira metadata policy, including the single-epic rule.
+
+## SSO renewal
+
+With `FEATURES_SSO_ENABLED=false`, local and Cypress stub logins skip silent renewal.
+With `FEATURES_SSO_ENABLED=true`, enable Redis session storage and configure the existing
+managed Redis connection. The Node library stores the serialised MSAL cache and a temporary
+renewal lock in the same Express session (`sess:<sessionId>`). Other pods can reuse the renewed
+credentials. Logout destroys the session and its cache.
+
+The Node library binds each SSO session to the origin of the configured `frontendHostname`
+(scheme, host and port). Set `FRONTEND_HOSTNAME` consistently across pods for each deployment
+and use distinct origins for Fines and RM. Changing the origin requires a new sign-in.
+
+Session data includes refresh credentials and is stored without application-level encryption.
+Restrict access to Redis session records. Keep their contents out of logs and browser responses.
+
+The Node proxy checks and, when necessary, renews the access token on each protected request.
+The browser never polls for expiry or displays a countdown. A temporary outage uses the existing
+error banner. If Microsoft requires interaction, OPAL opens the existing SSO login automatically.
+The callback returns home. Unsaved edits can be lost and OPAL never replays a Save.
+A tab associated with a replaced login returns home without signing out the newer login.
+
+The browser checks authentication before loading permissions. Each protected client, including
+the Variant Banking upload client, uses the same login context. The server-rendered shell leaves
+these checks to the browser.
+
+Cypress fixture writes use the public login identifier from the latest validated session.
+Drain or invalidate renewable sessions before reverting to a server without renewal support.

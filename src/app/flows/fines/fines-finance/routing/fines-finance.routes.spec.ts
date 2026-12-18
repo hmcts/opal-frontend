@@ -7,6 +7,7 @@ import {
   HttpEvent,
   HttpEventType,
   HttpHandler,
+  HttpHeaders,
   HttpRequest,
   HttpResponse,
   HttpXhrBackend,
@@ -267,7 +268,7 @@ describe('fines finance routes', () => {
           { provide: HttpXhrBackend, useValue: xhrBackend },
           { provide: HttpXsrfTokenExtractor, useValue: { getToken: () => 'test-xsrf' } },
           { provide: HTTP_INTERCEPTORS, useValue: { intercept }, multi: true },
-          { provide: GlobalStore, useValue: { resetBannerError, setBannerError } },
+          { provide: GlobalStore, useValue: { bannerError: vi.fn(), resetBannerError, setBannerError } },
           { provide: AppInsightsService, useValue: { logException } },
           { provide: PLATFORM_ID, useValue: 'browser' },
         ],
@@ -277,6 +278,27 @@ describe('fines finance routes', () => {
     afterEach(() => {
       routeInjectors.forEach((injector) => injector.destroy());
       vi.restoreAllMocks();
+    });
+
+    it('uses the root login for one route-owned upload and returns a session outage to the file list', () => {
+      const login = crypto.randomUUID();
+      const headers = new HttpHeaders({ 'X-Opal-Login': login });
+      fetchHandle.mockReturnValueOnce(of(new HttpResponse({ body: true, headers })));
+      TestBed.inject(HttpClient).get('/sso/authenticated').subscribe();
+
+      const failure = new HttpErrorResponse({
+        status: 503,
+        headers: new HttpHeaders({ 'X-Opal-Session': 'unavailable' }),
+      });
+      xhrHandle.mockReturnValueOnce(throwError(() => failure));
+      const error = vi.fn();
+      const upload = createRouteInjector('variant-banking-files/upload').get(OpalFileHandlingService);
+      upload.uploadInterfaceFile(new File(['banking'], metadata.file_name), metadata).subscribe({ error });
+
+      expect(xhrHandle).toHaveBeenCalledOnce();
+      expect(xhrHandle.mock.calls[0][0].headers.get('X-Opal-Login')).toBe(login);
+      expect(error).toHaveBeenCalledExactlyOnceWith(failure);
+      expect(setBannerError).not.toHaveBeenCalled();
     });
 
     it('uses XHR only for the route-owned upload service and keeps one interceptor chain per request', () => {

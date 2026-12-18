@@ -1,15 +1,12 @@
-import { HttpInterceptorFn, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HTTP_INTERCEPTORS, HttpInterceptor } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
-import { NavigationStart, provideRouter, ResolveStart, Router, Routes } from '@angular/router';
+import { NavigationStart, ResolveStart, Router, Routes } from '@angular/router';
 import { accountGuard } from '@hmcts/opal-frontend-common/guards/account';
 import { authGuard, REDIRECT_TO_SSO } from '@hmcts/opal-frontend-common/guards/auth';
-import { contentDigestInterceptor } from '@hmcts/opal-frontend-common/interceptors/content-digest';
-import { httpErrorInterceptor } from '@hmcts/opal-frontend-common/interceptors/http-error';
-import { httpRetryInterceptor } from '@hmcts/opal-frontend-common/interceptors/http-retry';
 import { AppInsightsService } from '@hmcts/opal-frontend-common/services/app-insights-service';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
 import { OpalUserService } from '@hmcts/opal-frontend-common/services/opal-user-service';
@@ -20,7 +17,7 @@ import { GlobalStoreType } from '@hmcts/opal-frontend-common/stores/global/types
 import { routing as flowsRouting } from '@routing/flows/flows.routes';
 import { filter, firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { routes } from './app.routes';
+import { appConfig } from './app.config';
 import { RELEASE_1A_FEATURE_FLAG, RELEASE_FEATURE_FLAGS } from './flows/fines/constants/release-feature-flags.constant';
 
 const accounts = '/fines/dashboard/accounts';
@@ -65,24 +62,17 @@ describe('Fines browser routing', () => {
   beforeEach(() => {
     login = vi.fn();
     requestsByNavigation = new Map();
-    const recordSessionRequests: HttpInterceptorFn = (request, next) => {
+    const recordSessionRequests: HttpInterceptor['intercept'] = (request, next) => {
       const id = router.currentNavigation()?.id;
       if (id !== undefined && [authUrl, stateUrl].includes(request.url)) {
         requestsByNavigation.set(id, [...(requestsByNavigation.get(id) ?? []), request.url]);
       }
-      return next(request);
+      return next.handle(request);
     };
     TestBed.configureTestingModule({
       providers: [
-        provideRouter(routes),
-        provideHttpClient(
-          withInterceptors([
-            httpErrorInterceptor,
-            contentDigestInterceptor,
-            httpRetryInterceptor,
-            recordSessionRequests,
-          ]),
-        ),
+        ...appConfig.providers,
+        { provide: HTTP_INTERCEPTORS, useValue: { intercept: recordSessionRequests }, multi: true },
         provideHttpClientTesting(),
         { provide: AppInsightsService, useValue: { logException: vi.fn() } },
         { provide: LaunchDarklyService, useValue: {} },
@@ -176,14 +166,21 @@ describe('Fines browser routing', () => {
   });
 
   it('waits for account and permission checks before resolving a nested draft', async () => {
+    const headers = { 'X-Opal-Login': crypto.randomUUID() };
     const navigation = router.navigateByUrl(draftTabs);
-    const state = await authenticateAndWaitForState();
+    const auth = await authenticationRequest();
+    auth.flush(true, { headers });
+    const state = await vi.waitFor(() => http.expectOne(stateUrl));
+    expect(state.request.headers.get('X-Opal-Login')).toBe(headers['X-Opal-Login']);
     expect(protectedResolverCalls).toBe(0);
-    state.flush(activeAccount());
+    state.flush(activeAccount(), { headers });
     await vi.waitFor(() => expect(protectedResolverCalls).toBe(1));
     const requests = http.match((request) => request.url === '/opal-fines-service/draft-accounts');
     expect(requests).toHaveLength(2);
-    requests.forEach((request) => request.flush({ count: 0, summaries: [] }));
+    for (const request of requests) {
+      expect(request.request.headers.get('X-Opal-Login')).toBe(headers['X-Opal-Login']);
+      request.flush({ count: 0, summaries: [] });
+    }
     expect(await navigation).toBe(true);
     expect(router.url).toBe(draftTabs);
     expect([...requestsByNavigation.values()]).toEqual([[authUrl, stateUrl]]);
@@ -295,22 +292,44 @@ describe('Fines browser routing', () => {
     expect(login).not.toHaveBeenCalled();
   });
 
-  it.each([200, 401])('ignores a late shared state response (%s) after invalidation', async (status) => {
+  it('cancels a shared account request when its login is invalidated after navigation', async () => {
     const navigation = router.navigateByUrl(draftTabs);
     const state = await authenticateAndWaitForState();
     await router.navigateByUrl(publicPage);
     expect(await navigation).toBe(false);
     users.clearUserStateCache();
-    expect(state.cancelled).toBe(false);
-    if (status === 401) {
-      state.flush('Unauthorized', unauthorized);
-    } else {
-      state.flush(activeAccount());
-    }
+    expect(state.cancelled).toBe(true);
     expect(router.url).toBe(publicPage);
     expect(store.userState()).toEqual({});
     expect(protectedResolverCalls).toBe(0);
     expect(login).not.toHaveBeenCalled();
+  });
+
+  it('shows the service error on a temporary outage during initial account lookup', async () => {
+    const navigation = router.navigateByUrl(accounts);
+    const state = await authenticateAndWaitForState();
+    state.flush({}, { ...unavailable, headers: { 'X-Opal-Session': 'unavailable' } });
+    await navigation;
+    await vi.waitFor(() => expect(router.url).toBe('/error/internal-server'));
+    expect(protectedResolverCalls).toBe(0);
+    expect(login).not.toHaveBeenCalled();
+  });
+
+  it('keeps the mounted page and banner if permission refresh fails on the dashboard redirect', async () => {
+    await visitAccounts();
+    users.clearUserStateCache();
+    const navigation = router.navigateByUrl('/fines/dashboard');
+    const state = await authenticateAndWaitForState();
+    state.flush(activeAccount(), { headers: { 'X-OPAL-User-State-Cache-TTL-Ms': '0' } });
+    const permissions = await vi.waitFor(() => http.expectOne(stateUrl));
+    permissions.flush({}, { ...unavailable, headers: { 'X-Opal-Session': 'unavailable' } });
+    await vi.waitFor(() => expect(router.currentNavigation()).toBeNull());
+    expect(await navigation).toBe(false);
+    expect(router.url).toBe(accounts);
+    expect(store.authenticated()).toBe(true);
+    expect(store.userState().status).toBe('active');
+    expect(store.bannerError().error).toBe(true);
+    http.expectNone(authUrl);
   });
 
   it('rejects the section when a second permission lookup fails after the account expires', async () => {

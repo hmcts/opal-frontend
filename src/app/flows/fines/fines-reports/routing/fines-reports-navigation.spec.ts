@@ -72,6 +72,7 @@ describe('Reports navigation permissions', () => {
         {
           provide: GlobalStore,
           useValue: {
+            authenticated: () => true,
             featureFlags: () => ({ [RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG]: reportingEnabled }),
           },
         },
