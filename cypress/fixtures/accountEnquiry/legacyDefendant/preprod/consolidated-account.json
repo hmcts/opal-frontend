@@ -1,49 +1,123 @@
 {
+  "consolidatedAccounts": ["26000060B"],
   "header": {
-    "accountNumber": "26000060B",
-    "name": "Mr Steve Consolidate-sub",
+    "accountNumber": "26000059M",
+    "name": "Mr Colin CONSOLIDATE-SUPER",
+    "summary": {
+      "account type": "Fine",
+      "business unit": "West London (0042)"
+    },
     "metrics": {
-      "imposed": "£123.45",
+      "imposed": "£246.90",
       "arrears": "£0.00",
-      "paid/written off": "£123.45",
-      "account balance": "£0.00"
+      "paid/written off": "£0.00",
+      "account balance": "-£246.90"
     }
   },
   "atAGlance": {
     "defendant": {
-      "name": "Mr Steve Consolidate-sub",
-      "date of birth": "01 February 2002",
-      "address": "123 asdf\nasdf\nasdf\nEN5 1RL"
+      "name": "Mr Colin CONSOLIDATE-SUPER",
+      "date of birth": "01 February 2001",
+      "address": "123 add1\nadd2\nasdf\nEN5 1RL"
     },
     "paymentTerms": {
       "payment terms": "Pay in full",
-      "pay by date": "01 February 2029"
+      "pay by date": "01 February 2028"
     },
     "enforcementStatus": {
-      "days in default": "0 days",
+      "collection order": "No Collection Order",
       "date of last movement": "23 September 2026"
     },
     "comments": {
-      "comment": "TEST SUB CONSOLIDATE"
+      "comment": "TEST CONSOLIDATE"
     }
   },
   "defendantTab": {
     "defendant": {
-      "name": "Mr Steve Consolidate-sub",
-      "date of birth": "01 February 2002",
-      "address": "123 asdf\nasdf\nasdf\nEN5 1RL"
+      "name": "Mr Colin CONSOLIDATE-SUPER",
+      "date of birth": "01 February 2001",
+      "address": "123 add1\nadd2\nasdf\nEN5 1RL"
     }
   },
   "paymentTermsTab": {
-    "pay by date": "01 February 2029",
-    "days in default": "0"
+    "pay by date": "01 February 2028",
+    "date days in default were imposed": "—",
+    "payment card last requested": "23 September 2026"
   },
   "enforcementTab": {
     "overview": {
-      "days in default": "0 days",
+      "collection order status": "No Collection Order",
       "enforcement court": "West London VPFPO (101)"
-    }
+    },
+    "noOutstandingEnforcementActionMessage": "There is no outstanding enforcement action."
   },
-  "impositionsTab": {},
-  "historyAndNotesTab": {}
+  "impositionsTab": {
+    "rows": [
+      [
+        "Date added",
+        "Imposition",
+        "Creditor",
+        "Imposed",
+        "Paid/Written off",
+        "Balance",
+        "Date imposed",
+        "Offence",
+        "Imposed by"
+      ],
+      [
+        "23 Sep 2026",
+        "FO",
+        "HM Courts & Tribunals Service",
+        "£123.45",
+        "£0.00",
+        "-£123.45",
+        "01 Feb 2025",
+        "Theft from the person of another",
+        "—"
+      ],
+      [
+        "23 Sep 2026",
+        "FO",
+        "HM Courts & Tribunals Service",
+        "£123.45",
+        "£0.00",
+        "-£123.45",
+        "01 Feb 2025",
+        "Theft from the person of another",
+        "—"
+      ]
+    ]
+  },
+  "historyAndNotesTab": {
+    "rows": [
+      {
+        "date": "23 Sep 2026",
+        "user": "L073JF",
+        "type": "Note",
+        "details": "PAYMENT CARD REQUESTED",
+        "amount": "—"
+      },
+      {
+        "date": "23 Sep 2026",
+        "user": "L073JF",
+        "type": "Note",
+        "details": "Testing for Opal",
+        "amount": "—"
+      },
+      {
+        "date": "23 Sep 2026",
+        "user": "L073JF",
+        "type": "Financial",
+        "details": "Account consolidated | 26000060B | Amount credited to master account",
+        "amount": "—"
+      },
+      {
+        "date": "23 Sep 2026",
+        "user": "L073JF",
+        "type": "Payment terms",
+        "details": "In full | Due by: 01/02/2028 | 0 days in default",
+        "amount": "—"
+      }
+    ]
+  }
 }

@@ -249,7 +249,9 @@ export function interceptPostDefendantAccountParty(
 
 export const interceptDefendantHeader = (
   accountId: string | number,
-  defendantHeaderMock: IOpalFinesAccountDefendantDetailsHeader,
+  defendantHeaderMock: Omit<IOpalFinesAccountDefendantDetailsHeader, 'allow_writeoffs'> & {
+    allow_writeoffs?: boolean | null;
+  },
   respHeaderEtag: string,
 ) => {
   return cy
@@ -433,6 +435,12 @@ export function interceptImpositions(
       },
     })
     .as('getImpositions');
+}
+
+export function interceptWriteOffPost() {
+  return cy
+    .intercept({ method: 'POST', pathname: '**/defendant-accounts/*/impositions/write-off' }, { statusCode: 204 })
+    .as('writeOffPost');
 }
 
 export function interceptHistoryAndNotes(

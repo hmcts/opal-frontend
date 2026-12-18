@@ -90,6 +90,7 @@ const expectTextToContainIgnoringCase = (actual: unknown, expected: string, mess
 };
 
 type LegacyDefendantAccountFixture = {
+  consolidatedAccounts?: string[];
   header?: {
     accountNumber?: string;
     name?: string;
@@ -1310,6 +1311,19 @@ export class AccountEnquiryFlow {
   public assertConsolidatedAccountsTableVisible(): void {
     logAE('method', 'assertConsolidatedAccountsTableVisible()');
     this.consolidatedAccounts.assertChildAccountsTableVisible();
+  }
+
+  /**
+   * Checks the returned child rows and any environment-specific account numbers in the fixture.
+   * @param fixturePath - Legacy account expectations for the selected environment.
+   */
+  public assertLegacyConsolidatedAccountsTable(fixturePath: string): void {
+    this.consolidatedAccounts.assertChildAccountsTableVisible();
+    this.loadLegacyDefendantAccountFixture(fixturePath).then((fixture) => {
+      if (fixture.consolidatedAccounts) {
+        this.consolidatedAccounts.assertChildAccountNumbers(fixture.consolidatedAccounts);
+      }
+    });
   }
 
   /**

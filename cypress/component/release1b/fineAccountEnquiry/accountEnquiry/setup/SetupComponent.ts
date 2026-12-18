@@ -32,7 +32,7 @@ export const setupAccountEnquiryComponent = (componentProperties: IComponentProp
   cy.then(() => {
     mount(FinesAccComponent, {
       providers: [
-        provideHttpClient(),
+        componentProperties.httpClientProvider ?? provideHttpClient(),
         // Provides the Angular Router with the application's routing configuration.
         provideRouter(componentProperties.routerConfig ?? [...routing]),
         FinesAccPayloadService,
