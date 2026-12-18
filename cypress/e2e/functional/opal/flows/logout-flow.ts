@@ -1,5 +1,6 @@
 /// <reference types="cypress" />
 
+import { setFixtureLogin } from '../../../../support/fixture-login';
 import {
   logoutMenuSelectors,
   logoutSignOutButtonSelector,
@@ -17,6 +18,7 @@ export class LogoutFlow {
    * Sign out from the application.
    */
   signOut(): void {
+    cy.then(() => setFixtureLogin(undefined));
     cy.document().then((doc) => {
       const menu = logoutMenuSelectors.map((s) => doc.querySelector(s)).find(Boolean) as HTMLElement | null;
       if (menu && !menu.classList.contains('open')) {

@@ -1,3 +1,4 @@
+import { sessionContextInterceptor } from '@hmcts/opal-frontend-common/services/session-service';
 import {
   HttpBackend,
   provideHttpClient,
@@ -21,7 +22,7 @@ export function provideVariantBankingUpload(): EnvironmentProviders {
   return makeEnvironmentProviders([
     provideHttpClient(
       withFetch(),
-      withInterceptors([contentDigestInterceptor, httpRetryInterceptor]),
+      withInterceptors([sessionContextInterceptor, contentDigestInterceptor, httpRetryInterceptor]),
       withInterceptorsFromDi(),
     ),
     { provide: HttpBackend, useFactory: uploadProgressHttpBackendFactory },

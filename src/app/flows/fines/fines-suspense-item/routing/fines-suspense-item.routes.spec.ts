@@ -28,7 +28,6 @@ import { FINES_ROUTING_PATHS } from '../../routing/constants/fines-routing-paths
 import { RELEASE_1C_SUSPENSE_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
-import { authGuard } from '@hmcts/opal-frontend-common/guards/auth';
 
 @Component({
   imports: [RouterLink],
@@ -958,8 +957,6 @@ describe('Suspense entry access', () => {
           {
             ...suspenseRoute,
             path: 'fines/suspense-item',
-            // Authentication is covered separately; retain the actual feature and permission guards.
-            canActivate: suspenseRoute.canActivate?.filter((guard) => guard !== authGuard),
           },
           { path: 'fines/dashboard/finance', component: TestFinanceComponent },
           { path: 'access-denied', component: TestAccessDeniedComponent },

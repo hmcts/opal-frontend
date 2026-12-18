@@ -258,6 +258,7 @@ describe('FinesMciCriminalAccountService HTTP error handling', () => {
         {
           provide: GlobalStore,
           useValue: {
+            bannerError: isErrorBannerVisible,
             setBannerError: () => isErrorBannerVisible.set(true),
             resetBannerError: () => isErrorBannerVisible.set(false),
           },

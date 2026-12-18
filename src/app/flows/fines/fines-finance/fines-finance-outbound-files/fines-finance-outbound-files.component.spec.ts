@@ -48,7 +48,10 @@ describe('FinesFinanceOutboundFilesComponent', () => {
           provide: ActivatedRoute,
           useValue: { snapshot: { data: { businessUnits: FINES_FINANCE_BUSINESS_UNIT_REF_DATA_MOCK } } },
         },
-        { provide: GlobalStore, useValue: { userState, resetBannerError: vi.fn(), setBannerError: vi.fn() } },
+        {
+          provide: GlobalStore,
+          useValue: { userState, bannerError: vi.fn(), resetBannerError: vi.fn(), setBannerError: vi.fn() },
+        },
         { provide: AppInsightsService, useValue: { logException: vi.fn() } },
       ],
     }).compileComponents();
@@ -625,7 +628,7 @@ describe('FinesFinanceOutboundFilesComponent', () => {
     expect(request.cancelled).toBe(true);
   });
 
-  it.each([404, 422, 500])('keeps the outbound route and rows after a %s download failure', (status) => {
+  it.each([404, 422, 500])('keeps the outbound route and rows after a %s download failure', async (status) => {
     fixture.detectChanges();
     httpMock.expectOne((req) => req.url === searchUrl).flush(FINES_FINANCE_OUTBOUND_FILES_RESPONSE_MOCK);
     fixture.detectChanges();
@@ -642,10 +645,12 @@ describe('FinesFinanceOutboundFilesComponent', () => {
         status,
         statusText: 'Download failed',
       });
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.govuk-error-summary').textContent).toContain(
-      'The file could not be downloaded. Try again.',
-    );
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.govuk-error-summary')?.textContent).toContain(
+        'The file could not be downloaded. Try again.',
+      );
+    });
     expect(component.tableData()).toBe(rows);
     expect(fixture.nativeElement.querySelector('tbody').textContent).toContain('ant_2001.csv');
     expect(router.url).toBe(route);

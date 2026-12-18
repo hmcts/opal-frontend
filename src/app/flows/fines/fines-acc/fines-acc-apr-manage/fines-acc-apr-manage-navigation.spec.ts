@@ -6,7 +6,6 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { Title } from '@angular/platform-browser';
 import { filter, firstValueFrom, map, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthService } from '@hmcts/opal-frontend-common/services/auth-service';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
 import { OpalUserService } from '@hmcts/opal-frontend-common/services/opal-user-service';
 import { PermissionsService } from '@hmcts/opal-frontend-common/services/permissions-service';
@@ -129,7 +128,6 @@ describe('APR Manage navigation from Payment terms', () => {
           { path: 'access-denied', component: AccessDeniedHostComponent },
           { path: 'previous-journey', component: PreviousJourneyHostComponent },
         ]),
-        { provide: AuthService, useValue: { checkAuthenticated: () => of(true) } },
         {
           provide: OpalUserService,
           useValue: {
@@ -150,6 +148,7 @@ describe('APR Manage navigation from Payment terms', () => {
         {
           provide: GlobalStore,
           useValue: {
+            authenticated: () => true,
             featureFlags: () => ({ [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: bankingInterfacesEnabled }),
           },
         },

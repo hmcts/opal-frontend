@@ -1,11 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { mount } from 'cypress/angular';
-import { BehaviorSubject, NEVER } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
 import { AppComponent } from 'src/app/app.component';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
-import { SessionService } from '@hmcts/opal-frontend-common/services/session-service';
 import { AppInsightsService } from '@hmcts/opal-frontend-common/services/app-insights-service';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
 import { PermissionsService } from '@hmcts/opal-frontend-common/services/permissions-service';
@@ -67,12 +66,6 @@ const setupAppComponent = (featureFlags: FeatureFlags) =>
           store.setUserState(createUserState());
           store.setFeatureFlags({ ...DEFAULT_RELEASE_FEATURE_FLAGS, ...featureFlags });
           return store;
-        },
-      },
-      {
-        provide: SessionService,
-        useValue: {
-          getTokenExpiry: () => NEVER,
         },
       },
       {

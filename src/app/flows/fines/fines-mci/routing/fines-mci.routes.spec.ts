@@ -19,7 +19,6 @@ import {
 } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { TitleResolver } from '@hmcts/opal-frontend-common/resolvers/title';
-import { authGuard } from '@hmcts/opal-frontend-common/guards/auth';
 import { routePermissionsGuard } from '@hmcts/opal-frontend-common/guards/route-permissions';
 import { canDeactivateGuard } from '@hmcts/opal-frontend-common/guards/can-deactivate';
 import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
@@ -51,7 +50,7 @@ import { OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK } from '@services/fines/opal-fin
 @Component({ template: '' })
 class RouteDestinationComponent {}
 
-// Exercise the production URL hierarchy and inherited data independently of authentication and API calls.
+// Exercise the production URL hierarchy and inherited data independently of permission checks and API calls.
 const routesForRecognition = (routes: Routes): Routes =>
   routes.map((route) => ({
     path: route.path,
@@ -102,7 +101,7 @@ describe('finesMci routes', () => {
     expect(createAllocateRoute).toEqual(
       expect.objectContaining({
         path: FINES_MCI_ROUTING_PATHS.children.createAllocate,
-        canActivate: [authGuard, routePermissionsGuard],
+        canActivate: [routePermissionsGuard],
         data: {
           routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
           title: FINES_MCI_ROUTING_TITLES.children.createAllocate,
@@ -127,7 +126,7 @@ describe('finesMci routes', () => {
     expect(createTillSelectBusinessUnitRoute).toEqual(
       expect.objectContaining({
         path: FINES_MCI_ROUTING_PATHS.children.selectBusinessUnit,
-        canActivate: [authGuard, routePermissionsGuard],
+        canActivate: [routePermissionsGuard],
         data: {
           permission: 'PROCESS_AND_ALLOCATE_PAYMENTS',
           routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
@@ -231,7 +230,7 @@ describe('finesMci routes', () => {
     );
 
     expect(await route?.loadComponent?.()).toBe(FinesMciCreateTillCourtFeePaymentDetailsComponent);
-    expect(route?.canActivate).toContain(finesMciCourtFeeDraftGuard);
+    expect(route?.canActivate).toEqual([routePermissionsGuard, finesMciFlowStateGuard, finesMciCourtFeeDraftGuard]);
     expect(route?.canDeactivate).toEqual([canDeactivateGuard]);
     expect(route?.resolve?.['paymentMappings']).toBe(finesMciPaymentMappingsResolver);
     expect(route?.data?.['heading']).toBe(FINES_MCI_ROUTING_TITLES.children.createTillCourtFeePaymentDetails);
@@ -242,7 +241,7 @@ describe('finesMci routes', () => {
       (child) => child.path === FINES_MCI_ROUTING_PATHS.children.checkCourtFee,
     );
     expect(await route?.loadComponent?.()).toBe(FinesMciCreateTillCourtFeeCheckComponent);
-    expect(route?.canActivate).toContain(finesMciCourtFeeCheckGuard);
+    expect(route?.canActivate).toEqual([routePermissionsGuard, finesMciFlowStateGuard, finesMciCourtFeeCheckGuard]);
     expect(route?.canDeactivate).toEqual([canDeactivateGuard]);
     expect(route?.resolve?.['courtFees']).toBe(finesMciCourtFeesResolver);
     expect(route?.resolve?.['paymentMappings']).toBe(finesMciPaymentMappingsResolver);
@@ -292,7 +291,10 @@ describe('finesMci routes', () => {
     expect(childRoute).toEqual(
       expect.objectContaining({
         path,
-        canActivate: expect.arrayContaining([authGuard, routePermissionsGuard, finesMciFlowStateGuard]),
+        canActivate:
+          path === FINES_MCI_ROUTING_PATHS.children.courtFeePaymentDetails
+            ? [routePermissionsGuard, finesMciFlowStateGuard, finesMciCourtFeeDraftGuard]
+            : [routePermissionsGuard, finesMciFlowStateGuard],
         data: expect.objectContaining({
           permission: 'PROCESS_AND_ALLOCATE_PAYMENTS',
           routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
@@ -314,7 +316,7 @@ describe('finesMci routes', () => {
     expect(criminalAccountSearchRoute).toEqual(
       expect.objectContaining({
         path: FINES_MCI_ROUTING_PATHS.children.search,
-        canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+        canActivate: [routePermissionsGuard, finesMciFlowStateGuard],
         canDeactivate: [canDeactivateGuard],
         data: {
           routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
@@ -336,7 +338,7 @@ describe('finesMci routes', () => {
     expect(criminalAccountMatchesRoute).toEqual(
       expect.objectContaining({
         path: FINES_MCI_ROUTING_PATHS.children.matches,
-        canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+        canActivate: [routePermissionsGuard, finesMciFlowStateGuard],
         data: {
           routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
           title: FINES_MCI_ROUTING_TITLES.children.paymentCategoryCriminalMatches,
@@ -356,7 +358,7 @@ describe('finesMci routes', () => {
       const accountRoute = criminalRoute!.children!.find(
         (route) => route.path === `${FINES_MCI_ROUTING_PATHS.children.account}/:accountId/:type`,
       )!;
-      expect(accountRoute.canActivate).toEqual([authGuard, routePermissionsGuard, finesMciFlowStateGuard]);
+      expect(accountRoute.canActivate).toEqual([routePermissionsGuard, finesMciFlowStateGuard]);
       expect(accountRoute.canMatch).toEqual([finesMciCriminalAccountStateGuard]);
       expect(accountRoute.data?.['routePermissionId']).toEqual([FINES_PERMISSIONS['process-and-allocate-payments']]);
       expect(accountRoute.resolve).toEqual({ title: TitleResolver });
@@ -389,7 +391,6 @@ describe('finesMci routes', () => {
   it('protects the payment details screen with the same guards as confirmation', async () => {
     const route = criminalRoute!.children!.find((route) => route.path === 'payment-details/:accountId')!;
     expect(route.canActivate).toEqual([
-      authGuard,
       routePermissionsGuard,
       finesMciFlowStateGuard,
       finesMciCriminalPaymentAccountGuard,

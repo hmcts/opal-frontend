@@ -85,7 +85,6 @@ describe('fines routes', () => {
   let finesSectionPermissionsGuard: unknown;
   let dashboardTypeGuard: unknown;
   let finesFinanceRouting: Routes;
-  let authGuard: unknown;
   let canDeactivateGuard: unknown;
   let aecRouting: Routes;
   let autoPaymentInRouting: Routes;
@@ -109,7 +108,6 @@ describe('fines routes', () => {
       finesSectionPermissionsGuardModule,
       dashboardTypeGuardModule,
       finesFinanceRoutingModule,
-      authGuardModule,
       canDeactivateGuardModule,
       aecRoutingModule,
       autoPaymentInRoutingModule,
@@ -121,7 +119,6 @@ describe('fines routes', () => {
       import('./guards/fines-section-permissions/fines-section-permissions.guard'),
       import('./guards/dashboard-type/dashboard-type.guard'),
       import('../fines-finance/routing/fines-finance.routes'),
-      import('@hmcts/opal-frontend-common/guards/auth'),
       import('@hmcts/opal-frontend-common/guards/can-deactivate'),
       import('../fines-aec/routing/fines-aec.routes'),
       import('../fines-api/routing/fines-api.routes'),
@@ -143,7 +140,6 @@ describe('fines routes', () => {
     finesSectionPermissionsGuard = finesSectionPermissionsGuardModule.finesSectionPermissionsGuard;
     dashboardTypeGuard = dashboardTypeGuardModule.dashboardTypeGuard;
     finesFinanceRouting = finesFinanceRoutingModule.routing;
-    authGuard = authGuardModule.authGuard;
     canDeactivateGuard = canDeactivateGuardModule.canDeactivateGuard;
     aecRouting = aecRoutingModule.routing;
     autoPaymentInRouting = autoPaymentInRoutingModule.routing;
@@ -191,12 +187,12 @@ describe('fines routes', () => {
     expect(release1cSuspenseFeatureFlagGuard).toBe(release1cSuspenseFeatureFlagGuardMock);
   });
 
-  it('protects Suspense entry with authentication, its feature flag and either Suspense permission', () => {
+  it('protects Suspense entry with its feature flag and either Suspense permission', () => {
     const suspenseRoute = childRoutes.find((route) => route.path === FINES_ROUTING_PATHS.children.suspenseItem.root);
 
     expect(suspenseRoute).toBeDefined();
     expect(suspenseRoute?.children).toBe(suspenseItemRouting);
-    expect(suspenseRoute?.canActivate).toEqual([authGuard, release1cSuspenseFeatureFlagGuard]);
+    expect(suspenseRoute?.canActivate).toEqual([release1cSuspenseFeatureFlagGuard]);
 
     const searchRoute = suspenseRoute?.children?.find(
       (route) => route.path === FINES_SUSPENSE_ITEM_ROUTING_PATHS.children.search,
@@ -209,9 +205,8 @@ describe('fines routes', () => {
   it('should guard the draft root as an Accounts section entry route', () => {
     const draftRoute = childRoutes.find((route) => route.path === FINES_ROUTING_PATHS.children.draft.root);
 
-    expect(draftRoute?.canActivate).toContain(release1aFeatureFlagGuard);
+    expect(draftRoute?.canActivate).toEqual([release1aFeatureFlagGuard, finesSectionPermissionsGuard]);
     expect(draftRoute?.canActivateChild).toContain(release1aFeatureFlagGuard);
-    expect(draftRoute?.canActivate).toContain(finesSectionPermissionsGuard);
     expect(draftRoute?.data).toEqual({
       sectionKey: FINES_DASHBOARD_ROUTING_PATHS.children.accounts,
     });
@@ -222,8 +217,7 @@ describe('fines routes', () => {
       (route) => route.path === `${FINES_DASHBOARD_ROUTING_PATHS.root}/:dashboardType`,
     );
 
-    expect(dashboardRoute?.canActivate).toContain(dashboardTypeGuard);
-    expect(dashboardRoute?.canActivate).toContain(finesSectionPermissionsGuard);
+    expect(dashboardRoute?.canActivate).toEqual([dashboardTypeGuard, finesSectionPermissionsGuard]);
   });
 
   it('should expose Fixed Penalty Uploads as an Accounts journey with cleanup on departure', () => {
@@ -231,7 +225,7 @@ describe('fines routes', () => {
 
     expect(fixedPenaltyUploadsRoute?.path).toBe('accounts/fixed-penalty-uploads');
     expect(fixedPenaltyUploadsRoute?.children).toBe(fixedPenaltyUploadsRouting);
-    expect(fixedPenaltyUploadsRoute?.canActivate).toEqual([authGuard, finesSectionPermissionsGuard]);
+    expect(fixedPenaltyUploadsRoute?.canActivate).toEqual([finesSectionPermissionsGuard]);
     expect(fixedPenaltyUploadsRoute?.canDeactivate).toEqual([canDeactivateGuard]);
     expect(fixedPenaltyUploadsRoute?.data).toEqual({
       sectionKey: FINES_DASHBOARD_ROUTING_PATHS.children.accounts,
@@ -241,8 +235,10 @@ describe('fines routes', () => {
   it('should guard the manual cash input root as a Finance section entry route', () => {
     const manualCashInputRoute = childRoutes.find((route) => route.path === FINES_ROUTING_PATHS.children.mci.root);
 
-    expect(manualCashInputRoute?.canActivate).toContain(finesSectionPermissionsGuard);
-    expect(manualCashInputRoute?.canActivate).toContain(release1cFinancialMovementsFeatureFlagGuard);
+    expect(manualCashInputRoute?.canActivate).toEqual([
+      release1cFinancialMovementsFeatureFlagGuard,
+      finesSectionPermissionsGuard,
+    ]);
     expect(manualCashInputRoute?.data).toEqual({
       sectionKey: FINES_DASHBOARD_ROUTING_PATHS.children.finance,
     });
@@ -255,7 +251,6 @@ describe('fines routes', () => {
 
     expect(autoPaymentInRoute?.children).toBe(autoPaymentInRouting);
     expect(autoPaymentInRoute?.canActivate).toEqual([
-      authGuard,
       release1cPaymentFeatureFlagGuard,
       release1cFinancialMovementsFeatureFlagGuard,
       finesSectionPermissionsGuard,
@@ -271,23 +266,22 @@ describe('fines routes', () => {
   it('should guard the MAC journey root behind release-1a', () => {
     const macRoute = childRoutes.find((route) => route.path === FINES_ROUTING_PATHS.children.mac.root);
 
-    expect(macRoute?.canActivate).toContain(release1aFeatureFlagGuard);
+    expect(macRoute?.canActivate).toEqual([release1aFeatureFlagGuard]);
     expect(macRoute?.canActivateChild).toContain(release1aFeatureFlagGuard);
   });
 
   it('should guard the Account Enquiry root behind release-1b', () => {
     const accountEnquiryRoute = childRoutes.find((route) => route.path === FINES_ROUTING_PATHS.children.acc.root);
 
-    expect(accountEnquiryRoute?.canActivate).toContain(release1bFeatureFlagGuard);
+    expect(accountEnquiryRoute?.canActivate).toEqual([release1bFeatureFlagGuard]);
     expect(accountEnquiryRoute?.canActivateChild).toContain(release1bFeatureFlagGuard);
   });
 
   it('should guard the consolidation root as an Accounts section entry route', () => {
     const consolidationRoute = childRoutes.find((route) => route.path === FINES_ROUTING_PATHS.children.con.root);
 
-    expect(consolidationRoute?.canActivate).toContain(release1cWriteOffFeatureFlagGuard);
+    expect(consolidationRoute?.canActivate).toEqual([release1cWriteOffFeatureFlagGuard, finesSectionPermissionsGuard]);
     expect(consolidationRoute?.canActivateChild).toContain(release1cWriteOffFeatureFlagGuard);
-    expect(consolidationRoute?.canActivate).toContain(finesSectionPermissionsGuard);
     expect(consolidationRoute?.data).toEqual({
       sectionKey: FINES_DASHBOARD_ROUTING_PATHS.children.accounts,
       ...PRIMARY_NAV_HIDDEN_ROUTE_DATA,
@@ -303,8 +297,10 @@ describe('fines routes', () => {
   it('should guard Reports routes behind release-1c enforcement operational reporting and Reports permissions', () => {
     const reportsRoute = childRoutes.find((route) => route.path === FINES_ROUTING_PATHS.children.reports.root);
 
-    expect(reportsRoute?.canActivate).toContain(release1cEnforcementOperationalReportingFeatureFlagGuard);
-    expect(reportsRoute?.canActivate).toContain(finesSectionPermissionsGuard);
+    expect(reportsRoute?.canActivate).toEqual([
+      release1cEnforcementOperationalReportingFeatureFlagGuard,
+      finesSectionPermissionsGuard,
+    ]);
     expect(reportsRoute?.canActivateChild).toContain(release1cEnforcementOperationalReportingFeatureFlagGuard);
     expect(reportsRoute?.data).toEqual({
       sectionKey: FINES_DASHBOARD_ROUTING_PATHS.children.reports,
@@ -315,8 +311,7 @@ describe('fines routes', () => {
     const autoEnforcementRoute = childRoutes.find((route) => route.path === FINES_ROUTING_PATHS.children.aec.root);
 
     expect(autoEnforcementRoute?.children).toBe(aecRouting);
-    expect(autoEnforcementRoute?.canActivate).toContain(authGuard);
-    expect(autoEnforcementRoute?.canActivate).toContain(finesSectionPermissionsGuard);
+    expect(autoEnforcementRoute?.canActivate).toEqual([finesSectionPermissionsGuard]);
     expect(autoEnforcementRoute?.data).toEqual({
       sectionKey: FINES_DASHBOARD_ROUTING_PATHS.children.administration,
     });
@@ -327,7 +322,6 @@ describe('fines routes', () => {
 
     expect(financeRoute?.children).toBe(finesFinanceRouting);
     expect(financeRoute?.canActivate).toEqual([
-      authGuard,
       release1cBankingInterfacesFeatureFlagGuard,
       finesSectionPermissionsGuard,
     ]);

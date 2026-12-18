@@ -8,6 +8,7 @@
 // ***********************************************************
 
 // Import commands.js using ES2015 syntax:
+import { setFixtureLogin } from './fixture-login';
 import 'cypress-axe';
 import {
   getCurrentScenarioStartedAt,
@@ -71,6 +72,7 @@ before(() => {
 
 // Capture the current scenario title and reset the per-scenario `{uniq}` suffix.
 beforeEach(function () {
+  setFixtureLogin(undefined);
   const runnable = this.currentTest;
   const titlePath = typeof runnable?.titlePath === 'function' ? runnable.titlePath() : [];
   const rawTitle = String(runnable?.title || '').trim();
