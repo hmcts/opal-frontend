@@ -1,4 +1,5 @@
 import type { Interception } from 'cypress/types/net-stubbing';
+import { assertDraftAccountCreateContract } from '../actions/manual-account-creation/draft-account-request-contract.assertions';
 import { findBusinessUnitUser, requestLoggedInUserState } from '../actions/user-state.actions';
 
 /** Validates the draft-account requests sent by UI journeys against the API contracts. */
@@ -23,16 +24,7 @@ export class DraftAccountRequestContractFlow {
    */
   assertCreation(defendantType: string, accountType: string): void {
     cy.wait('@draftContractPost').then(({ request, response }) => {
-      expect(request.body).to.have.all.keys(
-        'business_unit_id',
-        'account',
-        'account_type',
-        'account_status',
-        'status_message',
-        'source',
-      );
-      expect(request.body.source).to.equal('MAC');
-      expect(request.body).not.to.have.property('source_reference');
+      assertDraftAccountCreateContract(request.body);
       expect(request.body.account_type).to.equal(accountType);
       expect(request.body.account_status).to.equal('Submitted');
       expect(request.body.status_message).to.equal(null);
