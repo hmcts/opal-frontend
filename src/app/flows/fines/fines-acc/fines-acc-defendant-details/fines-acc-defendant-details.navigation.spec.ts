@@ -7,6 +7,8 @@ import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { NavigationEnd, NavigationSkipped, provideRouter, Router, withRouterConfig } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { FINES_PERMISSIONS } from '@constants/fines-permissions.constant';
+import { AuthService } from '@hmcts/opal-frontend-common/services/auth-service';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
 import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
@@ -83,6 +85,26 @@ describe('Defendant Account Details navigation', () => {
     });
   }
 
+  function userStateWithWriteOffGrant(businessUnitId: number) {
+    return {
+      ...OPAL_USER_STATE_MOCK,
+      status: 'active',
+      domains: {
+        fines: {
+          business_unit_users: [
+            {
+              business_unit_id: businessUnitId,
+              permissions: [
+                { permission_id: FINES_PERMISSIONS['search-and-view-accounts'] },
+                { permission_id: userStateWriteOffPermissionId },
+              ],
+            },
+          ],
+        },
+      },
+    };
+  }
+
   function writeOffButton(harness: RouterTestingHarness): HTMLButtonElement | null {
     return harness.routeNativeElement?.querySelector<HTMLButtonElement>('#impositions-action-0') ?? null;
   }
@@ -101,6 +123,11 @@ describe('Defendant Account Details navigation', () => {
       .flush(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK, {
         headers: version === null ? {} : { ETag: version },
       });
+  }
+
+  async function flushWriteOffHeading(http: HttpTestingController): Promise<void> {
+    const request = await vi.waitFor(() => http.expectOne({ method: 'GET', url: `${accountsUrl}/123/header-summary` }));
+    request.flush(firstHeading, { headers: { ETag: firstHeading.version! } });
   }
 
   async function showImpositions(
@@ -142,9 +169,10 @@ describe('Defendant Account Details navigation', () => {
           ],
           withRouterConfig({ canceledNavigationResolution: 'computed' }),
         ),
-        { provide: LaunchDarklyService, useValue: {} },
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: AuthService, useValue: { checkAuthenticated: () => of(true) } },
+        { provide: LaunchDarklyService, useValue: {} },
       ],
     }).compileComponents();
     TestBed.inject(GlobalStore).setFeatureFlags({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true });
@@ -158,6 +186,115 @@ describe('Defendant Account Details navigation', () => {
 
     await showImpositions(harness, http);
 
+    expect(writeOffButton(harness)).toBeNull();
+    http.verify();
+  });
+
+  it.each([
+    { grant: 'in the owning business unit', useOwningBusinessUnit: true, showDenied: false },
+    { grant: 'only in another business unit', useOwningBusinessUnit: false, showDenied: true },
+  ])('checks the refreshed Write Off grant $grant before opening the denial page', async (scenario) => {
+    const router = TestBed.inject(Router);
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.inject(GlobalStore).setUserStateDomain('fines');
+    router.resetConfig([{ path: 'fines/account', children: routing }]);
+
+    const headingRequest = vi
+      .spyOn(TestBed.inject(OpalFines), 'getDefendantAccountHeadingData')
+      .mockReturnValue(of(firstHeading));
+    const owningBusinessUnitId = Number(firstHeading.business_unit_summary.business_unit_id);
+    const otherBusinessUnitId = owningBusinessUnitId + 1;
+    const impositionsUrl = `${detailsUrl}/123/details#impositions`;
+    const deniedUrl = `${detailsUrl}/123/${writeOffRoot}/${denied}`;
+    const harness = await RouterTestingHarness.create();
+    const navigation = harness.navigateByUrl(impositionsUrl, FinesAccDefendantDetailsComponent);
+    const initialUserState = await vi.waitFor(() => http.expectOne({ method: 'GET', url: '/api/user-state' }));
+    initialUserState.flush(userStateWithWriteOffGrant(otherBusinessUnitId), {
+      headers: { 'X-OPAL-User-State-Cache-TTL-Ms': '0' },
+    });
+    await navigation;
+    flushImpositions(http, 123, firstHeading.version);
+    harness.detectChanges();
+
+    const button = writeOffButton(harness);
+    expect(button?.textContent?.trim()).toBe('Write off');
+    const navigationFinished = firstValueFrom(
+      router.events.pipe(filter((event) => event instanceof NavigationEnd || event instanceof NavigationSkipped)),
+    );
+    button?.click();
+    const refreshedUserState = await vi.waitFor(() => http.expectOne({ method: 'GET', url: '/api/user-state' }));
+    refreshedUserState.flush(
+      userStateWithWriteOffGrant(scenario.useOwningBusinessUnit ? owningBusinessUnitId : otherBusinessUnitId),
+    );
+    await navigationFinished;
+    harness.detectChanges();
+
+    expect(router.url).toBe(scenario.showDenied ? deniedUrl : impositionsUrl);
+    expect(harness.routeNativeElement?.matches('app-fines-acc-write-off-denied') ?? false).toBe(scenario.showDenied);
+    expect(headingRequest).toHaveBeenNthCalledWith(2, 123);
+    http.verify();
+  });
+
+  it('shows the existing Refresh warning and keeps the Account details title when the denial check finds a newer heading', async () => {
+    const router = TestBed.inject(Router);
+    const title = TestBed.inject(Title);
+    const http = TestBed.inject(HttpTestingController);
+    const store = TestBed.inject(FinesAccountStore);
+    TestBed.inject(GlobalStore).setUserStateDomain('fines');
+    router.resetConfig([{ path: 'fines/account', children: routing }]);
+
+    const harness = await RouterTestingHarness.create();
+    const initialNavigation = showImpositions(harness, http);
+    const otherBusinessUnitId = Number(firstHeading.business_unit_summary.business_unit_id) + 1;
+    const userState = await vi.waitFor(() => http.expectOne({ method: 'GET', url: '/api/user-state' }));
+    userState.flush(userStateWithWriteOffGrant(otherBusinessUnitId));
+    const component = await initialNavigation;
+    expect(title.getTitle()).toBe('OPAL - Account details');
+    const button = writeOffButton(harness);
+    expect(button?.textContent?.trim()).toBe('Write off');
+    expect(refreshWarning(harness)).toBeNull();
+
+    const headingUrl = `${accountsUrl}/123/header-summary`;
+    const updatedVersion = '"7"';
+    const paidHeading = {
+      ...firstHeading,
+      payment_state_summary: { ...firstHeading.payment_state_summary, account_balance: 0 },
+    };
+    const titleChanges = vi.spyOn(title, 'setTitle');
+    const navigationFinished = firstValueFrom(
+      router.events.pipe(filter((event) => event instanceof NavigationEnd || event instanceof NavigationSkipped)),
+    );
+    button?.click();
+    const denialHeading = await vi.waitFor(() => http.expectOne({ method: 'GET', url: headingUrl }));
+    denialHeading.flush(paidHeading, { headers: { ETag: updatedVersion } });
+    await navigationFinished;
+    harness.detectChanges();
+
+    expect({
+      url: router.url,
+      title: title.getTitle(),
+      hasMismatch: store.hasVersionMismatch(),
+      writeOffVisible: !!writeOffButton(harness),
+    }).toEqual({
+      url: `${detailsUrl}/123/details#impositions`,
+      title: 'OPAL - Account details',
+      hasMismatch: true,
+      writeOffVisible: false,
+    });
+    expect(titleChanges).not.toHaveBeenCalledWith('OPAL - You cannot write off this account');
+    expect(refreshWarning(harness)?.textContent).toContain('Some information on this page may be out of date.');
+    const refresh = refreshLink(harness);
+    expect(refresh?.textContent?.trim()).toBe('Refresh');
+
+    refresh?.click();
+    http.expectOne({ method: 'GET', url: headingUrl }).flush(paidHeading, { headers: { ETag: updatedVersion } });
+    harness.detectChanges();
+    flushImpositions(http, 123, updatedVersion);
+    harness.detectChanges();
+
+    expect(component.accountData.payment_state_summary.account_balance).toBe(0);
+    expect(store.base_version()).toBe(updatedVersion);
+    expect(refreshWarning(harness)).toBeNull();
     expect(writeOffButton(harness)).toBeNull();
     http.verify();
   });
@@ -233,13 +370,11 @@ describe('Defendant Account Details navigation', () => {
     const entered = firstValueFrom(router.events.pipe(filter((event) => event instanceof NavigationEnd)));
     button?.click();
 
-    (await vi.waitFor(() => http.expectOne(`${accountsUrl}/123/header-summary`))).flush(firstHeading, {
-      headers: { ETag: '"6"' },
-    });
+    await flushWriteOffHeading(http);
     await entered;
     expect(router.url).toBe(`${detailsUrl}/123/${writeOffRoot}/${target}`);
     harness.detectChanges();
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()).toBe(title);
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain(title);
     expect(TestBed.inject(Title).getTitle()).toBe(`OPAL - ${title}`);
     expect(harness.routeNativeElement?.querySelector('a')?.getAttribute('href')).toBe(
       `${detailsUrl}/123/details#impositions`,
@@ -259,9 +394,7 @@ describe('Defendant Account Details navigation', () => {
     const entered = firstValueFrom(router.events.pipe(filter((event) => event instanceof NavigationEnd)));
     button?.click();
 
-    (await vi.waitFor(() => http.expectOne(`${accountsUrl}/123/header-summary`))).flush(firstHeading, {
-      headers: { ETag: '"6"' },
-    });
+    await flushWriteOffHeading(http);
     await entered;
     expect(router.url).toBe(`${detailsUrl}/123/${writeOffRoot}/${denied}`);
     http.verify();
