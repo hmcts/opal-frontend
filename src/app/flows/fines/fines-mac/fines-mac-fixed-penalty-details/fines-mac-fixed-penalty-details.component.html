@@ -1,6 +1,7 @@
 <div class="govuk-grid-column-two-thirds">
   <app-fines-mac-fixed-penalty-details-form
     [defendantType]="defendantType"
+    [originators]="originators"
     [enforcingCourtAutoCompleteItems]="enforcementCourtData"
     [issuingAuthorityAutoCompleteItems]="issuingAuthoritiesData"
     (formSubmit)="handleFixedPenaltyDetailsSubmit($event)"
