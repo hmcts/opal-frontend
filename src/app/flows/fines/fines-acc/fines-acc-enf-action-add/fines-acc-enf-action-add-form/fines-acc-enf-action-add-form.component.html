@@ -24,24 +24,41 @@
             inputClasses="govuk-input--width-10"
             [minDate]="dateBoundary(field.min)"
             [maxDate]="dateBoundary(field.max)"
-            [hintText]="field.hint ?? 'For example, 31/01/2023'"
+            [hintText]="dateHint(field)"
             [control]="form.get(field.controlName)!"
             [errors]="formControlErrorMessages[field.controlName]"
             (dateChange)="setInputValue($event, field.controlName)"
           ></opal-lib-moj-date-picker>
         }
         @case (fieldTypes.decimal) {
-          <opal-lib-govuk-text-input-prefix-suffix
-            [labelText]="field.label"
-            labelClasses="govuk-label--s"
-            [inputId]="inputName(field.controlName)"
-            [inputName]="inputName(field.controlName)"
-            inputClasses="govuk-input--width-10"
-            prefixText="£"
-            [control]="form.get(field.controlName)"
-            [errors]="formControlErrorMessages[field.controlName]"
-            [forceTwoDecimalPoints]="true"
-          ></opal-lib-govuk-text-input-prefix-suffix>
+          @let inputId = inputName(field.controlName);
+          @let error = formControlErrorMessages[field.controlName];
+          <div class="govuk-form-group" [class.govuk-form-group--error]="error">
+            <label class="govuk-label govuk-label--s" [for]="inputId">{{ field.label }}</label>
+            @if (field.hint) {
+              <div class="govuk-hint" [id]="inputId + '-hint'">{{ field.hint }}</div>
+            }
+            @if (error) {
+              <p class="govuk-error-message" [id]="inputId + '-error-message'">
+                <span class="govuk-visually-hidden">Error:</span> {{ error }}
+              </p>
+            }
+            <div class="govuk-input__wrapper">
+              <div class="govuk-input__prefix" aria-hidden="true">£</div>
+              <input
+                class="govuk-input govuk-input--width-10"
+                [class.govuk-input--error]="error"
+                [id]="inputId"
+                [name]="inputId"
+                [formControlName]="field.controlName"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                [attr.aria-describedby]="decimalDescribedBy(field)"
+                (blur)="formatDecimal(field.controlName)"
+              />
+            </div>
+          </div>
         }
         @case (fieldTypes.integer) {
           <opal-lib-govuk-text-input
@@ -59,14 +76,15 @@
           <opal-lib-govuk-radio
             [fieldSetId]="inputName(field.controlName)"
             [legendText]="field.label"
+            [legendHint]="field.hint ?? ''"
             legendClasses="govuk-fieldset__legend--s"
             [errors]="formControlErrorMessages[field.controlName]"
           >
-            @for (option of field.options; track option.value; let optionIndex = $index) {
+            @for (option of field.options; track $index; let optionIndex = $index) {
               <div
                 opal-lib-govuk-radios-item
                 [labelText]="option.name"
-                [inputId]="radioOptionInputName(field.controlName, option.value, optionIndex)"
+                [inputId]="radioOptionInputName(field.controlName, option.value, optionIndex, field.options)"
                 [inputName]="inputName(field.controlName)"
                 [inputValue]="radioOptionValue(option.value)"
                 [control]="form.get(field.controlName)"
@@ -118,73 +136,18 @@
             [characterCountEnabled]="true"
             [maxCharacterLimit]="textAreaCharacterLimit(field)"
           ></opal-lib-govuk-text-area>
-
-          @if (field.welshControlName && field.welshLabel) {
-            <opal-lib-govuk-text-area
-              [labelText]="field.welshLabel"
-              labelClasses="govuk-label--s"
-              [inputId]="inputName(field.welshControlName)"
-              [inputName]="inputName(field.welshControlName)"
-              hintText="Provide a Welsh version for the defendant"
-              [control]="form.get(field.welshControlName)"
-              [errors]="formControlErrorMessages[field.welshControlName]"
-              [characterCountEnabled]="true"
-              [maxCharacterLimit]="textAreaCharacterLimit(field)"
-            ></opal-lib-govuk-text-area>
-          }
         }
         @default {
-          @if (isTextAreaField(field)) {
-            <opal-lib-govuk-text-area
-              [labelText]="field.label"
-              labelClasses="govuk-label--s"
-              [inputId]="inputName(field.controlName)"
-              [inputName]="inputName(field.controlName)"
-              [hintText]="field.hint ?? ''"
-              [control]="form.get(field.controlName)"
-              [errors]="formControlErrorMessages[field.controlName]"
-              [characterCountEnabled]="true"
-              [maxCharacterLimit]="textAreaCharacterLimit(field)"
-            ></opal-lib-govuk-text-area>
-
-            @if (field.welshControlName && field.welshLabel) {
-              <opal-lib-govuk-text-area
-                [labelText]="field.welshLabel"
-                labelClasses="govuk-label--s"
-                [inputId]="inputName(field.welshControlName)"
-                [inputName]="inputName(field.welshControlName)"
-                hintText="Provide a Welsh version for the defendant"
-                [control]="form.get(field.welshControlName)"
-                [errors]="formControlErrorMessages[field.welshControlName]"
-                [characterCountEnabled]="true"
-                [maxCharacterLimit]="textAreaCharacterLimit(field)"
-              ></opal-lib-govuk-text-area>
-            }
-          } @else {
-            <opal-lib-govuk-text-input
-              [labelText]="field.label"
-              labelClasses="govuk-label--s"
-              [inputId]="inputName(field.controlName)"
-              [inputName]="inputName(field.controlName)"
-              [inputClasses]="textInputClasses(field)"
-              [hintText]="field.hint ?? ''"
-              [control]="form.get(field.controlName)"
-              [errors]="formControlErrorMessages[field.controlName]"
-            ></opal-lib-govuk-text-input>
-
-            @if (field.welshControlName && field.welshLabel) {
-              <opal-lib-govuk-text-input
-                [labelText]="field.welshLabel"
-                labelClasses="govuk-label--s"
-                [inputId]="inputName(field.welshControlName)"
-                [inputName]="inputName(field.welshControlName)"
-                [inputClasses]="textInputClasses(field)"
-                hintText="Provide a Welsh version for the defendant"
-                [control]="form.get(field.welshControlName)"
-                [errors]="formControlErrorMessages[field.welshControlName]"
-              ></opal-lib-govuk-text-input>
-            }
-          }
+          <opal-lib-govuk-text-input
+            [labelText]="field.label"
+            labelClasses="govuk-label--s"
+            [inputId]="inputName(field.controlName)"
+            [inputName]="inputName(field.controlName)"
+            [inputClasses]="textInputClasses(field)"
+            [hintText]="field.hint ?? ''"
+            [control]="form.get(field.controlName)"
+            [errors]="formControlErrorMessages[field.controlName]"
+          ></opal-lib-govuk-text-input>
         }
       }
     }

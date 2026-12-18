@@ -9,7 +9,13 @@ export const FINES_ACC_ENF_ACTION_ADD_MAPPED_FIELDS_MOCK: IFinesAccEnfActionAddF
     type: FINES_ACC_ENF_ACTION_ADD_FIELD_TYPES.text,
     required: true,
     options: [],
-    welshControlName: 'fines-acc-enf-action-add_reason_cy',
-    welshLabel: 'Reason - Welsh version',
+  },
+  {
+    controlName: 'fines-acc-enf-action-add_cy_reason',
+    parameterName: 'cy_reason',
+    label: 'Reason - Welsh version',
+    type: FINES_ACC_ENF_ACTION_ADD_FIELD_TYPES.text,
+    required: true,
+    options: [],
   },
 ];

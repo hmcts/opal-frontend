@@ -44,7 +44,10 @@ import { FINES_ACC_ENF_ACTION_ROUTING_PATHS } from '../fines-acc-enf-action-sele
 import { FINES_ACC_ENF_ACTION_ROUTING_TITLES } from '../fines-acc-enf-action-select/constants/fines-acc-enf-action-select-routing-titles.constant';
 import { nextPermittedEnfActionsResolver } from './resolvers/defendant-account-next-permitted-enf-actions.resolver';
 import { FINES_ACC_PAYMENT_HOLD_ROUTING_PATHS } from '../fines-acc-payment-hold-add-remove/constants/fines-acc-payment-hold-routing-paths.constant';
-import { enforcementActionResultResolver } from './resolvers/fines-acc-enf-action-add/enforcement-action-result.resolver';
+import {
+  enforcementActionDeniedResultResolver,
+  enforcementActionResultResolver,
+} from './resolvers/fines-acc-enf-action-add/enforcement-action-result.resolver';
 import { minorCreditorAccountCreditorResolver } from './resolvers/defendant-minor-creditor-creditor.resolver';
 import { FINES_ACC_REMOVE_NON_PAYING_PG_ROUTING_PATHS } from '../fines-acc-remove-non-paying-pg/constants/fines-acc-remove-non-paying-pg-routing-paths.constant';
 import { majorCreditorAccountHeadingResolver } from './resolvers/major-creditor-heading.resolver';
@@ -424,8 +427,7 @@ export const routing: Routes = [
             },
             resolve: {
               title: TitleResolver,
-              defendantAccountHeadingData: defendantAccountHeadingResolver,
-              enforcementActionResult: enforcementActionResultResolver,
+              enforcementActionAdd: enforcementActionResultResolver,
               enforcersRefData: fetchEnforcersResolver,
               courtsRefData: fetchAccCourtsResolver,
             },
@@ -514,7 +516,7 @@ export const routing: Routes = [
               title: TitleResolver,
               defendantAccountHeadingData: defendantAccountHeadingResolver,
               enforcementStatus: defendantAccountEnforcementStatusResolver,
-              enforcementActionResult: enforcementActionResultResolver,
+              enforcementActionResult: enforcementActionDeniedResultResolver,
             },
           },
           {

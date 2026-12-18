@@ -6,7 +6,7 @@ const controlNames = FINES_ACC_ENF_ACTION_ADD_FORM_CONTROL_NAMES;
 export const FINES_ACC_PAYLOAD_ENFORCEMENT_ACTION_ADD_LUMP_SUM_PLUS_INSTALMENTS_FORM_STATE_MOCK: IFinesAccEnfActionAddFormState =
   {
     'fines-acc-enf-action-add_reason': 'Reason',
-    'fines-acc-enf-action-add_reason_cy': 'Rheswm',
+    'fines-acc-enf-action-add_cy_reason': 'Rheswm',
     'fines-acc-enf-action-add_hearing_date': '20/05/2026',
     'fines-acc-enf-action-add_empty_note': ' ',
     [controlNames.addPaymentTerms]: true,

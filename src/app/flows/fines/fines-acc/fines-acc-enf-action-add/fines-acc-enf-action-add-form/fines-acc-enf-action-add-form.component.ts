@@ -1,3 +1,4 @@
+import { isWelshEnforcementParameter } from '../utils/fines-acc-enf-action-welsh-parameter.utils';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -60,6 +61,7 @@ const DECIMAL_NUMERIC_PATTERN_VALIDATOR = patternValidator(/^\d+(\.\d+)?$/, 'num
 const TWO_DECIMAL_PLACES_PATTERN_VALIDATOR = patternValidator(/^\d+\.\d{2}$/, 'invalidDecimal');
 const NUMERIC_PATTERN_VALIDATOR = patternValidator(NUMERIC_PATTERN, 'numericalTextPattern');
 const SINGLE_ASCII_CHARACTERS_PATTERN_VALIDATOR = patternValidator(SINGLE_ASCII_CHARACTERS, 'singleAsciiCharacters');
+const NON_BLANK_TEXT_VALIDATOR = patternValidator(/\S/, 'required');
 
 @Component({
   selector: 'app-fines-acc-enf-action-add-form',
@@ -117,7 +119,7 @@ export class FinesAccEnfActionAddFormComponent extends AbstractFormBaseComponent
    */
   private setupForm(): void {
     const controls: Record<string, FormControl<string | boolean | null>> = {};
-    const validators: ValidatorFn[] = [];
+    const validators = this.addService.buildPairedLanguageValidators(this.fields);
 
     this.fields.forEach((field) => {
       controls[field.controlName] = new FormControl<string | null>(null, this.getFieldValidators(field));
@@ -126,11 +128,6 @@ export class FinesAccEnfActionAddFormComponent extends AbstractFormBaseComponent
         field.checkboxControls?.forEach((checkbox) => {
           controls[checkbox.controlName] = new FormControl<boolean | null>(false);
         });
-      }
-
-      if (field.welshControlName) {
-        controls[field.welshControlName] = new FormControl<string | null>(null, this.getFieldValidators(field));
-        validators.push(this.addService.pairedLanguageValidator(field.controlName, field.welshControlName));
       }
     });
 
@@ -198,10 +195,11 @@ export class FinesAccEnfActionAddFormComponent extends AbstractFormBaseComponent
 
     switch (field.type) {
       case FIELD_TYPES.date:
-        validators.push(optionalValidDateValidator());
+        validators.push(optionalValidDateValidator(), this.dateRangeValidator(field));
         break;
       case FIELD_TYPES.decimal:
         validators.push(DECIMAL_NUMERIC_PATTERN_VALIDATOR, TWO_DECIMAL_PLACES_PATTERN_VALIDATOR);
+        this.addMinValidator(validators, field);
         this.addMaxValidator(validators, field);
         break;
       case FIELD_TYPES.integer:
@@ -219,6 +217,22 @@ export class FinesAccEnfActionAddFormComponent extends AbstractFormBaseComponent
     }
 
     return validators;
+  }
+
+  /** Validates typed dates against explicit ISO boundaries as well as constraining the picker. */
+  private dateRangeValidator(field: IFinesAccEnfActionAddFormField): ValidatorFn {
+    const min = this.dateBoundary(field.min);
+    const max = this.dateBoundary(field.max);
+    return (control) => {
+      if ((!min && !max) || !this.dateService.isValidDate(control.value, 'dd/MM/yyyy')) {
+        return null;
+      }
+
+      const date = this.dateService.getFromFormatToFormat(control.value, 'dd/MM/yyyy', 'yyyy-MM-dd');
+      if (min && date < min) return { dateMin: true };
+      if (max && date > max) return { dateMax: true };
+      return null;
+    };
   }
 
   /**
@@ -244,6 +258,9 @@ export class FinesAccEnfActionAddFormComponent extends AbstractFormBaseComponent
    */
   private addTextValidators(validators: ValidatorFn[], field: IFinesAccEnfActionAddFormField): void {
     validators.push(SINGLE_ASCII_CHARACTERS_PATTERN_VALIDATOR);
+    if (field.required) {
+      validators.push(NON_BLANK_TEXT_VALIDATOR);
+    }
 
     if (typeof field.min === 'number' && field.min > 0) {
       validators.push(Validators.minLength(field.min));
@@ -289,11 +306,10 @@ export class FinesAccEnfActionAddFormComponent extends AbstractFormBaseComponent
   private checkboxSelectionCountValidator(field: IFinesAccEnfActionAddFormField): ValidatorFn {
     return () => {
       const selectedCount = this.selectedCheckboxOptions(field).length;
-      const requiredMinimum = field.required ? 1 : 0;
-      const min = typeof field.min === 'number' ? field.min : requiredMinimum;
+      const min = typeof field.min === 'number' ? field.min : 0;
       const max = typeof field.max === 'number' ? field.max : undefined;
 
-      if (selectedCount < min) return { required: true };
+      if (selectedCount > 0 && selectedCount < min) return { min: true };
       if (max !== undefined && selectedCount > max) return { max: true };
       return null;
     };
@@ -364,18 +380,22 @@ export class FinesAccEnfActionAddFormComponent extends AbstractFormBaseComponent
   /**
    * Returns a stable id for an individual radio option.
    */
-  public get radioOptionInputName(): (
+  public radioOptionInputName(
     controlName: string,
     optionValue: string | number,
     optionIndex: number,
-  ) => string {
-    return (controlName: string, optionValue: string | number, optionIndex: number): string => {
-      const normalizedOptionValue = optionValue
-        .toString()
+    options: IGovUkSelectOptions[] = [],
+  ): string {
+    const normalise = (value: string | number): string =>
+      String(value)
         .replace(/[^a-zA-Z0-9]/g, '_')
         .toLowerCase();
-      return `${this.inputName(controlName)}-${normalizedOptionValue || optionIndex}`;
-    };
+    const optionName = normalise(optionValue) || String(optionIndex);
+    const hasCollision = options.some(
+      (option, index) => index !== optionIndex && (normalise(option.value) || String(index)) === optionName,
+    );
+    const suffix = hasCollision ? `${optionName}-${optionIndex}` : optionName;
+    return `${this.inputName(controlName)}-${suffix}`;
   }
 
   /**
@@ -393,12 +413,25 @@ export class FinesAccEnfActionAddFormComponent extends AbstractFormBaseComponent
       typeof field.max === 'number' ? (FINES_ACC_ENF_ACTION_ADD_TEXT_INPUT_MAX_LENGTH_CLASSES[field.max] ?? '') : '';
   }
 
-  /**
-   * Determines whether a dynamic text field should render as a GOV.UK textarea.
-   */
-  public get isTextAreaField(): (field: IFinesAccEnfActionAddFormField) => boolean {
-    return (field: IFinesAccEnfActionAddFormField): boolean =>
-      field.type === FIELD_TYPES.textarea || field.max === 1000;
+  public dateHint(field: IFinesAccEnfActionAddFormField): string {
+    const example = 'For example, 31/01/2023';
+    if (!field.hint) return example;
+    return isWelshEnforcementParameter(field.parameterName) ? `${field.hint}. ${example}` : field.hint;
+  }
+
+  public decimalDescribedBy(field: IFinesAccEnfActionAddFormField): string | null {
+    const inputId = this.inputName(field.controlName);
+    const hintId = field.hint && `${inputId}-hint`;
+    const errorId = this.formControlErrorMessages[field.controlName] && `${inputId}-error-message`;
+    return [hintId, errorId].filter(Boolean).join(' ') || null;
+  }
+
+  public formatDecimal(controlName: string): void {
+    const control = this.form.get(controlName);
+    const value = control?.value;
+    if (typeof value === 'string' && /^\d+\.\d$/.test(value)) {
+      control?.setValue(Number.parseFloat(value).toFixed(2), { emitEvent: false });
+    }
   }
 
   /**
