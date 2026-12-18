@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { HistoryTransformationService } from '@hmcts/opal-frontend-common/services/history-transformation-service';
-import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
 import { describe, expect, it } from 'vitest';
 import { OPAL_FINES_SOURCE_MAPPINGS_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-source-mappings.mock';
 import { FINES_SUSPENSE_ITEM_HISTORY_MOCK } from '../mocks/fines-suspense-item-history.mock';
@@ -15,7 +14,6 @@ describe('mapSuspenseHistory', () => {
       history,
       OPAL_FINES_SOURCE_MAPPINGS_MOCK,
       TestBed.inject(HistoryTransformationService),
-      TestBed.inject(UtilsService),
     );
     expect(rows).toHaveLength(3);
     expect(rows[0]).toMatchObject({
@@ -81,12 +79,7 @@ describe('mapSuspenseHistory', () => {
       },
     ];
 
-    const rows = mapSuspenseHistory(
-      history,
-      [],
-      TestBed.inject(HistoryTransformationService),
-      TestBed.inject(UtilsService),
-    );
+    const rows = mapSuspenseHistory(history, [], TestBed.inject(HistoryTransformationService));
     const creditorDescription =
       'Creditor type: Individual | John Smith | 12 High Street, Town, AA1 1AA | Minor creditor: 25000083L';
     expect(rows).toHaveLength(4);
@@ -104,7 +97,6 @@ describe('mapSuspenseHistory', () => {
       history,
       OPAL_FINES_SOURCE_MAPPINGS_MOCK,
       TestBed.inject(HistoryTransformationService),
-      TestBed.inject(UtilsService),
     )[0];
     expect(row.Type).toBe('Renamed type (UN)');
     expect(row.Details).toBe('Auto payment | Account number: 0123456AC | Source: NatWest');
@@ -114,12 +106,7 @@ describe('mapSuspenseHistory', () => {
     const history = structuredClone(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
     history.suspense_notes = [];
     history.suspense_transactions[0].amount = 0;
-    const rows = mapSuspenseHistory(
-      history,
-      [],
-      TestBed.inject(HistoryTransformationService),
-      TestBed.inject(UtilsService),
-    );
+    const rows = mapSuspenseHistory(history, [], TestBed.inject(HistoryTransformationService));
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ Amount: 0, absoluteAmount: 0, amountTag: null, amountDescription: null });
     expect(rows[1]).toMatchObject({ Amount: -30, absoluteAmount: 30, amountTag: 'DR', amountDescription: 'debited' });
@@ -131,7 +118,6 @@ describe('mapSuspenseHistory', () => {
         { ...FINES_SUSPENSE_ITEM_HISTORY_MOCK, suspense_transactions: [], suspense_notes: [] },
         [],
         TestBed.inject(HistoryTransformationService),
-        TestBed.inject(UtilsService),
       ),
     ).toEqual([]);
   });
@@ -150,7 +136,6 @@ describe('mapSuspenseHistory', () => {
         },
         [],
         TestBed.inject(HistoryTransformationService),
-        TestBed.inject(UtilsService),
       );
       expect(row.details).toBeNull();
       expect(row.Details).toBe('');
@@ -163,7 +148,6 @@ describe('mapSuspenseHistory', () => {
       { suspense_transactions: [null, 42, FINES_SUSPENSE_ITEM_HISTORY_MOCK.suspense_transactions[0]] },
       [],
       TestBed.inject(HistoryTransformationService),
-      TestBed.inject(UtilsService),
     );
     expect(rows).toHaveLength(1);
     expect(rows[0].id).toBe('suspense-transaction-29765001');
@@ -178,9 +162,30 @@ describe('mapSuspenseHistory', () => {
       },
       [],
       TestBed.inject(HistoryTransformationService),
-      TestBed.inject(UtilsService),
     );
-    expect(rows.map((row) => row.id)).toEqual(['suspense-transaction-0', 'suspense-transaction-1']);
+    expect(rows.map((row) => row.id)).toEqual(['history-and-notes-row-0', 'history-and-notes-row-1']);
     expect(rows.map((row) => row.Details)).toEqual(['New event', 'Another event']);
+  });
+
+  it('keeps transaction identifiers distinct from fallback row identifiers and preserves transactions before notes', () => {
+    const rows = mapSuspenseHistory(
+      {
+        suspense_transactions: [
+          { ...FINES_SUSPENSE_ITEM_HISTORY_MOCK.suspense_transactions[0], transaction_id: 1 },
+          { transaction_type: { transaction_type_code: 'NEW', transaction_type_display_name: 'New event' } },
+        ],
+        suspense_notes: FINES_SUSPENSE_ITEM_HISTORY_MOCK.suspense_notes,
+      },
+      [],
+      TestBed.inject(HistoryTransformationService),
+    );
+
+    expect(rows.map((row) => row.id)).toEqual([
+      'suspense-transaction-1',
+      'history-and-notes-row-1',
+      'history-and-notes-row-2',
+    ]);
+    expect(new Set(rows.map((row) => row.id)).size).toBe(rows.length);
+    expect(rows.map((row) => row.Type)).toEqual(['Unidentified (UN)', 'New event (NEW)', 'Note']);
   });
 });

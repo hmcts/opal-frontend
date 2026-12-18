@@ -3,7 +3,6 @@ import {
   HistoryTransformationService,
   THistoryDetailsRawItem,
 } from '@hmcts/opal-frontend-common/services/history-transformation-service';
-import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
 import { OPAL_FINES_SOURCE_MAPPINGS_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-source-mappings.mock';
 import { FINES_SUSPENSE_ITEM_HISTORY_MOCK } from '../mocks/fines-suspense-item-history.mock';
 import { FINES_SUSPENSE_ITEM_HISTORY_DETAILS_MOCK as DATA } from '../mocks/fines-suspense-item-history-details.mock';
@@ -23,7 +22,6 @@ const format = (details: unknown, code = 'UN') => {
     },
     OPAL_FINES_SOURCE_MAPPINGS_MOCK,
     TestBed.inject(HistoryTransformationService),
-    TestBed.inject(UtilsService),
   );
   return row.details === null ? null : row.Details;
 };

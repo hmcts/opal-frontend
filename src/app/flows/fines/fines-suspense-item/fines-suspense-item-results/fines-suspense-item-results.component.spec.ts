@@ -4,7 +4,6 @@ import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-
 import { IOpalUserBusinessUnitUser } from '@hmcts/opal-frontend-common/services/opal-user-service/interfaces';
 import { FINES_SUSPENSE_ITEM_ACTIONS } from '../constants/fines-suspense-item-actions.constant';
 import { HistoryTransformationService } from '@hmcts/opal-frontend-common/services/history-transformation-service';
-import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
 import { FINES_SUSPENSE_ITEM_HISTORY_MOCK } from '../mocks/fines-suspense-item-history.mock';
 import { mapSuspenseHistory } from '../utils/fines-suspense-item-history.utils';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -182,7 +181,6 @@ describe('FinesSuspenseItemResultsComponent', () => {
           FINES_SUSPENSE_ITEM_HISTORY_MOCK,
           [],
           TestBed.inject(HistoryTransformationService),
-          TestBed.inject(UtilsService),
         ),
         creatingTransactionDetails: 'Creating payment details',
       },
@@ -210,7 +208,6 @@ describe('FinesSuspenseItemResultsComponent', () => {
           FINES_SUSPENSE_ITEM_HISTORY_MOCK,
           [],
           TestBed.inject(HistoryTransformationService),
-          TestBed.inject(UtilsService),
         ),
         creatingTransactionDetails: 'Creating payment details',
       },

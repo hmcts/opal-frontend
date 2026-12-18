@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { HistoryTransformationService } from '@hmcts/opal-frontend-common/services/history-transformation-service';
-import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
 import { describe, expect, it } from 'vitest';
 import { OPAL_FINES_SOURCE_MAPPINGS_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-source-mappings.mock';
 import { FINES_SUSPENSE_ITEM_HISTORY_MOCK } from '../mocks/fines-suspense-item-history.mock';
@@ -18,7 +17,6 @@ describe('getCreatingTransactionDetails', () => {
         history,
         OPAL_FINES_SOURCE_MAPPINGS_MOCK,
         TestBed.inject(HistoryTransformationService),
-        TestBed.inject(UtilsService),
       );
       const before = structuredClone(rows);
 
@@ -30,12 +28,7 @@ describe('getCreatingTransactionDetails', () => {
   );
 
   it('reuses the already formatted description without formatting it again', () => {
-    const rows = mapSuspenseHistory(
-      FINES_SUSPENSE_ITEM_HISTORY_MOCK,
-      [],
-      TestBed.inject(HistoryTransformationService),
-      TestBed.inject(UtilsService),
-    );
+    const rows = mapSuspenseHistory(FINES_SUSPENSE_ITEM_HISTORY_MOCK, [], TestBed.inject(HistoryTransformationService));
     rows[0].Details = 'Already formatted creating transaction';
     expect(getCreatingTransactionDetails(rows, 2)).toBe('Already formatted creating transaction');
   });
@@ -46,12 +39,7 @@ describe('getCreatingTransactionDetails', () => {
 
   it('returns null when there are notes but no financial transactions', () => {
     const history = { ...FINES_SUSPENSE_ITEM_HISTORY_MOCK, suspense_transactions: [] };
-    const rows = mapSuspenseHistory(
-      history,
-      [],
-      TestBed.inject(HistoryTransformationService),
-      TestBed.inject(UtilsService),
-    );
+    const rows = mapSuspenseHistory(history, [], TestBed.inject(HistoryTransformationService));
     expect(rows).toHaveLength(1);
     expect(getCreatingTransactionDetails(rows, 0)).toBeNull();
   });
@@ -59,12 +47,7 @@ describe('getCreatingTransactionDetails', () => {
   it('returns null when the oldest transaction has no Details instead of using a later description', () => {
     const history = structuredClone(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
     history.suspense_transactions[1].posted_details.posted_date = '2026-12-01T08:00:00';
-    const rows = mapSuspenseHistory(
-      history,
-      [],
-      TestBed.inject(HistoryTransformationService),
-      TestBed.inject(UtilsService),
-    );
+    const rows = mapSuspenseHistory(history, [], TestBed.inject(HistoryTransformationService));
     expect(rows[0].Details).toContain('Auto payment');
     expect(getCreatingTransactionDetails(rows, 2)).toBeNull();
   });

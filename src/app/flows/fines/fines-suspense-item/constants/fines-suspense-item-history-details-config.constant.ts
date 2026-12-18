@@ -12,6 +12,6 @@ export const FINES_SUSPENSE_ITEM_HISTORY_DETAILS_CONFIG: IHistoryTransformationC
     'details.relevant_details',
     'transaction_type.transaction_type_display_name',
   ],
-  historyItemTypeAliases: [],
+  historyItemTypeAliases: ['type'],
   transformers: {},
 };

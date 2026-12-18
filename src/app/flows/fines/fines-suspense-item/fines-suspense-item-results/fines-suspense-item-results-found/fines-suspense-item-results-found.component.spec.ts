@@ -1,5 +1,4 @@
 import { HistoryTransformationService } from '@hmcts/opal-frontend-common/services/history-transformation-service';
-import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
 import { FINES_SUSPENSE_ITEM_HISTORY_MOCK } from '../../mocks/fines-suspense-item-history.mock';
 import { mapSuspenseHistory } from '../../utils/fines-suspense-item-history.utils';
 import { OPAL_FINES_SOURCE_MAPPINGS_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-source-mappings.mock';
@@ -151,7 +150,6 @@ describe('FinesSuspenseItemResultsFoundComponent', () => {
       history,
       OPAL_FINES_SOURCE_MAPPINGS_MOCK,
       TestBed.inject(HistoryTransformationService),
-      TestBed.inject(UtilsService),
     );
     const before = structuredClone(rows);
     fixture.componentRef.setInput('historyRows', rows);
@@ -178,12 +176,7 @@ describe('FinesSuspenseItemResultsFoundComponent', () => {
   it('replaces history rows on another item and removes old rows when cleared', () => {
     fixture.componentRef.setInput(
       'historyRows',
-      mapSuspenseHistory(
-        FINES_SUSPENSE_ITEM_HISTORY_MOCK,
-        [],
-        TestBed.inject(HistoryTransformationService),
-        TestBed.inject(UtilsService),
-      ),
+      mapSuspenseHistory(FINES_SUSPENSE_ITEM_HISTORY_MOCK, [], TestBed.inject(HistoryTransformationService)),
     );
     fixture.detectChanges();
     const replacement = structuredClone(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
@@ -191,7 +184,7 @@ describe('FinesSuspenseItemResultsFoundComponent', () => {
     replacement.suspense_notes![0].note.note_text = 'A different item note';
     fixture.componentRef.setInput(
       'historyRows',
-      mapSuspenseHistory(replacement, [], TestBed.inject(HistoryTransformationService), TestBed.inject(UtilsService)),
+      mapSuspenseHistory(replacement, [], TestBed.inject(HistoryTransformationService)),
     );
     fixture.detectChanges();
     expect(page.querySelectorAll('tbody tr')).toHaveLength(1);
@@ -209,7 +202,7 @@ describe('FinesSuspenseItemResultsFoundComponent', () => {
     history.suspense_notes![0].note.note_text = '<img src=x onerror="alert(1)">';
     fixture.componentRef.setInput(
       'historyRows',
-      mapSuspenseHistory(history, [], TestBed.inject(HistoryTransformationService), TestBed.inject(UtilsService)),
+      mapSuspenseHistory(history, [], TestBed.inject(HistoryTransformationService)),
     );
     fixture.detectChanges();
     expect(page.querySelector('table img')).toBeNull();
@@ -231,7 +224,6 @@ describe('FinesSuspenseItemResultsFoundComponent', () => {
       },
       [],
       TestBed.inject(HistoryTransformationService),
-      TestBed.inject(UtilsService),
     );
     fixture.componentRef.setInput('historyRows', rows);
     fixture.detectChanges();
