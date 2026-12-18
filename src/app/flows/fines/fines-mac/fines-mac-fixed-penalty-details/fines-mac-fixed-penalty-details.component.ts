@@ -31,9 +31,9 @@ export class FinesMacFixedPenaltyDetailsComponent extends AbstractFormParentBase
   private readonly opalFinesService = inject(OpalFines);
   private readonly finesMacStore = inject(FinesMacStore);
   private courts!: IOpalFinesCourtRefData;
-  private originators!: IFinesMacOriginatorRefData;
   private readonly finesPrefix = 'fm_';
   private readonly fixedPenaltyPrefix = 'fm_fp_';
+  protected originators!: IFinesMacOriginatorRefData;
   public defendantType = this.finesMacStore.getDefendantType();
   public enforcementCourtData: IAlphagovAccessibleAutocompleteItem[] = [];
   public issuingAuthoritiesData: IAlphagovAccessibleAutocompleteItem[] = [];
