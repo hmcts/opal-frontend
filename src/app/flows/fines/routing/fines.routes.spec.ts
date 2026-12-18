@@ -89,6 +89,7 @@ describe('fines routes', () => {
   let canDeactivateGuard: unknown;
   let aecRouting: Routes;
   let autoPaymentInRouting: Routes;
+  let fixedPenaltyUploadsRouting: Routes;
   let suspenseItemRouting: Routes;
   let routePermissionsGuard: unknown;
   let childRoutes: Routes;
@@ -112,6 +113,7 @@ describe('fines routes', () => {
       canDeactivateGuardModule,
       aecRoutingModule,
       autoPaymentInRoutingModule,
+      fixedPenaltyUploadsRoutingModule,
       suspenseItemRoutingModule,
       routePermissionsGuardModule,
     ] = await Promise.all([
@@ -123,6 +125,7 @@ describe('fines routes', () => {
       import('@hmcts/opal-frontend-common/guards/can-deactivate'),
       import('../fines-aec/routing/fines-aec.routes'),
       import('../fines-api/routing/fines-api.routes'),
+      import('../fines-fpu/routing/fines-fpu.routes'),
       import('../fines-suspense-item/routing/fines-suspense-item.routes'),
       import('@hmcts/opal-frontend-common/guards/route-permissions'),
     ]);
@@ -144,6 +147,7 @@ describe('fines routes', () => {
     canDeactivateGuard = canDeactivateGuardModule.canDeactivateGuard;
     aecRouting = aecRoutingModule.routing;
     autoPaymentInRouting = autoPaymentInRoutingModule.routing;
+    fixedPenaltyUploadsRouting = fixedPenaltyUploadsRoutingModule.routing;
     suspenseItemRouting = suspenseItemRoutingModule.routing;
     routePermissionsGuard = routePermissionsGuardModule.routePermissionsGuard;
     childRoutes =
@@ -220,6 +224,18 @@ describe('fines routes', () => {
 
     expect(dashboardRoute?.canActivate).toContain(dashboardTypeGuard);
     expect(dashboardRoute?.canActivate).toContain(finesSectionPermissionsGuard);
+  });
+
+  it('should expose Fixed Penalty Uploads as an Accounts journey with cleanup on departure', () => {
+    const fixedPenaltyUploadsRoute = childRoutes.find((route) => route.path === FINES_ROUTING_PATHS.children.fpu.root);
+
+    expect(fixedPenaltyUploadsRoute?.path).toBe('accounts/fixed-penalty-uploads');
+    expect(fixedPenaltyUploadsRoute?.children).toBe(fixedPenaltyUploadsRouting);
+    expect(fixedPenaltyUploadsRoute?.canActivate).toEqual([authGuard, finesSectionPermissionsGuard]);
+    expect(fixedPenaltyUploadsRoute?.canDeactivate).toEqual([canDeactivateGuard]);
+    expect(fixedPenaltyUploadsRoute?.data).toEqual({
+      sectionKey: FINES_DASHBOARD_ROUTING_PATHS.children.accounts,
+    });
   });
 
   it('should guard the manual cash input root as a Finance section entry route', () => {
