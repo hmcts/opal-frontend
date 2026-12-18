@@ -1,4 +1,7 @@
-import { FinesSuspenseItemHistoryDetailsService } from '../../services/fines-suspense-item-history-details.service';
+import {
+  getHistoryMappingItemsEntry,
+  HistoryTransformationService,
+} from '@hmcts/opal-frontend-common/services/history-transformation-service';
 import { inject } from '@angular/core';
 import { ResolveFn } from '@angular/router';
 import { forkJoin, map, of, switchMap, tap } from 'rxjs';
@@ -31,7 +34,7 @@ import { getCreatingTransactionDetails } from '../../utils/fines-suspense-item-c
  * transaction Details, or null when Summary reports no matching item.
  */
 export const finesSuspenseItemResultsResolver: ResolveFn<IFinesSuspenseItemResults | null> = () => {
-  const detailsFormatter = inject(FinesSuspenseItemHistoryDetailsService);
+  const transformationService = inject(HistoryTransformationService);
   const opalFines = inject(OpalFines);
   const store = inject(FinesSuspenseItemStore);
   // The guard ensures the URL matches this complete search; never mix URL and draft form values.
@@ -46,13 +49,13 @@ export const finesSuspenseItemResultsResolver: ResolveFn<IFinesSuspenseItemResul
         sources: opalFines.getSourceMappings(),
       }).pipe(
         map(({ history, sources }) => {
-          const historyRows = mapSuspenseHistory(history, sources, detailsFormatter);
+          const historyRows = mapSuspenseHistory(history, sources, transformationService);
           return {
             summary,
             historyRows,
             creatingTransactionDetails: getCreatingTransactionDetails(
               historyRows,
-              history.suspense_transactions.length,
+              getHistoryMappingItemsEntry(history, ['suspense_transactions'])?.items.length ?? 0,
             ),
           };
         }),
