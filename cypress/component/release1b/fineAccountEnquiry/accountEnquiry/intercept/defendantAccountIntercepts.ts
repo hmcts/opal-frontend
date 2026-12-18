@@ -285,7 +285,9 @@ export function interceptPostDefendantAccountParty(
 
 export const interceptDefendantHeader = (
   accountId: string | number,
-  defendantHeaderMock: IOpalFinesAccountDefendantDetailsHeader,
+  defendantHeaderMock: Omit<IOpalFinesAccountDefendantDetailsHeader, 'allow_writeoffs'> & {
+    allow_writeoffs?: boolean | null;
+  },
   respHeaderEtag: string,
 ) => {
   return cy

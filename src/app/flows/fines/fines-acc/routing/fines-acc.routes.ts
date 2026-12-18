@@ -7,7 +7,10 @@ import {
 } from '@hmcts/opal-frontend-common/guards/business-unit-route-permissions';
 import { authGuard } from '@hmcts/opal-frontend-common/guards/auth';
 import { featureFlagRedirectGuard } from '@hmcts/opal-frontend-common/guards/feature-flag';
-import { RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
+import {
+  RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
+  RELEASE_1C_WRITE_OFF_FEATURE_FLAG,
+} from '../../constants/release-feature-flags.constant';
 import { FINES_PERMISSIONS } from '../../../../constants/fines-permissions.constant';
 import { TitleResolver } from '@hmcts/opal-frontend-common/resolvers/title';
 import { PAGES_ROUTING_PATHS } from '@routing/pages/constants/routing-paths.constant';
@@ -55,6 +58,9 @@ import { FINES_ACC_APR_ROUTING_TITLES } from '../fines-acc-apr-manage/constants/
 import { finesAccAprResolver } from './resolvers/fines-acc-apr/fines-acc-apr.resolver';
 import { finesAccAprAddChangeModeGuard } from './guards/fines-acc-apr-add-change-mode.guard';
 import { finesAccAprAddChangeTitleResolver } from './resolvers/fines-acc-apr/fines-acc-apr-add-change-title.resolver';
+import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from './constants/fines-acc-write-off-routing-paths.constant';
+import { FINES_ACC_WRITE_OFF_ROUTING_TITLES } from './constants/fines-acc-write-off-routing-titles.constant';
+import { finesAccWriteOffEligibilityResolver } from './resolvers/fines-acc-write-off-eligibility.resolver';
 
 const accRootPermissionIds = FINES_PERMISSIONS;
 const finesAccountBusinessUnitResolverProvider = {
@@ -65,6 +71,14 @@ const finesAccountBusinessUnitResolverProvider = {
 export const release1cBankingInterfacesFeatureFlagGuard = featureFlagRedirectGuard(
   RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
 );
+
+const release1cWriteOffFeatureFlagGuard = featureFlagRedirectGuard(RELEASE_1C_WRITE_OFF_FEATURE_FLAG);
+
+/** Loads the entry destinations until their dedicated screens are available. */
+const loadWriteOffEntryPlaceholder = () =>
+  import('../fines-acc-write-off/fines-acc-write-off-entry-placeholder/fines-acc-write-off-entry-placeholder.component').then(
+    (c) => c.FinesAccWriteOffEntryPlaceholderComponent,
+  );
 
 export const routing: Routes = [
   {
@@ -447,6 +461,22 @@ export const routing: Routes = [
               title: TitleResolver,
               defendantAccountHeadingData: defendantAccountHeadingResolver,
             },
+          },
+          {
+            path: `${FINES_ACC_WRITE_OFF_ROUTING_PATHS.root}/${FINES_ACC_WRITE_OFF_ROUTING_PATHS.selectType}`,
+            loadComponent: loadWriteOffEntryPlaceholder,
+            canActivate: [finesAccStateGuard, release1cWriteOffFeatureFlagGuard],
+            title: `OPAL - ${FINES_ACC_WRITE_OFF_ROUTING_TITLES.children.selectType}`,
+            data: { title: FINES_ACC_WRITE_OFF_ROUTING_TITLES.children.selectType },
+            resolve: { writeOffEligibility: finesAccWriteOffEligibilityResolver('allowed') },
+          },
+          {
+            path: `${FINES_ACC_WRITE_OFF_ROUTING_PATHS.root}/${FINES_ACC_WRITE_OFF_ROUTING_PATHS.denied}`,
+            loadComponent: loadWriteOffEntryPlaceholder,
+            canActivate: [finesAccStateGuard, release1cWriteOffFeatureFlagGuard],
+            title: `OPAL - ${FINES_ACC_WRITE_OFF_ROUTING_TITLES.children.denied}`,
+            data: { title: FINES_ACC_WRITE_OFF_ROUTING_TITLES.children.denied },
+            resolve: { writeOffEligibility: finesAccWriteOffEligibilityResolver('denied') },
           },
           {
             path: `${FINES_ACC_DEFENDANT_ROUTING_PATHS.children.enforcement}/${FINES_ACC_ENF_ACTION_ROUTING_PATHS.root}/${FINES_ACC_ENF_ACTION_ROUTING_PATHS.children.denied}/${FINES_ACC_ENF_ACTION_DENIED_TYPES.employmentData}`,
