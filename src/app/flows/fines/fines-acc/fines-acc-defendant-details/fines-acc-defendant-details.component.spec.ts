@@ -9,7 +9,7 @@ import {
   MojSubNavigationItemComponent,
 } from '@hmcts/opal-frontend-common/components/moj/moj-sub-navigation';
 import { FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK } from './mocks/fines-acc-defendant-details-header.mock';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, of, Subject, throwError } from 'rxjs';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-at-a-glance.mock';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_ACCOUNT_PARTY_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-account-party.mock';
@@ -27,9 +27,18 @@ import { OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_CONSOLIDATED_ACCOUNTS_MOCK } from 
 import { FINES_ACC_DEFENDANT_ACCOUNT_TABS_CACHE_MAP } from './constants/fines-acc-defendant-account-tabs-cache-map.constant';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FINES_ACC_RESTRICTED_ACCOUNT_STATUS_CODES } from '../constants/fines-acc-restricted-account-status-codes.constant';
+import { IOpalFinesAccountDefendantDetailsHeader } from './interfaces/fines-acc-defendant-details-header.interface';
 import { FinesAccSummaryHeaderComponent } from '../fines-acc-summary-header/fines-acc-summary-header.component';
 
 describe('FinesAccDefendantDetailsComponent', () => {
+  const defendantState = {
+    ...MOCK_FINES_ACCOUNT_STATE,
+    party_type: FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK.debtor_type,
+  };
+  const defendantHeader = {
+    ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK,
+    defendant_account_id: String(defendantState.account_id),
+  };
   let component: FinesAccDefendantDetailsComponent;
   let fixture: ComponentFixture<FinesAccDefendantDetailsComponent>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -45,10 +54,11 @@ describe('FinesAccDefendantDetailsComponent', () => {
       navigate: vi.fn().mockName('Router.navigate'),
     };
     activatedRouteStub = {
+      data: of({}),
       fragment: of('at-a-glance'),
       snapshot: {
         data: {
-          defendantAccountHeadingData: structuredClone(FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK),
+          defendantAccountHeadingData: structuredClone(defendantHeader),
         },
         fragment: 'at-a-glance',
         paramMap: convertToParamMap({ accountId: '123' }),
@@ -63,7 +73,7 @@ describe('FinesAccDefendantDetailsComponent', () => {
       transformPayload: vi.fn().mockName('FinesAccPayloadService.transformPayload'),
       buildHistoryFilterPayload: vi.fn().mockName('FinesAccPayloadService.buildHistoryFilterPayload'),
     };
-    mockPayloadService.transformDefendantAccountHeaderForStore.mockReturnValue(MOCK_FINES_ACCOUNT_STATE);
+    mockPayloadService.transformDefendantAccountHeaderForStore.mockReturnValue(defendantState);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     mockPayloadService.transformPayload.mockImplementation((...args: any[]) => {
       return args[0]; // returns the first argument = payload
@@ -85,7 +95,7 @@ describe('FinesAccDefendantDetailsComponent', () => {
       getDefendantAccountFixedPenalty: vi.fn().mockName('OpalFines.getDefendantAccountFixedPenalty'),
       getDefendantAccountConsolidatedAccounts: vi.fn().mockName('OpalFines.getDefendantAccountConsolidatedAccounts'),
     };
-    mockOpalFinesService.getDefendantAccountHeadingData.mockReturnValue(of(FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK));
+    mockOpalFinesService.getDefendantAccountHeadingData.mockReturnValue(of(defendantHeader));
     mockOpalFinesService.getDefendantAccountAtAGlance.mockReturnValue(
       of(OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK),
     );
@@ -155,7 +165,7 @@ describe('FinesAccDefendantDetailsComponent', () => {
   });
 
   it('should initialize accountData and activeTab from route data', () => {
-    expect(component.accountData).toEqual(FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK);
+    expect(component.accountData).toEqual(defendantHeader);
     expect(component.activeTab).toBe('at-a-glance');
   });
 
@@ -461,11 +471,35 @@ describe('FinesAccDefendantDetailsComponent', () => {
   });
 
   it('should refresh the data for the header and current tab when refreshPage is called', () => {
-    component.accountStore.setAccountState(MOCK_FINES_ACCOUNT_STATE);
+    component.accountStore.setAccountState(defendantState);
     component.refreshPage();
-    expect(mockOpalFinesService.getDefendantAccountHeadingData).toHaveBeenCalledWith(
-      Number(MOCK_FINES_ACCOUNT_STATE.account_id),
-    );
+    expect(mockOpalFinesService.getDefendantAccountHeadingData).toHaveBeenCalledWith(Number(defendantState.account_id));
+  });
+
+  it('updates the heading and tab only when the current refresh returns', () => {
+    const superseded = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
+    const pending = new Subject<IOpalFinesAccountDefendantDetailsHeader>();
+    mockOpalFinesService.getDefendantAccountHeadingData.mockReturnValueOnce(superseded).mockReturnValueOnce(pending);
+    mockOpalFinesService.getDefendantAccountAtAGlance.mockClear();
+    mockPayloadService.transformDefendantAccountHeaderForStore.mockReturnValue({
+      ...defendantState,
+      base_version: '"7"',
+    });
+
+    component.refreshPage();
+    component.refreshPage();
+    expect(superseded.observed).toBe(false);
+    expect(mockOpalFinesService.getDefendantAccountAtAGlance).not.toHaveBeenCalled();
+
+    const header = { ...defendantHeader, allow_writeoffs: true, version: '"7"' };
+    pending.next(header);
+    pending.complete();
+    superseded.next({ ...header, allow_writeoffs: false, version: '"6"' });
+    superseded.complete();
+
+    expect(component.accountData).toEqual(header);
+    expect(component.accountStore.base_version()).toBe('"7"');
+    expect(mockOpalFinesService.getDefendantAccountAtAGlance).toHaveBeenCalledExactlyOnceWith(component.accountId);
   });
 
   it('should navigate to access-denied if user lacks permission for the add account note page', () => {

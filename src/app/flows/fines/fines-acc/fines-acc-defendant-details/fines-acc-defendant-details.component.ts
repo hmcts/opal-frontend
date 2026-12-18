@@ -1,6 +1,27 @@
 import { FinesAccEnfActionAddService } from '../fines-acc-enf-action-add/services/fines-acc-enf-action-add.service';
-import { ChangeDetectionStrategy, Component, inject, OnDestroy, OnInit } from '@angular/core';
-import { catchError, EMPTY, map, merge, Observable, of, switchMap, takeUntil, tap } from 'rxjs';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+} from '@angular/core';
+import {
+  catchError,
+  distinctUntilChanged,
+  EMPTY,
+  filter,
+  map,
+  merge,
+  Observable,
+  of,
+  Subject,
+  switchMap,
+  takeUntil,
+  tap,
+} from 'rxjs';
 // Services
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 // Stores
@@ -61,7 +82,12 @@ import { IOpalFinesAccountDefendantDetailsConsolidatedAccounts } from '@services
 import { FinesAccDefendantDetailsConsolidatedAccountsTabComponent } from './fines-acc-defendant-details-consolidated-accounts-tab/fines-acc-defendant-details-consolidated-accounts-tab.component';
 import { getFinesAccCollectionOrderBannerMessage } from '../utils/fines-acc-collection-order-banner.utils';
 import { CustomAccessibleMonetaryComponent } from '@hmcts/opal-frontend-common/components/custom/custom-accessible-monetary';
-import { RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
+import {
+  RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
+  RELEASE_1C_WRITE_OFF_FEATURE_FLAG,
+} from '../../constants/release-feature-flags.constant';
+import { getWriteOffEntryDecision } from '../fines-acc-write-off/fines-acc-write-off-entry-decision.utils';
+import { TFinesAccWriteOffEntryDecision } from '../fines-acc-write-off/types/fines-acc-write-off-entry-decision.type';
 
 @Component({
   selector: 'app-fines-acc-defendant-details',
@@ -101,11 +127,16 @@ export class FinesAccDefendantDetailsComponent
   private readonly opalFinesService = inject(OpalFines);
   private readonly enforcementActionService = inject(FinesAccEnfActionAddService);
   private readonly payloadService = inject(FinesAccPayloadService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly accountChanged$ = new Subject<void>();
+  private readonly headingRefreshStarted$ = new Subject<void>();
+  private readonly impositionsVersionConfirmed = signal(false);
+  private refreshStage: 'heading' | 'tab' | null = null;
 
   public enforcementParameterLabels: ReadonlyMap<string, string> = new Map();
   public accountStore = inject(FinesAccountStore);
   public tabs: IFinesAccountDefendantDetailsTabs = FINES_ACC_DEFENDANT_DETAILS_TABS;
-  public accountId: number = Number(this.activatedRoute.snapshot.paramMap.get('accountId'));
+  public accountId = this.routeAccountId;
   public tabContentStyles: IFinesAccSummaryTabsContentStyles = FINES_ACC_SUMMARY_TABS_CONTENT_STYLES;
   public tabAtAGlance$: Observable<IOpalFinesAccountDefendantAtAGlance> = EMPTY;
   public tabDefendant$: Observable<IOpalFinesAccountDefendantAccountParty> = EMPTY;
@@ -127,54 +158,121 @@ export class FinesAccDefendantDetailsComponent
     );
   }
 
-  private fetchTabDataTyped<T extends IOpalFinesVersion>(serviceCall: Observable<T>): Observable<T> {
-    return this.fetchTabData(serviceCall, (version) => this.accountStore.compareVersion(version)) as Observable<T>;
+  /**
+   * Reads the account ID from the current route snapshot.
+   * When Angular reuses this component, the route can change before the new account heading resolves.
+   */
+  private get routeAccountId(): number {
+    return Number(this.activatedRoute.snapshot.paramMap.get('accountId'));
   }
 
-  /**
-   * Initializes and sets up the observable data stream for the fines draft tab component.
-   *
-   * This method listens to changes in either the route fragment (representing the active tab)
-   * or the refreshFragment (triggered when a user refreshes the current tab),
-   * and updates the tab data stream accordingly. It uses the provided initial tab,
-   * and constructs the necessary parameters for fetching and populating the tab's table data.
-   *
-   */
+  private fetchTabDataTyped<T extends IOpalFinesVersion>(serviceCall: Observable<T>, tab: string): Observable<T> {
+    const heading = this.accountData;
+
+    return this.fetchTabData(serviceCall.pipe(takeUntil(this.accountChanged$)), (version) => {
+      if (
+        heading !== this.accountData ||
+        this.activeTab !== tab ||
+        heading.defendant_account_id !== String(this.routeAccountId)
+      ) {
+        return;
+      }
+
+      this.accountStore.compareVersion(version);
+      if (this.refreshStage === 'heading') return;
+
+      const versionsMatch = version !== null && version === heading.version;
+      if (tab === 'impositions') {
+        this.impositionsVersionConfirmed.set(versionsMatch);
+      }
+
+      // A normal tab visit can detect a mismatch. Only Refresh can clear it.
+      if (this.refreshStage !== 'tab') return;
+      this.refreshStage = null;
+      if (versionsMatch) {
+        this.accountStore.setHasVersionMismatch(false);
+        this.accountStore.setSuccessMessage(FINES_ACC_BANNER_MESSAGES.latest);
+      }
+    }) as Observable<T>;
+  }
+
+  private applyResolvedAccountChange(): string {
+    this.accountChanged$.next();
+    this.accountStore.clearSuccessMessage();
+    this.accountStore.setHasVersionMismatch(false);
+    this.lastEnforcement = null;
+    this.enforcementParameterLabels = new Map();
+    this.getHeaderDataFromRoute();
+    this.changeDetector.markForCheck();
+
+    return this.activeTab;
+  }
+
+  protected readonly getWriteOffDecision = (): TFinesAccWriteOffEntryDecision => {
+    if (
+      this.activeTab !== 'impositions' ||
+      !this.impositionsVersionConfirmed() ||
+      this.accountStore.hasVersionMismatch() ||
+      this.accountData.defendant_account_id !== String(this.routeAccountId)
+    ) {
+      return 'unavailable';
+    }
+
+    const featureFlags = this.globalStore.featureFlags() as Record<string, unknown>;
+    return getWriteOffEntryDecision({
+      heading: this.accountData,
+      permissionId: FINES_PERMISSIONS['write-off'],
+      releaseEnabled: featureFlags[RELEASE_1C_WRITE_OFF_FEATURE_FLAG] === true,
+      businessUnits: this.globalStore.userState()?.business_unit_users,
+    });
+  };
+
+  /** Loads the active tab after a fragment change, a resolved account change or a refresh. */
   protected override setupTabDataStream(): void {
-    const fragment$ = merge(
-      this.clearCacheOnTabChange(this.getFragmentStream('at-a-glance', this.destroy$), () =>
-        this.opalFinesService.clearCache(
-          FINES_ACC_DEFENDANT_ACCOUNT_TABS_CACHE_MAP[this.activeTab as keyof IFinesAccDefendantAccountTabsCacheMap],
-        ),
-      ),
-      this.refreshFragment$,
+    const accountTab$ = this.activatedRoute.data.pipe(
+      filter(() => this.accountId !== this.routeAccountId),
+      map(() => this.applyResolvedAccountChange()),
+    );
+    const routeTab$ = this.activatedRoute.fragment.pipe(
+      map((fragment) => fragment || 'at-a-glance'),
+      distinctUntilChanged(),
+      // A reused route can emit its new fragment before emitting the resolved heading.
+      filter(() => this.accountId === this.routeAccountId),
+    );
+    const navigationTab$ = merge(routeTab$, accountTab$).pipe(
+      tap((tab) => {
+        this.activeTab = tab;
+      }),
     );
 
-    const { defendant_account_party_id, parent_guardian_party_id } = this.accountData;
-    const { account_id } = this.accountStore.getAccountState();
+    const tab$ = merge(navigationTab$, this.refreshFragment$);
+    tab$.pipe(takeUntil(this.destroy$)).subscribe((tab) => {
+      this.opalFinesService.clearCache(
+        FINES_ACC_DEFENDANT_ACCOUNT_TABS_CACHE_MAP[tab as keyof IFinesAccDefendantAccountTabsCacheMap],
+      );
+      const { defendant_account_party_id, parent_guardian_party_id } = this.accountData;
+      const { account_id } = this.accountStore.getAccountState();
+      const loadTabData = <T extends IOpalFinesVersion>(request: Observable<T>) => this.fetchTabDataTyped(request, tab);
 
-    fragment$.pipe(takeUntil(this.destroy$)).subscribe((tab) => {
       switch (tab) {
         case 'at-a-glance':
-          this.tabAtAGlance$ = this.fetchTabDataTyped(this.opalFinesService.getDefendantAccountAtAGlance(account_id));
+          this.tabAtAGlance$ = loadTabData(this.opalFinesService.getDefendantAccountAtAGlance(account_id));
           break;
         case 'defendant':
-          this.tabDefendant$ = this.fetchTabDataTyped(
+          this.tabDefendant$ = loadTabData(
             this.opalFinesService.getDefendantAccountParty(account_id, defendant_account_party_id),
           );
           break;
         case 'parent-or-guardian':
-          this.tabParentOrGuardian$ = this.fetchTabDataTyped(
+          this.tabParentOrGuardian$ = loadTabData(
             this.opalFinesService.getParentOrGuardianAccountParty(account_id, parent_guardian_party_id),
           );
           break;
         case 'fixed-penalty':
-          this.tabFixedPenalty$ = this.fetchTabDataTyped(
-            this.opalFinesService.getDefendantAccountFixedPenalty(account_id),
-          );
+          this.tabFixedPenalty$ = loadTabData(this.opalFinesService.getDefendantAccountFixedPenalty(account_id));
           break;
         case 'payment-terms':
-          this.tabPaymentTerms$ = this.fetchTabDataTyped(
+          this.tabPaymentTerms$ = loadTabData(
             this.opalFinesService.getDefendantAccountPaymentTermsLatest(account_id).pipe(
               switchMap(
                 (data): Observable<IOpalFinesAccountDefendantDetailsPaymentTermsLatest> =>
@@ -192,7 +290,7 @@ export class FinesAccDefendantDetailsComponent
           );
           break;
         case 'enforcement':
-          this.tabEnforcement$ = this.fetchTabDataTyped(
+          this.tabEnforcement$ = loadTabData(
             this.opalFinesService.getDefendantAccountEnforcementStatus(account_id).pipe(
               switchMap((data) => {
                 const action = data.last_enforcement_action;
@@ -216,17 +314,16 @@ export class FinesAccDefendantDetailsComponent
           );
           break;
         case 'impositions':
-          this.tabImpositions$ = this.fetchTabDataTyped(
-            this.opalFinesService.getDefendantAccountImpositionsTabData(account_id),
-          );
+          this.impositionsVersionConfirmed.set(false);
+          this.tabImpositions$ = loadTabData(this.opalFinesService.getDefendantAccountImpositionsTabData(account_id));
           break;
         case 'history-and-notes':
-          this.tabHistoryAndNotes$ = this.fetchTabDataTyped(
+          this.tabHistoryAndNotes$ = loadTabData(
             this.opalFinesService.getDefendantAccountHistoryAndNotesTabData(account_id),
           );
           break;
         case 'consolidated-accounts':
-          this.tabConsolidatedAccounts$ = this.fetchTabDataTyped(
+          this.tabConsolidatedAccounts$ = loadTabData(
             this.opalFinesService.getDefendantAccountConsolidatedAccounts(account_id),
           );
           break;
@@ -238,6 +335,9 @@ export class FinesAccDefendantDetailsComponent
    * Fetches the defendant account heading data and current tab fragment from the route.
    */
   protected override getHeaderDataFromRoute(): void {
+    this.impositionsVersionConfirmed.set(false);
+    this.refreshStage = null;
+    this.accountId = this.routeAccountId;
     const headingData = this.activatedRoute.snapshot.data['defendantAccountHeadingData'];
     this.accountData = this.transformHeaderForView(headingData);
     this.transformHeaderForStore(this.accountId, this.accountData);
@@ -245,7 +345,9 @@ export class FinesAccDefendantDetailsComponent
   }
 
   protected override getHeaderData(accountId: number): Observable<IOpalFinesAccountDefendantDetailsHeader> {
-    return this.opalFinesService.getDefendantAccountHeadingData(accountId);
+    return this.opalFinesService
+      .getDefendantAccountHeadingData(accountId)
+      .pipe(takeUntil(merge(this.accountChanged$, this.headingRefreshStarted$)));
   }
 
   protected override transformHeaderForStore(accountId: number, header: IOpalFinesAccountDefendantDetailsHeader): void {
@@ -390,19 +492,18 @@ export class FinesAccDefendantDetailsComponent
     }
   }
 
-  /**
-   * Handles the page refresh action.
-   * Sets the version mismatch state to false.
-   * Sets the is refreshed state to true.
-   * Refreshes the page.
-   * @param event The user event that triggered the refresh action.
-   */
+  /** Refreshes the account heading and active tab when their versions need to be checked again. */
   public override refreshPage(): void {
-    this.accountStore.setHasVersionMismatch(false);
+    this.refreshStage = 'heading';
+    this.impositionsVersionConfirmed.set(false);
+    this.headingRefreshStarted$.next();
+    this.accountStore.clearSuccessMessage();
+    this.changeDetector.markForCheck();
 
-    super.refreshPage(Number(this.accountStore.account_id()), (header) => {
-      this.accountStore.setSuccessMessage(FINES_ACC_BANNER_MESSAGES.latest);
+    super.refreshPage(this.accountId, (header) => {
       this.accountData = header;
+      this.refreshStage = 'tab';
+      this.changeDetector.markForCheck();
     });
   }
 
@@ -410,6 +511,8 @@ export class FinesAccDefendantDetailsComponent
     this.accountStore.clearSuccessMessage();
     this.accountStore.setHasVersionMismatch(false);
     super.ngOnDestroy();
+    this.accountChanged$.complete();
+    this.headingRefreshStarted$.complete();
   }
 
   /**
