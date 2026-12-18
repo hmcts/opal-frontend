@@ -2,7 +2,7 @@
 Feature: Adult Youth Enforcement Action
   As an Opal user
   I want to add an enforcement action from account enquiry
-  So that court autocomplete options are available for enforcement actions
+  So that I can select an eligible action for the account
 
   Background:
     Given I am logged in with email "opal-test@dev.platform.hmcts.net"
@@ -25,17 +25,10 @@ Feature: Adult Youth Enforcement Action
 
       When the Enforcement tab is displayed for defendant account with last name "AddEnfAction{uniq}"
 
-    @JIRA-STORY:PO-10902 @JIRA-EPIC:PO-1675
-    Scenario: Court options are available when adding a SUMM enforcement action
-      And the add enforcement action form is displayed
-      And the enforcement action is "SUMM"
+    @R1BDrop1 @JIRA-DEFECT:PO-12054 @JIRA-EPIC:PO-1675
+    Scenario: Hearing-generating enforcement actions cannot be selected
+      When the add enforcement action form is displayed
+      Then enforcement action "SUMM" should be unavailable for selection
+      When the enforcement action is "CLAMPO"
       And I continue to the confirm enforcement action page
-      Then the Court code autocomplete should be displayed
-      When I search the Court code options for "ATCM"
-      And the Court code options should use the Court name (court code) format
-      And I select the first filtered Court code option
-      Then the selected Court code should be displayed
-      And I enter "QA test" for the enforcement action reason
-      And the prison detention option is "Prison"
-      When I submit the enforcement action and capture the request
-      Then the submitted enforcement action should contain the selected Court code
+      Then I should see the header containing text "Clamping Order (CLAMPO)"
