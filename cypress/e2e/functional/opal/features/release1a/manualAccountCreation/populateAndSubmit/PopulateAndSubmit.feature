@@ -218,7 +218,7 @@ Feature: Populate And Submit
     When I monitor draft account create requests
     And I submit the manual account for review
     Then the draft account POST matches the contract for "company" and "Fine"
-    And the latest draft account create request should use MAC as the source
+    And the latest draft account create request should match the MAC creation contract
     Then I see the following text on the page "You've submitted this account for review"
 
 

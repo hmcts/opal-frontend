@@ -345,15 +345,16 @@ export const routing: Routes = [
           {
             path: FINES_MCI_ROUTING_PATHS.children.cancel,
             loadComponent: () =>
-              import('../fines-mci-placeholder/fines-mci-placeholder.component').then(
-                (c) => c.FinesMciPlaceholderComponent,
+              import('../fines-mci-create-till/fines-mci-create-till-delete/fines-mci-create-till-delete.component').then(
+                (c) => c.FinesMciCreateTillDeleteComponent,
               ),
             canActivate: [authGuard, routePermissionsGuard, finesMciFlowStateGuard],
+            canDeactivate: [canDeactivateGuard],
             data: {
-              heading: FINES_MCI_ROUTING_TITLES.children.createTillCancel,
+              heading: FINES_MCI_ROUTING_TITLES.children.createTillDelete,
               permission: 'PROCESS_AND_ALLOCATE_PAYMENTS',
               routePermissionId: [FINES_PERMISSIONS['process-and-allocate-payments']],
-              title: FINES_MCI_ROUTING_TITLES.children.createTillCancel,
+              title: FINES_MCI_ROUTING_TITLES.children.createTillDelete,
             },
             resolve: {
               title: TitleResolver,

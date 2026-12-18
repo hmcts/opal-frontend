@@ -360,7 +360,7 @@ Feature: Defendant Adult Youth Search And Matches Journeys
     And I go to the Impositions tab and validate the legacy defendant using fixture "<LEGACY_CONSOLIDATED_VALIDATION_FIXTURE>"
     And I go to the History and notes tab and validate the legacy defendant using fixture "<LEGACY_CONSOLIDATED_VALIDATION_FIXTURE>"
     When I view the Consolidated accounts tab
-    Then I can see a table containing the child accounts
+    Then I can see a table containing the child accounts using fixture "<LEGACY_CONSOLIDATED_VALIDATION_FIXTURE>"
     When I view the first child account record
     Then I am presented with the details of the selected child account
     And I am notified that the selected child account is closed because it was consolidated
@@ -371,4 +371,4 @@ Feature: Defendant Adult Youth Search And Matches Journeys
     @R1BDrop3UatTechPreprod
     Examples:
       | LEGACY_CONSOLIDATED_ACCOUNT_NUMBER | LEGACY_CONSOLIDATED_SUMMARY_HEADER | BUSINESS_UNIT | LEGACY_CONSOLIDATED_VALIDATION_FIXTURE                           |
-      | 26000060B                          | Mr Steve Consolidate-sub           | West London   | accountEnquiry/legacyDefendant/preprod/consolidated-account.json |
+      | 26000059M                          | Mr Colin CONSOLIDATE-SUPER         | West London   | accountEnquiry/legacyDefendant/preprod/consolidated-account.json |
