@@ -3,7 +3,13 @@ import { OPAL_FINES_SUSPENSE_ITEM_SUMMARY_EMPTY_MOCK } from './mocks/opal-fines-
 import { OPAL_FINES_SOURCE_MAPPINGS_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-source-mappings.mock';
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { HttpResponse, provideHttpClient, withInterceptors, withInterceptorsFromDi } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpResponse,
+  provideHttpClient,
+  withInterceptors,
+  withInterceptorsFromDi,
+} from '@angular/common/http';
 import { httpRetryInterceptor } from '@hmcts/opal-frontend-common/interceptors/http-retry';
 import { IOpalFinesCourt } from '@services/fines/opal-fines-service/interfaces/opal-fines-court.interface';
 import { IOpalFinesCourtRefData } from '@services/fines/opal-fines-service/interfaces/opal-fines-court-ref-data.interface';
@@ -2074,6 +2080,87 @@ describe('OpalFines', () => {
     });
 
     httpMock.expectNone(apiUrl);
+  });
+
+  describe('Write Off', () => {
+    const catalogueUrl = '/opal-fines-service/write-off-codes?category=ADMIN,JUDICIAL';
+    const writeUrl = '/opal-fines-service/defendant-accounts/81/impositions/write-off';
+    const details = 'Court record checked';
+    const full = {
+      action_type: 'full',
+      category: 'ADMIN',
+      write_off_code_id: 'JCAM-A',
+      write_off_details: details,
+    } as const;
+
+    it('caches catalogue success across account cache resets and retries a failed read', () => {
+      const onError = vi.fn();
+      const onSuccess = vi.fn();
+      const catalogue = service.getWriteOffCodes();
+      catalogue.subscribe({ error: onError });
+      httpMock.expectOne(catalogueUrl).flush(null, { status: 404, statusText: 'Not Found' });
+      expect(onError).toHaveBeenCalledOnce();
+
+      catalogue.subscribe(onSuccess);
+      httpMock.expectOne(catalogueUrl).flush({ write_off_codes: [] });
+      expect(onSuccess).toHaveBeenCalledWith([]);
+      service.clearAccountDetailsCache();
+      service.getWriteOffCodes().subscribe(onSuccess);
+      httpMock.expectNone(catalogueUrl);
+      service.clearAllCaches();
+      service.getWriteOffCodes().subscribe(onSuccess);
+      httpMock.expectOne(catalogueUrl).flush({ write_off_codes: [] });
+    });
+
+    it('posts full write-off once with the unchanged Impositions ETag and exposes the committed version', () => {
+      const onSuccess = vi.fn();
+      service.writeOffImpositions(81, '"7"', full).subscribe(onSuccess);
+      const request = httpMock.expectOne({ method: 'POST', url: writeUrl });
+      expect(request.request.headers.get('If-Match')).toBe('"7"');
+      expect(request.request.body).toEqual(full);
+      request.flush(null, { status: 204, statusText: 'No Content', headers: { ETag: '"8"' } });
+      expect(onSuccess.mock.calls[0][0].status).toBe(204);
+      expect(onSuccess.mock.calls[0][0].headers.get('ETag')).toBe('"8"');
+    });
+
+    it.each([408, 409, 503])('passes partial write-off HTTP %s to the caller without retrying', (status) => {
+      vi.useFakeTimers();
+      try {
+        const partial = {
+          ...full,
+          action_type: 'partial',
+          impositions: [{ imposition_id: 72, write_off_amount: 12.34 }],
+        } as const;
+        const onError = vi.fn();
+        service.writeOffImpositions(81, '"7"', partial).subscribe({ error: onError });
+        const request = httpMock.expectOne({ method: 'POST', url: writeUrl });
+        expect(request.request.body).toEqual(partial);
+        request.flush(null, { status, statusText: 'Write rejected' });
+        vi.runAllTimers();
+        expect(onError).toHaveBeenCalledWith(expect.objectContaining({ status }));
+        httpMock.expectNone(writeUrl);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('reloads and caches Impositions after the tab cache is cleared', () => {
+      const accountId = 82;
+      const url = `/opal-fines-service/defendant-accounts/${accountId}/impositions`;
+      const cached = OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK;
+      const onRead = vi.fn();
+      service.getDefendantAccountImpositionsTabData(accountId).subscribe(onRead);
+      httpMock.expectOne(url).flush(cached, { headers: { ETag: '"7"' } });
+      expect(onRead).toHaveBeenLastCalledWith({ ...cached, version: '"7"' });
+
+      service.clearCache('defendantAccountImpositionsCache$');
+      service.getDefendantAccountImpositionsTabData(accountId, TestBed.inject(HttpClient)).subscribe(onRead);
+      httpMock.expectOne(url).flush({ impositions: [] }, { headers: { ETag: '"8"' } });
+      expect(onRead).toHaveBeenLastCalledWith({ impositions: [], version: '"8"' });
+      service.getDefendantAccountImpositionsTabData(accountId).subscribe(onRead);
+      httpMock.expectNone(url);
+      expect(onRead).toHaveBeenLastCalledWith({ impositions: [], version: '"8"' });
+    });
   });
 
   it('should getDefendantAccountImpositionsTabData', () => {

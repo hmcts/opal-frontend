@@ -1,9 +1,17 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  FetchBackend,
+  HttpBackend,
+  HttpClient,
+  HttpXsrfTokenExtractor,
+  provideHttpClient,
+  withInterceptors,
+  withXsrfConfiguration,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { Component, createEnvironmentInjector, EnvironmentInjector, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
-import { provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { FINES_PERMISSIONS } from '@constants/fines-permissions.constant';
 import { httpErrorInterceptor } from '@hmcts/opal-frontend-common/interceptors/http-error';
@@ -31,7 +39,7 @@ describe('Select Write Off Type route', () => {
   const otherAccountId = 88;
   const { root, selectType, denied } = FINES_ACC_WRITE_OFF_ROUTING_PATHS;
   const nextSteps = [
-    { type: 'full', destination: 'amount/full', heading: 'Full write-off amount' },
+    { type: 'full', destination: 'amount/full', heading: 'Full write-off' },
     {
       type: 'partial',
       destination: 'select/impositions',
@@ -48,6 +56,17 @@ describe('Select Write Off Type route', () => {
   const defendantRoute = routing.find(({ path }) => path === 'defendant/:accountId');
   const journeyRoutes = defendantRoute?.children?.find(({ path }) => path === '')?.children ?? [];
   const writeOffRoutes = journeyRoutes.filter(({ path }) => path?.startsWith(`${root}/`));
+  const testRoutes = writeOffRoutes.map((route) =>
+    route.providers
+      ? {
+          ...route,
+          providers: [
+            ...route.providers,
+            { provide: FetchBackend, useFactory: () => inject(HttpBackend, { skipSelf: true }) },
+          ],
+        }
+      : route,
+  );
 
   function setActiveAccount(activeAccountId: number): void {
     TestBed.inject(FinesAccountStore).setAccountState({
@@ -77,15 +96,19 @@ describe('Select Write Off Type route', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(withInterceptors([httpErrorInterceptor, httpRetryInterceptor])),
+        provideHttpClient(
+          withInterceptors([httpErrorInterceptor, httpRetryInterceptor]),
+          withXsrfConfiguration({ headerName: 'X-XSRF-TOKEN', cookieName: 'X-XSRF-TOKEN' }),
+        ),
         provideHttpClientTesting(),
+        { provide: HttpXsrfTokenExtractor, useValue: { getToken: () => 'test-xsrf' } },
         { provide: AppInsightsService, useValue: { logException: vi.fn() } },
         provideRouter([
           {
             path: 'fines/account/defendant/:accountId',
             children: [
               { path: 'details', component: RouteDestinationStub },
-              { path: '', children: writeOffRoutes },
+              { path: '', children: testRoutes },
             ],
           },
           { path: 'access-denied', component: RouteDestinationStub },
@@ -94,6 +117,7 @@ describe('Select Write Off Type route', () => {
         { provide: LaunchDarklyService, useValue: {} },
       ],
     });
+    vi.spyOn(TestBed.inject(OpalFines), 'getWriteOffCodes').mockReturnValue(of([]));
     const globalStore = TestBed.inject(GlobalStore);
     globalStore.setFeatureFlags({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true });
     globalStore.setUserState(FINES_ACC_WRITE_OFF_ENTRY_MOCK.userState);
@@ -113,6 +137,49 @@ describe('Select Write Off Type route', () => {
       expect.objectContaining({ loadComponent: expect.any(Function) }),
     ]);
   });
+
+  it.each([
+    { type: 'full', status: 409, retriable: true },
+    { type: 'full', status: 409, retriable: false },
+    { type: 'partial', status: 422, retriable: true },
+  ])(
+    'forwards $type HTTP $status (retriable $retriable) through the amount client',
+    async ({ type, status, retriable }) => {
+      const rootClient = TestBed.inject(HttpClient);
+      const route = testRoutes.find(({ path }) => path === `${root}/amount/${type}`)!;
+      const injector = createEnvironmentInjector(route.providers ?? [], TestBed.inject(EnvironmentInjector));
+      try {
+        const client = injector.get(HttpClient);
+        expect(client).not.toBe(rootClient);
+        const error = vi.fn();
+        const complete = vi.fn();
+        const router = TestBed.inject(Router);
+        const navigate = vi.spyOn(router, 'navigate');
+        const store = TestBed.inject(GlobalStore);
+        const banner = vi.spyOn(store, 'setBannerError');
+        const http = TestBed.inject(HttpTestingController);
+        const url = `${impositionsEndpoint}/write-off`;
+
+        client.post(url, {}).subscribe({ error, complete });
+        const write = await vi.waitFor(() => http.expectOne({ method: 'POST', url }));
+        expect(write.request.headers.get('X-XSRF-TOKEN')).toBe('test-xsrf');
+        expect(write.request.headers.get('Content-Digest')).toMatch(/^sha-512=:/);
+        write.flush({ retriable }, { status, statusText: 'Write-off rejected' });
+        expect(error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ status }));
+        expect(complete).not.toHaveBeenCalled();
+        expect(banner).not.toHaveBeenCalled();
+        expect(navigate).not.toHaveBeenCalled();
+
+        rootClient.get(impositionsEndpoint).subscribe({ complete, error });
+        http.expectOne(impositionsEndpoint).flush({ retriable: true }, { status: 409, statusText: 'Conflict' });
+        expect(complete).toHaveBeenCalledOnce();
+        expect(error).toHaveBeenCalledOnce();
+        expect(banner).toHaveBeenCalledOnce();
+      } finally {
+        injector.destroy();
+      }
+    },
+  );
 
   it('redirects a pasted URL to Account Details with no stored account', async () => {
     await RouterTestingHarness.create(selectTypeUrl);
@@ -169,17 +236,10 @@ describe('Select Write Off Type route', () => {
 
       harness.routeNativeElement!.querySelector<HTMLInputElement>(radioSelector)!.click();
       harness.routeNativeElement!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
-      if (type === 'partial') {
-        const http = TestBed.inject(HttpTestingController);
-        const request = await vi.waitFor(() => http.expectOne({ method: 'GET', url: impositionsEndpoint }));
-        expect(router.url).toBe(selectTypeUrl);
-        expect(harness.routeNativeElement?.textContent).not.toContain(
-          'There are no impositions eligible for write-off.',
-        );
-        request.flush(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK, {
-          headers: { ETag: '"7"' },
-        });
-      }
+      const http = TestBed.inject(HttpTestingController);
+      const request = await vi.waitFor(() => http.expectOne({ method: 'GET', url: impositionsEndpoint }));
+      expect(router.url).toBe(selectTypeUrl);
+      request.flush(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK, { headers: { ETag: '"7"' } });
       await vi.waitFor(() => expect(router.url).toBe(`${accountUrl}/${root}/${destination}`));
       expect(confirm).not.toHaveBeenCalled();
 
@@ -320,6 +380,43 @@ describe('Select Write Off Type route', () => {
     expect(await router.navigateByUrl(detailsUrl)).toBe(false);
     expect(confirm).toHaveBeenCalledOnce();
     expect(checkbox.checked).toBe(true);
+  });
+
+  it('uses the Impositions version and saved rows for eligible partial amount entry without rereading the tab', async () => {
+    setActiveAccount(accountId);
+    const row = OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK.impositions[0];
+    TestBed.inject(FinesAccountStore).setWriteOffSelection({
+      impositionIds: [row.imposition_id],
+      rows: [row],
+      version: '"7"',
+    });
+    const harness = await RouterTestingHarness.create(`${accountUrl}/${root}/amount/partial`);
+    expect(harness.routeDebugElement?.injector.get(ActivatedRoute).snapshot.data['writeOffAmount']).toEqual(
+      expect.objectContaining({ accountId, type: 'partial', rows: [row], version: '"7"' }),
+    );
+    TestBed.inject(HttpTestingController).expectNone(impositionsEndpoint);
+  });
+
+  it.each([null, '"6"'])('returns to Impositions when the selected version is %s', async (version) => {
+    setActiveAccount(accountId);
+    const row = OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK.impositions[0];
+    TestBed.inject(FinesAccountStore).setWriteOffSelection({
+      impositionIds: [row.imposition_id],
+      rows: [row],
+      version,
+    });
+    await RouterTestingHarness.create(`${accountUrl}/${root}/amount/partial`);
+    expect(TestBed.inject(Router).url).toBe(impositionsUrl);
+  });
+
+  it.each([undefined, false])('returns to Impositions when eligibility is %s', async (allow_writeoffs) => {
+    setActiveAccount(accountId);
+    vi.mocked(TestBed.inject(OpalFines).getDefendantAccountHeadingData).mockReturnValue(
+      of({ ...FINES_ACC_WRITE_OFF_ENTRY_MOCK.accountHeading, allow_writeoffs }),
+    );
+    await RouterTestingHarness.create(`${accountUrl}/${root}/amount/full`);
+    expect(TestBed.inject(Router).url).toBe(impositionsUrl);
+    TestBed.inject(HttpTestingController).expectNone(impositionsEndpoint);
   });
 
   it('redirects partial amount entry without a selection to the checklist', async () => {

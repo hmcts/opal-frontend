@@ -38,6 +38,7 @@ export const OPAL_FINES_PATHS: IOpalFinesPaths = {
   draftAccounts: `${baseUrl}${draftAccounts}`,
   searchOffences: `${baseUrl}${offences}${searchOffences}`,
   prosecutorRefData: `${baseUrl}${prosecutors}`,
+  writeOffCodes: `${baseUrl}write-off-codes`,
   defendantAccounts: `${baseUrl}${defendantAccounts}`,
   notes: `${baseUrl}${notes}`,
   searchDefendantAccounts: `${baseUrl}${defendantAccounts}${searchAccounts}`,

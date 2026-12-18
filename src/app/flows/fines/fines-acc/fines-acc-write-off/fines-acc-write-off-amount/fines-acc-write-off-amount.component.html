@@ -1,0 +1,50 @@
+<div class="govuk-grid-column-full">
+  @if (phase() !== 'committed') {
+    <a class="govuk-back-link" [routerLink]="backUrl()">Back</a>
+  }
+
+  @if (phase() === 'committed') {
+    <h1 class="govuk-heading-l">{{ title }}</h1>
+    @if (returnFailed()) {
+      <p class="govuk-body" role="alert">The write-off was applied. Return to Impositions to continue.</p>
+      <button type="button" class="govuk-button" (click)="cancel()">Return to Impositions</button>
+    } @else {
+      <p class="govuk-body" role="status">Returning to Impositions.</p>
+    }
+  } @else {
+    @if (catalogueState() === 'loading') {
+      <p class="govuk-body" role="status">Loading write-off categories.</p>
+    } @else if (catalogueState() === 'failed') {
+      <p class="govuk-body" role="alert">Write-off categories are unavailable.</p>
+      <button type="button" class="govuk-button govuk-button--secondary" (click)="retryCatalogue()">Retry</button>
+    } @else if (catalogueState() === 'empty') {
+      <p class="govuk-body" role="status">There are no write-off categories available. Return to Impositions.</p>
+    }
+
+    @if (notice()) {
+      <p class="govuk-body" role="alert">{{ notice() }}</p>
+    }
+    @if (phase() === 'posting') {
+      <p class="govuk-body" role="status">Applying the write-off.</p>
+    } @else if (phase() === 'refreshing') {
+      <p class="govuk-body" role="status">Checking the latest impositions.</p>
+    } @else if (phase() === 'refreshFailed') {
+      <button type="button" class="govuk-button govuk-button--secondary" (click)="retryRefresh()">Retry refresh</button>
+    } @else if (phase() === 'review') {
+      <button type="button" class="govuk-button govuk-button--secondary" (click)="confirmLatestBalances()">
+        Use latest balances
+      </button>
+    }
+
+    <app-fines-acc-write-off-amount-form
+      [caption]="caption()"
+      [context]="context()"
+      [codes]="codes()"
+      [pending]="isWriteOffPending()"
+      [submitUnavailable]="phase() !== 'ready' || catalogueState() !== 'ready'"
+      (unsavedChanges)="stateUnsavedChanges = $event"
+      (formSubmit)="submit($event.formData)"
+      (cancelRequested)="cancel()"
+    />
+  }
+</div>

@@ -1,8 +1,8 @@
 import { Location } from '@angular/common';
-import { provideHttpClient } from '@angular/common/http';
+import { FetchBackend, HttpBackend, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideLocationMocks } from '@angular/common/testing';
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { NavigationEnd, NavigationSkipped, provideRouter, Router, withRouterConfig } from '@angular/router';
@@ -197,7 +197,18 @@ describe('Defendant Account Details navigation', () => {
     const defendantRoute = routing.find(({ path }) => path === 'defendant/:accountId');
     const writeOffRoutes = defendantRoute?.children
       ?.find(({ path }) => path === '')
-      ?.children?.filter(({ path }) => path?.startsWith(`${writeOffRoot}/`));
+      ?.children?.filter(({ path }) => path?.startsWith(`${writeOffRoot}/`))
+      .map((route) =>
+        route.providers
+          ? {
+              ...route,
+              providers: [
+                ...route.providers,
+                { provide: FetchBackend, useFactory: () => inject(HttpBackend, { skipSelf: true }) },
+              ],
+            }
+          : route,
+      );
     router.resetConfig([
       {
         path: 'fines/account/defendant/:accountId',
@@ -232,7 +243,13 @@ describe('Defendant Account Details navigation', () => {
     harness.routeNativeElement!.querySelector<HTMLInputElement>(rowId)!.click();
     harness.routeNativeElement!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
     const amountUrl = `${detailsUrl}/123/${writeOffRoot}/amount/partial`;
+    await flushWriteOffHeading(http);
     await vi.waitFor(() => expect(router.url).toBe(amountUrl));
+    harness.detectChanges();
+    const catalogue = await vi.waitFor(() =>
+      http.expectOne(`${OPAL_FINES_PATHS.writeOffCodes}?category=ADMIN,JUDICIAL`),
+    );
+    catalogue.flush({ write_off_codes: [] });
     expect(TestBed.inject(FinesAccountStore).writeOffSelection()).toEqual({
       impositionIds: [firstRow.imposition_id],
       rows: [firstRow],

@@ -6,7 +6,9 @@ import { IOpalFinesMapping } from './interfaces/opal-fines-mapping.interface';
 import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { OPAL_FINES_PATHS } from '@services/fines/opal-fines-service/constants/opal-fines-paths.constant';
-import { withHttpRetry } from '@hmcts/opal-frontend-common/interceptors/http-retry';
+import { withHttpRetry, withoutHttpRetry } from '@hmcts/opal-frontend-common/interceptors/http-retry';
+import { IOpalFinesWriteOffCode } from './interfaces/opal-fines-write-off-code.interface';
+import { TOpalFinesWriteOffRequest } from './types/opal-fines-write-off-request.type';
 
 import { IOpalFinesBusinessUnit } from '@services/fines/opal-fines-service/interfaces/opal-fines-business-unit.interface';
 import { IOpalFinesBusinessUnitNonSnakeCase } from '@services/fines/opal-fines-service/interfaces/opal-fines-business-unit-non-snake-case.interface';
@@ -22,7 +24,7 @@ import { IS_LEGACY_MODE_FEATURE_FLAG } from '@app/flows/fines/constants/environm
 import { IOpalFinesLocalJusticeArea } from '@services/fines/opal-fines-service/interfaces/opal-fines-local-justice-area.interface';
 import { IOpalFinesLocalJusticeAreaRefData } from '@services/fines/opal-fines-service/interfaces/opal-fines-local-justice-area-ref-data.interface';
 
-import { map, Observable, shareReplay } from 'rxjs';
+import { defer, map, Observable, shareReplay } from 'rxjs';
 import { IOpalFinesOffencesNonSnakeCase } from './interfaces/opal-fines-offences-non-snake-case.interface';
 import { IOpalFinesOffencesRefData } from './interfaces/opal-fines-offences-ref-data.interface';
 import { IOpalFinesResults } from './interfaces/opal-fines-results.interface';
@@ -242,6 +244,7 @@ export class OpalFines {
    */
   private clearReferenceDataCaches(): void {
     const referenceCaches: (keyof IOpalFinesCache)[] = [
+      'writeOffCodesCache$',
       'sourceMappingsCache$',
       'courtRefDataCache$',
       'businessUnitsCache$',
@@ -1128,36 +1131,60 @@ export class OpalFines {
   }
 
   /**
-   * Retrieves the defendant account details impositions tab data.
-   * If the account details for the specified tab are not already cached, it makes an HTTP request to fetch the data and caches it for future use.
+   * Retrieves the active defendant account's Impositions data.
+   * Account Details clears the tab cache before loading its account. Write-off entry can reuse the loaded response.
    *
    * @param account_id - The ID of the defendant account.
+   * @param http - HTTP client to use when the tab needs to be fetched.
    * @returns An Observable that emits the account impositions for the specified tab.
    */
   public getDefendantAccountImpositionsTabData(
     account_id: number | null,
+    http = this.http,
   ): Observable<IOpalFinesAccountDefendantDetailsImpositionsTabRefData> {
     if (!this.cache.defendantAccountImpositionsCache$) {
       const url = `${OPAL_FINES_PATHS.defendantAccounts}/${account_id}/impositions`;
-      this.cache.defendantAccountImpositionsCache$ = this.http
-        .get<IOpalFinesAccountDefendantDetailsImpositionsTabRefData>(
-          url,
-          this.withRetrySafeReadOptions({ observe: 'response' as const }),
-        )
+      const options = this.withRetrySafeReadOptions({ observe: 'response' as const });
+      this.cache.defendantAccountImpositionsCache$ = http
+        .get<IOpalFinesAccountDefendantDetailsImpositionsTabRefData>(url, options)
         .pipe(
-          map((response: HttpResponse<IOpalFinesAccountDefendantDetailsImpositionsTabRefData>) => {
-            const version = this.extractEtagVersion(response.headers);
-            const payload = response.body as IOpalFinesAccountDefendantDetailsImpositionsTabRefData;
-            return {
-              ...payload,
-              version,
-            };
-          }),
+          map((response) => ({
+            ...(response.body as IOpalFinesAccountDefendantDetailsImpositionsTabRefData),
+            version: this.extractEtagVersion(response.headers),
+          })),
           shareReplay(1),
         );
     }
-
     return this.cache.defendantAccountImpositionsCache$;
+  }
+
+  public getWriteOffCodes(http = this.http): Observable<readonly IOpalFinesWriteOffCode[]> {
+    return defer(() => {
+      const options = this.retrySafeReadOptions();
+      this.cache.writeOffCodesCache$ ??= http
+        .get<{ write_off_codes: IOpalFinesWriteOffCode[] }>(OPAL_FINES_PATHS.writeOffCodes, {
+          ...options,
+          params: { category: 'ADMIN,JUDICIAL' },
+        })
+        .pipe(
+          map(({ write_off_codes }) => write_off_codes),
+          shareReplay(1),
+        );
+      return this.cache.writeOffCodesCache$;
+    });
+  }
+
+  public writeOffImpositions(
+    accountId: number,
+    version: string,
+    payload: TOpalFinesWriteOffRequest,
+    http = this.http,
+  ): Observable<HttpResponse<null>> {
+    return http.post<null>(`${OPAL_FINES_PATHS.defendantAccounts}/${accountId}/impositions/write-off`, payload, {
+      ...this.buildIfMatchHeader(version),
+      context: withoutHttpRetry(),
+      observe: 'response',
+    });
   }
 
   /**
@@ -1284,27 +1311,25 @@ export class OpalFines {
    * This method makes an HTTP GET request to fetch the header summary for the specified defendant account.
    *
    * @param accountId - The unique identifier of the defendant account.
+   * @param http - Optional route-owned client.
    * @returns An Observable that emits the defendant account header data.
    */
   public getDefendantAccountHeadingData(
     accountId: number | string,
+    http = this.http,
   ): Observable<IOpalFinesAccountDefendantDetailsHeader> {
     const url = `${OPAL_FINES_PATHS.defendantAccounts}/${accountId}/header-summary`;
-    return this.http
-      .get<IOpalFinesAccountDefendantDetailsHeader>(
-        url,
-        this.withRetrySafeReadOptions({ observe: 'response' as const }),
-      )
-      .pipe(
-        map((response: HttpResponse<IOpalFinesAccountDefendantDetailsHeader>) => {
-          const payload = response.body as IOpalFinesAccountDefendantDetailsHeader;
-          const version = this.extractEtagVersion(response.headers);
-          return {
-            ...payload,
-            version,
-          };
-        }),
-      );
+    const options = this.withRetrySafeReadOptions({ observe: 'response' as const });
+    return http.get<IOpalFinesAccountDefendantDetailsHeader>(url, options).pipe(
+      map((response: HttpResponse<IOpalFinesAccountDefendantDetailsHeader>) => {
+        const payload = response.body as IOpalFinesAccountDefendantDetailsHeader;
+        const version = this.extractEtagVersion(response.headers);
+        return {
+          ...payload,
+          version,
+        };
+      }),
+    );
   }
 
   /** Reads APRs together with the defendant-account version used for subsequent writes. */

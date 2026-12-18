@@ -93,6 +93,46 @@ describe('FinesAccPayloadService', () => {
     expect(service).toBeTruthy();
   });
 
+  describe('buildWriteOffImpositionsPayload', () => {
+    const values = {
+      category: 'ADMIN',
+      reasonCode: 'JCAM-A',
+      details: 'Court record checked',
+      amounts: [],
+    } as const;
+
+    it('builds a full write-off request with the selected reason and details', () => {
+      expect(service.buildWriteOffImpositionsPayload({ ...values, type: 'full' })).toEqual({
+        action_type: 'full',
+        category: 'ADMIN',
+        write_off_code_id: 'JCAM-A',
+        write_off_details: 'Court record checked',
+      });
+    });
+
+    it('pairs each selected imposition with its amount in decimal pounds', () => {
+      expect(
+        service.buildWriteOffImpositionsPayload({
+          ...values,
+          type: 'partial',
+          amounts: [
+            { impositionId: 72, amount: '12.34' },
+            { impositionId: 71, amount: '2.75' },
+          ],
+        }),
+      ).toEqual({
+        action_type: 'partial',
+        category: 'ADMIN',
+        write_off_code_id: 'JCAM-A',
+        write_off_details: 'Court record checked',
+        impositions: [
+          { imposition_id: 72, write_off_amount: 12.34 },
+          { imposition_id: 71, write_off_amount: 2.75 },
+        ],
+      });
+    });
+  });
+
   describe('buildAddNotePayload', () => {
     it('should build correct payload with form data', () => {
       // Setup mocks
