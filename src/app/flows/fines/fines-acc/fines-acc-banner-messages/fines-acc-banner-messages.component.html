@@ -1,14 +1,10 @@
-@if (hasVersionMismatch || writeOffVersionUnconfirmed) {
-  @let warning =
-    writeOffVersionUnconfirmed
-      ? 'The account version could not be confirmed'
-      : 'Some information on this page may be out of date';
+@if (hasVersionMismatch) {
   <div class="govuk-grid-column-full" id="{{ id }}-warning">
-    <opal-lib-moj-alert type="warning" [ariaLabel]="warning">
+    <opal-lib-moj-alert type="warning" ariaLabel="Some information on this page may be out of date">
       <opal-lib-moj-alert-icon icon type="warning"></opal-lib-moj-alert-icon>
       <opal-lib-moj-alert-content content>
         <opal-lib-moj-alert-content-text
-          >{{ warning }}.
+          >Some information on this page may be out of date.
           <a tabindex="0" (click)="handleRefreshPage()" (keyup.enter)="handleRefreshPage()"
             >Refresh</a
           ></opal-lib-moj-alert-content-text

@@ -17,26 +17,30 @@ export const finesAccWriteOffEligibilityResolver =
     const accountStore = inject(FinesAccountStore);
     const globalStore = inject(GlobalStore);
     const router = inject(Router);
+    const returnToImpositions = () => new RedirectCommand(getWriteOffImpositionsUrl(router, accountId));
 
     return inject(OpalFines)
       .getDefendantAccountHeadingData(accountId)
       .pipe(
         map((heading): true | RedirectCommand => {
-          if (heading.defendant_account_id === String(accountId) && accountStore.account_id() === accountId) {
-            accountStore.compareVersion(heading.version);
-            const flags = globalStore.featureFlags() as Record<string, unknown>;
-            const decision = getWriteOffEntryDecision({
-              heading,
-              permissionId: FINES_PERMISSIONS['write-off'],
-              releaseEnabled: flags[RELEASE_1C_WRITE_OFF_FEATURE_FLAG] === true,
-              businessUnits: globalStore.userState()?.business_unit_users,
-            });
-            if (heading.version !== null && !accountStore.hasVersionMismatch() && decision === expectedDecision) {
-              return true;
-            }
+          if (heading.defendant_account_id !== String(accountId) || accountStore.account_id() !== accountId) {
+            return returnToImpositions();
+          }
+          if (heading.version === null) {
+            return returnToImpositions();
           }
 
-          return new RedirectCommand(getWriteOffImpositionsUrl(router, accountId));
+          accountStore.compareVersion(heading.version);
+          if (accountStore.hasVersionMismatch()) return returnToImpositions();
+
+          const flags = globalStore.featureFlags() as Record<string, unknown>;
+          const decision = getWriteOffEntryDecision({
+            heading,
+            permissionId: FINES_PERMISSIONS['write-off'],
+            releaseEnabled: flags[RELEASE_1C_WRITE_OFF_FEATURE_FLAG] === true,
+            businessUnits: globalStore.userState()?.business_unit_users,
+          });
+          return decision === expectedDecision ? true : returnToImpositions();
         }),
       );
   };

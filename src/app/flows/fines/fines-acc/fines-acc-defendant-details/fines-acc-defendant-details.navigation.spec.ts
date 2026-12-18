@@ -352,6 +352,61 @@ describe('Defendant Account Details navigation', () => {
     await navigation;
 
     expect(TestBed.inject(Router).url).toBe(`${detailsUrl}/123/details#impositions`);
+    expect(TestBed.inject(FinesAccountStore).hasVersionMismatch()).toBe(
+      scenario.version === '"7"' || scenario.versionMismatch === true,
+    );
+    http.verify();
+  });
+
+  it('keeps the stale warning across matching tab visits until a successful Refresh', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    const details = `${detailsUrl}/123/details`;
+    const headingUrl = `${accountsUrl}/123/header-summary`;
+    const atAGlanceUrl = `${accountsUrl}/123/at-a-glance`;
+
+    const navigation = harness.navigateByUrl(`${details}#at-a-glance`, FinesAccDefendantDetailsComponent);
+    (await vi.waitFor(() => http.expectOne(headingUrl))).flush(firstHeading, { headers: { ETag: '"6"' } });
+    await navigation;
+    http.expectOne(atAGlanceUrl).flush(OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK, {
+      headers: { ETag: '"7"' },
+    });
+    harness.detectChanges();
+    expect(refreshWarning(harness)?.textContent).toContain('Some information on this page may be out of date.');
+
+    await harness.navigateByUrl(`${details}#impositions`, FinesAccDefendantDetailsComponent);
+    flushImpositions(http, 123, '"6"');
+    harness.detectChanges();
+    expect(writeOffButton(harness)).toBeNull();
+    expect(refreshLink(harness)?.textContent?.trim()).toBe('Refresh');
+
+    refreshLink(harness)?.click();
+    http.expectOne({ method: 'GET', url: headingUrl }).flush(firstHeading, { headers: { ETag: '"8"' } });
+    harness.detectChanges();
+    flushImpositions(http, 123, '"9"');
+    harness.detectChanges();
+    expect(writeOffButton(harness)).toBeNull();
+    expect(refreshLink(harness)?.textContent?.trim()).toBe('Refresh');
+
+    await harness.navigateByUrl(`${details}#at-a-glance`, FinesAccDefendantDetailsComponent);
+    http.expectOne(atAGlanceUrl).flush(OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK, {
+      headers: { ETag: '"8"' },
+    });
+    harness.detectChanges();
+    expect(refreshLink(harness)?.textContent?.trim()).toBe('Refresh');
+
+    await harness.navigateByUrl(`${details}#impositions`, FinesAccDefendantDetailsComponent);
+    flushImpositions(http, 123, '"9"');
+    harness.detectChanges();
+    refreshLink(harness)?.click();
+    http.expectOne({ method: 'GET', url: headingUrl }).flush(firstHeading, { headers: { ETag: '"9"' } });
+    harness.detectChanges();
+    expect(refreshLink(harness)?.textContent?.trim()).toBe('Refresh');
+
+    flushImpositions(http, 123, '"9"');
+    harness.detectChanges();
+    expect(refreshWarning(harness)).toBeNull();
+    expect(writeOffButton(harness)?.textContent?.trim()).toBe('Write off');
     http.verify();
   });
 
@@ -387,62 +442,19 @@ describe('Defendant Account Details navigation', () => {
     http.verify();
   });
 
-  it('uses the existing Refresh warning for two missing ETags without setting an account mismatch', async () => {
-    const store = TestBed.inject(FinesAccountStore);
+  it('hides Write off when the initial heading and Impositions have no version', async () => {
     const http = TestBed.inject(HttpTestingController);
     const harness = await RouterTestingHarness.create();
-    const headingUrl = `${accountsUrl}/123/header-summary`;
     const navigation = harness.navigateByUrl(
       `${detailsUrl}/123/details#impositions`,
       FinesAccDefendantDetailsComponent,
     );
-    const initialHeading = await vi.waitFor(() => http.expectOne({ method: 'GET', url: headingUrl }));
-    initialHeading.flush(firstHeading);
-    await navigation;
-    flushImpositions(http, 123, null);
-    harness.detectChanges();
-
-    expect(store.hasVersionMismatch()).toBe(false);
-    expect(writeOffButton(harness)).toBeNull();
-    expect(refreshWarning(harness)?.textContent).toContain('The account version could not be confirmed.');
-    expect(refreshLink(harness)?.textContent?.trim()).toBe('Refresh');
-    refreshLink(harness)?.click();
-
-    http.expectOne({ method: 'GET', url: headingUrl }).flush(firstHeading, { headers: { ETag: '"V3"' } });
-    harness.detectChanges();
-    expect(writeOffButton(harness)).toBeNull();
-    expect(refreshLink(harness)?.textContent?.trim()).toBe('Refresh');
-
-    flushImpositions(http, 123, '"V3"');
-    harness.detectChanges();
-
-    expect(writeOffButton(harness)?.textContent?.trim()).toBe('Write off');
-    expect(refreshWarning(harness)).toBeNull();
-    http.verify();
-  });
-
-  it('scopes the missing-version warning to eligible Write off on Impositions', async () => {
-    const globalStore = TestBed.inject(GlobalStore);
-    const http = TestBed.inject(HttpTestingController);
-    const harness = await RouterTestingHarness.create();
-    const accountDetails = `${detailsUrl}/123/details`;
-    const navigation = harness.navigateByUrl(`${accountDetails}#impositions`, FinesAccDefendantDetailsComponent);
     (await vi.waitFor(() => http.expectOne(`${accountsUrl}/123/header-summary`))).flush(firstHeading);
     await navigation;
     flushImpositions(http, 123, null);
     harness.detectChanges();
-    expect(refreshWarning(harness)).not.toBeNull();
 
-    globalStore.setFeatureFlags({});
-    harness.detectChanges();
     expect(writeOffButton(harness)).toBeNull();
-    expect(refreshWarning(harness)).toBeNull();
-
-    globalStore.setFeatureFlags({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true });
-    await harness.navigateByUrl(`${accountDetails}#at-a-glance`, FinesAccDefendantDetailsComponent);
-    http.expectOne(`${accountsUrl}/123/at-a-glance`).flush(OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK);
-    harness.detectChanges();
-
     expect(refreshWarning(harness)).toBeNull();
     http.verify();
   });
@@ -481,49 +493,6 @@ describe('Defendant Account Details navigation', () => {
     expect(store.base_version()).toBe('"V3"');
     expect(store.hasVersionMismatch()).toBe(false);
     expect(writeOffButton(harness)?.textContent?.trim()).toBe('Write off');
-    http.verify();
-  });
-
-  it('keeps Write off hidden and reuses Refresh when both refreshed ETags are absent', async () => {
-    const http = TestBed.inject(HttpTestingController);
-    const harness = await RouterTestingHarness.create();
-    const headingUrl = `${accountsUrl}/123/header-summary`;
-    const navigation = harness.navigateByUrl(
-      `${detailsUrl}/123/details#impositions`,
-      FinesAccDefendantDetailsComponent,
-    );
-    (await vi.waitFor(() => http.expectOne(headingUrl))).flush(firstHeading, { headers: { ETag: '"V1"' } });
-    await navigation;
-    flushImpositions(http, 123, '"V2"');
-    harness.detectChanges();
-    expect(writeOffButton(harness)).toBeNull();
-
-    expect(refreshWarning(harness)?.textContent).toContain('Some information on this page may be out of date.');
-    refreshLink(harness)?.click();
-    harness.detectChanges();
-    expect(refreshLink(harness)?.textContent?.trim()).toBe('Refresh');
-    http.expectOne({ method: 'GET', url: headingUrl }).flush(firstHeading);
-    harness.detectChanges();
-    flushImpositions(http, 123, null);
-    harness.detectChanges();
-
-    expect(writeOffButton(harness)).toBeNull();
-    expect(refreshWarning(harness)?.textContent).toContain('The account version could not be confirmed.');
-    expect(refreshLink(harness)?.textContent?.trim()).toBe('Refresh');
-    expect(harness.routeNativeElement?.textContent).not.toContain('Information is up to date');
-
-    refreshLink(harness)?.click();
-    http.expectOne({ method: 'GET', url: headingUrl }).flush(firstHeading, { headers: { ETag: '"V3"' } });
-    harness.detectChanges();
-    expect(writeOffButton(harness)).toBeNull();
-    expect(refreshLink(harness)?.textContent?.trim()).toBe('Refresh');
-
-    flushImpositions(http, 123, '"V3"');
-    harness.detectChanges();
-
-    expect(writeOffButton(harness)?.textContent?.trim()).toBe('Write off');
-    expect(refreshWarning(harness)).toBeNull();
-    expect(harness.routeNativeElement?.textContent).toContain('Information is up to date');
     http.verify();
   });
 

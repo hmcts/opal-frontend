@@ -13,7 +13,6 @@ import {
 })
 export class FinesAccBannerMessagesComponent {
   @Input({ required: true }) hasVersionMismatch!: boolean;
-  @Input() writeOffVersionUnconfirmed = false;
   @Input({ required: true }) hasPaymentHold!: boolean;
   @Input({ required: true }) isTransferredIn!: boolean;
   @Input({ required: true }) successMessage: string | null = null;
