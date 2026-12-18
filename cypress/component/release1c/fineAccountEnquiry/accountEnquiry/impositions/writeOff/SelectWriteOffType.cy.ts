@@ -11,6 +11,7 @@ import { routing } from '@app/flows/fines/fines-acc/routing/fines-acc.routes';
 import { FinesAccountStore } from '@app/flows/fines/fines-acc/stores/fines-acc.store';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
+import { OPAL_FINES_PATHS } from '@services/fines/opal-fines-service/constants/opal-fines-paths.constant';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-details-impositions.mock';
 import { mount } from 'cypress/angular';
 import {
@@ -61,6 +62,7 @@ function mountSelectTypePage(selectedType: TFinesAccWriteOffType | null = null):
     OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK,
     accountHeading.version,
   );
+  cy.intercept({ method: 'GET', pathname: OPAL_FINES_PATHS.writeOffCodes }, { write_off_codes: [] });
 
   mount(TestRouterOutletComponent, {
     providers: [
@@ -157,7 +159,7 @@ describe('Select Write Off Type', () => {
     cy.contains('main button', /^Continue$/).click();
 
     cy.get('@router').its('url').should('equal', `${accountUrl}/write-off/amount/full`);
-    cy.contains('main h1', /^Full write-off amount$/).should('be.visible');
+    cy.contains('main h1', 'Full write-off').should('be.visible');
     cy.contains('main a', /^Back$/).should('have.attr', 'href', selectTypeUrl);
     cy.injectAxe({ axeCorePath: 'node_modules/axe-core/axe.min.js' });
     checkWriteOffAccessibility();

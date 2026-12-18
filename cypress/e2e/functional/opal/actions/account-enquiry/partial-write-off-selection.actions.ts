@@ -3,8 +3,11 @@ import { PARTIAL_WRITE_OFF_SELECTION_ELEMENTS as SELECTION } from '../../../../.
 
 /** Page interactions for the partial write-off checklist and its adjacent steps. */
 export class PartialWriteOffSelectionActions {
-  /** Opens the checklist whether Write off is displayed on its own or in the Actions menu. */
-  public openFromImpositions(): void {
+  /**
+   * Starts the selected write-off path from either form of the Impositions action.
+   * @param type - The write-off option to select.
+   */
+  public openFromImpositions(type: 'full' | 'partial' = 'partial'): void {
     const actionButtons = `${IMPOSITIONS.standaloneActions}, ${IMPOSITIONS.menuItems}`;
     const writeOffLabel = /^Write off$/;
 
@@ -14,7 +17,7 @@ export class PartialWriteOffSelectionActions {
       }
     });
     cy.contains(actionButtons, writeOffLabel).click();
-    cy.get(SELECTION.partialType).check();
+    cy.get(type === 'full' ? SELECTION.fullType : SELECTION.partialType).check();
     cy.get(SELECTION.typeContinue).click();
   }
 

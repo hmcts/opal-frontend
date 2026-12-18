@@ -1,0 +1,178 @@
+<opal-lib-govuk-error-summary [errors]="formErrorSummaryMessage" (errorClick)="scrollTo($event)" />
+<opal-lib-govuk-heading-with-caption
+  [captionText]="caption()"
+  [headingText]="context().type === 'full' ? titles.fullAmount : titles.partialAmount"
+  headingClasses="govuk-heading-l govuk-!-margin-bottom-6"
+/>
+
+<form [formGroup]="form" (ngSubmit)="handleFormSubmit($event)" class="govuk-form" [attr.aria-busy]="pending()">
+  @if (context().type === 'full') {
+    <dl class="govuk-!-margin-top-0 govuk-!-margin-bottom-6">
+      <dt class="govuk-body govuk-!-font-weight-bold govuk-!-margin-bottom-1">Balance to be written off</dt>
+      <dd class="govuk-body govuk-!-margin-0" id="facc_write_off_balance">
+        {{ fullBalance() | currency: 'GBP' }}
+      </dd>
+    </dl>
+  }
+
+  <fieldset class="govuk-fieldset" [disabled]="pending()">
+    @for (entry of rows(); track entry.row.imposition_id) {
+      @if (form.controls[entry.id]; as control) {
+        @let impositionId = entry.row.imposition_id;
+        <fieldset class="govuk-fieldset govuk-!-margin-bottom-6">
+          <legend class="govuk-visually-hidden">Imposition {{ impositionId }}</legend>
+          <div
+            class="imposition-table"
+            role="region"
+            [attr.aria-label]="'Imposition ' + impositionId + ' table'"
+            tabindex="0"
+          >
+            <opal-lib-govuk-table
+              [caption]="'Imposition ' + impositionId"
+              captionClasses="govuk-visually-hidden"
+              tableClasses="govuk-!-font-size-16 govuk-!-margin-bottom-3"
+            >
+              <ng-container head>
+                <th scope="col" class="govuk-table__header">Imposition ID</th>
+                <th scope="col" class="govuk-table__header">Imposition</th>
+                <th scope="col" class="govuk-table__header">Creditor</th>
+                <th scope="col" class="govuk-table__header govuk-table__header--numeric">Imposed</th>
+                <th scope="col" class="govuk-table__header govuk-table__header--numeric">Paid/Written off</th>
+                <th scope="col" class="govuk-table__header govuk-table__header--numeric">Balance</th>
+                <th scope="col" class="govuk-table__header">Date imposed</th>
+                <th scope="col" class="govuk-table__header">Offence</th>
+              </ng-container>
+              <ng-container body>
+                <tr class="govuk-table__row">
+                  <td class="govuk-table__cell">{{ impositionId }}</td>
+                  <td class="govuk-table__cell">{{ entry.row.imposition.result_id ?? '—' }}</td>
+                  <td class="govuk-table__cell">
+                    @if (entry.creditor.routerLink) {
+                      <a
+                        class="govuk-link"
+                        [routerLink]="entry.creditor.routerLink"
+                        [attr.aria-label]="entry.creditor.display + ' (opens in new tab)'"
+                        target="_blank"
+                        rel="noopener"
+                        >{{ entry.creditor.display }}</a
+                      >
+                    } @else {
+                      {{ entry.creditor.display }}
+                    }
+                  </td>
+                  <td class="govuk-table__cell govuk-table__cell--numeric">
+                    <opal-lib-custom-accessible-monetary
+                      [value]="entry.row.imposed_amount"
+                      format="remove-minus-symbol"
+                    />
+                  </td>
+                  <td class="govuk-table__cell govuk-table__cell--numeric">
+                    <opal-lib-custom-accessible-monetary [value]="entry.row.paid_amount" />
+                  </td>
+                  <td class="govuk-table__cell govuk-table__cell--numeric">
+                    <opal-lib-custom-accessible-monetary [value]="entry.balance" />
+                  </td>
+                  <td class="govuk-table__cell">
+                    @if (entry.row.date_imposed; as imposedDate) {
+                      {{ imposedDate | dateFormat: 'yyyy-MM-dd' : 'dd MMM yyyy' }}
+                    } @else {
+                      —
+                    }
+                  </td>
+                  <td class="govuk-table__cell">{{ entry.row.offence.offence_title || '—' }}</td>
+                </tr>
+              </ng-container>
+            </opal-lib-govuk-table>
+          </div>
+          <opal-lib-govuk-text-input-prefix-suffix
+            labelText="Amount to write off"
+            labelClasses="govuk-label--s"
+            prefixText="£"
+            inputClasses="govuk-input--width-5"
+            [forceTwoDecimalPoints]="false"
+            [inputId]="entry.id"
+            [inputName]="entry.id"
+            [control]="control"
+            [errors]="formControlErrorMessages[entry.id]"
+          />
+        </fieldset>
+      }
+    }
+
+    @if (context().type === 'partial') {
+      <dl class="govuk-!-margin-top-0 govuk-!-margin-bottom-4">
+        <dt class="govuk-body govuk-!-font-weight-bold govuk-!-margin-bottom-1">Total to be written off</dt>
+        <dd class="govuk-body govuk-!-margin-0" id="facc_write_off_balance">
+          £{{ totalPounds().toLocaleString('en-GB') }}.{{ totalPence() }}
+        </dd>
+      </dl>
+      <hr class="govuk-section-break govuk-section-break--m govuk-section-break--visible" />
+    }
+
+    <opal-lib-govuk-radio
+      fieldSetId="facc_write_off_reason"
+      legendText="Select a reason for this write-off"
+      legendClasses="govuk-fieldset__legend--s"
+      legendHint="Only select judicial when ordered by a court"
+      [errors]="formControlErrorMessages['facc_write_off_reason']"
+    >
+      @for (option of reasons; track option.value) {
+        <div
+          opal-lib-govuk-radios-item
+          [labelText]="option.label"
+          [inputId]="option.id"
+          inputName="facc_write_off_reason"
+          [inputValue]="option.value"
+          [control]="form.controls.facc_write_off_reason"
+        ></div>
+        @if (reason() === option.value) {
+          <div class="govuk-radios__conditional">
+            @if (categoryOptions().length) {
+              <opal-lib-govuk-select
+                selectId="facc_write_off_category"
+                selectName="facc_write_off_category"
+                labelText="Select a category"
+                selectClasses="govuk-!-width-one-half"
+                [options]="categoryOptions()"
+                [control]="form.controls.facc_write_off_category"
+                [errors]="formControlErrorMessages['facc_write_off_category']"
+              />
+            } @else if (!submitUnavailable()) {
+              <p class="govuk-body" role="status">
+                There are no categories for this reason. Select a different reason or cancel.
+              </p>
+            }
+          </div>
+        }
+      }
+    </opal-lib-govuk-radio>
+
+    <div class="govuk-character-count">
+      <opal-lib-govuk-text-area
+        inputId="facc_write_off_details"
+        inputName="facc_write_off_details"
+        labelText="Provide details"
+        labelClasses="govuk-label--s"
+        inputClasses="govuk-!-width-one-half govuk-!-margin-bottom-0"
+        hintText="If you need more space, use an account note to continue adding details."
+        [rows]="2"
+        [maxCharacterLimit]="200"
+        [control]="form.controls.facc_write_off_details"
+        [errors]="formControlErrorMessages['facc_write_off_details']"
+      />
+      <p class="govuk-hint govuk-character-count__message" aria-live="polite">{{ detailsCount() }}</p>
+    </div>
+  </fieldset>
+
+  <div class="govuk-button-group">
+    <button
+      opalLibGovukButton
+      buttonId="write-off-submit"
+      type="submit"
+      [disabled]="submitUnavailable() || (!!reason() && !categoryOptions().length)"
+    >
+      Write off
+    </button>
+    <opal-lib-govuk-cancel-link cancelLinkText="Cancel" (linkClickEvent)="cancelRequested.emit()" />
+  </div>
+</form>

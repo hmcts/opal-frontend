@@ -18,6 +18,7 @@ export const OPAL_FINES_CACHE_DEFAULTS: IOpalFinesCache = {
   defendantAccountPartyCache$: null,
   defendantAccountParentOrGuardianAccountPartyCache$: null,
   defendantAccountEnforcementCache$: null,
+  writeOffCodesCache$: null,
   defendantAccountImpositionsCache$: null,
   defendantAccountHistoryAndNotesCache$: null,
   defendantAccountPaymentTermsLatestCache$: null,

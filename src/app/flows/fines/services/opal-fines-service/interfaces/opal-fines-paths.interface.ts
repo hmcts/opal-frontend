@@ -12,6 +12,7 @@ export interface IOpalFinesPaths {
   draftAccounts: string;
   searchOffences: string;
   prosecutorRefData: string;
+  writeOffCodes: string;
   defendantAccounts: string;
   defendantAccountParties: string;
   notes: string;

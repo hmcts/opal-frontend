@@ -70,6 +70,9 @@ import { IFinesAccAprAddChangeFormState } from '../fines-acc-apr-add-change/inte
 import { IFinesAccAprManageData } from '../fines-acc-apr-manage/interfaces/fines-acc-apr-manage-data.interface';
 import { buildAprPayload } from './utils/fines-acc-payload-build-apr.utils';
 import { transformAprToForm, transformAprsPayload } from './utils/fines-acc-payload-transform-apr-data.utils';
+import { TOpalFinesWriteOffRequest } from '@services/fines/opal-fines-service/types/opal-fines-write-off-request.type';
+import { IFinesAccWriteOffAmountValues } from '../fines-acc-write-off/fines-acc-write-off-amount/interfaces/fines-acc-write-off-amount-values.interface';
+import { buildWriteOffImpositionsPayload } from './utils/fines-acc-payload-build-write-off-impositions.utils';
 
 @Injectable({
   providedIn: 'root',
@@ -115,6 +118,11 @@ export class FinesAccPayloadService {
    */
   public buildAprPayload(formState: IFinesAccAprAddChangeFormState): IOpalFinesAprPayload {
     return buildAprPayload(formState);
+  }
+
+  /** Builds a full or partial write-off request from the validated amount form values. */
+  public buildWriteOffImpositionsPayload(values: IFinesAccWriteOffAmountValues): TOpalFinesWriteOffRequest {
+    return buildWriteOffImpositionsPayload(values);
   }
 
   /**
