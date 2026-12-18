@@ -31,6 +31,19 @@ Feature: Manual Cash Input - Create Till Accessibility
     And I continue
     Then I check the page for accessibility
 
+  # PO-3487 AC5: axe-core coverage for Delete Till.
+  @JIRA-STORY:PO-3487
+  Scenario: AC5 - Delete Till screen accessibility
+    When I select the Fines primary navigation item "Finance"
+    And I am taken to the "Finance" Fines landing page
+    And I open Manual Cash Input
+    And I create a till
+    And I select "Camden and Islington"
+    And I continue
+    And I delete the till being created
+    Then I see the following text on the page "Are you sure you want to delete this till?"
+    And I check the page for accessibility
+
   # PO-3486 AC8: axe-core coverage for Payment Category.
   @JIRA-STORY:PO-3486
   Scenario: AC8 - Payment Category screen accessibility
@@ -104,6 +117,7 @@ Feature: Manual Cash Input - Create Till Accessibility
     And I continue with payment category "courtFee"
     And I submit a CF001 court fee payment of "25.00" for "2" items
     Then I see Court Fee Payment Details
+    And I check the page for accessibility
 
   # PO-3675 AC1a: axe-core coverage for Check Suspense Payment.
   @JIRA-STORY:PO-3675 @JIRA-EPIC:PO-2660 @AC1a

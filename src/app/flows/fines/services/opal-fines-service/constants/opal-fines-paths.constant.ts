@@ -28,6 +28,7 @@ const summary = '/summary';
 const process = '/process';
 
 export const OPAL_FINES_PATHS: IOpalFinesPaths = {
+  suspenseAccounts: `${baseUrl}suspense-accounts`,
   businessUnitRefData: `${baseUrl}${businessUnit}`,
   businessUnitOutstandingAutoPaymentCount: `${baseUrl}${businessUnit}${outstandingAutoPaymentCount}`,
   localJusticeAreaRefData: `${baseUrl}${localJusticeArea}`,

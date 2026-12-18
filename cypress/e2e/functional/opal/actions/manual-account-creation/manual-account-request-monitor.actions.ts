@@ -1,3 +1,4 @@
+import { assertDraftAccountCreateContract } from './draft-account-request-contract.assertions';
 import type { Interception } from 'cypress/types/net-stubbing';
 import { createScopedLogger } from '../../../../../support/utils/log.helper';
 
@@ -134,6 +135,17 @@ export class ManualAccountRequestMonitorActions {
 
       expect(requestBody.account, 'draft account payload.account').to.exist;
       expect(requestBody.account?.originator_type).to.equal(expectedOriginatorType);
+    });
+  }
+
+  /** Asserts the MAC creation contract for either banking-interface flag state. */
+  assertLatestDraftAccountCreateMatchesContract(): void {
+    this.getCapturedRequests(ManualAccountRequestMonitorActions.DRAFT_ACCOUNT_CREATE_ALIAS).then((requests) => {
+      const latestRequest = this.getLatestRequest(requests, 'draft account create');
+      const body = latestRequest.request.body;
+
+      assertDraftAccountCreateContract(body);
+      expect(latestRequest.response?.statusCode).to.be.within(200, 299);
     });
   }
 

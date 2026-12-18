@@ -1535,6 +1535,11 @@ export class ManualAccountCreationFlow {
     this.requestMonitor.assertLatestDraftAccountCreateOriginatorType(expectedOriginatorType);
   }
 
+  /** Asserts the MAC creation contract for either banking-interface flag state. */
+  assertLatestDraftAccountCreateMatchesContract(): void {
+    this.requestMonitor.assertLatestDraftAccountCreateMatchesContract();
+  }
+
   /**
    * Asserts the latest draft account create response includes UTC lifecycle timestamps.
    */

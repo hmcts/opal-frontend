@@ -1,7 +1,7 @@
 nodejs:
   applicationPort: 4000
   aadIdentityName: opal
-  ingressHost: opal-frontend.{{ .Values.global.environment }}.apps.hmcts.net
+  ingressHost: opal-frontend{{ include `opal.envSuffix` . }}.{{ .Values.global.environment }}.apps.hmcts.net
   image: 'hmctsprod.azurecr.io/opal/frontend:latest'
   keyVaults:
     opal:
@@ -18,10 +18,10 @@ nodejs:
   environment:
     ALLOW_CONFIG_MUTATIONS: true
     FEATURES_REDIS_ENABLED: true
-    OPAL_FINES_SERVICE_API_URL: https://opal-fines-service.{{ .Values.global.environment }}.platform.hmcts.net
-    OPAL_USER_SERVICE_API_URL: https://opal-user-service.staging.platform.hmcts.net
-    OPAL_FILE_HANDLING_SERVICE_API_URL: https://opal-file-handler-service.{{ .Values.global.environment }}.platform.hmcts.net
-    FRONTEND_HOSTNAME: https://opal-frontend.{{ .Values.global.environment }}.apps.hmcts.net
+    OPAL_FINES_SERVICE_API_URL: https://opal-fines-service{{ include `opal.envSuffix` . }}.{{ .Values.global.environment }}.platform.hmcts.net
+    OPAL_USER_SERVICE_API_URL: https://opal-user-service{{ include `opal.envSuffix` . }}.staging.platform.hmcts.net
+    OPAL_FILE_HANDLING_SERVICE_API_URL: https://opal-file-handler-service{{ include `opal.envSuffix` . }}.{{ .Values.global.environment }}.platform.hmcts.net
+    FRONTEND_HOSTNAME: https://opal-frontend{{ include `opal.envSuffix` . }}.{{ .Values.global.environment }}.apps.hmcts.net
     DYNATRACE_ENABLED: false
     DYNATRACE_SCRIPT_URL: ''
     SESSION_SECURE_ENABLED: true
