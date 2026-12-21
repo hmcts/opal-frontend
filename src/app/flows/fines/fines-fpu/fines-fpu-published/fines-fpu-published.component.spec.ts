@@ -77,7 +77,7 @@ describe('FinesFpuPublishedComponent', () => {
     TestBed.inject(GlobalStore).setFeatureFlags({ [RELEASE_1B_FEATURE_FLAG]: accountEnquiryEnabled });
     TestBed.inject(GlobalStore).setUserState(userState);
     const fixture = TestBed.createComponent(FinesFpuPublishedComponent);
-    fixture.detectChanges();
+    TestBed.tick();
     return fixture;
   }
 
@@ -97,7 +97,10 @@ describe('FinesFpuPublishedComponent', () => {
     const fixture = createPublishedTab();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('h2')?.textContent).toBe('Published');
-    expect(element.textContent?.trim()).toBe('Published');
+    const announcement = element.querySelector('[aria-live="polite"]')!;
+    expect(announcement.querySelector('p.govuk-body')?.textContent).toBe('Loading published accounts…');
+    expect(element.querySelector('#fines-fpu-published-empty')).toBeNull();
+    expect(element.querySelector('table')).toBeNull();
     expect(TestBed.inject(Title).getTitle()).toBe('OPAL - Fixed Penalty uploads - Published');
 
     expectPublishedRequest('2026-07-01').flush({
@@ -145,7 +148,7 @@ describe('FinesFpuPublishedComponent', () => {
       'TEST0020 account at a glance for EXAMPLE, Aria',
       'TEST0021 account at a glance for EXAMPLE, Aria',
     ]);
-    expect(element.querySelector('[aria-live]')?.textContent?.trim()).toBe('2 accounts published today.');
+    expect(announcement.textContent?.trim()).toBe('2 accounts published today.');
   });
 
   it.each([
@@ -189,6 +192,7 @@ describe('FinesFpuPublishedComponent', () => {
     expect(element.querySelector('#fines-fpu-published-empty')?.textContent).toBe(
       'You have not published any accounts today.',
     );
+    expect(element.textContent).not.toContain('Loading published accounts');
     expect(element.querySelector('table')).toBeNull();
   });
 
@@ -235,6 +239,8 @@ describe('FinesFpuPublishedComponent', () => {
     const otherBanner = { error: true, title: 'Another request failed', message: 'Try again', operationId: null };
     store.setBannerError(otherBanner);
     expectPublishedRequest('2026-07-01').flush({ retriable: false }, { status: 403, statusText: 'Forbidden' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[aria-live]').textContent.trim()).toBe('');
 
     fixture.destroy();
 
@@ -265,6 +271,7 @@ describe('FinesFpuPublishedComponent', () => {
     fixture.detectChanges();
     const newDayRequest = expectPublishedRequest('2026-07-02');
     expect(element.querySelector('table')).toBeNull();
+    expect(element.querySelector('[aria-live]')?.textContent?.trim()).toBe('Loading published accounts…');
 
     newDayRequest.flush({ count: 0, summaries: [] });
     fixture.detectChanges();

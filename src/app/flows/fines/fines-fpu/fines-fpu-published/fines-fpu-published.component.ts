@@ -1,6 +1,16 @@
 import { AsyncPipe, isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, NgZone, PLATFORM_ID } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  NgZone,
+  PLATFORM_ID,
+  signal,
+} from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { FINES_PERMISSIONS } from '@constants/fines-permissions.constant';
 import { PermissionsService } from '@hmcts/opal-frontend-common/services/permissions-service';
@@ -39,26 +49,33 @@ export class FinesFpuPublishedComponent {
         .includes(FINES_PERMISSIONS['search-and-view-accounts']),
   );
 
-  protected readonly publishedAccounts$ = this.publicationDayChanges().pipe(
+  protected readonly liveRegionReady = signal(false);
+  protected readonly publishedAccountsState$ = this.publicationDayChanges().pipe(
     startWith(undefined),
     switchMap(() =>
       this.loadPublishedAccounts().pipe(
+        map((accounts) => ({ status: 'loaded', accounts }) as const),
         // The shared interceptor completes a retriable 409 without emitting a response.
-        defaultIfEmpty(null),
+        defaultIfEmpty({ status: 'error', hasBanner: true } as const),
         catchError((error: unknown) =>
-          error instanceof HttpErrorResponse && error.error?.retriable !== false ? of(null) : EMPTY,
+          of({
+            status: 'error',
+            hasBanner: error instanceof HttpErrorResponse && error.error?.retriable !== false,
+          } as const),
         ),
-        tap((accounts) => {
-          if (accounts === null) {
+        tap((state) => {
+          if (state.status === 'error' && state.hasBanner) {
             this.publishedErrorBanner = this.globalStore.bannerError();
           }
         }),
-        startWith(null),
+        startWith({ status: 'loading' } as const),
       ),
     ),
   );
 
   constructor() {
+    // Mount the empty live region before adding its first loading announcement.
+    afterNextRender(() => this.liveRegionReady.set(true));
     const title = inject(Title);
     const baseTitle = `OPAL - ${FINES_FPU_ROUTING_TITLES.root}`;
     const publishedTitle = `${baseTitle} - Published`;

@@ -17,6 +17,12 @@ function formatName(snapshot: IFinesFpuPublishedDraftAccount['account_snapshot']
   return name.replace(/^[^,]+(?=,)/u, (surname) => surname.toUpperCase());
 }
 
+/**
+ * Maps published draft summaries to table rows and builds the Account at a glance route from each live account ID.
+ *
+ * @param summaries - Published draft accounts and their snapshots.
+ * @returns Table rows in input order, with null for absent snapshot fields or a missing live account route.
+ */
 export function mapFinesFpuPublishedAccounts(
   summaries: readonly IFinesFpuPublishedDraftAccount[],
 ): IFinesFpuPublishedAccount[] {

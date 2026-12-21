@@ -67,13 +67,10 @@
         </tr>
       }
     </ng-container>
-    <ng-container status>
-      @if (sortedColumnTitleSignal()) {
-        <opal-lib-moj-sortable-table-status
-          [columnTitle]="sortedColumnTitleSignal()"
-          [sortDirection]="sortedColumnDirectionSignal()"
-        />
+    <output status aria-live="polite" aria-atomic="true" class="govuk-visually-hidden">
+      @if (sortedColumnTitleSignal(); as columnTitle) {
+        Sorted by {{ columnTitle }} ({{ sortedColumnDirectionSignal() }})
       }
-    </ng-container>
+    </output>
   </opal-lib-moj-sortable-table>
 </opal-lib-custom-horizontal-scroll-pane>

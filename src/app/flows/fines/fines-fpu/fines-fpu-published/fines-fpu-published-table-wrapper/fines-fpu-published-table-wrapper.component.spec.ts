@@ -99,19 +99,22 @@ describe('FinesFpuPublishedTableWrapperComponent', () => {
     const { fixture, table, element } = render([laterRow, publishedAccount]);
     const header = table.rows[0].cells[index];
     const button = header.querySelector('button')!;
+    const status = element.querySelector('output[aria-live="polite"]');
     expect(button.textContent?.trim()).toBe(column);
     expect(header.getAttribute('aria-sort')).toBe('none');
+    expect(status?.textContent?.trim()).toBe('');
 
     button.click();
     fixture.detectChanges();
     expect(header.getAttribute('aria-sort')).toBe('ascending');
-    expect(element.querySelector('output')?.textContent?.trim()).toBe(`Sorted by ${column} (ascending)`);
+    expect(element.querySelector('output')).toBe(status);
+    expect(status?.textContent?.trim()).toBe(`Sorted by ${column} (ascending)`);
     expect(table.rows[1].cells[0].textContent).toContain('TEST0061');
 
     button.click();
     fixture.detectChanges();
     expect(header.getAttribute('aria-sort')).toBe('descending');
-    expect(element.querySelector('output')?.textContent?.trim()).toBe(`Sorted by ${column} (descending)`);
+    expect(status?.textContent?.trim()).toBe(`Sorted by ${column} (descending)`);
     expect(table.rows[1].cells[0].textContent).toContain('TEST0062');
   });
 });

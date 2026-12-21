@@ -8,7 +8,6 @@ import {
   MojSortableTableHeaderComponent,
   MojSortableTableRowComponent,
   MojSortableTableRowDataComponent,
-  MojSortableTableStatusComponent,
 } from '@hmcts/opal-frontend-common/components/moj/moj-sortable-table';
 import { DateFormatPipe } from '@hmcts/opal-frontend-common/pipes/date-format';
 import { FINES_DEFAULT_VALUES } from '../../../constants/fines-default-values.constant';
@@ -24,7 +23,6 @@ import { IFinesFpuPublishedAccount } from '../../interfaces/fines-fpu-published-
     MojSortableTableHeaderComponent,
     MojSortableTableRowComponent,
     MojSortableTableRowDataComponent,
-    MojSortableTableStatusComponent,
     RouterLink,
   ],
   templateUrl: './fines-fpu-published-table-wrapper.component.html',

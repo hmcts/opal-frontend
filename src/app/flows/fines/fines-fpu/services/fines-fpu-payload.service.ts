@@ -38,6 +38,13 @@ export class FinesFpuPayloadService {
     return mapFinesFpuDraftAccountsToBusinessUnits(response, userState);
   }
 
+  /**
+   * Builds the query for VPFPO draft accounts published on a single day.
+   *
+   * @param userState - Business unit memberships used to check Publish Fixed Penalty permission.
+   * @param publicationDay - The UTC publication date in YYYY-MM-DD format.
+   * @returns Published draft account filters for that date and the eligible business units.
+   */
   public buildPublishedDraftAccountParams(
     userState: IOpalUserState,
     publicationDay: string,
@@ -45,6 +52,12 @@ export class FinesFpuPayloadService {
     return buildFinesFpuPublishedDraftAccountParams(userState, publicationDay);
   }
 
+  /**
+   * Prepares the Published table from the draft account query results.
+   *
+   * @param summaries - Published VPFPO draft account summaries returned by the API.
+   * @returns One row per summary, in the order returned by the API.
+   */
   public mapPublishedDraftAccounts(summaries: IFinesFpuPublishedDraftAccount[]): IFinesFpuPublishedAccount[] {
     return mapFinesFpuPublishedAccounts(summaries);
   }
