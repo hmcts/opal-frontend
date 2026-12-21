@@ -28,6 +28,7 @@ import { FINES_DASHBOARD_ROUTING_PATHS } from '../../constants/fines-dashboard-r
 import { FINES_ROUTING_PATHS } from '../../routing/constants/fines-routing-paths.constant';
 import { FINES_FPU_TAB_FRAGMENTS } from '../constants/fines-fpu-tab-fragments.constant';
 import { FINES_FPU_ROUTE_DATA_KEYS } from '../constants/fines-fpu-route-data-keys.constant';
+import { FinesFpuPublishedComponent } from '../fines-fpu-published/fines-fpu-published.component';
 import { FinesFpuToPublishComponent } from '../fines-fpu-to-publish/fines-fpu-to-publish.component';
 import { IFinesFpuBusinessUnit } from '../interfaces/fines-fpu-business-unit.interface';
 import { FinesFpuPayloadService } from '../services/fines-fpu-payload.service';
@@ -40,6 +41,7 @@ import { FinesFpuStore } from '../stores/fines-fpu.store';
     RouterLink,
     MojSubNavigationComponent,
     MojSubNavigationItemComponent,
+    FinesFpuPublishedComponent,
     FinesFpuToPublishComponent,
   ],
   templateUrl: './fines-fpu-tabs.component.html',

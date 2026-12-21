@@ -1,0 +1,22 @@
+@let state = publishedAccountsState$ | async;
+@let publishedAccounts = state && state.status === 'loaded' ? state.accounts : null;
+<h2 id="fines-fpu-published-heading" class="govuk-heading-m">Published</h2>
+
+<div aria-live="polite" aria-atomic="true">
+  @if (state?.status === 'loading' && liveRegionReady()) {
+    <p class="govuk-body">Loading published accounts…</p>
+  } @else if (publishedAccounts?.length === 0) {
+    <p id="fines-fpu-published-empty" class="govuk-body">You have not published any accounts today.</p>
+  } @else if (publishedAccounts) {
+    <span class="govuk-visually-hidden">
+      {{ publishedAccounts.length }} {{ publishedAccounts.length === 1 ? 'account' : 'accounts' }} published today.
+    </span>
+  }
+</div>
+
+@if (publishedAccounts && publishedAccounts.length) {
+  <app-fines-fpu-published-table-wrapper
+    [publishedAccounts]="publishedAccounts"
+    [canViewAccounts]="canViewAccounts()"
+  />
+}

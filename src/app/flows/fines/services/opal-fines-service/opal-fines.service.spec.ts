@@ -59,7 +59,7 @@ import { OPAL_FINES_DEFENDANT_ACCOUNT_SEARCH_PARAMS_INDIVIDUAL_MOCK } from './mo
 import { OPAL_FINES_CREDITOR_ACCOUNTS_RESPONSE_MOCK } from './mocks/opal-fines-creditor-account-response-minor-creditor.mock';
 import { OPAL_FINES_CREDITOR_ACCOUNT_SEARCH_PARAMS_INDIVIDUAL_MOCK } from './mocks/opal-fines-creditor-account-search-params.mock';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_PARENT_OR_GUARDIAN_TAB_REF_DATA_MOCK } from './mocks/opal-fines-account-defendant-details-parent-or-guardian-tab-ref-data.mock';
-import { of } from 'rxjs';
+import { first, of } from 'rxjs';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_FIXED_PENALTY_MOCK } from './mocks/opal-fines-account-defendant-details-fixed-penalty.mock';
 import { IOpalFinesResultRefData } from './interfaces/opal-fines-result-ref-data.interface';
 import { FINES_ACC_MINOR_CREDITOR_DETAILS_HEADER_MOCK } from '../../fines-acc/fines-acc-minor-creditor-details/mocks/fines-acc-minor-creditor-details-header.mock';
@@ -1482,6 +1482,43 @@ describe('OpalFines', () => {
     httpMock.expectNone(OPAL_FINES_PATHS.draftAccounts);
   });
 
+  it('shares draft-account requests and cancels them when the last subscriber leaves', () => {
+    const filters = OPAL_FINES_DRAFT_ACCOUNT_PARAMS_MOCK;
+    const firstSubscription = service.getDraftAccounts(filters).subscribe();
+    const secondSubscription = service.getDraftAccounts(filters).subscribe();
+    const pendingRequest = httpMock.expectOne(
+      (request) => request.method === 'GET' && request.url === OPAL_FINES_PATHS.draftAccounts,
+    );
+
+    firstSubscription.unsubscribe();
+    expect(pendingRequest.cancelled).toBe(false);
+
+    secondSubscription.unsubscribe();
+    expect(pendingRequest.cancelled).toBe(true);
+
+    const received = vi.fn();
+    service.getDraftAccounts(filters).subscribe(received);
+    httpMock.expectOne(pendingRequest.request.urlWithParams).flush(OPAL_FINES_DRAFT_ACCOUNTS_MOCK);
+    expect(received).toHaveBeenCalledExactlyOnceWith(OPAL_FINES_DRAFT_ACCOUNTS_MOCK);
+  });
+
+  it('retains the draft-account response after a resolver takes the first value', () => {
+    const filters = OPAL_FINES_DRAFT_ACCOUNT_PARAMS_MOCK;
+    const resolved = vi.fn();
+    service.getDraftAccounts(filters).pipe(first()).subscribe(resolved);
+    const request = httpMock.expectOne(
+      (request) => request.method === 'GET' && request.url === OPAL_FINES_PATHS.draftAccounts,
+    );
+    request.flush(OPAL_FINES_DRAFT_ACCOUNTS_MOCK);
+    expect(resolved).toHaveBeenCalledExactlyOnceWith(OPAL_FINES_DRAFT_ACCOUNTS_MOCK);
+
+    const cached = vi.fn();
+    service.getDraftAccounts(filters).subscribe(cached);
+
+    expect(cached).toHaveBeenCalledExactlyOnceWith(OPAL_FINES_DRAFT_ACCOUNTS_MOCK);
+    httpMock.expectNone(request.request.urlWithParams);
+  });
+
   it.each(['MAC', 'CPP', 'VPFPO', undefined] as const)(
     'serializes the draft account source (%s) alongside existing filters',
     (source) => {
@@ -1516,6 +1553,54 @@ describe('OpalFines', () => {
       service.getDraftAccounts(filters).subscribe((result) => expect(result).toEqual(response));
       httpMock.expectNone((request) => request.url === OPAL_FINES_PATHS.draftAccounts);
     }
+  });
+
+  it('reloads published draft accounts with the same filters after clearing the cache', () => {
+    const filters = {
+      source: 'VPFPO' as const,
+      statuses: ['PUBLISHED'],
+      businessUnitIds: [1],
+      accountStatusDateFrom: ['2026-07-01'],
+      accountStatusDateTo: ['2026-07-01'],
+    };
+
+    service.getDraftAccounts(filters).subscribe();
+    const request = httpMock.expectOne(({ method, url }) => method === 'GET' && url === OPAL_FINES_PATHS.draftAccounts);
+    expect(request.request.params.get('source')).toBe('VPFPO');
+    expect(request.request.params.get('status')).toBe('PUBLISHED');
+    expect(request.request.params.get('business_unit')).toBe('1');
+    expect(request.request.params.get('account_status_date_from')).toBe('2026-07-01');
+    expect(request.request.params.get('account_status_date_to')).toBe('2026-07-01');
+    request.flush(OPAL_FINES_DRAFT_ACCOUNTS_MOCK);
+
+    service.clearDraftAccountsCache();
+    const refreshedResponse = { count: 0, summaries: [] };
+    service.getDraftAccounts(filters).subscribe((response) => expect(response).toEqual(refreshedResponse));
+    httpMock.expectOne(request.request.urlWithParams).flush(refreshedResponse);
+  });
+
+  it('caches each publication date separately when using the cached draft-account read', () => {
+    const departureDay = { source: 'VPFPO' as const, statuses: ['PUBLISHED'], accountStatusDateFrom: ['2026-07-01'] };
+    service.getDraftAccounts({ ...departureDay, accountStatusDateTo: ['2026-07-01'] }).subscribe();
+    httpMock
+      .expectOne((request) => request.url === OPAL_FINES_PATHS.draftAccounts)
+      .flush(OPAL_FINES_DRAFT_ACCOUNTS_MOCK);
+
+    service.getDraftAccounts({ ...departureDay, accountStatusDateTo: ['2026-07-02'] }).subscribe();
+    const nextRequest = httpMock.expectOne((request) => request.url === OPAL_FINES_PATHS.draftAccounts);
+    expect(nextRequest.request.params.get('account_status_date_to')).toBe('2026-07-02');
+    nextRequest.flush({ count: 0, summaries: [] });
+
+    service
+      .getDraftAccounts({
+        ...departureDay,
+        accountStatusDateFrom: ['2026-06-30'],
+        accountStatusDateTo: ['2026-07-02'],
+      })
+      .subscribe();
+    const earlierRequest = httpMock.expectOne((request) => request.url === OPAL_FINES_PATHS.draftAccounts);
+    expect(earlierRequest.request.params.get('account_status_date_from')).toBe('2026-06-30');
+    earlierRequest.flush({ count: 0, summaries: [] });
   });
 
   it('should clear the draft accounts cache', () => {

@@ -1,0 +1,76 @@
+<opal-lib-custom-horizontal-scroll-pane>
+  <opal-lib-moj-sortable-table id="fines-fpu-published-table" tableClasses="govuk-!-font-size-16">
+    <span caption class="govuk-visually-hidden"
+      >Fixed Penalty accounts published today. Column headers with buttons are sortable.</span
+    >
+    <ng-container head>
+      @for (column of columns; track column.title; let index = $index) {
+        <th
+          opal-lib-moj-sortable-table-header
+          [columnKey]="column.title"
+          [sortDirection]="sortStateSignal()[column.title]"
+          [dataIndex]="index"
+          [class.govuk-table__header--numeric]="column.title === 'Imposed'"
+          (sortChange)="onSortChange($event)"
+        >
+          {{ column.title }}
+        </th>
+      }
+    </ng-container>
+    <ng-container row>
+      @for (row of sortedRows(); track row.draftAccountId) {
+        <tr opal-lib-moj-sortable-table-row>
+          @for (column of columns; track column.title) {
+            @let isMissing = row[column.title] === null || row[column.title] === '';
+            <td
+              opal-lib-moj-sortable-table-row-data
+              [id]="'fines-fpu-published-' + column.id + '-' + row.draftAccountId"
+              [attr.aria-label]="isMissing ? defaultValues.notProvidedAriaLabel : null"
+              [class.govuk-table__cell--numeric]="column.title === 'Imposed'"
+            >
+              @if (isMissing) {
+                <span aria-hidden="true">{{ defaultValues.notProvidedLabel }}</span>
+              } @else {
+                @switch (column.title) {
+                  @case ('Account') {
+                    @if (row.accountRoute && canViewAccounts()) {
+                      <a
+                        class="govuk-link govuk-link--no-visited-state"
+                        [id]="'fines-fpu-published-account-' + row.draftAccountId"
+                        [routerLink]="row.accountRoute"
+                      >
+                        {{ row.Account
+                        }}<span class="govuk-visually-hidden">
+                          account at a glance
+                          @if (row.Name) {
+                            for {{ row.Name }}
+                          }
+                        </span>
+                      </a>
+                    } @else {
+                      {{ row.Account }}
+                    }
+                  }
+                  @case ('Imposed') {
+                    <opal-lib-custom-accessible-monetary [value]="row.Imposed" />
+                  }
+                  @case ('Date of birth') {
+                    {{ row['Date of birth'] | dateFormat: 'yyyy-MM-dd' : 'dd MMM yyyy' }}
+                  }
+                  @default {
+                    {{ row[column.title] }}
+                  }
+                }
+              }
+            </td>
+          }
+        </tr>
+      }
+    </ng-container>
+    <output status aria-live="polite" aria-atomic="true" class="govuk-visually-hidden">
+      @if (sortedColumnTitleSignal(); as columnTitle) {
+        Sorted by {{ columnTitle }} ({{ sortedColumnDirectionSignal() }})
+      }
+    </output>
+  </opal-lib-moj-sortable-table>
+</opal-lib-custom-horizontal-scroll-pane>

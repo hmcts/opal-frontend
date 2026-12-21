@@ -6,11 +6,12 @@ import { IOpalUserState } from '@hmcts/opal-frontend-common/services/opal-user-s
 import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
+import { IOpalFinesDraftAccountParams } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-account-params.interface';
 import { IOpalFinesDraftAccountsResponse } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-account-data.interface';
 import { IOpalFinesDraftAccountsSummary } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-accounts-summary.interface';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { of, Subject, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { FinesFpuToPublishTableWrapperComponent } from '../fines-fpu-to-publish/fines-fpu-to-publish-form/fines-fpu-to-publish-table-wrapper/fines-fpu-to-publish-table-wrapper.component';
 import { FinesFpuStore } from '../stores/fines-fpu.store';
 import { FinesFpuTabsComponent } from './fines-fpu-tabs.component';
@@ -56,13 +57,22 @@ describe('FinesFpuTabsComponent', () => {
       ],
     })),
   });
-  let opalFines: { getDraftAccounts: ReturnType<typeof vi.fn>; clearDraftAccountsCache: ReturnType<typeof vi.fn> };
+  let opalFines: {
+    getDraftAccounts: ReturnType<typeof vi.fn>;
+    clearDraftAccountsCache: ReturnType<typeof vi.fn>;
+  };
+  let submittedDrafts: Mock<OpalFines['getDraftAccounts']>;
   let store: InstanceType<typeof FinesFpuStore>;
   let userState: IOpalUserState;
 
   beforeEach(() => {
+    submittedDrafts = vi
+      .fn<OpalFines['getDraftAccounts']>()
+      .mockReturnValue(of(response(draftAccount(1), draftAccount(2))));
     opalFines = {
-      getDraftAccounts: vi.fn().mockReturnValue(of(response(draftAccount(1), draftAccount(2)))),
+      getDraftAccounts: vi.fn((filters: IOpalFinesDraftAccountParams) =>
+        filters.statuses?.includes('Submitted') ? submittedDrafts(filters) : of(response()),
+      ),
       clearDraftAccountsCache: vi.fn(),
     };
     userState = userWithPublishPermission([78, 80]);
@@ -110,12 +120,12 @@ describe('FinesFpuTabsComponent', () => {
 
   it('should use resolved draft accounts once and request fresh data when returning to To publish', async () => {
     provideResolvedDraftAccounts(response(draftAccount(1)));
-    opalFines.getDraftAccounts.mockReturnValue(of(response(draftAccount(2, 80, 'Westshire'))));
+    submittedDrafts.mockReturnValue(of(response(draftAccount(2, 80, 'Westshire'))));
     const harness = await RouterTestingHarness.create(uploadsUrl);
 
     expect(harness.routeNativeElement?.querySelector('table')?.textContent).toContain('Eastshire');
     expect(store.tabData()).toEqual([{ business_unit_id: 78, business_unit_name: 'Eastshire', ticket_count: 1 }]);
-    expect(opalFines.getDraftAccounts).not.toHaveBeenCalled();
+    expect(submittedDrafts).not.toHaveBeenCalled();
     expect(opalFines.clearDraftAccountsCache).not.toHaveBeenCalled();
 
     await clickTab(harness, 'Published');
@@ -123,8 +133,8 @@ describe('FinesFpuTabsComponent', () => {
 
     expect(store.tabData()).toEqual([{ business_unit_id: 80, business_unit_name: 'Westshire', ticket_count: 1 }]);
     expect(harness.routeNativeElement?.querySelector('table')?.textContent).toContain('Westshire');
-    expect(opalFines.getDraftAccounts).toHaveBeenCalledOnce();
-    expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledOnce();
+    expect(submittedDrafts).toHaveBeenCalledOnce();
+    expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledTimes(2);
   });
 
   it('should display a resolved empty response without making a second request', async () => {
@@ -136,7 +146,7 @@ describe('FinesFpuTabsComponent', () => {
       'There are no tickets to register or publish.',
     );
     expect(store.tabData()).toEqual([]);
-    expect(opalFines.getDraftAccounts).not.toHaveBeenCalled();
+    expect(submittedDrafts).not.toHaveBeenCalled();
     expect(opalFines.clearDraftAccountsCache).not.toHaveBeenCalled();
   });
 
@@ -144,13 +154,13 @@ describe('FinesFpuTabsComponent', () => {
     const harness = await RouterTestingHarness.create(uploadsUrl);
 
     expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledOnce();
-    expect(opalFines.getDraftAccounts).toHaveBeenCalledExactlyOnceWith({
+    expect(submittedDrafts).toHaveBeenCalledExactlyOnceWith({
       businessUnitIds: [78, 80],
       source: 'VPFPO',
       statuses: ['Submitted'],
     });
     expect(opalFines.clearDraftAccountsCache.mock.invocationCallOrder[0]).toBeLessThan(
-      opalFines.getDraftAccounts.mock.invocationCallOrder[0],
+      submittedDrafts.mock.invocationCallOrder[0],
     );
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Fixed Penalty uploads');
     expect(harness.routeNativeElement?.querySelector('h2')?.textContent).toBe('To register and publish');
@@ -168,7 +178,7 @@ describe('FinesFpuTabsComponent', () => {
   it('AC1c. should hide a business unit with pending tickets when the user lacks publish entitlement', async () => {
     userState.business_unit_users[1].permissions = [];
     TestBed.inject(GlobalStore).setUserState(userState);
-    opalFines.getDraftAccounts.mockReturnValue(
+    submittedDrafts.mockReturnValue(
       of(response(draftAccount(1032401, 78, 'Camberwell Green'), draftAccount(1032402, 80, 'West London'))),
     );
 
@@ -192,7 +202,7 @@ describe('FinesFpuTabsComponent', () => {
       account_status: 'Published',
     };
 
-    opalFines.getDraftAccounts.mockReturnValue(
+    submittedDrafts.mockReturnValue(
       of(response(camberwell, camden, westLondonFirst, westLondonSecond, publishedWestLondon)),
     );
     const harness = await RouterTestingHarness.create(uploadsUrl);
@@ -217,16 +227,16 @@ describe('FinesFpuTabsComponent', () => {
 
     expect(harness.routeNativeElement?.querySelector('h2')?.textContent).toBe(label);
     expect(harness.routeNativeElement?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe(label);
-    expect(harness.routeNativeElement?.textContent).toContain('This page is for future implementation.');
+    expect(opalFines.getDraftAccounts).toHaveBeenCalledTimes(fragment === 'published' ? 1 : 0);
     expect(harness.routeNativeElement?.querySelector('table')).toBeNull();
     expect(store.fragment()).toBe(fragment);
     expect(store.tabData()).toBeNull();
-    expect(opalFines.getDraftAccounts).not.toHaveBeenCalled();
-    expect(opalFines.clearDraftAccountsCache).not.toHaveBeenCalled();
+    expect(submittedDrafts).not.toHaveBeenCalled();
+    expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledTimes(fragment === 'published' ? 1 : 0);
   });
 
   it('should request fresh rows when returning to To publish through the navigation links', async () => {
-    opalFines.getDraftAccounts
+    submittedDrafts
       .mockReturnValueOnce(of(response(draftAccount(1), draftAccount(2, 80, 'Westshire'))))
       .mockReturnValueOnce(of(response(draftAccount(3, 80, 'Westshire'), draftAccount(4, 80, 'Westshire'))));
     const harness = await RouterTestingHarness.create(uploadsUrl);
@@ -242,14 +252,14 @@ describe('FinesFpuTabsComponent', () => {
     expect(store.fragment()).toBe('published');
     expect(store.tabData()).toBeNull();
     expect(store.selectedBusinessUnitIds()).toEqual([78, 80]);
-    expect(opalFines.getDraftAccounts).toHaveBeenCalledOnce();
+    expect(submittedDrafts).toHaveBeenCalledOnce();
     expect(harness.routeNativeElement?.querySelector('table')).toBeNull();
 
     await clickTab(harness, 'To publish');
 
     expect(TestBed.inject(Router).url).toBe(`${uploadsUrl}#to-publish`);
-    expect(opalFines.getDraftAccounts).toHaveBeenCalledTimes(2);
-    expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledTimes(2);
+    expect(submittedDrafts).toHaveBeenCalledTimes(2);
+    expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledTimes(3);
     expect(store.fragment()).toBe('to-publish');
     expect(store.tabData()).toEqual([{ business_unit_id: 80, business_unit_name: 'Westshire', ticket_count: 2 }]);
     expect(store.businessUnits()).toEqual([{ business_unit_id: 80, business_unit_name: 'Westshire', ticket_count: 2 }]);
@@ -262,7 +272,7 @@ describe('FinesFpuTabsComponent', () => {
 
   it('should hide the tab heading, table and empty state until the request completes', async () => {
     const pendingResponse = new Subject<IOpalFinesDraftAccountsResponse>();
-    opalFines.getDraftAccounts.mockReturnValue(pendingResponse);
+    submittedDrafts.mockReturnValue(pendingResponse);
     store.setBusinessUnits([{ business_unit_id: 80, business_unit_name: 'Westshire', ticket_count: 1 }]);
     store.setSelectedBusinessUnitIds([80]);
     const harness = await RouterTestingHarness.create(uploadsUrl);
@@ -289,7 +299,7 @@ describe('FinesFpuTabsComponent', () => {
   });
 
   it('should display an empty state when there are no tickets', async () => {
-    opalFines.getDraftAccounts.mockReturnValue(of(response()));
+    submittedDrafts.mockReturnValue(of(response()));
     const harness = await RouterTestingHarness.create(uploadsUrl);
 
     expect(harness.routeNativeElement?.querySelector('#fines-fpu-empty')?.textContent).toBe(
@@ -301,7 +311,7 @@ describe('FinesFpuTabsComponent', () => {
   });
 
   it('should avoid showing an empty state after a failed request and fetch fresh data when revisiting To publish', async () => {
-    opalFines.getDraftAccounts
+    submittedDrafts
       .mockReturnValueOnce(throwError(() => new Error('Unavailable')))
       .mockReturnValueOnce(of(response(draftAccount(1))));
     store.setBusinessUnits([{ business_unit_id: 80, business_unit_name: 'Westshire', ticket_count: 1 }]);
@@ -319,8 +329,8 @@ describe('FinesFpuTabsComponent', () => {
     await clickTab(harness, 'Published');
     await clickTab(harness, 'To publish');
 
-    expect(opalFines.getDraftAccounts).toHaveBeenCalledTimes(2);
-    expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledTimes(2);
+    expect(submittedDrafts).toHaveBeenCalledTimes(2);
+    expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledTimes(3);
     expect(harness.routeNativeElement?.querySelector('table')?.textContent).toContain('Eastshire');
     expect(store.tabData()).toEqual([{ business_unit_id: 78, business_unit_name: 'Eastshire', ticket_count: 1 }]);
     expect(store.selectedBusinessUnitIds()).toEqual([]);
@@ -333,7 +343,7 @@ describe('FinesFpuTabsComponent', () => {
     TestBed.inject(GlobalStore).setUserState(userState);
     const harness = await RouterTestingHarness.create(uploadsUrl);
 
-    expect(opalFines.getDraftAccounts).not.toHaveBeenCalled();
+    expect(submittedDrafts).not.toHaveBeenCalled();
     expect(opalFines.clearDraftAccountsCache).not.toHaveBeenCalled();
     expect(store.tabData()).toEqual([]);
     expect(harness.routeNativeElement?.querySelector('#fines-fpu-empty')?.textContent).toBe(
@@ -343,7 +353,7 @@ describe('FinesFpuTabsComponent', () => {
 
   it('should discard an obsolete response after navigating to another tab', async () => {
     const pendingResponse = new Subject<IOpalFinesDraftAccountsResponse>();
-    opalFines.getDraftAccounts.mockReturnValue(pendingResponse);
+    submittedDrafts.mockReturnValue(pendingResponse);
     const harness = await RouterTestingHarness.create(uploadsUrl);
 
     await clickTab(harness, 'Upload errors');
@@ -357,11 +367,11 @@ describe('FinesFpuTabsComponent', () => {
     expect(store.businessUnits()).toEqual([]);
     expect(store.fragment()).toBe('upload-errors');
     expect(store.tabData()).toBeNull();
-    expect(opalFines.getDraftAccounts).toHaveBeenCalledOnce();
+    expect(submittedDrafts).toHaveBeenCalledOnce();
   });
 
   it('should restore the default tab and fetch its data when the URL fragment is cleared', async () => {
-    opalFines.getDraftAccounts
+    submittedDrafts
       .mockReturnValueOnce(of(response(draftAccount(1))))
       .mockReturnValueOnce(of(response(draftAccount(2, 80, 'Westshire'))));
     const harness = await RouterTestingHarness.create(uploadsUrl);
@@ -374,14 +384,14 @@ describe('FinesFpuTabsComponent', () => {
     expect(harness.routeNativeElement?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('To publish');
     expect(store.fragment()).toBe('to-publish');
     expect(store.tabData()).toEqual([{ business_unit_id: 80, business_unit_name: 'Westshire', ticket_count: 1 }]);
-    expect(opalFines.getDraftAccounts).toHaveBeenCalledTimes(2);
+    expect(submittedDrafts).toHaveBeenCalledTimes(2);
   });
 
   it.each([
     ['published', 'Published'],
     ['upload-errors', 'Upload errors'],
   ])('should restore #%s when revisiting it after the hashless URL', async (fragment, label) => {
-    opalFines.getDraftAccounts
+    submittedDrafts
       .mockReturnValueOnce(of(response(draftAccount(1))))
       .mockReturnValueOnce(of(response(draftAccount(2, 80, 'Westshire'))));
     const harness = await RouterTestingHarness.create(uploadsUrl);
@@ -396,7 +406,7 @@ describe('FinesFpuTabsComponent', () => {
     expect(store.fragment()).toBe('to-publish');
     expect(store.tabData()).toEqual([{ business_unit_id: 80, business_unit_name: 'Westshire', ticket_count: 1 }]);
     expect(harness.routeNativeElement?.querySelector('table')?.textContent).toContain('Westshire');
-    expect(opalFines.getDraftAccounts).toHaveBeenCalledTimes(2);
+    expect(submittedDrafts).toHaveBeenCalledTimes(2);
 
     await harness.navigateByUrl(`${uploadsUrl}#${fragment}`);
 
@@ -406,13 +416,13 @@ describe('FinesFpuTabsComponent', () => {
     expect(store.fragment()).toBe(fragment);
     expect(store.tabData()).toBeNull();
     expect(harness.routeNativeElement?.querySelector('table')).toBeNull();
-    expect(opalFines.getDraftAccounts).toHaveBeenCalledTimes(2);
-    expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledTimes(2);
+    expect(submittedDrafts).toHaveBeenCalledTimes(2);
+    expect(opalFines.clearDraftAccountsCache).toHaveBeenCalledTimes(fragment === 'published' ? 4 : 2);
   });
 
   it('should stop a pending request from updating the store after the tabs are destroyed', async () => {
     const pendingResponse = new Subject<IOpalFinesDraftAccountsResponse>();
-    opalFines.getDraftAccounts.mockReturnValue(pendingResponse);
+    submittedDrafts.mockReturnValue(pendingResponse);
     const harness = await RouterTestingHarness.create(uploadsUrl);
     const storedTabData = store.tabData();
 
