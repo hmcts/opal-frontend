@@ -59,7 +59,7 @@ import { OPAL_FINES_DEFENDANT_ACCOUNT_SEARCH_PARAMS_INDIVIDUAL_MOCK } from './mo
 import { OPAL_FINES_CREDITOR_ACCOUNTS_RESPONSE_MOCK } from './mocks/opal-fines-creditor-account-response-minor-creditor.mock';
 import { OPAL_FINES_CREDITOR_ACCOUNT_SEARCH_PARAMS_INDIVIDUAL_MOCK } from './mocks/opal-fines-creditor-account-search-params.mock';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_PARENT_OR_GUARDIAN_TAB_REF_DATA_MOCK } from './mocks/opal-fines-account-defendant-details-parent-or-guardian-tab-ref-data.mock';
-import { of } from 'rxjs';
+import { first, of } from 'rxjs';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_FIXED_PENALTY_MOCK } from './mocks/opal-fines-account-defendant-details-fixed-penalty.mock';
 import { IOpalFinesResultRefData } from './interfaces/opal-fines-result-ref-data.interface';
 import { FINES_ACC_MINOR_CREDITOR_DETAILS_HEADER_MOCK } from '../../fines-acc/fines-acc-minor-creditor-details/mocks/fines-acc-minor-creditor-details-header.mock';
@@ -946,6 +946,25 @@ describe('OpalFines', () => {
     expect(req.request.method).toBe('GET');
 
     req.flush(mockCourts);
+  });
+
+  it('cancels a pending court lookup after the last consumer leaves and caches a later completed lookup', () => {
+    const courts$ = service.getCourts(1);
+    const url = `${OPAL_FINES_PATHS.courtRefData}?business_unit=1`;
+    const firstConsumer = courts$.subscribe();
+    const secondConsumer = courts$.subscribe();
+    const request = httpMock.expectOne(url);
+    firstConsumer.unsubscribe();
+    expect(request.cancelled).toBe(false);
+    secondConsumer.unsubscribe();
+    expect(request.cancelled).toBe(true);
+
+    const results: IOpalFinesCourtRefData[] = [];
+    courts$.pipe(first()).subscribe((response) => results.push(response));
+    httpMock.expectOne(url).flush(OPAL_FINES_COURT_REF_DATA_MOCK);
+    service.getCourts(1).subscribe((response) => results.push(response));
+    httpMock.expectNone(url);
+    expect(results).toEqual([OPAL_FINES_COURT_REF_DATA_MOCK, OPAL_FINES_COURT_REF_DATA_MOCK]);
   });
 
   it('should return cached response for the same court ref data search', () => {

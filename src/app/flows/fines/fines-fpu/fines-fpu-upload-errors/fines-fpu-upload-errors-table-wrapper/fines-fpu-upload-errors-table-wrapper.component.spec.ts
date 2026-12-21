@@ -26,7 +26,7 @@ describe('FinesFpuUploadErrorsTableWrapperComponent', () => {
         draftAccountId: 21,
         name: 'Example defendant',
         error: 'Example validation failure',
-        ticketNumber: 'TEST-21',
+        ticketNumber: '001/21#fP',
         issuingAuthority: 'Example authority',
         businessUnitName: 'Example business unit',
       },
@@ -52,13 +52,13 @@ describe('FinesFpuUploadErrorsTableWrapperComponent', () => {
     expect(link?.getAttribute('href')).toBe(`${detailsUrl}?draftAccountId=21`);
     expect(Array.from(row?.querySelectorAll('td') ?? [], (cell) => cell.textContent?.trim())).toEqual([
       'Example validation failure',
-      'TEST-21',
+      '001/21#fP',
       'Example authority',
       'Example business unit',
     ]);
   });
 
-  it('uses the ticket number or draft ID for links with missing names', () => {
+  it.each([null, '', '   '])('uses the ticket number or draft ID for links with missing names (%s)', (blankNumber) => {
     const missingDetails = {
       name: null,
       error: null,
@@ -68,7 +68,7 @@ describe('FinesFpuUploadErrorsTableWrapperComponent', () => {
     };
     const page = render([
       { ...missingDetails, draftAccountId: 21, ticketNumber: 'TEST-21' },
-      { ...missingDetails, draftAccountId: 22 },
+      { ...missingDetails, draftAccountId: 22, ticketNumber: blankNumber },
     ]);
     const [ticketRow, draftRow] = Array.from(page.querySelectorAll('tbody tr'));
     const ticketLink = ticketRow.querySelector('a');

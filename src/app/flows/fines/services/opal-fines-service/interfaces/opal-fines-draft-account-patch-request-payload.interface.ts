@@ -1,5 +1,6 @@
 export interface IOpalFinesDraftAccountPatchRequestPayload {
   account_status: string;
-  business_unit_id: number;
+  /** Legacy draft updates supply the unit. Fixed Penalty upload resolution derives it from the selected draft. */
+  business_unit_id?: number;
   reason_text: string | null;
 }

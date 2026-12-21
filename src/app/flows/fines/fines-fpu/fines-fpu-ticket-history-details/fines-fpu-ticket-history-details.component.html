@@ -1,0 +1,18 @@
+<div class="govuk-grid-column-full">
+  <a class="govuk-back-link" [routerLink]="uploadsPath" [fragment]="uploadErrorsFragment">
+    Back<span class="govuk-visually-hidden"> to Upload errors</span>
+  </a>
+  @if (draft(); as ticket) {
+    <app-fines-fpu-resolution-form
+      [draftAccountId]="ticket.draft_account_id"
+      [referencesReady]="summary.settledDraft() === ticket"
+      [submitting]="submitting()"
+      (unsavedChanges)="dirty.set($event)"
+      (resolutionSubmit)="save(ticket, $event)"
+    >
+      <app-fines-fpu-ticket-summary #summary [draft]="ticket" />
+    </app-fines-fpu-resolution-form>
+  } @else {
+    <h1 class="govuk-heading-l">Ticket history details</h1>
+  }
+</div>

@@ -22,7 +22,7 @@ import { IS_LEGACY_MODE_FEATURE_FLAG } from '@app/flows/fines/constants/environm
 import { IOpalFinesLocalJusticeArea } from '@services/fines/opal-fines-service/interfaces/opal-fines-local-justice-area.interface';
 import { IOpalFinesLocalJusticeAreaRefData } from '@services/fines/opal-fines-service/interfaces/opal-fines-local-justice-area-ref-data.interface';
 
-import { map, Observable, shareReplay } from 'rxjs';
+import { map, Observable, shareReplay, takeLast } from 'rxjs';
 import { IOpalFinesOffencesNonSnakeCase } from './interfaces/opal-fines-offences-non-snake-case.interface';
 import { IOpalFinesOffencesRefData } from './interfaces/opal-fines-offences-ref-data.interface';
 import { IOpalFinesResults } from './interfaces/opal-fines-results.interface';
@@ -355,10 +355,10 @@ export class OpalFines {
   }
 
   /**
-   * Retrieves the court data for a specific business unit.
-   * If the court data is not already cached, it makes an HTTP request to fetch the data and caches it for future use.
-   * @param business_unit - The business unit for which to retrieve the court data.
-   * @returns An Observable that emits the court data for the specified business unit.
+   * Shares one court lookup per business unit. Unsubscribing the last caller cancels a pending lookup.
+   *
+   * @param business_unit - Business unit whose courts are needed.
+   * @returns The court reference data, replayed from the cache once the lookup completes.
    */
   public getCourts(business_unit: number): Observable<IOpalFinesCourtRefData> {
     if (!this.cache.courtRefDataCache$[business_unit]) {
@@ -367,7 +367,7 @@ export class OpalFines {
           OPAL_FINES_PATHS.courtRefData,
           this.withRetrySafeReadOptions({ params: { business_unit } }),
         )
-        .pipe(shareReplay(1));
+        .pipe(shareReplay({ bufferSize: 1, refCount: true }), takeLast(1));
     }
 
     return this.cache.courtRefDataCache$[business_unit];
@@ -837,10 +837,10 @@ export class OpalFines {
   }
 
   /**
-   * Retrieves a draft account summary by its ID.
+   * Reads the full draft, including account details and history, and captures the version for a conditional update.
    *
-   * @param draftAccountId - The ID of the draft account to retrieve.
-   * @returns An Observable that emits the draft account summary.
+   * @param draftAccountId - The selected draft account ID.
+   * @returns The draft with its response ETag in `version`, or a null version if the header is missing.
    */
   public getDraftAccountById(draftAccountId: number): Observable<IFinesMacAddAccountPayload> {
     return this.http
@@ -918,12 +918,12 @@ export class OpalFines {
   }
 
   /**
-   * Sends a PATCH request to update a draft account with the specified payload.
+   * Updates a draft using the ETag from its most recent read to detect concurrent changes.
    *
    * @param draftAccountId - The unique identifier of the draft account to update.
-   * @param payload - The partial payload containing the fields to update in the draft account.
-   * @param version - Version supplied through the If-Match header.
-   * @returns An Observable emitting the updated account payload as an `IFinesMacAddAccountPayload`.
+   * @param payload - Requested status and supporting reason.
+   * @param version - The ETag to send in the If-Match header.
+   * @returns The updated draft on success.
    */
   public patchDraftAccountPayload(
     draftAccountId: number,

@@ -12,6 +12,7 @@ export interface IFinesMacAddAccountPayload extends IOpalFinesVersion {
   account_type: string | null;
   account_status: string | null;
   account_status_message: string | null;
+  status_message?: string | null;
   timeline_data: IFinesMacAccountTimelineData[];
   draft_account_id: number | null;
   created_at: string | null;

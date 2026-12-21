@@ -6,4 +6,6 @@ export interface IFinesMacPayloadAccountSnapshot {
   submitted_by: string;
   submitted_by_name: string;
   business_unit_name: string;
+  ticket_number?: string | null;
+  issuing_authority?: string | null;
 }

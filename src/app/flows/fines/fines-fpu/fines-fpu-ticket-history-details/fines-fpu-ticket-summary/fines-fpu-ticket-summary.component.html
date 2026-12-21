@@ -1,0 +1,67 @@
+<h1 class="govuk-heading-l">{{ heading() }}</h1>
+@if (history().currentFailure; as failure) {
+  <h2 class="govuk-heading-m">{{ failure.title }}</h2>
+  @if (failure.date) {
+    <p class="govuk-body">
+      <time [attr.datetime]="failure.timestamp">{{ failure.date }}</time>
+    </p>
+  }
+  @if (failure.message) {
+    <p class="govuk-body">{{ failure.message }}</p>
+  }
+}
+<h2 class="govuk-heading-m">History</h2>
+<opal-lib-moj-timeline>
+  @for (entry of history().entries; track entry.id) {
+    <div class="moj-timeline__item">
+      <div class="moj-timeline__header">
+        <h3 class="moj-timeline__title">{{ entry.title }}</h3>
+        @if (entry.user) {
+          <p class="moj-timeline__byline govuk-!-margin-left-1">by {{ entry.user }}</p>
+        }
+      </div>
+      @if (entry.date) {
+        <p class="moj-timeline__date">
+          <time [attr.datetime]="entry.timestamp">{{ entry.date }}</time>
+        </p>
+      }
+      @if (entry.reason || entry.error) {
+        <div class="moj-timeline__description">
+          @if (entry.error) {
+            <p class="govuk-!-margin-0">{{ entry.error }}</p>
+          }
+          @if (entry.reason) {
+            <p class="govuk-!-margin-0">{{ entry.reason }}</p>
+          }
+        </div>
+      }
+    </div>
+  }
+</opal-lib-moj-timeline>
+@for (section of sections(); track section.id) {
+  <opal-lib-govuk-summary-card-list [summaryCardListId]="section.id" [cardTitle]="section.title">
+    <ng-container content>
+      <opal-lib-govuk-summary-list [summaryListId]="section.id">
+        @for (row of section.rows; track row.label) {
+          <div opal-lib-govuk-summary-list-row [summaryListId]="section.id" [summaryListRowId]="'row' + $index">
+            <ng-container name>{{ row.label }}</ng-container>
+            <ng-container value>
+              @if (row.amount !== null) {
+                <opal-lib-custom-accessible-monetary [value]="row.amount" />
+              } @else {
+                @for (line of row.lines; track $index) {
+                  {{ line }}
+                  @if (!$last) {
+                    <br />
+                  }
+                } @empty {
+                  <app-fines-not-provided />
+                }
+              }
+            </ng-container>
+          </div>
+        }
+      </opal-lib-govuk-summary-list>
+    </ng-container>
+  </opal-lib-govuk-summary-card-list>
+}
