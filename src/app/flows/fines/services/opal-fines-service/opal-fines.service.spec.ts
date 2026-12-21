@@ -1501,6 +1501,43 @@ describe('OpalFines', () => {
     httpMock.expectNone(OPAL_FINES_PATHS.draftAccounts);
   });
 
+  it('shares draft-account requests and cancels them when the last subscriber leaves', () => {
+    const filters = OPAL_FINES_DRAFT_ACCOUNT_PARAMS_MOCK;
+    const firstSubscription = service.getDraftAccounts(filters).subscribe();
+    const secondSubscription = service.getDraftAccounts(filters).subscribe();
+    const pendingRequest = httpMock.expectOne(
+      (request) => request.method === 'GET' && request.url === OPAL_FINES_PATHS.draftAccounts,
+    );
+
+    firstSubscription.unsubscribe();
+    expect(pendingRequest.cancelled).toBe(false);
+
+    secondSubscription.unsubscribe();
+    expect(pendingRequest.cancelled).toBe(true);
+
+    const received = vi.fn();
+    service.getDraftAccounts(filters).subscribe(received);
+    httpMock.expectOne(pendingRequest.request.urlWithParams).flush(OPAL_FINES_DRAFT_ACCOUNTS_MOCK);
+    expect(received).toHaveBeenCalledExactlyOnceWith(OPAL_FINES_DRAFT_ACCOUNTS_MOCK);
+  });
+
+  it('retains the draft-account response after a resolver takes the first value', () => {
+    const filters = OPAL_FINES_DRAFT_ACCOUNT_PARAMS_MOCK;
+    const resolved = vi.fn();
+    service.getDraftAccounts(filters).pipe(first()).subscribe(resolved);
+    const request = httpMock.expectOne(
+      (request) => request.method === 'GET' && request.url === OPAL_FINES_PATHS.draftAccounts,
+    );
+    request.flush(OPAL_FINES_DRAFT_ACCOUNTS_MOCK);
+    expect(resolved).toHaveBeenCalledExactlyOnceWith(OPAL_FINES_DRAFT_ACCOUNTS_MOCK);
+
+    const cached = vi.fn();
+    service.getDraftAccounts(filters).subscribe(cached);
+
+    expect(cached).toHaveBeenCalledExactlyOnceWith(OPAL_FINES_DRAFT_ACCOUNTS_MOCK);
+    httpMock.expectNone(request.request.urlWithParams);
+  });
+
   it.each(['MAC', 'CPP', 'VPFPO', undefined] as const)(
     'serializes the draft account source (%s) alongside existing filters',
     (source) => {

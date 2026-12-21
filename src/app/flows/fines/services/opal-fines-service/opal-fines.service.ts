@@ -744,15 +744,11 @@ export class OpalFines {
   }
 
   /**
-   * Retrieves draft accounts based on the provided filter parameters.
-   * Utilizes an internal cache to avoid redundant HTTP requests for the same filter set.
+   * Shares a draft-account query between callers using the same filters. The last caller
+   * can cancel a pending request by unsubscribing. A completed result is cached until invalidation.
    *
-   * @param filters - The filter parameters used to query draft accounts.
-   *   - businessUnitIds: Optional array of business unit IDs to filter by.
-   *   - statuses: Optional array of statuses to filter by.
-   *   - submittedBy: Optional array of user IDs who submitted the accounts.
-   *   - notSubmittedBy: Optional array of user IDs who did not submit the accounts.
-   * @returns An Observable that emits the response containing the draft accounts matching the filters.
+   * @param filters - Source, business units, statuses, submitters and status dates used to select drafts.
+   * @returns The count and summaries matching the query.
    */
   public getDraftAccounts(filters: IOpalFinesDraftAccountParams): Observable<IOpalFinesDraftAccountsResponse> {
     const cacheKey = this.generateDraftAccountsCacheKey(filters);
@@ -761,7 +757,11 @@ export class OpalFines {
       const params = this.buildDraftAccountParams(filters);
       this.cache.draftAccountsCache$[cacheKey] = this.http
         .get<IOpalFinesDraftAccountsResponse>(OPAL_FINES_PATHS.draftAccounts, this.withRetrySafeReadOptions({ params }))
-        .pipe(shareReplay(1));
+        .pipe(
+          shareReplay({ bufferSize: 1, refCount: true }),
+          // Let the cache complete before route resolvers unsubscribe after the first value.
+          takeLast(1),
+        );
     }
 
     return this.cache.draftAccountsCache$[cacheKey];
