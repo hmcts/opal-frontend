@@ -871,9 +871,9 @@ and use distinct origins for Fines and RM. Changing the origin requires a new si
 Session data includes refresh credentials and is stored without application-level encryption.
 Restrict access to Redis session records. Keep their contents out of logs and browser responses.
 
-The Node library renews access tokens before forwarding protected requests. For renewable SSO
-sessions, the existing session expiry endpoint returns null for the expiry and warning threshold,
-so the browser shows no countdown. Stub sessions keep their existing expiry behaviour.
+The Node library renews access tokens before forwarding protected requests. With SSO enabled,
+the browser skips `/session/expiry` and shows no countdown. Stub logins still check expiry
+on startup and display the existing warnings.
 
 The browser checks authentication before loading permissions. A sign-in response marked with
 `X-Opal-Session: sign-in` (401) redirects the user to Microsoft when SSO is enabled. A full

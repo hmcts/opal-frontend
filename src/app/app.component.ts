@@ -221,7 +221,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Sets up the token expiry mechanism by subscribing to the token expiry observable.
+   * Checks expiry for stub logins only. Node renews SSO sessions on protected requests.
    * When the token expiry event is triggered, it runs the timeout initialization logic outside of Angular's zone.
    * This helps in avoiding unnecessary change detection cycles.
    *
@@ -229,7 +229,7 @@ export class AppComponent implements OnInit, OnDestroy {
    * @returns {void}
    */
   private setupTokenExpiry(): void {
-    if (!isPlatformBrowser(this.platformId)) {
+    if (!isPlatformBrowser(this.platformId) || this.globalStore.ssoEnabled()) {
       return;
     }
     this.sessionService

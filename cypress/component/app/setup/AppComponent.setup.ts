@@ -9,12 +9,12 @@ import { NEVER } from 'rxjs';
 import { AppComponent } from 'src/app/app.component';
 
 /** Mounts the application shell with external services isolated for global UI component tests. */
-export const setupAppComponent = ({ useSessionService = false } = {}) =>
+export const setupAppComponent = ({ ssoEnabled = false, authenticated = false } = {}) =>
   mount(AppComponent, {
     providers: [
       provideHttpClient(),
       provideRouter([]),
-      useSessionService ? SessionService : { provide: SessionService, useValue: { getTokenExpiry: () => NEVER } },
+      { provide: SessionService, useValue: { getTokenExpiry: cy.stub().as('getTokenExpiry').returns(NEVER) } },
       {
         provide: AppInsightsService,
         useValue: { logPageView: () => null },
@@ -27,6 +27,14 @@ export const setupAppComponent = ({ useSessionService = false } = {}) =>
           initializeLaunchDarklyChangeListener: () => null,
         },
       },
-      GlobalStore,
+      {
+        provide: GlobalStore,
+        useFactory: () => {
+          const store = new GlobalStore();
+          store.setSsoEnabled(ssoEnabled);
+          store.setAuthenticated(authenticated);
+          return store;
+        },
+      },
     ],
   });

@@ -372,15 +372,15 @@ describe('AppComponent - browser', () => {
     vi.useRealTimers();
   });
 
-  it('should set up token expiry and initialize timeout interval', () => {
+  it('requests the session expiry on startup for a stub login', () => {
+    globalStore.setSsoEnabled(false);
     const fixture = TestBed.createComponent(AppComponent);
-    const component = fixture.componentInstance;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.spyOn<any, any>(component['sessionService'], 'getTokenExpiry').mockReturnValue(of(SESSION_TOKEN_EXPIRY_MOCK));
+    fixture.detectChanges();
 
-    component['setupTokenExpiry']();
-
-    expect(component['sessionService'].getTokenExpiry).toHaveBeenCalled();
+    const http = TestBed.inject(HttpTestingController);
+    const expiry = { expiry: new Date(Date.now() + 600000).toISOString(), warningThresholdInMilliseconds: 300000 };
+    http.expectOne({ method: 'GET', url: '/session/expiry' }).flush(expiry);
+    expect(globalStore.tokenExpiry()).toEqual(expiry);
   });
 
   it('should not set up token expiry if sessionService.getTokenExpiry does not emit', () => {
@@ -1201,7 +1201,7 @@ it('removes the dirty account editor before navigating to sign in', async () => 
   expect(canLeave()).toBe(false);
   const url = '/opal-fines-service/save';
   const http = TestBed.inject(HttpTestingController);
-  http.expectOne('/session/expiry').flush({ expiry: null, warningThresholdInMilliseconds: null });
+  http.expectNone('/session/expiry');
   const client = TestBed.inject(HttpClient);
   const error = vi.fn();
   client.post(url, {}).subscribe({ error });

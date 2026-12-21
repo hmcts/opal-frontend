@@ -49,15 +49,8 @@ describe('Session renewal', () => {
   const buildTags = () => ['@JIRA-STORY:PO-11644', '@JIRA-EPIC:PO-2472'];
 
   it('keeps the shell free of expiry warnings and manual sign-in prompts', { tags: buildTags() }, () => {
-    cy.intercept('GET', '**/session/expiry*', {
-      body: { expiry: null, warningThresholdInMilliseconds: null },
-    }).as('expiry');
-    setupAppComponent({ useSessionService: true }).then(({ fixture }) => {
-      fixture.componentInstance.globalStore.setSsoEnabled(true);
-      fixture.componentInstance.globalStore.setAuthenticated(true);
-      fixture.detectChanges();
-    });
-    cy.wait('@expiry');
+    setupAppComponent({ ssoEnabled: true, authenticated: true });
+    cy.get('@getTokenExpiry').should('not.have.been.called');
     cy.get('main').should('exist').and('not.contain.text', 'Your session');
     cy.get('main a[href="/sso/login"]').should('not.exist');
     cy.injectAxe({ axeCorePath: 'node_modules/axe-core/axe.min.js' });
