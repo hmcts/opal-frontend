@@ -1081,6 +1081,27 @@ describe('APR forms with the shared API error interceptor', () => {
   });
 
   it.each(['add', 'change'] as const)(
+    'confirms before discarding a reference when a session outage prevents %s',
+    async (mode) => {
+      const { harness, input, request, requestUrl, url } = await render(mode);
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+      request.flush(
+        { retriable: false },
+        { status: 503, statusText: 'Service Unavailable', headers: { 'X-Opal-Session': 'unavailable' } },
+      );
+      await harness.fixture.whenStable();
+      harness.routeNativeElement!.querySelector<HTMLAnchorElement>('opal-lib-govuk-cancel-link a')!.click();
+      await harness.fixture.whenStable();
+
+      expect(confirm).toHaveBeenCalledOnce();
+      expect(TestBed.inject(Router).url).toBe(url);
+      expect(input.value).toBe('Taken-Reference');
+      http.expectNone(requestUrl);
+    },
+  );
+
+  it.each(['add', 'change'] as const)(
     'retains the generic redirect for an explicitly non-retriable %s error',
     async (mode) => {
       const { harness, component, request, requestUrl } = await render(mode);
