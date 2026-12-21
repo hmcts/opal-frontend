@@ -1,4 +1,4 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpRequest, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -18,7 +18,7 @@ import { IOpalFinesDraftAccountsResponse } from '@services/fines/opal-fines-serv
 import { IOpalFinesDraftAccountsSummary } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-accounts-summary.interface';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { EMPTY, of, Subject, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FINES_FPU_PAYLOAD_USER_STATE_MOCK } from '../services/mocks/fines-fpu-payload.mock';
 import { FinesFpuStore } from '../stores/fines-fpu.store';
 import { FinesFpuTabsComponent } from './fines-fpu-tabs.component';
@@ -29,7 +29,14 @@ class TicketHistoryDestinationComponent {}
 const uploadsUrl = '/fines/accounts/fixed-penalty-uploads';
 
 describe('Upload errors HTTP navigation', () => {
-  it('cancels the pending list so a late 503 cannot display a banner on Published', async () => {
+  let http: HttpTestingController;
+  let globalStore: InstanceType<typeof GlobalStore>;
+  const isListRequest = ({ method, url, params }: HttpRequest<unknown>) =>
+    method === 'GET' && url === OPAL_FINES_PATHS.draftAccounts && !params.has('restrict');
+  const isCountRequest = ({ method, url, params }: HttpRequest<unknown>) =>
+    method === 'GET' && url === OPAL_FINES_PATHS.draftAccounts && params.get('restrict') === 'counts';
+
+  beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: uploadsUrl.slice(1), component: FinesFpuTabsComponent }]),
@@ -38,22 +45,21 @@ describe('Upload errors HTTP navigation', () => {
         { provide: AppInsightsService, useValue: { logException: vi.fn() } },
       ],
     });
-    const globalStore = TestBed.inject(GlobalStore);
+    globalStore = TestBed.inject(GlobalStore);
     globalStore.setUserState(FINES_FPU_PAYLOAD_USER_STATE_MOCK);
-    const http = TestBed.inject(HttpTestingController);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('cancels the pending list so a late 503 cannot display a banner on Published', async () => {
     const harness = await RouterTestingHarness.create(`${uploadsUrl}#upload-errors`);
-    const listRequest = http.expectOne(
-      ({ method, url, params }) =>
-        method === 'GET' && url === OPAL_FINES_PATHS.draftAccounts && !params.has('restrict'),
-    );
+    const listRequest = http.expectOne(isListRequest);
     expect(listRequest.cancelled).toBe(false);
     expect(harness.routeNativeElement?.textContent).toContain('Loading upload errors');
 
     await harness.navigateByUrl(`${uploadsUrl}#published`);
-    const countRequest = http.expectOne(
-      ({ method, url, params }) =>
-        method === 'GET' && url === OPAL_FINES_PATHS.draftAccounts && params.get('restrict') === 'counts',
-    );
+    const countRequest = http.expectOne(isCountRequest);
     countRequest.flush({ count: 2 });
     harness.detectChanges();
     expect(harness.routeNativeElement?.querySelector('h2')?.textContent).toBe('Published');
@@ -67,7 +73,39 @@ describe('Upload errors HTTP navigation', () => {
       ),
     ).toThrow(/cancelled/i);
     expect(globalStore.bannerError().error).toBeNull();
-    http.verify();
+  });
+
+  it('preserves the To publish list error and refreshes the badge after a successful revisit', async () => {
+    const harness = await RouterTestingHarness.create(`${uploadsUrl}#published`);
+    const publishedCount = http.expectOne(isCountRequest);
+    await harness.navigateByUrl(`${uploadsUrl}#to-publish`);
+
+    http
+      .expectOne(isListRequest)
+      .flush({ retriable: true, title: 'Tickets unavailable' }, { status: 503, statusText: 'Unavailable' });
+    expect(publishedCount.cancelled).toBe(true);
+    expect(() => publishedCount.flush({ count: 2 })).toThrow(/cancelled/i);
+    expect(globalStore.bannerError()).toMatchObject({ error: true, title: 'Tickets unavailable' });
+    TestBed.inject(FinesFpuStore).recordPublication();
+    harness.detectChanges();
+
+    http.expectNone(isCountRequest);
+    expect(globalStore.bannerError()).toMatchObject({ error: true, title: 'Tickets unavailable' });
+    expect(harness.routeNativeElement?.querySelector('#fines-fpu-empty')).toBeNull();
+    await harness.navigateByUrl(`${uploadsUrl}#published`);
+    http.expectOne(isCountRequest).flush({ count: 1 });
+    await harness.navigateByUrl(`${uploadsUrl}#to-publish`);
+
+    http.expectNone(isCountRequest);
+    http.expectOne(isListRequest).flush({ count: 0, summaries: [] });
+    http.expectOne(isCountRequest).flush({ count: 2 });
+    harness.detectChanges();
+
+    expect(globalStore.bannerError().error).toBeNull();
+    expect(harness.routeNativeElement?.querySelector('#fines-fpu-empty')?.textContent).toContain(
+      'There are no tickets to register or publish.',
+    );
+    expect(harness.routeNativeElement?.querySelector('#fines-fpu-upload-errors-count')?.textContent?.trim()).toBe('2');
   });
 });
 

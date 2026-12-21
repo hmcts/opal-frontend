@@ -36,6 +36,7 @@ import { FinesFpuUploadErrorsComponent } from '../fines-fpu-upload-errors/fines-
 import { IFinesFpuBusinessUnit } from '../interfaces/fines-fpu-business-unit.interface';
 import { FinesFpuPayloadService } from '../services/fines-fpu-payload.service';
 import { FinesFpuStore } from '../stores/fines-fpu.store';
+import { IFinesFpuState } from '../stores/interfaces/fines-fpu-state.interface';
 
 @Component({
   selector: 'app-fines-fpu-tabs',
@@ -64,6 +65,7 @@ export class FinesFpuTabsComponent extends AbstractTabData implements OnInit, On
 
   private readonly finesFpuStore = inject(FinesFpuStore);
   private readonly publicationRevision$ = toObservable(this.finesFpuStore.publicationRevision);
+  private readonly tabState$ = this.setupTabStateStream();
   protected readonly fragments = FINES_FPU_TAB_FRAGMENTS;
   protected readonly accountsDashboardRoute = [
     '/',
@@ -75,7 +77,7 @@ export class FinesFpuTabsComponent extends AbstractTabData implements OnInit, On
   protected readonly activeUploadErrorCount = computed(() => this.uploadErrors()?.count() ?? null);
   protected readonly uploadErrorCount$ = this.setupUploadErrorCountStream();
 
-  public tabData$!: Observable<IFinesFpuBusinessUnit[] | null>;
+  public readonly tabData$ = this.tabState$.pipe(map(({ tabData }) => tabData));
 
   /**
    * Resolves empty or unsupported URL fragments to the default tab.
@@ -92,33 +94,30 @@ export class FinesFpuTabsComponent extends AbstractTabData implements OnInit, On
   /**
    * Reuses the initial resolver response and normalises fragments before deduplication to preserve browser navigation.
    *
-   * @returns Shared business unit summaries, or null while another tab or a request is active.
+   * @returns The current fragment and its business unit summaries, or null data until To publish loads successfully.
    */
-  private setupTabDataStream(): Observable<IFinesFpuBusinessUnit[] | null> {
+  private setupTabStateStream(): Observable<Pick<IFinesFpuState, 'fragment' | 'tabData'>> {
     let pendingResolvedDraftAccounts = this.activatedRoute.snapshot.data[FINES_FPU_ROUTE_DATA_KEYS.draftAccounts] as
       | IOpalFinesDraftAccountsResponse
       | undefined;
 
     return this.fragment$.pipe(
-      switchMap((fragment): Observable<IFinesFpuBusinessUnit[] | null> => {
+      switchMap((fragment) => {
         const resolvedDraftAccounts = pendingResolvedDraftAccounts;
         pendingResolvedDraftAccounts = undefined;
         this.activeTab = fragment;
         this.finesFpuStore.setFragment(fragment);
 
         if (fragment !== FINES_FPU_TAB_FRAGMENTS.toPublish) {
-          return of(null);
+          return of({ fragment, tabData: null });
         }
 
-        if (resolvedDraftAccounts) {
-          return of(
-            this.payloadService.mapDraftAccountsToBusinessUnits(resolvedDraftAccounts, this.globalStore.userState()),
-          );
-        }
-
-        return this.loadBusinessUnits().pipe(startWith(null));
+        const businessUnits$ = resolvedDraftAccounts
+          ? of(this.payloadService.mapDraftAccountsToBusinessUnits(resolvedDraftAccounts, this.globalStore.userState()))
+          : this.loadBusinessUnits().pipe(startWith(null));
+        return businessUnits$.pipe(map((tabData) => ({ fragment, tabData })));
       }),
-      tap((tabData) => this.finesFpuStore.setTabData(tabData)),
+      tap(({ tabData }) => this.finesFpuStore.setTabData(tabData)),
       takeUntil(this.destroy$),
       shareReplay({ bufferSize: 1, refCount: true }),
     );
@@ -126,14 +125,15 @@ export class FinesFpuTabsComponent extends AbstractTabData implements OnInit, On
 
   /**
    * Refreshes the badge count when the tab changes or a publication completes.
+   * Waits for a successful To publish list so a badge response cannot clear its load error.
    * The active Upload errors tab supplies its own count from the displayed rows.
    *
    * @returns The count, zero if no business units are eligible, or null while loading or on Upload errors.
    */
   private setupUploadErrorCountStream(): Observable<number | null> {
-    return combineLatest([this.fragment$, this.publicationRevision$]).pipe(
-      switchMap(([fragment]) => {
-        if (fragment === this.fragments.uploadErrors) {
+    return combineLatest([this.tabState$, this.publicationRevision$]).pipe(
+      switchMap(([{ fragment, tabData }]) => {
+        if (fragment === this.fragments.uploadErrors || (fragment === this.fragments.toPublish && tabData === null)) {
           return of(null);
         }
 
@@ -182,11 +182,10 @@ export class FinesFpuTabsComponent extends AbstractTabData implements OnInit, On
     super.handleTabSwitch(this.normaliseFragment(fragment));
   }
 
-  /** Restores the initial tab from the URL and prepares its data stream for the template. */
+  /** Restores the initial tab from the URL. */
   public ngOnInit(): void {
     this.activeTab = this.normaliseFragment(this.activatedRoute.snapshot.fragment);
     this.finesFpuStore.setFragment(this.activeTab);
-    this.tabData$ = this.setupTabDataStream();
   }
 
   /** Stops fragment subscriptions and prevents responses from updating a destroyed page. */
