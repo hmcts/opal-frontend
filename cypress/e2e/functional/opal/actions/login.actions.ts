@@ -6,7 +6,6 @@
  * using Cypress session caching for performance optimization.
  */
 
-import { setFixtureLogin } from '../../../../support/fixture-login';
 import { LoginLocators as L } from '../../../../shared/selectors/login.locators';
 import { createScopedLogger } from '../../../../support/utils/log.helper';
 import { isLocalOrPrEnvironment } from './auth-environment.actions';
@@ -72,7 +71,6 @@ export function restoreLoginSession(email: string, validateSearchLandingDependen
 
   log('action', 'Logging in', { email });
 
-  cy.then(() => setFixtureLogin(undefined));
   cy.session(
     email,
     () => {
@@ -120,14 +118,11 @@ export function restoreLoginSession(email: string, validateSearchLandingDependen
     {
       cacheAcrossSpecs: true,
       validate() {
-        setFixtureLogin(undefined);
         log('assert', 'Validating restored session via signed-in user API', { email });
 
-        let loginHeader: string | string[] | undefined;
         assertSessionAuthenticated()
           .then((response) => {
             expect(response.body).to.eq(true);
-            loginHeader = response.headers['x-opal-login'];
             return captureSignedInUserEmail();
           })
           .then((signedInEmail) => {
@@ -141,7 +136,6 @@ export function restoreLoginSession(email: string, validateSearchLandingDependen
             return undefined;
           })
           .then(() => {
-            setFixtureLogin(loginHeader);
             log('done', 'Session validation succeeded', { email });
           });
       },
@@ -170,7 +164,6 @@ export function performLogin(email: string, options: IPerformLoginOptions = {}):
 export function performLoginWithoutShellAssertions(email: string, landingPath: string = DEFAULT_LANDING_PATH): void {
   const password = Cypress.env('CYPRESS_TEST_PASSWORD') || '';
 
-  cy.then(() => setFixtureLogin(undefined));
   log('action', 'Logging in without post-authenticated shell assertions', { email, landingPath });
   cy.visit(landingPath);
 

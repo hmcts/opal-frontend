@@ -9,11 +9,12 @@ import { AppInsightsService } from '@hmcts/opal-frontend-common/services/app-ins
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
 import { IOpalUserState } from '@hmcts/opal-frontend-common/services/opal-user-service/interfaces';
 import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
+import { SessionService } from '@hmcts/opal-frontend-common/services/session-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { canDeactivateGuard } from '@hmcts/opal-frontend-common/guards/can-deactivate';
 import { mount } from 'cypress/angular';
 import { routing as suspenseItemRouting } from 'src/app/flows/fines/fines-suspense-item/routing/fines-suspense-item.routes';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { OPAL_FINES_BUSINESS_UNIT_REF_DATA_MOCK } from 'src/app/flows/fines/services/opal-fines-service/mocks/opal-fines-business-unit-ref-data.mock';
 import { OPAL_FINES_PATHS } from 'src/app/flows/fines/services/opal-fines-service/constants/opal-fines-paths.constant';
 import { AppComponent } from 'src/app/app.component';
@@ -383,6 +384,10 @@ export const setupFinancePageComponent = ({
         {
           provide: GlobalStore,
           useFactory: () => createGlobalStore({ ...options, paymentPermissionBusinessUnitIds, permissionIds }),
+        },
+        {
+          provide: SessionService,
+          useValue: { getTokenExpiry: () => NEVER },
         },
         {
           provide: AppInsightsService,

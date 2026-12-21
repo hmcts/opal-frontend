@@ -27,12 +27,7 @@ export const dashboardLandingGuard: CanActivateFn = async (route, state): Promis
   const featureFlagReleaseState = await resolveFeatureFlagReleaseState(RELEASE_FEATURE_FLAGS, route, state);
 
   try {
-    const userState = await firstValueFrom(opalUserService.getLoggedInUserState({ requireResponse: true }), {
-      defaultValue: null,
-    });
-    if (userState === null) {
-      return false;
-    }
+    const userState = await firstValueFrom(opalUserService.getLoggedInUserState());
 
     return buildDashboardUrlTree(
       router,

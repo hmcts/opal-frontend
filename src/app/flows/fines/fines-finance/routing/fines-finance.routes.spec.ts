@@ -280,12 +280,7 @@ describe('fines finance routes', () => {
       vi.restoreAllMocks();
     });
 
-    it('uses the root login for one route-owned upload and returns a session outage to the file list', () => {
-      const login = crypto.randomUUID();
-      const headers = new HttpHeaders({ 'X-Opal-Login': login });
-      fetchHandle.mockReturnValueOnce(of(new HttpResponse({ body: true, headers })));
-      TestBed.inject(HttpClient).get('/sso/authenticated').subscribe();
-
+    it('returns a session outage to the file list without replaying the upload', () => {
       const failure = new HttpErrorResponse({
         status: 503,
         headers: new HttpHeaders({ 'X-Opal-Session': 'unavailable' }),
@@ -296,7 +291,6 @@ describe('fines finance routes', () => {
       upload.uploadInterfaceFile(new File(['banking'], metadata.file_name), metadata).subscribe({ error });
 
       expect(xhrHandle).toHaveBeenCalledOnce();
-      expect(xhrHandle.mock.calls[0][0].headers.get('X-Opal-Login')).toBe(login);
       expect(error).toHaveBeenCalledExactlyOnceWith(failure);
       expect(setBannerError).not.toHaveBeenCalled();
     });

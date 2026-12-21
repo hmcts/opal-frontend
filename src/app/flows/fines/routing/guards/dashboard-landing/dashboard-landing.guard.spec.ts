@@ -391,11 +391,15 @@ describe('dashboardLandingGuard', () => {
       return { result, request };
     }
 
-    it('cancels landing without choosing a dashboard when a refresh supersedes the lookup', async () => {
+    it('ignores a sign-in challenge after a refresh supersedes the dashboard lookup', async () => {
+      const store = TestBed.inject(GlobalStore);
+      store.setSsoEnabled(true);
       const { result, request } = await startLookup();
       TestBed.inject(OpalUserService).refreshUserState();
+      request.flush(null, { status: 401, statusText: 'Unauthorized', headers: { 'X-Opal-Session': 'sign-in' } });
 
-      expect(request.cancelled).toBe(true);
+      expect(store.authenticated()).toBe(true);
+      expect(login).not.toHaveBeenCalled();
       expect(await result).toBe(false);
       expect(mockRouter.createUrlTree).not.toHaveBeenCalled();
     });

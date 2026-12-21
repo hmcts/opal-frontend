@@ -871,15 +871,16 @@ and use distinct origins for Fines and RM. Changing the origin requires a new si
 Session data includes refresh credentials and is stored without application-level encryption.
 Restrict access to Redis session records. Keep their contents out of logs and browser responses.
 
-The Node proxy checks and, when necessary, renews the access token on each protected request.
-The browser never polls for expiry or displays a countdown. A temporary outage uses the existing
-error banner. If Microsoft requires interaction, OPAL opens the existing SSO login automatically.
-The callback returns home. Unsaved edits can be lost and OPAL never replays a Save.
-A tab associated with a replaced login returns home without signing out the newer login.
+The Node library renews access tokens before forwarding protected requests. For renewable SSO
+sessions, the existing session expiry endpoint returns null for the expiry and warning threshold,
+so the browser shows no countdown. Stub sessions keep their existing expiry behaviour.
 
-The browser checks authentication before loading permissions. Each protected client, including
-the Variant Banking upload client, uses the same login context. The server-rendered shell leaves
-these checks to the browser.
+The browser checks authentication before loading permissions. A sign-in response marked with
+`X-Opal-Session: sign-in` (401) redirects the user to Microsoft when SSO is enabled. A full
+sign-in can discard unsaved edits. A temporary outage marked with `X-Opal-Session: unavailable`
+(503) keeps the current page and shows an error. If the first page has yet to load, the service
+error page opens instead. The application never automatically replays a failed save.
+The Variant Banking upload client reports temporary failures in the file list.
 
-Cypress fixture writes use the public login identifier from the latest validated session.
+Users with an access-token-only session must sign in again after deployment.
 Drain or invalidate renewable sessions before reverting to a server without renewal support.

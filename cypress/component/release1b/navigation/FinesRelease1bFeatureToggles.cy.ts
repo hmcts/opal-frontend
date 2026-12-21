@@ -4,9 +4,11 @@ import { AppInsightsService } from '@hmcts/opal-frontend-common/services/app-ins
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
 import { IOpalUserState } from '@hmcts/opal-frontend-common/services/opal-user-service/interfaces';
 import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
+import { SessionService } from '@hmcts/opal-frontend-common/services/session-service';
 import { DateService } from '@hmcts/opal-frontend-common/services/date-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { mount } from 'cypress/angular';
+import { NEVER } from 'rxjs';
 import { FINES_PERMISSIONS } from 'src/app/constants/fines-permissions.constant';
 import { AppComponent } from 'src/app/app.component';
 import { FinesDraftCreateAndManageTabsComponent } from 'src/app/flows/fines/fines-draft/fines-draft-create-and-manage/fines-draft-create-and-manage-tabs/fines-draft-create-and-manage-tabs.component';
@@ -67,6 +69,10 @@ describe('FinesRelease1bFeatureToggles', () => {
           {
             provide: GlobalStore,
             useFactory: () => createGlobalStore(createUserStateWithPermissions(permissionIds), featureFlags),
+          },
+          {
+            provide: SessionService,
+            useValue: { getTokenExpiry: () => NEVER },
           },
           {
             provide: AppInsightsService,

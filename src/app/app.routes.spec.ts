@@ -166,21 +166,14 @@ describe('Fines browser routing', () => {
   });
 
   it('waits for account and permission checks before resolving a nested draft', async () => {
-    const headers = { 'X-Opal-Login': crypto.randomUUID() };
     const navigation = router.navigateByUrl(draftTabs);
-    const auth = await authenticationRequest();
-    auth.flush(true, { headers });
-    const state = await vi.waitFor(() => http.expectOne(stateUrl));
-    expect(state.request.headers.get('X-Opal-Login')).toBe(headers['X-Opal-Login']);
+    const state = await authenticateAndWaitForState();
     expect(protectedResolverCalls).toBe(0);
-    state.flush(activeAccount(), { headers });
+    state.flush(activeAccount());
     await vi.waitFor(() => expect(protectedResolverCalls).toBe(1));
     const requests = http.match((request) => request.url === '/opal-fines-service/draft-accounts');
     expect(requests).toHaveLength(2);
-    for (const request of requests) {
-      expect(request.request.headers.get('X-Opal-Login')).toBe(headers['X-Opal-Login']);
-      request.flush({ count: 0, summaries: [] });
-    }
+    requests.forEach((request) => request.flush({ count: 0, summaries: [] }));
     expect(await navigation).toBe(true);
     expect(router.url).toBe(draftTabs);
     expect([...requestsByNavigation.values()]).toEqual([[authUrl, stateUrl]]);
@@ -292,13 +285,18 @@ describe('Fines browser routing', () => {
     expect(login).not.toHaveBeenCalled();
   });
 
-  it('cancels a shared account request when its login is invalidated after navigation', async () => {
+  it.each([200, 401])('ignores a late shared state response (%s) after invalidation', async (status) => {
     const navigation = router.navigateByUrl(draftTabs);
     const state = await authenticateAndWaitForState();
     await router.navigateByUrl(publicPage);
     expect(await navigation).toBe(false);
     users.clearUserStateCache();
-    expect(state.cancelled).toBe(true);
+    expect(state.cancelled).toBe(false);
+    if (status === 401) {
+      state.flush('Unauthorized', unauthorized);
+    } else {
+      state.flush(activeAccount());
+    }
     expect(router.url).toBe(publicPage);
     expect(store.userState()).toEqual({});
     expect(protectedResolverCalls).toBe(0);

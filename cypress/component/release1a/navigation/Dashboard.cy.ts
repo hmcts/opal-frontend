@@ -3,8 +3,10 @@ import { provideRouter } from '@angular/router';
 import { AppInsightsService } from '@hmcts/opal-frontend-common/services/app-insights-service';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
 import { IOpalUserState } from '@hmcts/opal-frontend-common/services/opal-user-service/interfaces';
+import { SessionService } from '@hmcts/opal-frontend-common/services/session-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { mount } from 'cypress/angular';
+import { NEVER } from 'rxjs';
 import { USER_STATE_MOCK_NO_PERMISSION } from '../../CommonIntercepts/CommonUserState.mocks';
 import { PrimaryNavigationLocators as L } from '../../../shared/selectors/primary-navigation.locators';
 import { FINES_PERMISSIONS } from 'src/app/constants/fines-permissions.constant';
@@ -70,6 +72,12 @@ describe(
               store.setUserState(userState);
               store.setFeatureFlags({ ...DEFAULT_RELEASE_FEATURE_FLAGS, ...featureFlags });
               return store;
+            },
+          },
+          {
+            provide: SessionService,
+            useValue: {
+              getTokenExpiry: () => NEVER,
             },
           },
           {

@@ -1,4 +1,3 @@
-import { setFixtureLogin } from '../../../../support/fixture-login';
 import { performLoginAndLandOnSearch } from '../actions/login.actions';
 import { PrimaryNavigationActions } from '../actions/primary-navigation.actions';
 
@@ -133,7 +132,6 @@ export class PrimaryNavigationFlow {
    * Signs the current user out from the primary navigation.
    */
   public signOut(): void {
-    cy.then(() => setFixtureLogin(undefined));
     this.actions.clickSignOut();
   }
 

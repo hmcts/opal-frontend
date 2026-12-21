@@ -1,5 +1,3 @@
-import { HttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationInitStatus, TransferState } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ROUTER_CONFIGURATION } from '@angular/router';
@@ -56,7 +54,6 @@ describe('appConfig', () => {
     TestBed.configureTestingModule({
       providers: [
         ...appConfig.providers,
-        provideHttpClientTesting(),
         {
           provide: AppInitializerService,
           useValue: { initializeApp },
@@ -65,18 +62,6 @@ describe('appConfig', () => {
     });
   });
 
-  it('pins the login context before the first protected request', () => {
-    const http = TestBed.inject(HttpClient);
-    const backend = TestBed.inject(HttpTestingController);
-    const value = crypto.randomUUID();
-    http.get('/sso/authenticated').subscribe();
-    backend.expectOne('/sso/authenticated').flush(true, { headers: { 'X-Opal-Login': value } });
-    http.get('/opal-user-service/users').subscribe();
-    const next = backend.expectOne('/opal-user-service/users');
-    expect(next.request.headers.get('X-Opal-Login')).toBe(value);
-    next.flush({});
-    backend.verify();
-  });
   it('should configure router scrolling to reset new navigations to the top', () => {
     const routerScrollerProvider = findProvider(appConfig.providers, (provider) => {
       const providerLabel = provider.provide?.toString?.() ?? '';
