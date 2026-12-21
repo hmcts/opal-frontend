@@ -99,6 +99,11 @@ export const FinesFpuStore = signalStore(
     recordResolution: (defendantName: string) => {
       patchState(store, { resolvedDefendantName: defendantName });
     },
+    /**
+     * Reads and clears the defendant name so the resolution confirmation appears once.
+     *
+     * @returns The recorded defendant name, or null when no confirmation is pending.
+     */
     consumeResolvedDefendantName: () => {
       const defendantName = store.resolvedDefendantName();
       patchState(store, { resolvedDefendantName: null });

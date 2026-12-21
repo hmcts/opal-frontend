@@ -3,6 +3,13 @@ import { IOpalFinesDraftAccountsSummary } from '@services/fines/opal-fines-servi
 import { FINES_ACCOUNT_TYPES } from '../../../constants/fines-account-types.constant';
 import { IFinesFpuUploadErrorRow } from '../../interfaces/fines-fpu-upload-error-row.interface';
 
+/**
+ * Selects fixed penalties that failed to publish and maps them to Upload errors table rows.
+ *
+ * @param summaries - Draft account summaries returned by the Upload errors query.
+ * @param businessUnitIds - IDs of the business units where the user can publish fixed penalties.
+ * @returns Matching rows in API order, with null for missing display values.
+ */
 export function mapFinesFpuUploadErrors(
   summaries: readonly IOpalFinesDraftAccountsSummary[],
   businessUnitIds: readonly number[],

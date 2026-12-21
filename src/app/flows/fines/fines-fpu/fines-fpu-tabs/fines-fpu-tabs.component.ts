@@ -124,6 +124,12 @@ export class FinesFpuTabsComponent extends AbstractTabData implements OnInit, On
     );
   }
 
+  /**
+   * Refreshes the badge count when the tab changes or a publication completes.
+   * The active Upload errors tab supplies its own count from the displayed rows.
+   *
+   * @returns The count, zero if no business units are eligible, or null while loading or on Upload errors.
+   */
   private setupUploadErrorCountStream(): Observable<number | null> {
     return combineLatest([this.fragment$, this.publicationRevision$]).pipe(
       switchMap(([fragment]) => {

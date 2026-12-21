@@ -1,27 +1,77 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { httpErrorInterceptor } from '@hmcts/opal-frontend-common/interceptors/http-error';
 import { TitleResolver } from '@hmcts/opal-frontend-common/resolvers/title';
+import { AppInsightsService } from '@hmcts/opal-frontend-common/services/app-insights-service';
 import { IOpalUserState } from '@hmcts/opal-frontend-common/services/opal-user-service/interfaces';
 import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
+import { OPAL_FINES_PATHS } from '@services/fines/opal-fines-service/constants/opal-fines-paths.constant';
 import { IOpalFinesDraftAccountParams } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-account-params.interface';
 import { IOpalFinesDraftAccountsResponse } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-account-data.interface';
 import { IOpalFinesDraftAccountsSummary } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-accounts-summary.interface';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { EMPTY, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FINES_FPU_PAYLOAD_USER_STATE_MOCK } from '../services/mocks/fines-fpu-payload.mock';
 import { FinesFpuStore } from '../stores/fines-fpu.store';
 import { FinesFpuTabsComponent } from './fines-fpu-tabs.component';
 
 @Component({ template: 'Ticket history details' })
 class TicketHistoryDestinationComponent {}
 
+const uploadsUrl = '/fines/accounts/fixed-penalty-uploads';
+
+describe('Upload errors HTTP navigation', () => {
+  it('cancels the pending list so a late 503 cannot display a banner on Published', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: uploadsUrl.slice(1), component: FinesFpuTabsComponent }]),
+        provideHttpClient(withInterceptors([httpErrorInterceptor])),
+        provideHttpClientTesting(),
+        { provide: AppInsightsService, useValue: { logException: vi.fn() } },
+      ],
+    });
+    const globalStore = TestBed.inject(GlobalStore);
+    globalStore.setUserState(FINES_FPU_PAYLOAD_USER_STATE_MOCK);
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create(`${uploadsUrl}#upload-errors`);
+    const listRequest = http.expectOne(
+      ({ method, url, params }) =>
+        method === 'GET' && url === OPAL_FINES_PATHS.draftAccounts && !params.has('restrict'),
+    );
+    expect(listRequest.cancelled).toBe(false);
+    expect(harness.routeNativeElement?.textContent).toContain('Loading upload errors');
+
+    await harness.navigateByUrl(`${uploadsUrl}#published`);
+    const countRequest = http.expectOne(
+      ({ method, url, params }) =>
+        method === 'GET' && url === OPAL_FINES_PATHS.draftAccounts && params.get('restrict') === 'counts',
+    );
+    countRequest.flush({ count: 2 });
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.querySelector('h2')?.textContent).toBe('Published');
+    expect(harness.routeNativeElement?.querySelector('#fines-fpu-upload-errors-count')?.textContent?.trim()).toBe('2');
+
+    expect(listRequest.cancelled).toBe(true);
+    expect(() =>
+      listRequest.flush(
+        { retriable: true, title: 'Upload errors unavailable' },
+        { status: 503, statusText: 'Unavailable' },
+      ),
+    ).toThrow(/cancelled/i);
+    expect(globalStore.bannerError().error).toBeNull();
+    http.verify();
+  });
+});
+
 describe('FinesFpuTabsComponent Upload errors', () => {
-  const uploadsUrl = '/fines/accounts/fixed-penalty-uploads';
   const draftAccount = (
     draftAccountId: number,
     businessUnitId = 78,
