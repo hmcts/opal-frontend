@@ -11,6 +11,7 @@ import { MOCK_FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_COMPANY_FORM } from '..
 import { MOCK_FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_INDIVIDUAL_FORM } from '../mocks/fines-acc-minor-creditor-add-amend-convert-individual-form.mock';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { RELEASE_1A_1_2_FEATURE_FLAG } from '../../../constants/release-feature-flags.constant';
+import { FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_BACS_CONTROL_NAMES } from '../constants/fines-acc-minor-creditor-add-amend-convert-control-names-bacs.constant';
 
 describe('FinesAccMinorCreditorAddAmendConvertFormComponent', () => {
   let component: FinesAccMinorCreditorAddAmendConvertFormComponent;
@@ -103,7 +104,7 @@ describe('FinesAccMinorCreditorAddAmendConvertFormComponent', () => {
     expect(component.form.get(component.controls.bankAccountNumber)?.value).toBe('12345678');
   });
 
-  it('should not add BACS controls when the initial BACS selection is null', () => {
+  it('should keep saved bank values hidden when the initial BACS selection is null', () => {
     createComponent({
       formData: {
         ...companyFormData.formData,
@@ -113,10 +114,10 @@ describe('FinesAccMinorCreditorAddAmendConvertFormComponent', () => {
     });
 
     expect(getControl(component.controls.payByBacs).value).toBeNull();
-    expect(component.form.get(component.controls.bankAccountName)).toBeNull();
-    expect(component.form.get(component.controls.bankSortCode)).toBeNull();
-    expect(component.form.get(component.controls.bankAccountNumber)).toBeNull();
-    expect(component.form.get(component.controls.bankAccountReference)).toBeNull();
+    for (const name of FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_BACS_CONTROL_NAMES) {
+      expect(getControl(name).value).toBe(companyFormData.formData[name]);
+    }
+    expect(fixture.nativeElement.querySelector(`input[name="${component.controls.bankAccountName}"]`)).toBeNull();
   });
 
   it('should render the header and BACS controls when BACS details are provided', () => {
@@ -251,16 +252,84 @@ describe('FinesAccMinorCreditorAddAmendConvertFormComponent', () => {
     expect(component.form.get(component.controls.surname)).toBeNull();
   });
 
-  it('should remove BACS fields when payment details are unticked', () => {
+  it.each([true, false])('should restore saved bank details when unticked after valid edits: %s', (validEdits) => {
     createComponent();
+    const emitSpy = vi.spyOn(component['formSubmit'], 'emit');
+    getControl(component.controls.bankAccountName).setValue(validEdits ? 'Edited Account' : '');
+    getControl(component.controls.bankSortCode).setValue(validEdits ? '309430' : 'invalid');
+    getControl(component.controls.bankAccountNumber).setValue(validEdits ? '98765432' : 'invalid');
+    getControl(component.controls.bankAccountReference).setValue(validEdits ? 'EDITED-REF' : '');
+    getControl(component.controls.addressLine1).setValue('Changed Road');
+    getControl(component.controls.addressLine1).markAsDirty();
+    expect(component.form.valid).toBe(validEdits);
+    component['handleErrorMessages']();
 
     getControl(component.controls.payByBacs).setValue(false);
     fixture.detectChanges();
 
-    expect(component.form.get(component.controls.bankAccountName)).toBeNull();
-    expect(component.form.get(component.controls.bankSortCode)).toBeNull();
-    expect(component.form.get(component.controls.bankAccountNumber)).toBeNull();
-    expect(component.form.get(component.controls.bankAccountReference)).toBeNull();
+    for (const name of FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_BACS_CONTROL_NAMES) {
+      expect(getControl(name).value).toBe(companyFormData.formData[name]);
+      expect(getControl(name).pristine).toBe(true);
+      expect(getControl(name).untouched).toBe(true);
+      expect(getControl(name).errors).toBeNull();
+      expect(component.formControlErrorMessages[name]).toBeFalsy();
+    }
+    expect(getControl(component.controls.addressLine1).value).toBe('Changed Road');
+    expect(getControl(component.controls.addressLine1).dirty).toBe(true);
+    expect(fixture.nativeElement.querySelector(`input[name="${component.controls.bankAccountName}"]`)).toBeNull();
+    expect(component.form.valid).toBe(true);
+
+    component.handleFormSubmit({ submitter: null } as SubmitEvent);
+
+    expect(emitSpy).toHaveBeenCalledWith({
+      formData: expect.objectContaining({
+        facc_minor_creditor_pay_by_bacs: false,
+        facc_minor_creditor_bank_account_name: companyFormData.formData.facc_minor_creditor_bank_account_name,
+        facc_minor_creditor_bank_sort_code: companyFormData.formData.facc_minor_creditor_bank_sort_code,
+        facc_minor_creditor_bank_account_number: companyFormData.formData.facc_minor_creditor_bank_account_number,
+        facc_minor_creditor_bank_account_reference: companyFormData.formData.facc_minor_creditor_bank_account_reference,
+      }),
+      nestedFlow: false,
+    });
+  });
+
+  it('should reveal the original saved values when BACS is checked again', () => {
+    createComponent({
+      formData: { ...companyFormData.formData, facc_minor_creditor_pay_by_bacs: false },
+      nestedFlow: false,
+    });
+    expect(fixture.nativeElement.querySelector(`input[name="${component.controls.bankAccountName}"]`)).toBeNull();
+    const checkbox = fixture.nativeElement.querySelector(
+      `input[name="${component.controls.payByBacs}"]`,
+    ) as HTMLInputElement;
+
+    checkbox.click();
+    fixture.detectChanges();
+    getControl(component.controls.bankAccountName).setValue('Unsaved name');
+    checkbox.click();
+    fixture.detectChanges();
+    checkbox.click();
+    fixture.detectChanges();
+
+    for (const name of FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_BACS_CONTROL_NAMES) {
+      const input = fixture.nativeElement.querySelector(`input[name="${name}"]`) as HTMLInputElement;
+      expect(input.value).toBe(companyFormData.formData[name]);
+      expect(component.initialFormData.formData[name]).toBe(companyFormData.formData[name]);
+    }
+  });
+
+  it('should restore empty bank values when an account had no saved bank details', () => {
+    createComponent(individualFormData);
+    getControl(component.controls.payByBacs).setValue(true);
+    getControl(component.controls.bankAccountName).setValue('Unsaved name');
+    getControl(component.controls.payByBacs).setValue(false);
+    fixture.detectChanges();
+
+    for (const name of FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_BACS_CONTROL_NAMES) {
+      expect(getControl(name).value).toBeNull();
+      expect(getControl(name).errors).toBeNull();
+    }
+    expect(component.form.valid).toBe(true);
   });
 
   it('should apply BACS required, length and numeric validators when payment details are ticked', () => {

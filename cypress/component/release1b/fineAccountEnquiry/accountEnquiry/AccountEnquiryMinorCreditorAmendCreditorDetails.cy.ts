@@ -263,6 +263,10 @@ describe('Minor Creditor Account Enquiry - Amend Minor Creditor Details', () => 
       mountMinorCreditorAmendForm({
         ...getValidIndividualMinorCreditorFormOverrides(),
         facc_minor_creditor_pay_by_bacs: false,
+        facc_minor_creditor_bank_account_name: null,
+        facc_minor_creditor_bank_sort_code: null,
+        facc_minor_creditor_bank_account_number: null,
+        facc_minor_creditor_bank_account_reference: null,
       });
 
       cy.get(AMEND.payByBacsLabel).click();
@@ -485,7 +489,7 @@ describe('Minor Creditor Account Enquiry - Amend Minor Creditor Details', () => 
   );
 
   it(
-    'sends explicit nulls for all bank fields when BACS is turned off',
+    'preserves the saved bank fields when BACS is turned off',
     {
       tags: buildTags(AMEND_MINOR_CREDITOR_STORY_TAG, AMEND_MINOR_CREDITOR_EPIC_TAG),
     },
@@ -501,10 +505,10 @@ describe('Minor Creditor Account Enquiry - Amend Minor Creditor Details', () => 
           expect(body).to.have.all.keys('party_details', 'address', 'payment');
           expect(body.payment).to.deep.equal({
             pay_by_bacs: false,
-            account_name: null,
-            sort_code: null,
-            account_number: null,
-            account_reference: null,
+            account_name: 'Amend Minor Co Ltd',
+            sort_code: '112233',
+            account_number: '12345678',
+            account_reference: 'MCREF123',
           });
         });
     },

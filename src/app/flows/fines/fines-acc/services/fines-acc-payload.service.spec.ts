@@ -1252,7 +1252,7 @@ describe('FinesAccPayloadService', () => {
       expect(result.party_details.organisation_details?.organisation_name).toBe('');
     });
 
-    it('should build an individual minor creditor amend payload and clear BACS details when not selected', () => {
+    it('should build an individual minor creditor amend payload and preserve bank details when BACS is turned off', () => {
       const currentData = structuredClone(OPAL_FINES_ACCOUNT_MINOR_CREDITOR_CREDITOR_INDIVIDUAL_MOCK);
       currentData.payment.pay_by_bacs = true;
       currentData.party_details.individual_details = {
@@ -1276,10 +1276,10 @@ describe('FinesAccPayloadService', () => {
         facc_minor_creditor_address_line_5: null,
         facc_minor_creditor_post_code: null,
         facc_minor_creditor_pay_by_bacs: false,
-        facc_minor_creditor_bank_account_name: 'Ignored Account',
-        facc_minor_creditor_bank_sort_code: '309430',
-        facc_minor_creditor_bank_account_number: '00733445',
-        facc_minor_creditor_bank_account_reference: 'IGNORED-REF',
+        facc_minor_creditor_bank_account_name: currentData.payment.account_name ?? null,
+        facc_minor_creditor_bank_sort_code: currentData.payment.sort_code ?? null,
+        facc_minor_creditor_bank_account_number: currentData.payment.account_number ?? null,
+        facc_minor_creditor_bank_account_reference: currentData.payment.account_reference ?? null,
       };
 
       const result = service.buildMinorCreditorAccountAmendPayload(currentData, formState);
@@ -1300,10 +1300,42 @@ describe('FinesAccPayloadService', () => {
       });
       expect(result.payment).toEqual({
         pay_by_bacs: false,
-        account_name: null,
-        sort_code: null,
-        account_number: null,
-        account_reference: null,
+        account_name: currentData.payment.account_name,
+        sort_code: '123456',
+        account_number: currentData.payment.account_number,
+        account_reference: currentData.payment.account_reference,
+      });
+      expect(result).not.toHaveProperty('payment_hold');
+    });
+
+    it('should omit payment for an unrelated edit to a cheque account with stored bank details', () => {
+      const currentData = structuredClone(OPAL_FINES_ACCOUNT_MINOR_CREDITOR_CREDITOR_INDIVIDUAL_MOCK);
+      const formState = {
+        ...service.mapMinorCreditorAccountPayload(currentData),
+        facc_minor_creditor_forenames: 'Updated name',
+      };
+
+      const result = service.buildMinorCreditorAccountAmendPayload(currentData, formState);
+
+      expect(result).not.toHaveProperty('payment');
+      expect(result).not.toHaveProperty('payment_hold');
+    });
+
+    it('should send the stored bank details when BACS is enabled again', () => {
+      const currentData = structuredClone(OPAL_FINES_ACCOUNT_MINOR_CREDITOR_CREDITOR_INDIVIDUAL_MOCK);
+      const formState = {
+        ...service.mapMinorCreditorAccountPayload(currentData),
+        facc_minor_creditor_pay_by_bacs: true,
+      };
+
+      const result = service.buildMinorCreditorAccountAmendPayload(currentData, formState);
+
+      expect(result.payment).toEqual({
+        pay_by_bacs: true,
+        account_name: currentData.payment.account_name,
+        sort_code: '123456',
+        account_number: currentData.payment.account_number,
+        account_reference: currentData.payment.account_reference,
       });
     });
 

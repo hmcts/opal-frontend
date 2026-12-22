@@ -111,7 +111,7 @@ export class FinesAccPayloadService {
   }
 
   /**
-   * Builds the complete payment group for a BACS change, with explicit nulls when BACS is turned off.
+   * Builds the complete payment group without clearing bank values when BACS is turned off.
    * Sort codes are normalized when the release setting allows separators.
    *
    * @param initialState - The form state populated from the saved creditor details.
@@ -132,10 +132,10 @@ export class FinesAccPayloadService {
     const submittedSortCode = allowSortCodeSeparators ? normalizeSortCode(sortCode) : sortCode;
     return {
       pay_by_bacs: payByBacs,
-      account_name: payByBacs ? formState.facc_minor_creditor_bank_account_name : null,
-      sort_code: payByBacs ? submittedSortCode : null,
-      account_number: payByBacs ? formState.facc_minor_creditor_bank_account_number : null,
-      account_reference: payByBacs ? formState.facc_minor_creditor_bank_account_reference : null,
+      account_name: formState.facc_minor_creditor_bank_account_name,
+      sort_code: submittedSortCode,
+      account_number: formState.facc_minor_creditor_bank_account_number,
+      account_reference: formState.facc_minor_creditor_bank_account_reference,
     };
   }
 

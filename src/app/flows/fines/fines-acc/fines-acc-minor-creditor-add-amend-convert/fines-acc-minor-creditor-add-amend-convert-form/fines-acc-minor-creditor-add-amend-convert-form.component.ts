@@ -195,7 +195,7 @@ export class FinesAccMinorCreditorAddAmendConvertFormComponent
   }
 
   /**
-   * Creates a control whose validators run only when the amendment will submit BACS details.
+   * Creates a control whose validators run only when BACS is selected and payment details change.
    *
    * @param validators - The rules to apply when BACS validation is required.
    * @returns The control with conditional validation.
@@ -331,18 +331,12 @@ export class FinesAccMinorCreditorAddAmendConvertFormComponent
   }
 
   /**
-   * Handles changes to payment details by replacing the active BACS controls.
-   * @param hasPaymentDetails Whether the payment details are provided.
-   * @param formData The initial form data to patch into newly-added controls.
+   * Unticking BACS discards unsaved bank edits, including invalid values, without changing
+   * the checkbox or other creditor fields. The original values remain available when shown again.
    */
-  private handlePaymentDetailsChange(
-    hasPaymentDetails: boolean,
-    formData?: IFinesAccMinorCreditorAddAmendConvertState,
-  ): void {
-    this.removeControlsFromNestedFormGroup(this.buildPaymentDetailControls());
-
-    if (hasPaymentDetails) {
-      this.addPaymentDetailControls(formData);
+  private restoreBankDetails(): void {
+    for (const name of FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_BACS_CONTROL_NAMES) {
+      this.form.controls[name].reset(this.initialFormData.formData[name], { emitEvent: false });
     }
   }
 
@@ -379,7 +373,9 @@ export class FinesAccMinorCreditorAddAmendConvertFormComponent
     }, this.form.get(this.controls.creditorType));
 
     this.subscribeValidation(() => {
-      this.handlePaymentDetailsChange(this.form.get(this.controls.payByBacs)?.value === true);
+      if (this.form.get(this.controls.payByBacs)?.value !== true) {
+        this.restoreBankDetails();
+      }
       this.resetErrorMessages();
     }, this.form.get(this.controls.payByBacs));
 
@@ -427,7 +423,7 @@ export class FinesAccMinorCreditorAddAmendConvertFormComponent
     });
     this.updateControl(this.controls.creditorType, [Validators.required, this.minorCreditorDetailsValidator()]);
     this.handleCreditorTypeChange(formData.facc_minor_creditor_creditor_type, formData);
-    this.handlePaymentDetailsChange(formData.facc_minor_creditor_pay_by_bacs === true, formData);
+    this.addPaymentDetailControls(formData);
     this.setupDynamicValidation();
     this.setInitialErrorMessages();
   }

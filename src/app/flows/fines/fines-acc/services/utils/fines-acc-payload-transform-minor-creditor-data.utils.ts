@@ -7,14 +7,13 @@ const mapSortCodeForEdit = (sortCode: string | null | undefined): string | null 
 
 const mapBacsFields = (data: IOpalFinesAccountMinorCreditorCreditor) => {
   const { payment } = data;
-  const hasBacsDetails = payment.pay_by_bacs === true;
 
   return {
-    facc_minor_creditor_pay_by_bacs: hasBacsDetails,
-    facc_minor_creditor_bank_account_name: hasBacsDetails ? payment.account_name || null : null,
-    facc_minor_creditor_bank_sort_code: hasBacsDetails ? mapSortCodeForEdit(payment.sort_code) : null,
-    facc_minor_creditor_bank_account_number: hasBacsDetails ? payment.account_number || null : null,
-    facc_minor_creditor_bank_account_reference: hasBacsDetails ? payment.account_reference || null : null,
+    facc_minor_creditor_pay_by_bacs: payment.pay_by_bacs === true,
+    facc_minor_creditor_bank_account_name: payment.account_name || null,
+    facc_minor_creditor_bank_sort_code: mapSortCodeForEdit(payment.sort_code),
+    facc_minor_creditor_bank_account_number: payment.account_number || null,
+    facc_minor_creditor_bank_account_reference: payment.account_reference || null,
   };
 };
 
