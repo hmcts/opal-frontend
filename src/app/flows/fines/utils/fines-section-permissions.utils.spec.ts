@@ -8,6 +8,7 @@ import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-
 import { ACCOUNTS_PERMISSIONS } from '../constants/accounts-permissions.constant';
 import { REPORTS_PERMISSIONS } from '../constants/reports-permissions.constant';
 import { SEARCH_PERMISSIONS } from '../constants/search-permissions.constant';
+import { IS_LEGACY_MODE_FEATURE_FLAG } from '../constants/environment-feature-flags.constant';
 import {
   RELEASE_1A_1_1_FEATURE_FLAG,
   RELEASE_1A_1_2_FEATURE_FLAG,
@@ -785,9 +786,12 @@ describe('fines-section-permissions.utils', () => {
       });
     });
 
-    it('should keep Administration dashboard content when release-1c administration is enabled', () => {
+    it('should keep Administration dashboard content with all release flags enabled in legacy mode', () => {
       expect(
-        filterDashboardConfigByFeatureFlags(DASHBOARD_PAGE_CONFIGURATION_MAP.administration, allReleaseFlagsEnabled),
+        filterDashboardConfigByFeatureFlags(DASHBOARD_PAGE_CONFIGURATION_MAP.administration, {
+          ...allReleaseFlagsEnabled,
+          [IS_LEGACY_MODE_FEATURE_FLAG]: true,
+        }),
       ).toEqual(DASHBOARD_PAGE_CONFIGURATION_MAP.administration);
     });
 

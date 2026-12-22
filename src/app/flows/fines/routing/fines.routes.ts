@@ -36,6 +36,7 @@ import { finesSaMinorCreditorAccountsResolver } from '../fines-sa/routing/resolv
 import { dashboardLandingGuard } from './guards/dashboard-landing/dashboard-landing.guard';
 import { finesSectionPermissionsGuard } from './guards/fines-section-permissions/fines-section-permissions.guard';
 import { PRIMARY_NAV_HIDDEN_ROUTE_DATA } from '@app/constants/route-data.constant';
+import { IS_LEGACY_MODE_FEATURE_FLAG } from '../constants/environment-feature-flags.constant';
 import {
   RELEASE_1A_FEATURE_FLAG,
   RELEASE_1A_1_3_FEATURE_FLAG,
@@ -247,7 +248,12 @@ export const finesRouting: Routes = [
           import('../fines-role-mapping-upload/fines-role-mapping-upload.component').then(
             (c) => c.FinesRoleMappingUploadComponent,
           ),
-        canActivate: [authGuard, featureFlagRedirectGuard(RELEASE_1A_1_3_FEATURE_FLAG), routePermissionsGuard],
+        canActivate: [
+          authGuard,
+          featureFlagRedirectGuard(RELEASE_1A_1_3_FEATURE_FLAG),
+          featureFlagRedirectGuard(IS_LEGACY_MODE_FEATURE_FLAG),
+          routePermissionsGuard,
+        ],
         data: {
           ...PRIMARY_NAV_HIDDEN_ROUTE_DATA,
           routePermissionId: [FINES_PERMISSIONS['role-mapping']],

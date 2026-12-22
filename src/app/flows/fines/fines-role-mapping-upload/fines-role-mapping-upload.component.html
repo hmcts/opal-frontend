@@ -46,7 +46,7 @@
       </form>
       @if (invalidEmails().length) {
         <section class="govuk-inset-text role-mapping-invalid-emails" aria-labelledby="role-mapping-invalid-emails">
-          <h2 id="role-mapping-invalid-emails" class="govuk-heading-m">Invalid email addresses</h2>
+          <h2 id="role-mapping-invalid-emails" class="govuk-heading-m">Email addresses with rows to group</h2>
           <ul class="govuk-list govuk-list--bullet govuk-!-margin-bottom-0">
             @for (email of invalidEmails(); track email) {
               <li>{{ email }}</li>

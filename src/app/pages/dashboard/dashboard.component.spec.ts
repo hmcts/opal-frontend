@@ -13,6 +13,7 @@ import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { createSpyObj } from '@app/testing/create-spy-obj.helper';
 import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
 import { FINES_ROUTING_PATHS } from '@app/flows/fines/routing/constants/fines-routing-paths.constant';
+import { IS_LEGACY_MODE_FEATURE_FLAG } from '@app/flows/fines/constants/environment-feature-flags.constant';
 import {
   RELEASE_1A_FEATURE_FLAG,
   RELEASE_1A_1_2_FEATURE_FLAG,
@@ -126,17 +127,20 @@ describe('DashboardComponent', () => {
   });
 
   it.each([
-    { enabled: true, permissions: [35], visible: true },
-    { enabled: true, permissions: [17], visible: false },
-    { enabled: false, permissions: [35], visible: false },
+    { enabled: true, legacyMode: true, permissions: [35], visible: true },
+    { enabled: true, legacyMode: true, permissions: [17], visible: false },
+    { enabled: false, legacyMode: true, permissions: [35], visible: false },
+    { enabled: true, legacyMode: false, permissions: [35], visible: false },
+    { enabled: true, legacyMode: undefined, permissions: [35], visible: false },
   ])(
-    'shows the role mapping upload link for release enabled=$enabled and permissions=$permissions',
-    ({ enabled, permissions, visible }) => {
+    'shows the role mapping upload link for release enabled=$enabled, legacy mode=$legacyMode and permissions=$permissions',
+    ({ enabled, legacyMode, permissions, visible }) => {
       permissionsServiceMock.getUniquePermissions.mockReturnValue(permissions);
       globalStoreMock.featureFlags.mockReturnValue({
         ...DEFAULT_RELEASE_FEATURE_FLAGS,
         [RELEASE_1A_1_2_FEATURE_FLAG]: !enabled,
         [RELEASE_1A_1_3_FEATURE_FLAG]: enabled,
+        ...(legacyMode === undefined ? {} : { [IS_LEGACY_MODE_FEATURE_FLAG]: legacyMode }),
       });
       dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'administration' }));
       setupComponent();
@@ -258,7 +262,11 @@ describe('DashboardComponent', () => {
     });
   });
 
-  it('should resolve the administration config when release-1c-administration is enabled', () => {
+  it('should resolve the full administration config in legacy mode when its release flags are enabled', () => {
+    globalStoreMock.featureFlags.mockReturnValue({
+      ...DEFAULT_RELEASE_FEATURE_FLAGS,
+      [IS_LEGACY_MODE_FEATURE_FLAG]: true,
+    });
     setupComponent();
     dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'administration' }));
     fixture.detectChanges();

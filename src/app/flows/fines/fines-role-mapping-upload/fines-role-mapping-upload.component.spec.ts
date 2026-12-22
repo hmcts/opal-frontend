@@ -13,10 +13,7 @@ describe('FinesRoleMappingUploadComponent', () => {
   let http: HttpTestingController;
 
   function selectFile(content: string, name = 'role-mapping.csv'): void {
-    const bytes = new TextEncoder().encode(content);
-    const file = new File([bytes], name);
-    // The DOM test environment does not expose Blob.arrayBuffer on File.
-    Object.defineProperty(file, 'arrayBuffer', { value: () => Promise.resolve(bytes.buffer) });
+    const file = new File([content], name);
     const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
     input.dispatchEvent(new Event('change'));
@@ -56,27 +53,35 @@ describe('FinesRoleMappingUploadComponent', () => {
   it.each([
     ['mapping.dat', validCsv, 'The selected file must be a CSV'],
     ['mapping.csv', 'x'.repeat(1024 * 1024 + 1), 'The selected file must be 1 MB or smaller'],
-    ['mapping.csv', '', 'The selected file is empty'],
-    [
-      'mapping.csv',
-      'email_address,business_unit_id,role_id',
-      'The selected file must contain at least one role mapping',
-    ],
-    [
-      'mapping.csv',
-      'email_address,business_unit_id\nfixture@example.invalid,1',
-      'The CSV must have these column headers in this order: email_address, business_unit_id, role_id',
-    ],
-    [
-      'mapping.csv',
-      'role_id,business_unit_id,email_address\n2,1,fixture@example.invalid',
-      'The CSV must have these column headers in this order: email_address, business_unit_id, role_id',
-    ],
-  ])('rejects %s with invalid contents or file type (%#)', async (name, content, message) => {
+  ])('rejects %s when its extension or size is unsupported (%#)', (name, content, message) => {
     selectFile(content, name);
     submit();
-    await vi.waitFor(() => expectError(message));
+    expectError(message);
     http.expectNone(uploadUrl);
+  });
+
+  it.each([
+    { description: 'an empty file', content: '' },
+    { description: 'unexpected headers', content: '\uFEFFunexpected,headers\r\nrow,1\r\n' },
+    { description: 'a delimiter-only row', content: 'email_address,business_unit_id,role_id\n,,' },
+  ])('sends $description unchanged and displays the backend validation error', async ({ content }) => {
+    selectFile(content);
+    submit();
+
+    const request = http.expectOne({ method: 'POST', url: uploadUrl });
+    const body: FormData = request.request.body;
+    const part = body.get('file');
+    expect(part).toBeInstanceOf(File);
+    const reader = new FileReader();
+    const bytes = await new Promise<ArrayBuffer>((resolve, reject) => {
+      reader.onload = () => resolve(reader.result as ArrayBuffer);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsArrayBuffer(part as File);
+    });
+    expect(Array.from(new Uint8Array(bytes))).toEqual(Array.from(new TextEncoder().encode(content)));
+
+    request.flush(null, { status: 400, statusText: 'Bad Request' });
+    expectError('The role mapping file could not be accepted. Check the contents and try again.');
   });
 
   it('sends one named UTF-8 CSV part, shows progress and confirms an HTTP 204', async () => {
@@ -122,7 +127,7 @@ describe('FinesRoleMappingUploadComponent', () => {
     expect(host.querySelector('#role-mapping-invalid-emails')).toBeNull();
   });
 
-  it('shows an error and lists the invalid addresses when the backend rejects the file', async () => {
+  it('tells the user to group rows for each address reported by the backend', async () => {
     selectFile(validCsv);
     submit();
     const request = await vi.waitFor(() => http.expectOne(uploadUrl));
@@ -133,7 +138,8 @@ describe('FinesRoleMappingUploadComponent', () => {
       ],
       invalidEmails: ['invalid-one@example.invalid', 'invalid-two@example.invalid'],
     });
-    expectError('Correct the invalid email addresses in the CSV and upload the file again.');
+    expectError('Group all rows for each listed email address together in the CSV and upload the file again.');
+    expect(host.querySelector('#role-mapping-invalid-emails')?.textContent).toBe('Email addresses with rows to group');
     expect(host.querySelector('table')).toBeNull();
     const invalidAddresses = host.querySelectorAll('section[aria-labelledby="role-mapping-invalid-emails"] li');
     expect(Array.from(invalidAddresses, (item) => item.textContent?.trim())).toEqual([

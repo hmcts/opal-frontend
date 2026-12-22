@@ -8,10 +8,7 @@ import { IDashboardPageConfiguration } from '@hmcts/opal-frontend-common/pages/d
 import { DASHBOARD_PAGE_DEFAULT_TAB } from './constants/dashboard-config-default-tab.constant';
 import { DASHBOARD_CONFIG_DEFAULT_DASHBOARD } from './constants/dashboard-config-default-dashboard.constant';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
-import {
-  filterDashboardConfigByFeatureFlags,
-  getFeatureFlagReleaseState,
-} from '@app/flows/fines/utils/fines-section-permissions.utils';
+import { filterDashboardConfigByFeatureFlags } from '@app/flows/fines/utils/fines-section-permissions.utils';
 
 @Component({
   selector: 'app-dashboard',
@@ -33,18 +30,15 @@ export class DashboardComponent {
 
   public readonly resolvedConfig = computed<IDashboardPageConfiguration>(() => {
     const dashboardType = this.dashboardType();
-    const featureFlagReleaseState = getFeatureFlagReleaseState(this.globalStore.featureFlags());
+    const featureFlags = this.globalStore.featureFlags() ?? {};
 
     if (dashboardType && isDashboardPageType(dashboardType)) {
-      return filterDashboardConfigByFeatureFlags(
-        DASHBOARD_PAGE_CONFIGURATION_MAP[dashboardType],
-        featureFlagReleaseState,
-      );
+      return filterDashboardConfigByFeatureFlags(DASHBOARD_PAGE_CONFIGURATION_MAP[dashboardType], featureFlags);
     }
 
     const defaultConfig =
       DASHBOARD_PAGE_CONFIGURATION_MAP[DASHBOARD_PAGE_DEFAULT_TAB] ?? DASHBOARD_CONFIG_DEFAULT_DASHBOARD;
 
-    return filterDashboardConfigByFeatureFlags(defaultConfig, featureFlagReleaseState);
+    return filterDashboardConfigByFeatureFlags(defaultConfig, featureFlags);
   });
 }

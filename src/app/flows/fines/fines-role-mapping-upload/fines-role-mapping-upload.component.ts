@@ -21,7 +21,7 @@ import { HodLoadingSpinnerComponent } from '@hmcts/opal-frontend-common/componen
 import { MojMultiFileUploadComponent } from '@hmcts/opal-frontend-common/components/moj/moj-multi-file-upload';
 import { MojMultiFileUploadInputComponent } from '@hmcts/opal-frontend-common/components/moj/moj-multi-file-upload/moj-multi-file-upload-input';
 import { FileService } from '@hmcts/opal-frontend-common/services/file-service';
-import { finalize, from, Observable, of, switchMap } from 'rxjs';
+import { finalize, Observable } from 'rxjs';
 import { FINES_DASHBOARD_ROUTING_PATHS } from '../constants/fines-dashboard-routing-paths.constant';
 import { FINES_ROUTING_PATHS } from '../routing/constants/fines-routing-paths.constant';
 
@@ -30,8 +30,7 @@ const FILE_TOO_LARGE = 'The selected file must be 1 MB or smaller';
 const SELECT_ONE_FILE = 'Select a single CSV file';
 const UPLOAD_FAILED = 'The file could not be uploaded. Try again.';
 const FILE_REJECTED = 'The role mapping file could not be accepted. Check the contents and try again.';
-const INVALID_EMAILS = 'Correct the invalid email addresses in the CSV and upload the file again.';
-const CSV_HEADERS = ['email_address', 'business_unit_id', 'role_id'];
+const SPLIT_EMAIL_ROWS = 'Group all rows for each listed email address together in the CSV and upload the file again.';
 
 interface RoleMappingUploadResult {
   validUsers: unknown[];
@@ -89,8 +88,7 @@ export class FinesRoleMappingUploadComponent {
     FINES_DASHBOARD_ROUTING_PATHS.children.administration,
   ];
 
-  /** Checks the CSV before submission and encodes it as the UTF-8 file part expected by fines-service. */
-  private async prepareFile(file: File): Promise<Blob | string> {
+  private validateFile(file: File): string | null {
     if (!this.fileService.hasFileExtension(file.name, 'csv')) {
       return 'The selected file must be a CSV';
     }
@@ -98,35 +96,12 @@ export class FinesRoleMappingUploadComponent {
       return FILE_TOO_LARGE;
     }
 
-    let text: string;
-    try {
-      // Decoding also removes a UTF-8 BOM that would otherwise become part of the first column name.
-      text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
-    } catch {
-      return 'The selected file could not be read as UTF-8 CSV';
-    }
-    if (!text.trim()) {
-      return 'The selected file is empty';
-    }
-
-    const [header, ...rows] = text.split(/\r\n|\n|\r/);
-    const columns = header.split(',');
-    if (
-      columns.length !== CSV_HEADERS.length ||
-      !CSV_HEADERS.every((name, index) => columns[index] === name || columns[index] === `"${name}"`)
-    ) {
-      return `The CSV must have these column headers in this order: ${CSV_HEADERS.join(', ')}`;
-    }
-    if (!rows.some((row) => row.trim())) {
-      return 'The selected file must contain at least one role mapping';
-    }
-
-    return this.fileService.createBlob(text, 'text/csv; charset=utf-8');
+    return null;
   }
 
-  private sendFile(file: Blob, fileName: string): Observable<HttpResponse<RoleMappingUploadResult>> {
+  private sendFile(file: File): Observable<HttpResponse<RoleMappingUploadResult>> {
     const body = new FormData();
-    body.append('file', file, fileName);
+    body.append('file', file.slice(0, file.size, 'text/csv; charset=utf-8'), file.name);
     return this.http.post<RoleMappingUploadResult>('/opal-fines-service/users/role-mapping/upload', body, {
       observe: 'response',
     });
@@ -141,7 +116,7 @@ export class FinesRoleMappingUploadComponent {
 
       if (body.invalidEmails.length) {
         this.invalidEmails.set(body.invalidEmails);
-        this.showError(INVALID_EMAILS);
+        this.showError(SPLIT_EMAIL_ROWS);
         return;
       }
 
@@ -205,23 +180,22 @@ export class FinesRoleMappingUploadComponent {
     }
 
     this.clearUploadFeedback();
+    const validationError = this.validateFile(file);
+    if (validationError) {
+      this.showError(validationError);
+      return;
+    }
+
     this.uploading.set(true);
     afterNextRender(() => this.uploadHeading()?.nativeElement.focus(), { injector: this.injector });
 
-    from(this.prepareFile(file))
+    this.sendFile(file)
       .pipe(
-        switchMap((result) => (typeof result === 'string' ? of(result) : this.sendFile(result, file.name))),
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.uploading.set(false)),
       )
       .subscribe({
-        next: (result) => {
-          if (typeof result === 'string') {
-            this.showError(result);
-          } else {
-            this.handleUploadResponse(result, file.name);
-          }
-        },
+        next: (result) => this.handleUploadResponse(result, file.name),
         error: (error: unknown) => this.showError(this.getUploadError(error)),
       });
   }
