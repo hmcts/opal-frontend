@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-details-impositions.mock';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FinesAccDefendantDetailsImpositionsTabComponent } from './fines-acc-defendant-details-impositions-tab.component';
 
 describe('FinesAccDefendantDetailsImpositionsTabComponent', () => {
@@ -27,10 +27,90 @@ describe('FinesAccDefendantDetailsImpositionsTabComponent', () => {
     return { component, fixture };
   };
 
+  const buildOtherActions = () => {
+    const router = TestBed.inject(Router);
+    return [
+      { label: 'Test action A', destination: router.parseUrl('#test-action-a') },
+      { label: 'Test action B', destination: router.parseUrl('#test-action-b') },
+    ];
+  };
+
   it('should create', () => {
     const { component } = setupComponent();
 
     expect(component).toBeTruthy();
+  });
+
+  it.each([1, 2, 3])('should navigate to Write Off Denied with %i available actions', (actionCount) => {
+    const { fixture } = setupComponent({ version: null, impositions: [] });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture.componentRef.setInput('writeOffDecision', () => 'denied');
+    fixture.componentRef.setInput('actions', buildOtherActions().slice(0, actionCount - 1));
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    const menuToggle = element.querySelector<HTMLButtonElement>('button[aria-controls="impositions-actions-menu"]');
+
+    if (actionCount === 3) {
+      expect(menuToggle).toBeTruthy();
+      menuToggle?.click();
+      fixture.detectChanges();
+    } else {
+      expect(menuToggle).toBeNull();
+    }
+
+    const writeOffButton = Array.from(element.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === 'Write off',
+    );
+    expect(writeOffButton).toBeTruthy();
+    writeOffButton?.click();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(['../write-off/denied'], {
+      relativeTo: TestBed.inject(ActivatedRoute),
+    });
+    expect(element.textContent).toContain('There are no impositions for this account.');
+  });
+
+  it('should still emit the destination for another action when Write Off is unavailable', () => {
+    const { component, fixture } = setupComponent({ version: null, impositions: [] });
+    const [action] = buildOtherActions();
+    const selected = vi.fn();
+    component.actionSelected.subscribe(selected);
+    fixture.componentRef.setInput('actions', [action]);
+    fixture.detectChanges();
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('#impositions-action-0');
+
+    expect(button.textContent?.trim()).toBe(action.label);
+    button.click();
+    expect(selected).toHaveBeenCalledExactlyOnceWith(action.destination);
+  });
+
+  it('should expose disclosure semantics and close only when focus leaves the actions', () => {
+    const { fixture } = setupComponent({ version: null, impositions: [] });
+    fixture.componentRef.setInput('writeOffDecision', () => 'allowed');
+    fixture.componentRef.setInput('actions', buildOtherActions());
+    fixture.detectChanges();
+
+    const element: HTMLElement = fixture.nativeElement;
+    const toggle = element.querySelector('button[aria-controls="impositions-actions-menu"]') as HTMLButtonElement;
+    const firstItem = element.querySelector('#impositions-actions-menu button') as HTMLButtonElement;
+    const outsideActions = element.querySelector('p.govuk-body');
+
+    expect(toggle.hasAttribute('aria-haspopup')).toBe(false);
+    toggle.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: outsideActions }));
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+    toggle.click();
+    toggle.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: firstItem }));
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    firstItem.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    firstItem.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: outsideActions }));
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('should render imposition rows with formatted dates and amounts', () => {
@@ -137,13 +217,16 @@ describe('FinesAccDefendantDetailsImpositionsTabComponent', () => {
     expect(firstCreditorCell.textContent).toContain('Minor Creditor Test Ltd');
   });
 
-  it('should render minor creditor names as links to minor creditor details', () => {
+  it('should link minor creditors to their details in a new tab', () => {
     const { fixture } = setupComponent();
     const minorCreditorLink = fixture.nativeElement.querySelector('#imposition-creditor-1 a') as HTMLAnchorElement;
 
     expect(minorCreditorLink).toBeTruthy();
     expect(minorCreditorLink.textContent).toContain('Minor Creditor Test Ltd');
     expect(minorCreditorLink.getAttribute('href')).toBe('/fines/account/minor-creditor/660000000001/details');
+    expect(minorCreditorLink.target).toBe('_blank');
+    expect(minorCreditorLink.rel).toBe('noopener noreferrer');
+    expect(minorCreditorLink.getAttribute('aria-label')).toBe('Minor Creditor Test Ltd (opens in new tab)');
   });
 
   it('should use the minor creditor code even when the display label differs', () => {
@@ -158,13 +241,16 @@ describe('FinesAccDefendantDetailsImpositionsTabComponent', () => {
     expect(minorCreditorLink.getAttribute('href')).toBe('/fines/account/minor-creditor/660000000001/details');
   });
 
-  it('should render major creditor names as links to major creditor details', () => {
+  it('should link major creditors to their details in a new tab', () => {
     const { fixture } = setupComponent();
     const majorCreditorLink = fixture.nativeElement.querySelector('#imposition-creditor-0 a') as HTMLAnchorElement;
 
     expect(majorCreditorLink).toBeTruthy();
     expect(majorCreditorLink.textContent).toContain('Central Funds');
     expect(majorCreditorLink.getAttribute('href')).toBe('/fines/account/major-creditor/770000000001/details');
+    expect(majorCreditorLink.target).toBe('_blank');
+    expect(majorCreditorLink.rel).toBe('noopener noreferrer');
+    expect(majorCreditorLink.getAttribute('aria-label')).toBe('Central Funds (opens in new tab)');
   });
 
   it('should use the major creditor code even when the display label differs', () => {
@@ -420,5 +506,6 @@ describe('FinesAccDefendantDetailsImpositionsTabComponent', () => {
     });
 
     expect(fixture.nativeElement.textContent).toContain('There are no impositions for this account.');
+    expect(fixture.nativeElement.querySelector('#impositions-actions')).toBeNull();
   });
 });

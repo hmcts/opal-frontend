@@ -18,7 +18,7 @@ import { TransformationService } from '@hmcts/opal-frontend-common/services/tran
 import { FINES_MAC_OFFENCE_DETAILS_DEFAULT_VALUES } from '../../fines-mac-offence-details/constants/fines-mac-offence-details-default-values.constant';
 import { FINES_MAC_DEFENDANT_TYPES_KEYS } from '../../constants/fines-mac-defendant-types-keys';
 import { FINES_MAC_FIXED_PENALTY_DETAILS_FORM_VALIDATORS } from '../validators/fines-mac-fixed-penalty-details-form-validators';
-import { OPAL_FINES_ISSUING_AUTHORITY_AUTOCOMPLETE_ITEMS_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-issuing-authority-autocomplete-items.mock';
+import { FINES_MAC_PROSECUTOR_ORIGINATOR_REF_DATA_MOCK } from '../../routing/resolvers/fetch-originators-resolver/mocks/fines-mac-originator-ref-data.mock';
 import { MojDatePickerComponent } from '@hmcts/opal-frontend-common/components/moj/moj-date-picker';
 import { GovukRadioComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-radio';
 import { AbstractFormAliasBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-form-alias-base';
@@ -34,6 +34,10 @@ import { RELEASE_1A_1_2_FEATURE_FLAG } from '../../../constants/release-feature-
 import { createSpyObj } from '@app/testing/create-spy-obj.helper';
 
 describe('FinesMacFixedPenaltyFormComponent', () => {
+  const issuingAuthorityAutoCompleteItems = FINES_MAC_PROSECUTOR_ORIGINATOR_REF_DATA_MOCK.refData.map((originator) => ({
+    value: originator.originatorId,
+    name: originator.displayName,
+  }));
   let component: FinesMacFixedPenaltyDetailsFormComponent;
   let fixture: ComponentFixture<FinesMacFixedPenaltyDetailsFormComponent>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -108,7 +112,8 @@ describe('FinesMacFixedPenaltyFormComponent', () => {
 
     component.defendantType = FINES_MAC_DEFENDANT_TYPES_KEYS.adultOrYouthOnly;
     component.enforcingCourtAutoCompleteItems = OPAL_FINES_COURT_AUTOCOMPLETE_ITEMS_MOCK;
-    component.issuingAuthorityAutoCompleteItems = OPAL_FINES_COURT_AUTOCOMPLETE_ITEMS_MOCK;
+    component.originators = FINES_MAC_PROSECUTOR_ORIGINATOR_REF_DATA_MOCK;
+    component.issuingAuthorityAutoCompleteItems = issuingAuthorityAutoCompleteItems;
 
     finesMacStore = TestBed.inject(FinesMacStore);
     finesMacStore.setFinesMacStore(FINES_MAC_STATE_MOCK);
@@ -143,7 +148,8 @@ describe('FinesMacFixedPenaltyFormComponent', () => {
     const companyComponent = companyFixture.componentInstance;
     companyComponent.defendantType = FINES_MAC_DEFENDANT_TYPES_KEYS.company;
     companyComponent.enforcingCourtAutoCompleteItems = OPAL_FINES_COURT_AUTOCOMPLETE_ITEMS_MOCK;
-    companyComponent.issuingAuthorityAutoCompleteItems = OPAL_FINES_COURT_AUTOCOMPLETE_ITEMS_MOCK;
+    companyComponent.originators = FINES_MAC_PROSECUTOR_ORIGINATOR_REF_DATA_MOCK;
+    companyComponent.issuingAuthorityAutoCompleteItems = issuingAuthorityAutoCompleteItems;
     companyFixture.detectChanges();
 
     const fragment = FINES_MAC_ROUTING_PATHS.children.companyDetails;
@@ -170,7 +176,8 @@ describe('FinesMacFixedPenaltyFormComponent', () => {
         const testComponent = testFixture.componentInstance;
         testComponent.defendantType = defendantType;
         testComponent.enforcingCourtAutoCompleteItems = OPAL_FINES_COURT_AUTOCOMPLETE_ITEMS_MOCK;
-        testComponent.issuingAuthorityAutoCompleteItems = OPAL_FINES_COURT_AUTOCOMPLETE_ITEMS_MOCK;
+        testComponent.originators = FINES_MAC_PROSECUTOR_ORIGINATOR_REF_DATA_MOCK;
+        testComponent.issuingAuthorityAutoCompleteItems = issuingAuthorityAutoCompleteItems;
         testFixture.detectChanges();
         return testFixture;
       };
@@ -252,7 +259,8 @@ describe('FinesMacFixedPenaltyFormComponent', () => {
     const freshComponent = freshFixture.componentInstance;
     freshComponent.defendantType = FINES_MAC_DEFENDANT_TYPES_KEYS.adultOrYouthOnly;
     freshComponent.enforcingCourtAutoCompleteItems = OPAL_FINES_COURT_AUTOCOMPLETE_ITEMS_MOCK;
-    freshComponent.issuingAuthorityAutoCompleteItems = OPAL_FINES_COURT_AUTOCOMPLETE_ITEMS_MOCK;
+    freshComponent.originators = FINES_MAC_PROSECUTOR_ORIGINATOR_REF_DATA_MOCK;
+    freshComponent.issuingAuthorityAutoCompleteItems = issuingAuthorityAutoCompleteItems;
 
     expect(() => freshComponent['retryOffenceCodeLookup']()).not.toThrow();
   });
@@ -506,7 +514,8 @@ describe('FinesMacFixedPenaltyFormComponent', () => {
     const freshComponent = freshFixture.componentInstance;
     freshComponent.defendantType = FINES_MAC_DEFENDANT_TYPES_KEYS.company;
     freshComponent.enforcingCourtAutoCompleteItems = OPAL_FINES_COURT_AUTOCOMPLETE_ITEMS_MOCK;
-    freshComponent.issuingAuthorityAutoCompleteItems = OPAL_FINES_ISSUING_AUTHORITY_AUTOCOMPLETE_ITEMS_MOCK;
+    freshComponent.originators = FINES_MAC_PROSECUTOR_ORIGINATOR_REF_DATA_MOCK;
+    freshComponent.issuingAuthorityAutoCompleteItems = issuingAuthorityAutoCompleteItems;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const dateOfBirthListenerSpy = vi.spyOn<any, any>(freshComponent, 'dateOfBirthListener');
     const offenceTypeListenerSpy = vi.spyOn(freshComponent as never, 'offenceTypeListener');
@@ -708,31 +717,40 @@ describe('FinesMacFixedPenaltyFormComponent', () => {
     expect(component['setIssuingAuthorityName']).toHaveBeenCalled();
   });
 
-  it('should get issuing authority from supplied ID', () => {
-    const originatorId = '4821';
-    const expectedIssuingAuthority = {
-      value: '4821',
+  it.each([4821, '4821'])('should match a stored issuing authority ID to the reference ID %s', (originatorId) => {
+    const issuingAuthority = {
+      originatorId,
       name: 'Crown Prosecution Service (CPS)',
+      displayName: 'Crown Prosecution Service (CPS) (4821)',
     };
-    component.issuingAuthorityAutoCompleteItems = [expectedIssuingAuthority];
-
-    const result = component['getIssuingAuthorityFromId'](originatorId);
-    expect(result).toEqual(expectedIssuingAuthority);
-  });
-
-  it('should match an issuing authority when its reference ID is numeric', () => {
-    component.issuingAuthorityAutoCompleteItems = [{ value: 4821, name: 'Crown Prosecution Service (CPS)' }];
+    component.originators = { count: 1, refData: [issuingAuthority] };
 
     const result = component['getIssuingAuthorityFromId']('4821');
 
-    expect(result).toEqual({ value: 4821, name: 'Crown Prosecution Service (CPS)' });
+    expect(result).toEqual(issuingAuthority);
   });
 
   it.each([
-    { storedCode: '001X', storedName: 'Central ticket office', selectedCode: '0998', selectedName: 'Police force' },
-    { storedCode: '0998', storedName: 'Police force', selectedCode: '001X', selectedName: 'Central ticket office' },
+    {
+      storedCode: '001X',
+      storedName: 'Central ticket office',
+      selectedCode: '0998',
+      selectedName: 'Police force (North)',
+    },
+    {
+      storedCode: '0998',
+      storedName: 'Police force (North)',
+      selectedCode: '001X',
+      selectedName: 'Central ticket office',
+    },
+    {
+      storedCode: '0998',
+      storedName: 'Police force  (0998)',
+      selectedCode: '0998',
+      selectedName: 'Police force (North)',
+    },
   ])(
-    'should restore prosecutor code $storedCode and retain the correct name after selecting $selectedCode',
+    'should restore $storedCode with "$storedName" and submit the reference name for $selectedCode',
     ({ storedCode, storedName, selectedCode, selectedName }) => {
       const state = structuredClone(FINES_MAC_STATE_MOCK);
       state.courtDetails.formData.fm_court_details_originator_id = storedCode;
@@ -745,10 +763,15 @@ describe('FinesMacFixedPenaltyFormComponent', () => {
       const testComponent = testFixture.componentInstance;
       testComponent.defendantType = FINES_MAC_DEFENDANT_TYPES_KEYS.adultOrYouthOnly;
       testComponent.enforcingCourtAutoCompleteItems = OPAL_FINES_COURT_AUTOCOMPLETE_ITEMS_MOCK;
-      testComponent.issuingAuthorityAutoCompleteItems = [
-        { value: '001X', name: 'Central ticket office (001X)' },
-        { value: '0998', name: 'Police force (0998)' },
+      const refData = [
+        { originatorId: '001X', name: 'Central ticket office', displayName: 'Central ticket office (001X)' },
+        { originatorId: '0998', name: 'Police force (North)', displayName: 'Police force (North) (0998)' },
       ];
+      testComponent.originators = { count: refData.length, refData };
+      testComponent.issuingAuthorityAutoCompleteItems = refData.map((originator) => ({
+        value: originator.originatorId,
+        name: originator.displayName,
+      }));
 
       testFixture.detectChanges();
 
@@ -769,14 +792,12 @@ describe('FinesMacFixedPenaltyFormComponent', () => {
 
   it('should return null if no issuing authority is found for the given ID', () => {
     const originatorId = '9999';
-    component.issuingAuthorityAutoCompleteItems = OPAL_FINES_ISSUING_AUTHORITY_AUTOCOMPLETE_ITEMS_MOCK;
 
     const result = component['getIssuingAuthorityFromId'](originatorId);
     expect(result).toBeNull();
   });
 
   it('should clear an issuing authority that is unavailable for the current flag state', () => {
-    component.issuingAuthorityAutoCompleteItems = OPAL_FINES_ISSUING_AUTHORITY_AUTOCOMPLETE_ITEMS_MOCK;
     component.form.controls['fm_fp_court_details_originator_id'].setValue('9985');
     component.form.controls['fm_fp_court_details_originator_name'].setValue('Asylum & Immigration Tribunal');
 
@@ -788,46 +809,26 @@ describe('FinesMacFixedPenaltyFormComponent', () => {
   });
 
   it('should preserve an issuing authority that is available for the current flag state', () => {
-    component.issuingAuthorityAutoCompleteItems = OPAL_FINES_ISSUING_AUTHORITY_AUTOCOMPLETE_ITEMS_MOCK;
-    component.form.controls['fm_fp_court_details_originator_id'].setValue('101');
+    component.form.controls['fm_fp_court_details_originator_id'].setValue('123');
     component.form.controls['fm_fp_court_details_originator_name'].setValue('Police force');
 
     component['clearUnmatchedIssuingAuthority']();
 
-    expect(component.form.controls['fm_fp_court_details_originator_id'].value).toBe('101');
+    expect(component.form.controls['fm_fp_court_details_originator_id'].value).toBe('123');
     expect(component.form.controls['fm_fp_court_details_originator_name'].value).toBe('Police force');
   });
 
   it('should set the issuing authority name in the form control', () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.spyOn<any, any>(component, 'getIssuingAuthorityFromId').mockReturnValue({
-      value: '101',
-      name: 'Police force',
-    });
-    component.form.controls['fm_fp_court_details_originator_id'].setValue('101');
-    component.issuingAuthorityAutoCompleteItems = OPAL_FINES_ISSUING_AUTHORITY_AUTOCOMPLETE_ITEMS_MOCK;
+    component.form.controls['fm_fp_court_details_originator_id'].setValue('123');
 
     component['setIssuingAuthorityName']();
 
     expect(component.form.get('fm_fp_court_details_originator_name')?.value).toBe('Police force');
   });
 
-  it('should clear the issuing authority name in the form control if the issuing authority is not found', () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.spyOn<any, any>(component, 'getIssuingAuthorityFromId').mockReturnValue(null);
-    component.form.controls['fm_fp_court_details_originator_id'].setValue('101');
-    component.issuingAuthorityAutoCompleteItems = OPAL_FINES_ISSUING_AUTHORITY_AUTOCOMPLETE_ITEMS_MOCK;
-
-    component['setIssuingAuthorityName']();
-
-    expect(component.form.get('fm_fp_court_details_originator_name')?.value).toBe('');
-  });
-
-  it('should clear the issuing authority name in the form control if the originator id is not set', () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.spyOn<any, any>(component, 'getIssuingAuthorityFromId').mockReturnValue(null);
-    component.form.controls['fm_fp_court_details_originator_id'].setValue(null);
-    component.issuingAuthorityAutoCompleteItems = OPAL_FINES_ISSUING_AUTHORITY_AUTOCOMPLETE_ITEMS_MOCK;
+  it.each([null, '9999'])('should clear a stale issuing authority name when its ID is %s', (originatorId) => {
+    component.form.controls['fm_fp_court_details_originator_id'].setValue(originatorId);
+    component.form.controls['fm_fp_court_details_originator_name'].setValue('Police force');
 
     component['setIssuingAuthorityName']();
 
@@ -861,6 +862,10 @@ describe('FinesMacFixedPenaltyFormComponent', () => {
 
     const testFixture = TestBed.createComponent(FinesMacFixedPenaltyDetailsFormComponent);
     const testComponent = testFixture.componentInstance;
+    testComponent.defendantType = FINES_MAC_DEFENDANT_TYPES_KEYS.adultOrYouthOnly;
+    testComponent.enforcingCourtAutoCompleteItems = OPAL_FINES_COURT_AUTOCOMPLETE_ITEMS_MOCK;
+    testComponent.originators = FINES_MAC_PROSECUTOR_ORIGINATOR_REF_DATA_MOCK;
+    testComponent.issuingAuthorityAutoCompleteItems = issuingAuthorityAutoCompleteItems;
 
     testFixture.detectChanges();
 
@@ -885,7 +890,8 @@ describe('FinesMacFixedPenaltyFormComponent', () => {
 
     testComponent.defendantType = FINES_MAC_DEFENDANT_TYPES_KEYS.adultOrYouthOnly;
     testComponent.enforcingCourtAutoCompleteItems = OPAL_FINES_COURT_AUTOCOMPLETE_ITEMS_MOCK;
-    testComponent.issuingAuthorityAutoCompleteItems = OPAL_FINES_COURT_AUTOCOMPLETE_ITEMS_MOCK;
+    testComponent.originators = FINES_MAC_PROSECUTOR_ORIGINATOR_REF_DATA_MOCK;
+    testComponent.issuingAuthorityAutoCompleteItems = issuingAuthorityAutoCompleteItems;
 
     testFixture.detectChanges();
 

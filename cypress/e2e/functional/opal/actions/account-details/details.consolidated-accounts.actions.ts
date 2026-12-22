@@ -5,6 +5,11 @@ import { captureUatTechnicalEvidenceScreenshot } from '../../../../../support/ut
 
 const log = createScopedLogger('AccountDetailsConsolidatedAccountsActions');
 
+type ConsolidatedChildAccount = {
+  account_id: number | string;
+  account_number: string;
+};
+
 const CHILD_ACCOUNT = {
   account_id: 99000000990002,
   account_number: '99009902C',
@@ -128,9 +133,35 @@ export class AccountDetailsConsolidatedAccountsActions {
     cy.get(ConsolidatedAccountsLocators.tableRows, {
       timeout: AccountDetailsConsolidatedAccountsActions.WAIT_MS,
     }).should('have.length.at.least', 1);
-    cy.get(ConsolidatedAccountsLocators.firstChildAccountLink(0))
-      .should('be.visible')
-      .and('contain.text', CHILD_ACCOUNT.account_number);
+    cy.get<ConsolidatedChildAccount[]>('@loadedConsolidatedAccounts').then((accounts) => {
+      cy.get(ConsolidatedAccountsLocators.tableRows).should('have.length', accounts.length);
+      cy.get(ConsolidatedAccountsLocators.childAccountLinks)
+        .should('be.visible')
+        .then(($links) => {
+          const actual = [...$links].map((link) => ({
+            number: link.textContent?.trim(),
+            href: link.getAttribute('href'),
+          }));
+          const expected = accounts.map((account) => ({
+            number: account.account_number,
+            href: `/fines/account/defendant/${account.account_id}/details#at-a-glance`,
+          }));
+          expect(actual, 'child links match the returned accounts').to.have.deep.members(expected);
+        });
+    });
+  }
+
+  /**
+   * Checks known child account numbers against the loaded records and displayed table.
+   * @param expected - Child account numbers captured from the target environment.
+   */
+  public assertChildAccountNumbers(expected: string[]): void {
+    cy.get<ConsolidatedChildAccount[]>('@loadedConsolidatedAccounts').then((accounts) => {
+      expect(
+        accounts.map((account) => account.account_number),
+        'expected consolidated child accounts',
+      ).to.have.members(expected);
+    });
   }
 
   /**
@@ -138,6 +169,8 @@ export class AccountDetailsConsolidatedAccountsActions {
    */
   public openTab(): void {
     log('navigate', 'Opening Consolidated accounts tab');
+
+    cy.intercept('GET', '**/defendant-accounts/*/consolidated-accounts').as('consolidatedAccounts');
 
     cy.get(ConsolidatedAccountsLocators.tabLink, {
       timeout: AccountDetailsConsolidatedAccountsActions.WAIT_MS,
@@ -148,9 +181,13 @@ export class AccountDetailsConsolidatedAccountsActions {
     cy.get(ConsolidatedAccountsLocators.activeTabLink)
       .should('be.visible')
       .and('contain.text', 'Consolidated accounts');
-    cy.wait('@consolidatedAccounts', { timeout: AccountDetailsConsolidatedAccountsActions.WAIT_MS })
-      .its('response.statusCode')
-      .should('eq', 200);
+    cy.wait<unknown, ConsolidatedChildAccount[]>('@consolidatedAccounts', {
+      timeout: AccountDetailsConsolidatedAccountsActions.WAIT_MS,
+    }).then(({ response }) => {
+      expect(response?.statusCode, 'consolidated accounts request succeeded').to.eq(200);
+      expect(response?.body, 'consolidated child records').to.be.an('array').and.not.be.empty;
+      cy.wrap(response!.body, { log: false }).as('loadedConsolidatedAccounts');
+    });
     cy.get(ConsolidatedAccountsLocators.tabRoot, {
       timeout: AccountDetailsConsolidatedAccountsActions.WAIT_MS,
     }).should('be.visible');
@@ -163,20 +200,45 @@ export class AccountDetailsConsolidatedAccountsActions {
   public openFirstChildAtAGlance(): void {
     log('open', 'Opening first consolidated child account at At a glance');
 
+    cy.get<ConsolidatedChildAccount[]>('@loadedConsolidatedAccounts').then((accounts) => {
+      cy.get(ConsolidatedAccountsLocators.firstChildAccountLink(0))
+        .invoke('text')
+        .then((text) => {
+          const child = accounts.find((account) => account.account_number === text.trim());
+          if (!child)
+            throw new Error('The first displayed child account was not returned by the consolidated accounts API.');
+          this.openChildAtAGlance(child);
+        });
+    });
+  }
+
+  /**
+   * Opens the selected response-backed record and validates its route and successful reads.
+   * @param child - Returned record corresponding to the selected table link.
+   */
+  private openChildAtAGlance(child: ConsolidatedChildAccount): void {
+    expect(child.account_number, 'selected child account number').to.be.a('string').and.not.be.empty;
+    expect(String(child.account_id), 'selected child account ID').to.match(/^\d+$/);
+    cy.wrap(child, { log: false }).as('selectedConsolidatedChild');
+    cy.intercept('GET', `**/defendant-accounts/${child.account_id}/header-summary`).as(
+      'consolidatedChildHeaderSummary',
+    );
+    cy.intercept('GET', `**/defendant-accounts/${child.account_id}/at-a-glance`).as('consolidatedChildAtAGlance');
+
     cy.get(ConsolidatedAccountsLocators.firstChildAccountLink(0), {
       timeout: AccountDetailsConsolidatedAccountsActions.WAIT_MS,
     })
       .should('be.visible')
-      .and('contain.text', CHILD_ACCOUNT.account_number)
+      .and('contain.text', child.account_number)
       .and(($link) => {
-        expect($link.attr('href')).to.eq(`/fines/account/defendant/${CHILD_ACCOUNT.account_id}/details#at-a-glance`);
+        expect($link.attr('href')).to.eq(`/fines/account/defendant/${child.account_id}/details#at-a-glance`);
       })
       .invoke('removeAttr', 'target')
       .click();
 
     cy.location('pathname', { timeout: AccountDetailsConsolidatedAccountsActions.WAIT_MS }).should(
       'eq',
-      `/fines/account/defendant/${CHILD_ACCOUNT.account_id}/details`,
+      `/fines/account/defendant/${child.account_id}/details`,
     );
     cy.location('hash', { timeout: AccountDetailsConsolidatedAccountsActions.WAIT_MS }).should('eq', '#at-a-glance');
     cy.wait('@consolidatedChildHeaderSummary', { timeout: AccountDetailsConsolidatedAccountsActions.WAIT_MS })
@@ -187,7 +249,7 @@ export class AccountDetailsConsolidatedAccountsActions {
       .should('eq', 200);
     cy.get(ConsolidatedAccountsLocators.headerCaption, { timeout: AccountDetailsConsolidatedAccountsActions.WAIT_MS })
       .should('be.visible')
-      .and('contain.text', CHILD_ACCOUNT.account_number);
+      .and('contain.text', child.account_number);
   }
 
   /**
@@ -196,9 +258,11 @@ export class AccountDetailsConsolidatedAccountsActions {
   public assertSelectedChildAccountDetailsVisible(): void {
     log('assert', 'Checking selected child account details are visible');
 
-    cy.get(ConsolidatedAccountsLocators.headerCaption, { timeout: AccountDetailsConsolidatedAccountsActions.WAIT_MS })
-      .should('be.visible')
-      .and('contain.text', CHILD_ACCOUNT.account_number);
+    cy.get<ConsolidatedChildAccount>('@selectedConsolidatedChild').then((child) => {
+      cy.get(ConsolidatedAccountsLocators.headerCaption, { timeout: AccountDetailsConsolidatedAccountsActions.WAIT_MS })
+        .should('be.visible')
+        .and('contain.text', child.account_number);
+    });
   }
 
   /**
