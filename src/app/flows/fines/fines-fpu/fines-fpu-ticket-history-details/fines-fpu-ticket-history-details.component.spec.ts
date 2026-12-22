@@ -127,10 +127,10 @@ describe('Ticket history details HTTP journey', () => {
     harness.detectChanges();
   }
 
-  it('keeps a further-action ticket on the refreshed list and reads its updated history on reopening', async () => {
-    await readTicket();
+  it('reopens a further-action ticket with the first caseworker note separate from the unrecorded failure', async () => {
+    await readTicket({ ...ticket, timeline_data: [] });
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Mr Alex EXAMPLE');
-    expect(harness.routeNativeElement?.querySelector('.moj-timeline')?.textContent).toContain('Duplicate ticket');
+    expect(harness.routeNativeElement?.textContent).toContain('Duplicate ticket');
     choose('furtherAction');
     const form = harness.routeNativeElement!.querySelector('form')!;
     // Both submits reach the page before Angular passes the pending state to the child form.
@@ -152,8 +152,8 @@ describe('Ticket history details HTTP journey', () => {
     get.flush(
       {
         ...ticket,
+        account_status_date: '2026-05-06T11:30:00',
         timeline_data: [
-          ...(ticket.timeline_data ?? []),
           { status: 'Publishing Failed', status_date: '2026-05-06', username: 'Caseworker', reason_text: note },
         ],
       },
@@ -161,10 +161,16 @@ describe('Ticket history details HTTP journey', () => {
     );
     await harness.fixture.whenStable();
     harness.detectChanges();
-    const entries = harness.routeNativeElement!.querySelectorAll('.moj-timeline__item');
-    expect(entries).toHaveLength(2);
-    expect(entries[0].textContent).toContain(note);
-    expect(entries[1].textContent).toContain('Duplicate ticket');
+    const page = harness.routeNativeElement!;
+    const failureHeading = page.querySelector('h2');
+    expect(failureHeading?.textContent).toBe('Ticket not processed');
+    expect(failureHeading?.nextElementSibling?.textContent).toBe('Duplicate ticket');
+    const entries = page.querySelectorAll('.moj-timeline__item');
+    expect(entries).toHaveLength(1);
+    expect(entries[0].querySelector('h3')?.textContent).toBe('Further action required');
+    expect(entries[0].querySelector('.moj-timeline__byline')?.textContent).toContain('Caseworker');
+    expect(entries[0].querySelector('time')?.getAttribute('datetime')).toBe('2026-05-06');
+    expect(entries[0].querySelector('.moj-timeline__description')?.textContent).toBe(note);
   });
 
   it.each(['Mr Alex EXAMPLE', 'the defendant'])('refreshes the list and confirms resolution for %s', async (name) => {

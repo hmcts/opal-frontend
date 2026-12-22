@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
-import { ActivatedRoute, NavigationEnd, provideRouter, Router } from '@angular/router';
+import { ActivatedRouteSnapshot, NavigationEnd, provideRouter, Router, RoutesRecognized } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthService } from '@hmcts/opal-frontend-common/services/auth-service';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
@@ -38,12 +38,8 @@ describe('fines FPU routes', () => {
   const historyPath = `${fixedPenaltyUploadsUrl}/ticket-history-details`;
   const detailsUrl = `${historyPath}?draftAccountId=102`;
   const accountsUrl = '/fines/dashboard/accounts';
-  const requestsHiddenPrimaryNav = (harness: RouterTestingHarness): boolean => {
-    const uploadsRoute = harness.routeDebugElement!.injector.get(ActivatedRoute);
-    return uploadsRoute.firstChild!.snapshot.pathFromRoot.some(
-      ({ data }) => data[HIDE_PRIMARY_NAV_ROUTE_DATA_KEY] === true,
-    );
-  };
+  const requestsHiddenPrimaryNav = (route: ActivatedRouteSnapshot): boolean =>
+    route.data[HIDE_PRIMARY_NAV_ROUTE_DATA_KEY] === true || route.children.some(requestsHiddenPrimaryNav);
   const enabledFlags = {
     [RELEASE_1A_FEATURE_FLAG]: true,
     [RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG]: true,
@@ -248,7 +244,7 @@ describe('fines FPU routes', () => {
     const uploadErrorsUrl = `${fixedPenaltyUploadsUrl}#upload-errors`;
     const harness = await RouterTestingHarness.create(uploadErrorsUrl);
     const router = TestBed.inject(Router);
-    expect(requestsHiddenPrimaryNav(harness)).toBe(false);
+    expect(requestsHiddenPrimaryNav(router.routerState.snapshot.root)).toBe(false);
     const links = harness.routeNativeElement!.querySelectorAll<HTMLAnchorElement>('tbody a');
     expect(links).toHaveLength(2);
     expect(Array.from(links, (link) => link.getAttribute('href'))).toEqual([
@@ -260,7 +256,7 @@ describe('fines FPU routes', () => {
     harness.detectChanges();
 
     expect(router.url).toBe(detailsUrl);
-    expect(requestsHiddenPrimaryNav(harness)).toBe(true);
+    expect(requestsHiddenPrimaryNav(router.routerState.snapshot.root)).toBe(true);
     expect(opalFines.getDraftAccountById).toHaveBeenCalledExactlyOnceWith(102);
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()).toBe('Mr Alex EXAMPLE');
     expect(TestBed.inject(Title).getTitle()).toBe('OPAL - Ticket history details');
@@ -271,20 +267,29 @@ describe('fines FPU routes', () => {
     harness.detectChanges();
 
     expect(router.url).toBe(uploadErrorsUrl);
-    expect(requestsHiddenPrimaryNav(harness)).toBe(false);
+    expect(requestsHiddenPrimaryNav(router.routerState.snapshot.root)).toBe(false);
     expect(harness.routeNativeElement?.querySelector('#fines-fpu-upload-errors-empty')?.textContent?.trim()).toBe(
       'No system processing errors.',
     );
     expect(harness.routeNativeElement?.querySelector('tbody')).toBeNull();
   });
 
-  it('loads the selected draft and hides primary navigation on direct entry', async () => {
-    opalFines.getDraftAccountById.mockReturnValue(of({ ...FINES_FPU_TICKET_MOCK, source: 'VPFPO' }));
-    const harness = await RouterTestingHarness.create(detailsUrl);
+  it('requests hidden primary navigation before the selected ticket finishes loading on direct entry', async () => {
+    const ticket = { ...FINES_FPU_TICKET_MOCK, source: 'VPFPO' as const };
+    const pending = new Subject<typeof ticket>();
+    opalFines.getDraftAccountById.mockReturnValue(pending);
+    const router = TestBed.inject(Router);
+    const recognized = firstValueFrom(router.events.pipe(filter((event) => event instanceof RoutesRecognized)));
 
-    expect(TestBed.inject(Router).url).toBe(detailsUrl);
-    expect(opalFines.getDraftAccountById).toHaveBeenCalledExactlyOnceWith(102);
-    expect(requestsHiddenPrimaryNav(harness)).toBe(true);
+    const opening = RouterTestingHarness.create(detailsUrl);
+    expect(requestsHiddenPrimaryNav((await recognized).state.root)).toBe(true);
+    await vi.waitFor(() => expect(opalFines.getDraftAccountById).toHaveBeenCalledExactlyOnceWith(102));
+    pending.next(ticket);
+    pending.complete();
+    const harness = await opening;
+
+    expect(router.url).toBe(detailsUrl);
+    expect(requestsHiddenPrimaryNav(router.routerState.snapshot.root)).toBe(true);
     expect(harness.routeNativeElement?.querySelector<HTMLAnchorElement>('.govuk-back-link')?.getAttribute('href')).toBe(
       `${fixedPenaltyUploadsUrl}#upload-errors`,
     );
