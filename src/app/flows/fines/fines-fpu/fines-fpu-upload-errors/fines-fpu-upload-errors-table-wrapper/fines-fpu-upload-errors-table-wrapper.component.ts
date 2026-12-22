@@ -7,9 +7,9 @@ import {
   GovukTableHeadingComponent,
 } from '@hmcts/opal-frontend-common/components/govuk/govuk-table';
 import { FinesNotProvidedComponent } from '../../../components/fines-not-provided/fines-not-provided.component';
-import { FINES_ROUTING_PATHS } from '../../../routing/constants/fines-routing-paths.constant';
 import { IFinesFpuUploadErrorRow } from '../../interfaces/fines-fpu-upload-error-row.interface';
 import { FINES_FPU_ROUTING_PATHS } from '../../routing/constants/fines-fpu-routing-paths.constant';
+import { FINES_FPU_UPLOADS_PATH } from '../../routing/constants/fines-fpu-uploads-path.constant';
 
 @Component({
   selector: 'app-fines-fpu-upload-errors-table-wrapper',
@@ -25,9 +25,13 @@ import { FINES_FPU_ROUTING_PATHS } from '../../routing/constants/fines-fpu-routi
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FinesFpuUploadErrorsTableWrapperComponent {
-  protected readonly detailsRoute = `/${FINES_ROUTING_PATHS.root}/${FINES_FPU_ROUTING_PATHS.root}/${FINES_FPU_ROUTING_PATHS.children['ticketHistoryDetails']}`;
+  protected readonly detailsRoute = `${FINES_FPU_UPLOADS_PATH}/${FINES_FPU_ROUTING_PATHS.children['ticketHistoryDetails']}`;
   protected readonly linkRows = computed(() =>
-    this.rows().map((row) => ({ ...row, queryParams: { draftAccountId: row.draftAccountId } })),
+    this.rows().map((row) => ({
+      ...row,
+      ticketNumber: row.ticketNumber?.trim() ? row.ticketNumber : null,
+      queryParams: { draftAccountId: row.draftAccountId },
+    })),
   );
   public readonly rows = input.required<IFinesFpuUploadErrorRow[]>();
 }

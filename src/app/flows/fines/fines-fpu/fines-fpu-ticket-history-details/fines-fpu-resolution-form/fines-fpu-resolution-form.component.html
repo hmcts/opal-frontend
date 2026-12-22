@@ -1,0 +1,40 @@
+<opal-lib-govuk-error-summary [errors]="formErrorSummaryMessage" (errorClick)="scrollTo($event)" />
+<ng-content />
+<form class="govuk-form" [formGroup]="form" (ngSubmit)="handleFormSubmit($event)" [attr.aria-busy]="submitting()">
+  <opal-lib-govuk-radio
+    fieldSetId="fpu_resolution_status"
+    legendText="Status"
+    legendClasses="govuk-fieldset__legend--m"
+    [errors]="formControlErrorMessages['fpu_resolution_status']"
+  >
+    @for (option of options; track option.value) {
+      <div
+        opal-lib-govuk-radios-item
+        [inputId]="option.value"
+        inputName="fpu_resolution_status"
+        [inputValue]="option.value"
+        [labelText]="option.label"
+        [control]="form.controls.fpu_resolution_status"
+      ></div>
+      @if (form.controls.fpu_resolution_status.value === option.value) {
+        <div class="govuk-radios__conditional">
+          <opal-lib-govuk-text-area
+            inputId="fpu_resolution_details"
+            inputName="fpu_resolution_details"
+            [labelText]="option.detailsLabel"
+            labelClasses="govuk-label--s"
+            inputClasses="govuk-!-width-two-thirds"
+            [rows]="4"
+            [maxCharacterLimit]="detailsLimit"
+            [characterCountEnabled]="true"
+            [control]="form.controls.fpu_resolution_details"
+            [errors]="formControlErrorMessages['fpu_resolution_details']"
+          />
+        </div>
+      }
+    }
+  </opal-lib-govuk-radio>
+  <button opalLibGovukButton buttonId="fpu_resolution_continue" type="submit" [disabled]="submitDisabled()">
+    Continue
+  </button>
+</form>

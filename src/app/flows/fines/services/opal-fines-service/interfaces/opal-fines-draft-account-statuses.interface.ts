@@ -7,4 +7,5 @@ export interface IOpalFinesDraftAccountStatuses {
   publishPending: string;
   published: string;
   publishFailed: string;
+  publishFailureResolved: string;
 }

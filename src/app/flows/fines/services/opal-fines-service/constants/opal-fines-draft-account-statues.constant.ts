@@ -9,4 +9,5 @@ export const OPAL_FINES_DRAFT_ACCOUNT_STATUSES: IOpalFinesDraftAccountStatuses =
   published: 'Published',
   publishPending: 'Publishing Pending',
   publishFailed: 'Publishing Failed',
+  publishFailureResolved: 'Publishing Failure Resolved',
 };
