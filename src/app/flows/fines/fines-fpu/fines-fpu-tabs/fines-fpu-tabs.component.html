@@ -1,6 +1,10 @@
 <div class="govuk-grid-column-full">
   @let businessUnits = tabData$ | async;
-  <a id="fines-fpu-back-link" class="govuk-back-link" [routerLink]="accountsDashboardRoute">Back</a>
+  @let outsideErrorCount = uploadErrorCount$ | async;
+  @let errorCount = activeTab === fragments.uploadErrors ? activeUploadErrorCount() : outsideErrorCount;
+  @if (activeTab !== fragments.uploadErrors) {
+    <a id="fines-fpu-back-link" class="govuk-back-link" [routerLink]="accountsDashboardRoute">Back</a>
+  }
   <h1 id="fines-fpu-heading" class="govuk-heading-l">Fixed Penalty uploads</h1>
   <opal-lib-moj-sub-navigation subNavId="fines-fpu-tabs" (activeSubNavItemFragment)="handleTabSwitch($event)">
     <li
@@ -23,8 +27,19 @@
       [activeSubNavItemFragment]="activeTab"
       [subNavItemFragment]="fragments.uploadErrors"
       subNavItemText="Upload errors"
-    ></li>
+    >
+      @if (errorCount !== null && errorCount > 0) {
+        <opal-lib-moj-notification-badge badge badgeId="fines-fpu-upload-errors-count">
+          {{ formatCountWithCap(errorCount, 99) }}
+        </opal-lib-moj-notification-badge>
+      }
+    </li>
   </opal-lib-moj-sub-navigation>
+  <p class="govuk-visually-hidden" aria-live="polite" aria-atomic="true">
+    @if (errorCount !== null) {
+      {{ errorCount }} upload {{ errorCount === 1 ? 'error' : 'errors' }}
+    }
+  </p>
 
   @switch (activeTab) {
     @case (fragments.toPublish) {
@@ -49,8 +64,7 @@
       <p class="govuk-body">This page is for future implementation.</p>
     }
     @case (fragments.uploadErrors) {
-      <h2 class="govuk-heading-m">Upload errors</h2>
-      <p class="govuk-body">This page is for future implementation.</p>
+      <app-fines-fpu-upload-errors />
     }
   }
 </div>

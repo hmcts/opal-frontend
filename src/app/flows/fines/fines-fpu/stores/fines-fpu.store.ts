@@ -91,6 +91,24 @@ export const FinesFpuStore = signalStore(
     setUnsavedChanges: (unsavedChanges: boolean) => {
       patchState(store, { unsavedChanges });
     },
+    /** Notifies the Fixed Penalty uploads tabs that a publication submission has completed. */
+    recordPublication: () => {
+      patchState(store, { publicationRevision: store.publicationRevision() + 1 });
+    },
+    /** Provides a confirmation for the next visit to Upload errors after a successful resolution. */
+    recordResolution: (defendantName: string) => {
+      patchState(store, { resolvedDefendantName: defendantName });
+    },
+    /**
+     * Reads and clears the defendant name so the resolution confirmation appears once.
+     *
+     * @returns The recorded defendant name, or null when no confirmation is pending.
+     */
+    consumeResolvedDefendantName: () => {
+      const defendantName = store.resolvedDefendantName();
+      patchState(store, { resolvedDefendantName: null });
+      return defendantName;
+    },
     /** Clears tab data, selections and leave protection when the journey ends. */
     resetFinesFpuState: () => {
       patchState(store, initialState());

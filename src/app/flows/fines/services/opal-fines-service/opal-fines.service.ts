@@ -22,7 +22,7 @@ import { IS_LEGACY_MODE_FEATURE_FLAG } from '@app/flows/fines/constants/environm
 import { IOpalFinesLocalJusticeArea } from '@services/fines/opal-fines-service/interfaces/opal-fines-local-justice-area.interface';
 import { IOpalFinesLocalJusticeAreaRefData } from '@services/fines/opal-fines-service/interfaces/opal-fines-local-justice-area-ref-data.interface';
 
-import { map, Observable, shareReplay } from 'rxjs';
+import { map, Observable, shareReplay, takeLast } from 'rxjs';
 import { IOpalFinesOffencesNonSnakeCase } from './interfaces/opal-fines-offences-non-snake-case.interface';
 import { IOpalFinesOffencesRefData } from './interfaces/opal-fines-offences-ref-data.interface';
 import { IOpalFinesResults } from './interfaces/opal-fines-results.interface';
@@ -33,6 +33,7 @@ import { IFinesMacAddAccountPayload } from '../../fines-mac/services/fines-mac-p
 import { IFinesMacAddAccountRequestPayload } from '../../fines-mac/services/fines-mac-payload/interfaces/fines-mac-payload-add-account-request.interface';
 import { IFinesMacReplaceAccountRequestPayload } from '../../fines-mac/services/fines-mac-payload/interfaces/fines-mac-payload-replace-account-request.interface';
 import { IOpalFinesDraftAccountsResponse } from './interfaces/opal-fines-draft-account-data.interface';
+import { IOpalFinesDraftAccountsCount } from './interfaces/opal-fines-draft-accounts-count.interface';
 import { IOpalFinesDraftAccountParams } from './interfaces/opal-fines-draft-account-params.interface';
 import { IOpalFinesSearchOffencesParams } from './interfaces/opal-fines-search-offences-params.interface';
 import { IOpalFinesSearchOffencesData } from './interfaces/opal-fines-search-offences.interface';
@@ -178,6 +179,30 @@ export class OpalFines {
     }
 
     return options;
+  }
+
+  private buildDraftAccountParams(filters: IOpalFinesDraftAccountParams): HttpParams {
+    let params = new HttpParams();
+
+    const filterMapping = {
+      [this.PARAM_BUSINESS_UNIT]: filters.businessUnitIds?.filter((id) => id != null),
+      [this.PARAM_STATUS]: filters.statuses,
+      [this.PARAM_SUBMITTED_BY]: filters.submittedBy,
+      [this.PARAM_NOT_SUBMITTED_BY]: filters.notSubmittedBy,
+      [this.PARAM_ACCOUNT_STATUS_DATE_FROM]: filters.accountStatusDateFrom,
+      [this.PARAM_ACCOUNT_STATUS_DATE_TO]: filters.accountStatusDateTo,
+      [this.PARAM_SOURCE]: filters.source ? [filters.source] : undefined,
+    };
+
+    for (const [key, values] of Object.entries(filterMapping)) {
+      params = this.appendArrayParams(
+        params,
+        key,
+        values?.filter((v) => v != null),
+      );
+    }
+
+    return params;
   }
 
   /**
@@ -719,43 +744,24 @@ export class OpalFines {
   }
 
   /**
-   * Retrieves draft accounts based on the provided filter parameters.
-   * Utilizes an internal cache to avoid redundant HTTP requests for the same filter set.
+   * Shares a draft-account query between callers using the same filters. The last caller
+   * can cancel a pending request by unsubscribing. A completed result is cached until invalidation.
    *
-   * @param filters - The filter parameters used to query draft accounts.
-   *   - businessUnitIds: Optional array of business unit IDs to filter by.
-   *   - statuses: Optional array of statuses to filter by.
-   *   - submittedBy: Optional array of user IDs who submitted the accounts.
-   *   - notSubmittedBy: Optional array of user IDs who did not submit the accounts.
-   * @returns An Observable that emits the response containing the draft accounts matching the filters.
+   * @param filters - Source, business units, statuses, submitters and status dates used to select drafts.
+   * @returns The count and summaries matching the query.
    */
   public getDraftAccounts(filters: IOpalFinesDraftAccountParams): Observable<IOpalFinesDraftAccountsResponse> {
     const cacheKey = this.generateDraftAccountsCacheKey(filters);
 
     if (!this.cache.draftAccountsCache$[cacheKey]) {
-      let params = new HttpParams();
-
-      const filterMapping = {
-        [this.PARAM_BUSINESS_UNIT]: filters.businessUnitIds?.filter((id) => id != null),
-        [this.PARAM_STATUS]: filters.statuses,
-        [this.PARAM_SUBMITTED_BY]: filters.submittedBy,
-        [this.PARAM_NOT_SUBMITTED_BY]: filters.notSubmittedBy,
-        [this.PARAM_ACCOUNT_STATUS_DATE_FROM]: filters.accountStatusDateFrom,
-        [this.PARAM_ACCOUNT_STATUS_DATE_TO]: filters.accountStatusDateTo,
-        [this.PARAM_SOURCE]: filters.source ? [filters.source] : undefined,
-      };
-
-      for (const [key, values] of Object.entries(filterMapping)) {
-        params = this.appendArrayParams(
-          params,
-          key,
-          values?.filter((v) => v != null),
-        );
-      }
-
+      const params = this.buildDraftAccountParams(filters);
       this.cache.draftAccountsCache$[cacheKey] = this.http
         .get<IOpalFinesDraftAccountsResponse>(OPAL_FINES_PATHS.draftAccounts, this.withRetrySafeReadOptions({ params }))
-        .pipe(shareReplay(1));
+        .pipe(
+          shareReplay({ bufferSize: 1, refCount: true }),
+          // Let the cache complete before route resolvers unsubscribe after the first value.
+          takeLast(1),
+        );
     }
 
     return this.cache.draftAccountsCache$[cacheKey];
@@ -809,6 +815,15 @@ export class OpalFines {
    */
   public clearDraftAccountsCache(): void {
     this.clearCaches(['draftAccountsCache$']);
+  }
+
+  /** Retrieves the count of matching draft accounts without their summaries. */
+  public getDraftAccountCount(filters: IOpalFinesDraftAccountParams): Observable<IOpalFinesDraftAccountsCount> {
+    const params = this.buildDraftAccountParams(filters).set('restrict', 'counts');
+    return this.http.get<IOpalFinesDraftAccountsCount>(
+      OPAL_FINES_PATHS.draftAccounts,
+      this.withRetrySafeReadOptions({ params }),
+    );
   }
 
   /**

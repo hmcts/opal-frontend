@@ -1,0 +1,27 @@
+@let errorRows = rows();
+@if (resolvedDefendantName) {
+  @let resolutionMessage = 'You have resolved ' + resolvedDefendantName + "'s Fixed Penalty ticket";
+  <div opal-lib-moj-alert type="success" [ariaLabel]="resolutionMessage">
+    <opal-lib-moj-alert-icon icon type="success" />
+    <opal-lib-moj-alert-content content>
+      <opal-lib-moj-alert-content-text>{{ resolutionMessage }}</opal-lib-moj-alert-content-text>
+    </opal-lib-moj-alert-content>
+  </div>
+}
+
+<h2 id="fines-fpu-upload-errors-heading" class="govuk-heading-m">Upload errors</h2>
+
+<div aria-live="polite" aria-atomic="true">
+  @if (errorRows === null) {
+    <p class="govuk-body">Loading upload errors…</p>
+  } @else if (errorRows?.length === 0) {
+    <p id="fines-fpu-upload-errors-empty" class="govuk-body">No system processing errors.</p>
+  }
+</div>
+
+@if (errorRows && errorRows.length) {
+  <p class="govuk-body">Tickets not processed. View the ticket to check the reason and proceed.</p>
+  <section aria-labelledby="fines-fpu-upload-errors-heading">
+    <app-fines-fpu-upload-errors-table-wrapper [rows]="errorRows" />
+  </section>
+}
