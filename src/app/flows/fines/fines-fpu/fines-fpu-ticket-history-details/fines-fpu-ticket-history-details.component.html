@@ -7,7 +7,7 @@
       [draftAccountId]="ticket.draft_account_id"
       [referencesReady]="summary.settledDraft() === ticket"
       [submitting]="submitting()"
-      (unsavedChanges)="dirty.set($event)"
+      (unsavedChanges)="stateUnsavedChanges = $event"
       (resolutionSubmit)="save(ticket, $event)"
     >
       <app-fines-fpu-ticket-summary #summary [draft]="ticket" />

@@ -236,6 +236,7 @@ describe('Ticket history details HTTP journey', () => {
   });
 
   it.each([409, 503])('focuses the shared banner and retains unsaved entries after a retriable %i', async (status) => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await readTicket();
     choose('furtherAction');
     harness.routeNativeElement!.querySelector<HTMLButtonElement>('button[type="submit"]')!.focus();
@@ -248,8 +249,13 @@ describe('Ticket history details HTTP journey', () => {
     expect(document.activeElement).toBe(banner);
     expect(harness.routeNativeElement?.querySelector('textarea')?.value).toBe(note);
     expect(harness.routeNativeElement?.querySelector('button')?.disabled).toBe(false);
+    harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.govuk-back-link')!.click();
+    await harness.fixture.whenStable();
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(router.url).toBe(detailsUrl(id));
     submit().flush({});
     await flushList([summary]);
+    expect(confirm).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -316,5 +322,21 @@ describe('Ticket history details HTTP journey', () => {
     expect(harness.routeNativeElement?.querySelector('input:checked')).toBeNull();
     expect(harness.routeNativeElement?.querySelector('textarea')).toBeNull();
     http.expectNone(({ method }) => method === 'PATCH');
+  });
+
+  it('clears the discarded edits when the replacement ticket cannot be loaded', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(true).mockReturnValue(false);
+    await readTicket();
+    choose('furtherAction');
+    const opening = harness.navigateByUrl(detailsUrl(id + 1));
+    const get = await vi.waitFor(() => http.expectOne({ method: 'GET', url: detailsApi(id + 1) }));
+    get.flush({ retriable: true, title: 'Could not retrieve ticket' }, { status: 503, statusText: 'Unavailable' });
+    await opening;
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(harness.routeNativeElement?.querySelector('form')).toBeNull();
+
+    harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.govuk-back-link')!.click();
+    await flushList([summary]);
+    expect(confirm).toHaveBeenCalledOnce();
   });
 });

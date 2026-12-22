@@ -304,6 +304,26 @@ describe('fines FPU routes', () => {
     expect(harness.routeNativeElement?.querySelector('form')).toBeNull();
   });
 
+  it('warns on browser unload for an edited ticket and asks once when leaving the uploads journey', async () => {
+    opalFines.getDraftAccountById.mockReturnValue(of({ ...FINES_FPU_TICKET_MOCK, source: 'VPFPO' }));
+    const harness = await RouterTestingHarness.create(detailsUrl);
+    const canUnload = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+    expect(canUnload()).toBe(true);
+    harness.routeNativeElement!.querySelector<HTMLInputElement>('input[value="furtherAction"]')!.click();
+    expect(canUnload()).toBe(false);
+
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    try {
+      await harness.navigateByUrl(accountsUrl, AccountsDestinationComponent);
+      expect(confirm).toHaveBeenCalledOnce();
+    } finally {
+      confirm.mockRestore();
+    }
+    await harness.navigateByUrl(detailsUrl, FinesFpuComponent);
+    expect(canUnload()).toBe(true);
+  });
+
   it.each([
     {
       reason: 'Banking Interfaces is disabled for ticket details',

@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, ViewChild, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
+import { activeRoutedFormHasUnsavedChanges } from '../utils/active-routed-form-unsaved.utils';
 import { FinesFpuStore } from './stores/fines-fpu.store';
 
 @Component({
@@ -10,17 +11,18 @@ import { FinesFpuStore } from './stores/fines-fpu.store';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FinesFpuComponent implements OnDestroy {
+  @ViewChild(RouterOutlet) private readonly routerOutlet?: RouterOutlet;
   private readonly finesFpuStore = inject(FinesFpuStore);
   private readonly opalFines = inject(OpalFines);
 
   /**
-   * Checks whether the browser can unload without discarding journey changes.
+   * Checks the active form and the journey store before a browser refresh or tab close.
    *
    * @returns Whether the journey has no unsaved changes.
    */
   @HostListener('window:beforeunload')
   public handleBeforeUnload(): boolean {
-    return !this.finesFpuStore.unsavedChanges();
+    return !(activeRoutedFormHasUnsavedChanges(this.routerOutlet) || this.finesFpuStore.unsavedChanges());
   }
 
   /**

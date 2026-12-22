@@ -5,16 +5,27 @@ import {
   Component,
   DestroyRef,
   DOCUMENT,
-  HostListener,
   inject,
   Injector,
-  linkedSignal,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AbstractFormParentBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-form-parent-base';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
-import { catchError, defaultIfEmpty, EMPTY, finalize, map, of, skip, switchMap, takeUntil } from 'rxjs';
+import {
+  catchError,
+  defaultIfEmpty,
+  distinctUntilChanged,
+  EMPTY,
+  finalize,
+  map,
+  of,
+  skip,
+  switchMap,
+  takeUntil,
+  tap,
+} from 'rxjs';
 import { IFinesFpuTicket } from '../interfaces/fines-fpu-ticket.interface';
 import { FINES_FPU_ROUTE_DATA_KEYS } from '../constants/fines-fpu-route-data-keys.constant';
 import { FINES_FPU_TAB_FRAGMENTS } from '../constants/fines-fpu-tab-fragments.constant';
@@ -32,9 +43,9 @@ import { getFinesFpuTicketDefendantName } from './utils/fines-fpu-ticket-defenda
   templateUrl: './fines-fpu-ticket-history-details.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FinesFpuTicketHistoryDetailsComponent {
+export class FinesFpuTicketHistoryDetailsComponent extends AbstractFormParentBaseComponent {
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  private readonly appRouter = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
@@ -44,10 +55,16 @@ export class FinesFpuTicketHistoryDetailsComponent {
   protected readonly uploadErrorsFragment = FINES_FPU_TAB_FRAGMENTS.uploadErrors;
   protected readonly uploadsPath = FINES_FPU_UPLOADS_PATH;
   protected readonly draft = toSignal(
-    this.route.data.pipe(map((data) => data[FINES_FPU_ROUTE_DATA_KEYS.ticket] as IFinesFpuTicket | null)),
+    this.route.data.pipe(
+      map((data) => data[FINES_FPU_ROUTE_DATA_KEYS.ticket] as IFinesFpuTicket | null),
+      distinctUntilChanged(),
+      tap(() => {
+        // The router reuses this parent when a different ticket is selected, even if that ticket fails to load.
+        this.stateUnsavedChanges = false;
+      }),
+    ),
     { requireSync: true },
   );
-  protected readonly dirty = linkedSignal({ source: this.draft, computation: () => false });
   protected readonly submitting = signal(false);
 
   /** Moves focus to the shared HTTP error banner once Angular has rendered it above the router outlet. */
@@ -87,7 +104,7 @@ export class FinesFpuTicketHistoryDetailsComponent {
         catchError((error: HttpErrorResponse) => {
           if (error.error?.retriable === false) {
             // Allow the shared interceptor's error-page redirect to pass the unsaved-changes guard.
-            this.dirty.set(false);
+            this.stateUnsavedChanges = false;
             return EMPTY;
           }
           return of(false);
@@ -97,26 +114,17 @@ export class FinesFpuTicketHistoryDetailsComponent {
             this.focusSaveError();
             return EMPTY;
           }
-          this.dirty.set(false);
+          this.stateUnsavedChanges = false;
           if (resolution.outcome === 'resolved') {
             this.store.recordResolution(getFinesFpuTicketDefendantName(draft) ?? 'the defendant');
           }
-          return this.router.navigate([this.uploadsPath], { fragment: this.uploadErrorsFragment });
+          // Keep Continue disabled until navigation finishes.
+          return this.appRouter.navigate([this.uploadsPath], { fragment: this.uploadErrorsFragment });
         }),
         takeUntil(this.route.data.pipe(skip(1))),
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.submitting.set(false)),
       )
       .subscribe();
-  }
-
-  /**
-   * Supplies the current ticket's unsaved state to the route guard and browser unload handler.
-   *
-   * @returns Whether the user can leave without confirming the loss of their edits.
-   */
-  @HostListener('window:beforeunload')
-  public canDeactivate(): boolean {
-    return !this.dirty();
   }
 }
