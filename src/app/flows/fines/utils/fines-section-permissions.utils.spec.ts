@@ -787,10 +787,7 @@ describe('fines-section-permissions.utils', () => {
 
     it('should keep Administration dashboard content when release-1c administration is enabled', () => {
       expect(
-        filterDashboardConfigByFeatureFlags(
-          DASHBOARD_PAGE_CONFIGURATION_MAP.administration,
-          release1cAdministrationEnabled,
-        ),
+        filterDashboardConfigByFeatureFlags(DASHBOARD_PAGE_CONFIGURATION_MAP.administration, allReleaseFlagsEnabled),
       ).toEqual(DASHBOARD_PAGE_CONFIGURATION_MAP.administration);
     });
 

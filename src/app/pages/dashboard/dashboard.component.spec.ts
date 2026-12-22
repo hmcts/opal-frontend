@@ -15,6 +15,8 @@ import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
 import { FINES_ROUTING_PATHS } from '@app/flows/fines/routing/constants/fines-routing-paths.constant';
 import {
   RELEASE_1A_FEATURE_FLAG,
+  RELEASE_1A_1_2_FEATURE_FLAG,
+  RELEASE_1A_1_3_FEATURE_FLAG,
   RELEASE_1C_ADMINISTRATION_FEATURE_FLAG,
   RELEASE_1C_WRITE_OFF_FEATURE_FLAG,
   RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG,
@@ -34,6 +36,7 @@ describe('DashboardComponent', () => {
 
   const DEFAULT_RELEASE_FEATURE_FLAGS = {
     [RELEASE_1A_FEATURE_FLAG]: true,
+    [RELEASE_1A_1_3_FEATURE_FLAG]: true,
     [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true,
     [RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG]: true,
     [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: true,
@@ -121,6 +124,28 @@ describe('DashboardComponent', () => {
 
     expect(component).toBeTruthy();
   });
+
+  it.each([
+    { enabled: true, permissions: [35], visible: true },
+    { enabled: true, permissions: [17], visible: false },
+    { enabled: false, permissions: [35], visible: false },
+  ])(
+    'shows the role mapping upload link for release enabled=$enabled and permissions=$permissions',
+    ({ enabled, permissions, visible }) => {
+      permissionsServiceMock.getUniquePermissions.mockReturnValue(permissions);
+      globalStoreMock.featureFlags.mockReturnValue({
+        ...DEFAULT_RELEASE_FEATURE_FLAGS,
+        [RELEASE_1A_1_2_FEATURE_FLAG]: !enabled,
+        [RELEASE_1A_1_3_FEATURE_FLAG]: enabled,
+      });
+      dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'administration' }));
+      setupComponent();
+
+      const element: HTMLElement = fixture.nativeElement;
+      const link = element.querySelector('a[href="/fines/upload-role-mapping-file"]');
+      expect(link?.textContent?.trim()).toBe(visible ? 'Upload role mapping file' : undefined);
+    },
+  );
 
   it('renders Manage Suspense Items under Suspense before the Cash section', () => {
     permissionsServiceMock.getUniquePermissions.mockReturnValue([

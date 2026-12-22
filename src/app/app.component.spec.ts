@@ -1,4 +1,4 @@
-import { FINES_PERMISSIONS } from './constants/fines-permissions.constant';
+import { FINES_PERMISSIONS } from '@constants/fines-permissions.constant';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AppComponent } from './app.component';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -28,7 +28,7 @@ import { CustomDeferredLiveRegionAnnouncement } from '@hmcts/opal-frontend-commo
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSpyObj } from './testing/create-spy-obj.helper';
 import { FINES_DASHBOARD_ROUTING_PATHS } from './flows/fines/constants/fines-dashboard-routing-paths.constant';
-import { FINES_ROUTING_PATHS } from './flows/fines/routing/constants/fines-routing-paths.constant';
+import { FINES_ROUTING_PATHS } from '@routing/fines/constants/fines-routing-paths.constant';
 import { FINES_DRAFT_ROUTING_PATHS } from './flows/fines/fines-draft/routing/constants/fines-draft-routing-paths.constant';
 import { ACCOUNTS_PERMISSIONS } from './flows/fines/constants/accounts-permissions.constant';
 import { REPORTS_PERMISSIONS } from './flows/fines/constants/reports-permissions.constant';
@@ -43,7 +43,7 @@ import {
   RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG,
   RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
 } from './flows/fines/constants/release-feature-flags.constant';
-import { HIDE_PRIMARY_NAV_ROUTE_DATA_KEY } from './constants/route-data.constant';
+import { HIDE_PRIMARY_NAV_ROUTE_DATA_KEY } from '@constants/route-data.constant';
 import { FINES_ACC_ROUTING_PATHS } from './flows/fines/fines-acc/routing/constants/fines-acc-routing-paths.constant';
 import { FINES_ACC_DEFENDANT_ROUTING_PATHS } from './flows/fines/fines-acc/routing/constants/fines-acc-defendant-routing-paths.constant';
 import { FINES_ACC_MINOR_CREDITOR_ROUTING_PATHS } from './flows/fines/fines-acc/routing/constants/fines-acc-minor-creditor-routing-paths.constant';
@@ -1020,7 +1020,7 @@ describe('AppComponent - browser', () => {
     expect(result).toBe('/from-router');
   });
 
-  it('should hide the primary navigation for MAC and consolidation initial deep links', () => {
+  it('should hide the primary navigation for MAC, consolidation and role mapping upload initial deep links', () => {
     const fixture = TestBed.createComponent(AppComponent);
     const component = fixture.componentInstance;
 
@@ -1034,6 +1034,7 @@ describe('AppComponent - browser', () => {
         `/${FINES_ROUTING_PATHS.root}/${FINES_CON_ROUTING_PATHS.root}/${FINES_CON_ROUTING_PATHS.children.selectBusinessUnit}`,
       ),
     ).toBe(true);
+    expect(component['isPrimaryNavigationHiddenForInitialUrl']('/fines/upload-role-mapping-file')).toBe(true);
   });
 
   it('should only hide the primary navigation for supported account journey deep links', () => {

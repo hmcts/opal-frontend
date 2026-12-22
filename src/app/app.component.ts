@@ -34,9 +34,9 @@ import { SessionService } from '@hmcts/opal-frontend-common/services/session-ser
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { AppInsightsService } from '@hmcts/opal-frontend-common/services/app-insights-service';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
-import { NAVIGATION_BAR_CONFIGURATION } from './constants/navigation-bar-configuration.constant';
+import { NAVIGATION_BAR_CONFIGURATION } from '@constants/navigation-bar-configuration.constant';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FINES_ROUTING_PATHS } from './flows/fines/routing/constants/fines-routing-paths.constant';
+import { FINES_ROUTING_PATHS } from '@routing/fines/constants/fines-routing-paths.constant';
 import { DASHBOARD_PAGE_DEFAULT_TAB } from './pages/dashboard/constants/dashboard-config-default-tab.constant';
 import { DashboardPageType } from './pages/dashboard/types/dashboard.type';
 import { isDashboardPageType } from './pages/dashboard/constants/dashboard-config.constant';
@@ -47,7 +47,8 @@ import {
   getFeatureFlagReleaseState,
 } from './flows/fines/utils/fines-section-permissions.utils';
 import { RELEASE_1A_1_2_FEATURE_FLAG } from './flows/fines/constants/release-feature-flags.constant';
-import { HIDE_PRIMARY_NAV_ROUTE_DATA_KEY } from './constants/route-data.constant';
+import { FINES_ROLE_MAPPING_UPLOAD_PATH } from './flows/fines/fines-role-mapping-upload/constants/fines-role-mapping-upload-path.constant';
+import { HIDE_PRIMARY_NAV_ROUTE_DATA_KEY } from '@constants/route-data.constant';
 import { FINES_ACC_ROUTING_PATHS } from './flows/fines/fines-acc/routing/constants/fines-acc-routing-paths.constant';
 import { FINES_ACC_DEFENDANT_ROUTING_PATHS } from './flows/fines/fines-acc/routing/constants/fines-acc-defendant-routing-paths.constant';
 import { FINES_ACC_MINOR_CREDITOR_ROUTING_PATHS } from './flows/fines/fines-acc/routing/constants/fines-acc-minor-creditor-routing-paths.constant';
@@ -358,7 +359,8 @@ export class AppComponent implements OnInit, OnDestroy {
 
     if (
       featureRoot === FINES_ROUTING_PATHS.children.mac.root ||
-      featureRoot === FINES_ROUTING_PATHS.children.con.root
+      featureRoot === FINES_ROUTING_PATHS.children.con.root ||
+      featureRoot === FINES_ROLE_MAPPING_UPLOAD_PATH
     ) {
       return true;
     }

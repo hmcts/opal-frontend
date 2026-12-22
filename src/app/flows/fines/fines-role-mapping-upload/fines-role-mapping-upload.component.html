@@ -1,0 +1,65 @@
+<div class="govuk-grid-column-two-thirds">
+  @if (uploadedFileName(); as fileName) {
+    <opal-lib-govuk-panel #confirmation tabindex="-1" panelTitle="Upload complete"></opal-lib-govuk-panel>
+    <h2 class="govuk-heading-m">File uploaded</h2>
+    <p class="govuk-body">{{ fileName }}</p>
+  } @else {
+    <opal-lib-govuk-error-summary
+      #errorSummary
+      [errors]="summaryErrors()"
+      (errorClick)="fileInput()?.focus()"
+    ></opal-lib-govuk-error-summary>
+    <h1 #uploadHeading tabindex="-1" class="govuk-heading-l">Upload role mapping file</h1>
+    @if (uploading()) {
+      <opal-lib-hod-loading-spinner spinnerId="role-mapping-upload-spinner" statusText="">
+        Uploading
+      </opal-lib-hod-loading-spinner>
+    } @else {
+      @if (!fileControl.hasError('maxFiles') && fileControl.value[0]; as file) {
+        <h2 class="govuk-heading-m">File added</h2>
+        <p class="govuk-body" role="status">{{ file.name }}</p>
+      }
+      <form [formGroup]="form" (ngSubmit)="upload()">
+        <opal-lib-moj-multi-file-upload>
+          <opal-lib-moj-multi-file-upload-input
+            [control]="fileControl"
+            [inputId]="fileInputId"
+            [inputName]="fileInputId"
+            labelText="Add file"
+            hintText="Choose a CSV file that is 1 MB or smaller."
+            dropzoneHintText="Drag and drop a file here or"
+            buttonText="Choose file"
+            [multiple]="false"
+            [maxFiles]="1"
+            [maxFilesErrorMessage]="maxFilesError"
+            [acceptedTypes]="acceptedTypes"
+            [errors]="errors()"
+            (filesSelected)="clearUploadFeedback()"
+          ></opal-lib-moj-multi-file-upload-input>
+        </opal-lib-moj-multi-file-upload>
+        <div class="govuk-button-group">
+          <button id="role-mapping-upload-submit" type="submit" class="govuk-button" data-module="govuk-button">
+            Upload file
+          </button>
+          <opal-lib-govuk-cancel-link (linkClickEvent)="cancel()"></opal-lib-govuk-cancel-link>
+        </div>
+      </form>
+      @if (invalidEmails().length) {
+        <section class="govuk-inset-text role-mapping-invalid-emails" aria-labelledby="role-mapping-invalid-emails">
+          <h2 id="role-mapping-invalid-emails" class="govuk-heading-m">Invalid email addresses</h2>
+          <ul class="govuk-list govuk-list--bullet govuk-!-margin-bottom-0">
+            @for (email of invalidEmails(); track email) {
+              <li>{{ email }}</li>
+            }
+          </ul>
+        </section>
+      }
+    }
+  }
+
+  @if (uploadedFileName()) {
+    <h2 class="govuk-heading-m">Next steps</h2>
+    <p class="govuk-body">Your role mapping file has been uploaded successfully.</p>
+    <p class="govuk-body"><a class="govuk-link" [routerLink]="administrationPath">Return to Administration</a></p>
+  }
+</div>

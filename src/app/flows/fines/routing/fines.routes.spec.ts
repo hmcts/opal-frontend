@@ -5,12 +5,14 @@ import { FINES_ROUTING_PATHS } from './constants/fines-routing-paths.constant';
 import { FINES_SUSPENSE_ITEM_ROUTING_PATHS } from '../fines-suspense-item/routing/constants/fines-suspense-item-routing-paths.constant';
 import { PRIMARY_NAV_HIDDEN_ROUTE_DATA } from '@app/constants/route-data.constant';
 import {
+  RELEASE_1A_1_3_FEATURE_FLAG,
   RELEASE_1C_FINANCIAL_MOVEMENTS_FEATURE_FLAG,
   RELEASE_1C_SUSPENSE_FEATURE_FLAG,
 } from '../constants/release-feature-flags.constant';
 
 const featureFlagRedirectGuardMock = vi.fn();
 const release1aFeatureFlagGuardMock = vi.fn();
+const roleMappingReleaseGuardMock = vi.fn();
 const release1bFeatureFlagGuardMock = vi.fn();
 const release1cWriteOffFeatureFlagGuardMock = vi.fn();
 const release1cEnforcementOperationalReportingFeatureFlagGuardMock = vi.fn();
@@ -30,6 +32,10 @@ const mockFeatureFlagRedirectGuard = (): void => {
     featureFlagRedirectGuardMock.mockImplementation((featureFlagName: string, redirectPath?: string) => {
       if (featureFlagName === release1aFeatureFlagName) {
         return release1aFeatureFlagGuardMock;
+      }
+
+      if (featureFlagName === RELEASE_1A_1_3_FEATURE_FLAG) {
+        return roleMappingReleaseGuardMock;
       }
 
       if (featureFlagName === release1bFeatureFlagName) {
@@ -156,6 +162,12 @@ describe('fines routes', () => {
 
   it('should create the release-1a feature flag guard from the common redirect guard', () => {
     expect(release1aFeatureFlagGuard).toBe(release1aFeatureFlagGuardMock);
+  });
+
+  it('protects the role mapping upload route with authentication, the release flag and permission 35', () => {
+    const route = childRoutes.find(({ path }) => path === 'upload-role-mapping-file');
+    expect(route?.canActivate).toEqual([authGuard, roleMappingReleaseGuardMock, routePermissionsGuard]);
+    expect(route?.data).toMatchObject({ ...PRIMARY_NAV_HIDDEN_ROUTE_DATA, routePermissionId: [35] });
   });
 
   it('should create the release-1b feature flag guard from the common redirect guard', () => {
