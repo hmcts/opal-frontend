@@ -21,5 +21,7 @@
 
 @if (errorRows && errorRows.length) {
   <p class="govuk-body">Tickets not processed. View the ticket to check the reason and proceed.</p>
-  <app-fines-fpu-upload-errors-table-wrapper [rows]="errorRows" />
+  <section aria-labelledby="fines-fpu-upload-errors-heading">
+    <app-fines-fpu-upload-errors-table-wrapper [rows]="errorRows" />
+  </section>
 }

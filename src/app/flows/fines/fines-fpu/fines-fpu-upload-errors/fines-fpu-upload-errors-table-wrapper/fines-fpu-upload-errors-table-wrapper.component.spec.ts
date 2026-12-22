@@ -31,14 +31,11 @@ describe('FinesFpuUploadErrorsTableWrapperComponent', () => {
         businessUnitName: 'Example business unit',
       },
     ]);
-    const region = page.querySelector('[role="region"]');
-    const table = page.querySelector('table');
+    const table = page.querySelector<HTMLTableElement>('opal-lib-custom-horizontal-scroll-pane table');
     const row = table?.querySelector('tbody tr');
     const rowHeader = row?.querySelector('th');
     const link = rowHeader?.querySelector('a');
 
-    expect(region?.getAttribute('tabindex')).toBe('0');
-    expect(region?.getAttribute('aria-labelledby')).toBe('fines-fpu-upload-errors-heading');
     expect(table?.caption?.textContent?.trim()).toBe('Fixed Penalty tickets with upload errors');
     expect(Array.from(table?.querySelectorAll('thead th') ?? [], (cell) => cell.textContent?.trim())).toEqual([
       'Name',
@@ -48,6 +45,7 @@ describe('FinesFpuUploadErrorsTableWrapperComponent', () => {
       'Business unit',
     ]);
     expect(rowHeader?.getAttribute('scope')).toBe('row');
+    expect(link?.tabIndex).toBe(0);
     expect(link?.textContent?.trim()).toContain('Example defendant');
     expect(link?.getAttribute('href')).toBe(`${detailsUrl}?draftAccountId=21`);
     expect(Array.from(row?.querySelectorAll('td') ?? [], (cell) => cell.textContent?.trim())).toEqual([

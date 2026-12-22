@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { CustomHorizontalScrollPaneComponent } from '@hmcts/opal-frontend-common/components/custom/custom-horizontal-scroll-pane';
 import {
   GovukTableBodyRowComponent,
   GovukTableBodyRowDataComponent,
@@ -15,6 +16,7 @@ import { FINES_FPU_ROUTING_PATHS } from '../../routing/constants/fines-fpu-routi
   selector: 'app-fines-fpu-upload-errors-table-wrapper',
   imports: [
     RouterLink,
+    CustomHorizontalScrollPaneComponent,
     GovukTableBodyRowComponent,
     GovukTableBodyRowDataComponent,
     GovukTableComponent,

@@ -83,7 +83,11 @@ describe('FinesFpuUploadErrorsComponent', () => {
 
     expect(page.textContent).not.toContain(loadingMessage);
     expect(page.querySelector('p.govuk-body')?.textContent).toBe(instructions);
-    expect(page.querySelector(tableSelector)?.textContent).toContain('Example defendant');
+    const table = page.querySelector(tableSelector);
+    const region = table?.closest('section');
+    expect(region?.getAttribute('aria-labelledby')).toBe(page.querySelector('h2')?.id);
+    expect(region?.hasAttribute('tabindex')).toBe(false);
+    expect(table?.textContent).toContain('Example defendant');
     expect(page.querySelector(emptySelector)).toBeNull();
     expect(page.querySelectorAll('tbody tr')).toHaveLength(1);
     expect(fixture.componentInstance.count()).toBe(1);
