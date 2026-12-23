@@ -239,8 +239,12 @@ describe('DashboardComponent', () => {
     });
   });
 
-  it('should remove both Accounts sections when all release flags are missing', () => {
-    globalStoreMock.featureFlags.mockReturnValue({});
+  it.each([
+    { scenario: 'an empty flag object', flags: {} },
+    { scenario: 'null flags', flags: null },
+    { scenario: 'undefined flags', flags: undefined },
+  ])('should remove both Accounts sections for $scenario', ({ flags }) => {
+    globalStoreMock.featureFlags.mockReturnValue(flags);
     setupComponent();
 
     expect(component.resolvedConfig().groups).toEqual([]);

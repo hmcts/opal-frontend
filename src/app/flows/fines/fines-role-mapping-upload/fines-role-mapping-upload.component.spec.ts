@@ -88,7 +88,7 @@ describe('FinesRoleMappingUploadComponent', () => {
     selectFile(validCsv);
     expect(host.querySelector('input[type="file"]')?.hasAttribute('multiple')).toBe(false);
     expect(host.textContent).toContain('File added');
-    expect(host.textContent).toContain('role-mapping.csv');
+    expect(host.querySelector('output[for="role_mapping_file"]')?.textContent?.trim()).toBe('role-mapping.csv');
     expect(host.querySelector('.govuk-button-group button[type="submit"]')?.textContent?.trim()).toBe('Upload file');
     submit();
     submit();
@@ -124,6 +124,35 @@ describe('FinesRoleMappingUploadComponent', () => {
     });
     fixture.detectChanges();
     expect(host.textContent).toContain('Upload complete');
+    expect(host.querySelector('#role-mapping-invalid-emails')).toBeNull();
+  });
+
+  it.each([
+    {
+      scenario: 'an unexpected success status',
+      status: 201,
+      statusText: 'Created',
+      body: { validUsers: [{ emailAddress: 'valid@example.invalid' }], invalidEmails: [] },
+    },
+    { scenario: 'a missing response body', status: 200, statusText: 'OK', body: null },
+    {
+      scenario: 'an invalid validUsers field',
+      status: 200,
+      statusText: 'OK',
+      body: { validUsers: 'invalid', invalidEmails: [] },
+    },
+    {
+      scenario: 'an invalid invalidEmails field',
+      status: 200,
+      statusText: 'OK',
+      body: { validUsers: [{ emailAddress: 'valid@example.invalid' }], invalidEmails: 'invalid' },
+    },
+  ])('shows an upload error for $scenario', ({ status, statusText, body }) => {
+    selectFile(validCsv);
+    submit();
+    http.expectOne({ method: 'POST', url: uploadUrl }).flush(body, { status, statusText });
+
+    expectError('The file could not be uploaded. Try again.');
     expect(host.querySelector('#role-mapping-invalid-emails')).toBeNull();
   });
 

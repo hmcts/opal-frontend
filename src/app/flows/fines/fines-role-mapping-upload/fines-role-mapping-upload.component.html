@@ -17,7 +17,7 @@
     } @else {
       @if (!fileControl.hasError('maxFiles') && fileControl.value[0]; as file) {
         <h2 class="govuk-heading-m">File added</h2>
-        <p class="govuk-body" role="status">{{ file.name }}</p>
+        <output class="govuk-body govuk-!-display-block" [attr.for]="fileInputId">{{ file.name }}</output>
       }
       <form [formGroup]="form" (ngSubmit)="upload()">
         <opal-lib-moj-multi-file-upload>
