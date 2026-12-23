@@ -1,0 +1,22 @@
+/** Existing semantic hooks on the read-only Till/File Summary screen. */
+export const AutomaticCashInputSummaryLocators = {
+  report: '#fines-api-summary-report',
+  heading: '#fines-api-summary-report h1',
+  caption: '#fines-api-summary-report h1 span',
+  print: '#fines-api-summary-print',
+  back: 'a.govuk-back-link',
+  breakdown: '#fines-api-summary-breakdown',
+  zeroBalance: '#fines-api-summary-zero-balance',
+  enforcement: '#fines-api-summary-enforcement',
+  errors: '#fines-api-summary-errors',
+  errorCard: '.summary-error',
+  bankHeading: 'h4',
+  definitionList: 'dl',
+  definition: 'dt',
+  definitionValue: 'dd',
+  tableHeaders: 'thead th',
+  tableRows: 'tbody tr',
+  tableCells: 'th, td',
+  tableTotal: 'tfoot',
+  emptyMessage: 'p',
+} as const;
