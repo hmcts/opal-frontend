@@ -89,9 +89,11 @@
             </opal-lib-moj-alert-content>
           </div>
         }
-        <div class="govuk-grid-row">
-          <router-outlet></router-outlet>
-        </div>
+        @if (!sessionRedirect()) {
+          <div class="govuk-grid-row">
+            <router-outlet></router-outlet>
+          </div>
+        }
       </main>
     </div>
   </div>

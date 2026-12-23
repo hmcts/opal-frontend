@@ -1,9 +1,12 @@
+import { createAppConfig } from './app.config';
+import { AbstractFormParentBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-form-parent-base';
+import { FinesAccComponent } from './flows/fines/fines-acc/fines-acc.component';
 import { FINES_PERMISSIONS } from './constants/fines-permissions.constant';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AppComponent } from './app.component';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, RouterModule, Routes, provideRouter } from '@angular/router';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { HttpClient, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { DateTime } from 'luxon';
 import { By } from '@angular/platform-browser';
 import { GovukFooterComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-footer';
@@ -13,7 +16,7 @@ import {
 } from '@hmcts/opal-frontend-common/components/moj/moj-header';
 import { MojPrimaryNavigationComponent } from '@hmcts/opal-frontend-common/components/moj/moj-primary-navigation';
 import { Observable, Subject, of } from 'rxjs';
-import { Component, PLATFORM_ID } from '@angular/core';
+import { Component, DOCUMENT, PLATFORM_ID } from '@angular/core';
 import { DateService } from '@hmcts/opal-frontend-common/services/date-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { GlobalStoreType } from '@hmcts/opal-frontend-common/stores/global/types';
@@ -370,15 +373,15 @@ describe('AppComponent - browser', () => {
     vi.useRealTimers();
   });
 
-  it('should set up token expiry and initialize timeout interval', () => {
+  it('requests the session expiry on startup for a stub login', () => {
+    globalStore.setSsoEnabled(false);
     const fixture = TestBed.createComponent(AppComponent);
-    const component = fixture.componentInstance;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.spyOn<any, any>(component['sessionService'], 'getTokenExpiry').mockReturnValue(of(SESSION_TOKEN_EXPIRY_MOCK));
+    fixture.detectChanges();
 
-    component['setupTokenExpiry']();
-
-    expect(component['sessionService'].getTokenExpiry).toHaveBeenCalled();
+    const http = TestBed.inject(HttpTestingController);
+    const expiry = { expiry: new Date(Date.now() + 600000).toISOString(), warningThresholdInMilliseconds: 300000 };
+    http.expectOne({ method: 'GET', url: '/session/expiry' }).flush(expiry);
+    expect(globalStore.tokenExpiry()).toEqual(expiry);
   });
 
   it('should not set up token expiry if sessionService.getTokenExpiry does not emit', () => {
@@ -1177,4 +1180,53 @@ describe('AppComponent - server', () => {
     expect(component['appInsightsService'].logPageView).not.toHaveBeenCalled();
     vi.useRealTimers();
   });
+});
+
+@Component({ selector: 'app-test-dirty-form', template: '' })
+class DirtyFormComponent extends AbstractFormParentBaseComponent {}
+
+it('removes the dirty account editor before navigating to sign in', async () => {
+  const canLeave = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+  const replace = vi.fn(canLeave);
+  const browser = new Proxy(document, {
+    get(target, key) {
+      if (key === 'location') return { ...target.location, replace };
+      const value = Reflect.get(target, key);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  TestBed.configureTestingModule({
+    providers: [
+      ...createAppConfig([
+        { path: 'edit', component: FinesAccComponent, children: [{ path: '', component: DirtyFormComponent }] },
+      ]).providers,
+      provideHttpClientTesting(),
+      { provide: DOCUMENT, useValue: browser },
+    ],
+  });
+  const store = TestBed.inject(GlobalStore);
+  store.setSsoEnabled(true);
+  store.setAuthenticated(true);
+  const fixture = TestBed.createComponent(AppComponent);
+  fixture.detectChanges();
+  await TestBed.inject(Router).navigateByUrl('/edit');
+  fixture.detectChanges();
+  fixture.debugElement.query(By.directive(DirtyFormComponent)).componentInstance.stateUnsavedChanges = true;
+  expect(canLeave()).toBe(false);
+  const url = '/opal-fines-service/save';
+  const http = TestBed.inject(HttpTestingController);
+  http.expectNone('/session/expiry');
+  const client = TestBed.inject(HttpClient);
+  const error = vi.fn();
+  client.post(url, {}).subscribe({ error });
+  const save = await vi.waitFor(() => http.expectOne({ method: 'POST', url }));
+  expect(save.request.headers.has('Content-Digest')).toBe(true);
+  save.flush(null, { status: 401, statusText: 'Unauthorized', headers: { 'X-Opal-Session': 'sign-in' } });
+  expect(error).toHaveBeenCalledOnce();
+  fixture.detectChanges();
+  TestBed.tick();
+  expect(replace).toHaveBeenCalledExactlyOnceWith('/sso/login');
+  expect(replace).toHaveReturnedWith(true);
+  expect(fixture.nativeElement.querySelector('router-outlet')).toBeNull();
+  http.verify();
 });

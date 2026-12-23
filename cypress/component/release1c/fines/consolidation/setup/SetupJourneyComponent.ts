@@ -1,6 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter, Router, Routes } from '@angular/router';
-import { authGuard } from '@hmcts/opal-frontend-common/guards/auth';
 import { routePermissionsGuard } from '@hmcts/opal-frontend-common/guards/route-permissions';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { mount } from 'cypress/angular';
@@ -18,7 +17,7 @@ export const setupConsolidationJourneyComponent = (businessUnitCount = 2) => {
   // Access checks are outside this suite; supply reference data through its resolver boundary.
   const routes: Routes = routing.map((route) => ({
     ...route,
-    canActivate: route.canActivate?.filter((guard) => guard !== authGuard && guard !== routePermissionsGuard),
+    canActivate: route.canActivate?.filter((guard) => guard !== routePermissionsGuard),
     resolve: route.resolve ? { ...route.resolve, businessUnits: () => structuredClone(businessUnits) } : undefined,
   }));
 

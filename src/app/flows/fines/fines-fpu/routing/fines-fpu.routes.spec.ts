@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { NavigationEnd, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { AuthService } from '@hmcts/opal-frontend-common/services/auth-service';
 import { OpalUserService } from '@hmcts/opal-frontend-common/services/opal-user-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { filter, firstValueFrom, of } from 'rxjs';
@@ -33,7 +32,6 @@ describe('fines FPU routes', () => {
           { path: 'fines/dashboard/accounts', component: AccountsDestinationComponent },
           { path: 'access-denied', component: AccessDeniedDestinationComponent },
         ]),
-        { provide: AuthService, useValue: { checkAuthenticated: () => of(true) } },
         {
           provide: OpalUserService,
           useValue: {

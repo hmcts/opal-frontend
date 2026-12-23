@@ -6,7 +6,7 @@ import { PAGES_ROUTING_PATHS as COMMON_PAGES_ROUTING_PATHS } from '@hmcts/opal-f
 import { PermissionsService } from '@hmcts/opal-frontend-common/services/permissions-service';
 import { OpalUserService } from '@hmcts/opal-frontend-common/services/opal-user-service';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { firstValueFrom, isObservable, of, throwError } from 'rxjs';
+import { EMPTY, firstValueFrom, isObservable, of, throwError } from 'rxjs';
 import { finesReportsStateGuard } from './fines-reports-state.guard';
 import { FINES_REPORTS_SUMMARY_LIST_ROUTING_PATHS } from '../../../fines-reports-summary-list/routing/constants/fines-reports-summary-list-routing-paths.constant';
 import { FINES_ROUTING_PATHS } from '@app/flows/fines/routing/constants/fines-routing-paths.constant';
@@ -116,6 +116,14 @@ describe('finesReportsStateGuard', () => {
       FINES_DASHBOARD_ROUTING_PATHS.root,
       FINES_DASHBOARD_ROUTING_PATHS.children.reports,
     ]);
+  });
+
+  it('cancels report navigation when a newer user-state lookup supersedes the request', async () => {
+    mockOpalUserService.getLoggedInUserState.mockReturnValue(EMPTY);
+
+    expect(await runGuard(FINES_REPORTS_SUMMARY_LIST_ROUTING_PATHS.children.operationalReportsByPayments)).toBe(false);
+    expect(mockPermissionsService.getUniquePermissions).not.toHaveBeenCalled();
+    expect(mockRouter.createUrlTree).not.toHaveBeenCalled();
   });
 
   it('should return false when the permissions lookup fails', async () => {

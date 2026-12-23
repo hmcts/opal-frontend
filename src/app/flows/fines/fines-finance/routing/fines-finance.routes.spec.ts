@@ -7,6 +7,7 @@ import {
   HttpEvent,
   HttpEventType,
   HttpHandler,
+  HttpHeaders,
   HttpRequest,
   HttpResponse,
   HttpXhrBackend,
@@ -43,7 +44,6 @@ import { FinesFinanceOutboundFilesComponent } from '../fines-finance-outbound-fi
 import { FinesFinanceUploadVariantBankingFilesComponent } from '../fines-finance-upload-variant-banking-files/fines-finance-upload-variant-banking-files.component';
 import { FINES_FINANCE_ROUTING_TITLES } from './constants/fines-finance-routing-titles.constant';
 import { FINES_PERMISSIONS } from '../../../../constants/fines-permissions.constant';
-import { authGuard } from '@hmcts/opal-frontend-common/guards/auth';
 import { canDeactivateGuard } from '@hmcts/opal-frontend-common/guards/can-deactivate';
 import { routePermissionsGuard } from '@hmcts/opal-frontend-common/guards/route-permissions';
 import { release1cBankingInterfacesFeatureFlagGuard, routing } from './fines-finance.routes';
@@ -88,11 +88,7 @@ describe('fines finance routes', () => {
 
       expect(route?.data).toEqual({ title, routePermissionId: [FINES_PERMISSIONS['view-interface-files']] });
       expect(route?.resolve).toEqual({ title: TitleResolver, businessUnits: fetchBusinessUnitsResolver });
-      expect(route?.canActivate).toEqual([
-        authGuard,
-        routePermissionsGuard,
-        release1cBankingInterfacesFeatureFlagGuard,
-      ]);
+      expect(route?.canActivate).toEqual([routePermissionsGuard, release1cBankingInterfacesFeatureFlagGuard]);
       await expect(route?.loadComponent?.()).resolves.toBe(component);
     },
   );
@@ -100,7 +96,6 @@ describe('fines finance routes', () => {
   it.each(interfaceFilesRoutes)(
     'should navigate through the Finance shell to $path with resolved data on the leaf route',
     async ({ path, title }) => {
-      const authGuardStub = vi.fn(() => true);
       const permissionsGuardStub = vi.fn(() => true);
       const businessUnits = [{ business_unit_id: 46, business_unit_name: 'Business unit' }];
       const businessUnitsResolverStub = vi.fn(() => businessUnits);
@@ -118,7 +113,7 @@ describe('fines finance routes', () => {
                   ? {
                       ...route,
                       loadComponent: () => Promise.resolve(InterfaceFilesRouteStubComponent),
-                      canActivate: [authGuardStub, permissionsGuardStub],
+                      canActivate: [permissionsGuardStub],
                       resolve: { title: titleResolverStub, businessUnits: businessUnitsResolverStub },
                     }
                   : route,
@@ -142,7 +137,6 @@ describe('fines finance routes', () => {
         routePermissionId: [FINES_PERMISSIONS['view-interface-files']],
         businessUnits,
       });
-      expect(authGuardStub).toHaveBeenCalledOnce();
       expect(permissionsGuardStub).toHaveBeenCalledOnce();
       expect(titleResolverStub).toHaveBeenCalledOnce();
       expect(businessUnitsResolverStub).toHaveBeenCalledOnce();
@@ -170,11 +164,7 @@ describe('fines finance routes', () => {
       routePermissionId: [FINES_PERMISSIONS['upload-variant-banking-files']],
     });
     expect(uploadRoute?.resolve).toEqual({ title: TitleResolver });
-    expect(uploadRoute?.canActivate).toEqual([
-      authGuard,
-      routePermissionsGuard,
-      release1cBankingInterfacesFeatureFlagGuard,
-    ]);
+    expect(uploadRoute?.canActivate).toEqual([routePermissionsGuard, release1cBankingInterfacesFeatureFlagGuard]);
     await expect(uploadRoute?.loadComponent?.()).resolves.toBe(FinesFinanceUploadVariantBankingFilesComponent);
   });
 
@@ -278,7 +268,7 @@ describe('fines finance routes', () => {
           { provide: HttpXhrBackend, useValue: xhrBackend },
           { provide: HttpXsrfTokenExtractor, useValue: { getToken: () => 'test-xsrf' } },
           { provide: HTTP_INTERCEPTORS, useValue: { intercept }, multi: true },
-          { provide: GlobalStore, useValue: { resetBannerError, setBannerError } },
+          { provide: GlobalStore, useValue: { bannerError: vi.fn(), resetBannerError, setBannerError } },
           { provide: AppInsightsService, useValue: { logException } },
           { provide: PLATFORM_ID, useValue: 'browser' },
         ],
@@ -288,6 +278,21 @@ describe('fines finance routes', () => {
     afterEach(() => {
       routeInjectors.forEach((injector) => injector.destroy());
       vi.restoreAllMocks();
+    });
+
+    it('returns a session outage to the file list without replaying the upload', () => {
+      const failure = new HttpErrorResponse({
+        status: 503,
+        headers: new HttpHeaders({ 'X-Opal-Session': 'unavailable' }),
+      });
+      xhrHandle.mockReturnValueOnce(throwError(() => failure));
+      const error = vi.fn();
+      const upload = createRouteInjector('variant-banking-files/upload').get(OpalFileHandlingService);
+      upload.uploadInterfaceFile(new File(['banking'], metadata.file_name), metadata).subscribe({ error });
+
+      expect(xhrHandle).toHaveBeenCalledOnce();
+      expect(error).toHaveBeenCalledExactlyOnceWith(failure);
+      expect(setBannerError).not.toHaveBeenCalled();
     });
 
     it('uses XHR only for the route-owned upload service and keeps one interceptor chain per request', () => {

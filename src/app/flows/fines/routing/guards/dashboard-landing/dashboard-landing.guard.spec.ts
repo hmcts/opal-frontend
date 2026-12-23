@@ -1,12 +1,19 @@
 import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
 import { FINES_DASHBOARD_ROUTING_PATHS } from '@app/flows/fines/constants/fines-dashboard-routing-paths.constant';
 import { FINES_ROUTING_PATHS } from '@app/flows/fines/routing/constants/fines-routing-paths.constant';
+import { REDIRECT_TO_SSO } from '@hmcts/opal-frontend-common/guards/auth';
+import { httpErrorInterceptor } from '@hmcts/opal-frontend-common/interceptors/http-error';
+import { AppInsightsService } from '@hmcts/opal-frontend-common/services/app-insights-service';
+import { sessionContextInterceptor } from '@hmcts/opal-frontend-common/services/session-service';
+import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { IOpalUserState } from '@hmcts/opal-frontend-common/services/opal-user-service/interfaces';
 import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
 import { OpalUserService } from '@hmcts/opal-frontend-common/services/opal-user-service';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSpyObj } from '@app/testing/create-spy-obj.helper';
 import { of, throwError } from 'rxjs';
 import { ACCOUNTS_PERMISSIONS } from '@app/flows/fines/constants/accounts-permissions.constant';
@@ -72,7 +79,7 @@ describe('dashboardLandingGuard', () => {
   };
 
   beforeEach(async () => {
-    mockRouter = createSpyObj('Router', ['createUrlTree']);
+    mockRouter = createSpyObj('Router', ['createUrlTree', 'currentNavigation', 'lastSuccessfulNavigation']);
     mockOpalUserService = createSpyObj('OpalUserService', ['getLoggedInUserState']);
     resolveFeatureFlagGuardMock.mockReset();
 
@@ -355,5 +362,86 @@ describe('dashboardLandingGuard', () => {
       FINES_DASHBOARD_ROUTING_PATHS.root,
       FINES_DASHBOARD_ROUTING_PATHS.children.administration,
     ]);
+  });
+
+  describe('user-state requests', () => {
+    let http: HttpTestingController;
+    const login = vi.fn();
+    const outage = { status: 503, statusText: 'Unavailable', headers: { 'X-Opal-Session': 'unavailable' } };
+
+    beforeEach(() => {
+      TestBed.configureTestingModule({
+        providers: [
+          OpalUserService,
+          provideHttpClient(withInterceptors([httpErrorInterceptor, sessionContextInterceptor])),
+          provideHttpClientTesting(),
+          { provide: AppInsightsService, useValue: { logException: vi.fn() } },
+          { provide: REDIRECT_TO_SSO, useValue: login },
+        ],
+      });
+      http = TestBed.inject(HttpTestingController);
+      TestBed.inject(GlobalStore).setAuthenticated(true);
+    });
+
+    afterEach(() => http.verify());
+
+    async function startLookup() {
+      const result = runGuard();
+      const request = await vi.waitFor(() => http.expectOne('/api/user-state'));
+      return { result, request };
+    }
+
+    it('ignores a sign-in challenge after a refresh supersedes the dashboard lookup', async () => {
+      const store = TestBed.inject(GlobalStore);
+      store.setSsoEnabled(true);
+      const { result, request } = await startLookup();
+      TestBed.inject(OpalUserService).refreshUserState();
+      request.flush(null, { status: 401, statusText: 'Unauthorized', headers: { 'X-Opal-Session': 'sign-in' } });
+
+      expect(store.authenticated()).toBe(true);
+      expect(login).not.toHaveBeenCalled();
+      expect(await result).toBe(false);
+      expect(mockRouter.createUrlTree).not.toHaveBeenCalled();
+    });
+
+    it('keeps the default dashboard for an unmarked conflict handled by the HTTP error interceptor', async () => {
+      const { result, request } = await startLookup();
+      request.flush({}, { status: 409, statusText: 'Conflict' });
+
+      expect(await result).toBeInstanceOf(UrlTree);
+      expect(mockRouter.createUrlTree).toHaveBeenCalledWith([
+        '/',
+        FINES_ROUTING_PATHS.root,
+        FINES_DASHBOARD_ROUTING_PATHS.root,
+        FINES_DASHBOARD_ROUTING_PATHS.children.administration,
+      ]);
+    });
+
+    it('keeps the mounted page on a session outage', async () => {
+      mockRouter.lastSuccessfulNavigation.mockReturnValue({ id: 1 });
+      const { result, request } = await startLookup();
+      request.flush({}, outage);
+
+      expect(await result).toBe(false);
+      expect(mockRouter.createUrlTree).not.toHaveBeenCalled();
+    });
+
+    it('returns the service error page for a session outage on entry', async () => {
+      const { result, request } = await startLookup();
+      request.flush({}, outage);
+
+      expect(await result).toBeInstanceOf(UrlTree);
+      expect(mockRouter.createUrlTree).toHaveBeenCalledWith(['/error/internal-server']);
+    });
+
+    it('leaves a pending sign-in redirect to the session interceptor', async () => {
+      TestBed.inject(GlobalStore).setSsoEnabled(true);
+      const { result, request } = await startLookup();
+      request.flush(null, { status: 401, statusText: 'Unauthorized', headers: { 'X-Opal-Session': 'sign-in' } });
+
+      expect(await result).toBe(false);
+      expect(mockRouter.createUrlTree).not.toHaveBeenCalled();
+      expect(login).not.toHaveBeenCalled();
+    });
   });
 });

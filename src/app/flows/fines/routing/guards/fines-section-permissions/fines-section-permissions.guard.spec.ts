@@ -8,7 +8,7 @@ import { IOpalUserState } from '@hmcts/opal-frontend-common/services/opal-user-s
 import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
 import { OpalUserService } from '@hmcts/opal-frontend-common/services/opal-user-service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { of, throwError } from 'rxjs';
+import { EMPTY, of, throwError } from 'rxjs';
 import { ACCOUNTS_PERMISSIONS } from '@app/flows/fines/constants/accounts-permissions.constant';
 import { REPORTS_PERMISSIONS } from '@app/flows/fines/constants/reports-permissions.constant';
 import { SEARCH_PERMISSIONS } from '@app/flows/fines/constants/search-permissions.constant';
@@ -494,6 +494,13 @@ describe('finesSectionPermissionsGuard', () => {
         delete FEATURE_FLAG_SECTION_AVAILABILITY.search;
       }
     }
+  });
+
+  it('cancels section navigation when a newer user-state lookup supersedes the request', async () => {
+    mockOpalUserService.getLoggedInUserState.mockReturnValue(EMPTY);
+
+    expect(await runGuard({ sectionKey: FINES_DASHBOARD_ROUTING_PATHS.children.reports })).toBe(false);
+    expect(mockRouter.createUrlTree).not.toHaveBeenCalled();
   });
 
   it('should return false when the user-state lookup fails', async () => {

@@ -44,3 +44,16 @@ describe('Global alerts', { tags: ['@JIRA-STORY:PO-9041', '@JIRA-EPIC:PO-2472'] 
     assertLiveAlert('error: There is a problem. The service is unavailable.');
   });
 });
+
+describe('Session renewal', () => {
+  const buildTags = () => ['@JIRA-STORY:PO-11644', '@JIRA-EPIC:PO-2472'];
+
+  it('keeps the shell free of expiry warnings and manual sign-in prompts', { tags: buildTags() }, () => {
+    setupAppComponent({ ssoEnabled: true, authenticated: true });
+    cy.get('@getTokenExpiry').should('not.have.been.called');
+    cy.get('main').should('exist').and('not.contain.text', 'Your session');
+    cy.get('main a[href="/sso/login"]').should('not.exist');
+    cy.injectAxe({ axeCorePath: 'node_modules/axe-core/axe.min.js' });
+    cy.checkA11y('main', { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] } });
+  });
+});

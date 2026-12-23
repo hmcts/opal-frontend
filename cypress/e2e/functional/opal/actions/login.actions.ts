@@ -121,7 +121,10 @@ export function restoreLoginSession(email: string, validateSearchLandingDependen
         log('assert', 'Validating restored session via signed-in user API', { email });
 
         assertSessionAuthenticated()
-          .then(() => captureSignedInUserEmail())
+          .then((response) => {
+            expect(response.body).to.eq(true);
+            return captureSignedInUserEmail();
+          })
           .then((signedInEmail) => {
             expect(signedInEmail.trim().toLowerCase()).to.eq(email.trim().toLowerCase());
           })

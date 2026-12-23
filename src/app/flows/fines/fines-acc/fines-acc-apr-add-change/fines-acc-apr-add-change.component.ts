@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { catchError, EMPTY, filter, finalize, Subject, takeUntil } from 'rxjs';
 import { AbstractFormParentBaseComponent } from '@hmcts/opal-frontend-common/components/abstract/abstract-form-parent-base';
+import { sessionFailure } from '@hmcts/opal-frontend-common/interceptors/helpers';
 import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
 import { OpalFines } from '@services/fines/opal-fines-service/opal-fines.service';
 import { IOpalFinesApr } from '@services/fines/opal-fines-service/interfaces/opal-fines-apr.interface';
@@ -106,7 +107,8 @@ export class FinesAccAprAddChangeComponent extends AbstractFormParentBaseCompone
   }
 
   private handleSubmitError(error: unknown): void {
-    this.stateUnsavedChanges = !(error instanceof HttpErrorResponse && error.error?.retriable === false);
+    const nonRetriable = error instanceof HttpErrorResponse && error.error?.retriable === false;
+    this.stateUnsavedChanges = !nonRetriable || sessionFailure(error) === 'unavailable';
     this.utils.scrollToTop();
   }
 

@@ -30,7 +30,7 @@ import { GovukFooterComponent } from '@hmcts/opal-frontend-common/components/gov
 import { HEADER_LINKS, FOOTER_LINKS } from '@hmcts/opal-frontend-common/constants';
 import { SSO_ENDPOINTS } from '@hmcts/opal-frontend-common/services/auth-service/constants';
 import { DateService } from '@hmcts/opal-frontend-common/services/date-service';
-import { SessionService } from '@hmcts/opal-frontend-common/services/session-service';
+import { injectSessionRedirect, SessionService } from '@hmcts/opal-frontend-common/services/session-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { AppInsightsService } from '@hmcts/opal-frontend-common/services/app-insights-service';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
@@ -131,6 +131,7 @@ export class AppComponent implements OnInit, OnDestroy {
   protected readonly headerLinks = HEADER_LINKS;
   protected readonly footerLinks = FOOTER_LINKS;
 
+  protected readonly sessionRedirect = injectSessionRedirect();
   public dateService = inject(DateService);
   public minutesRemaining$!: Observable<number>;
   public thresholdInMinutes!: number;
@@ -220,7 +221,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Sets up the token expiry mechanism by subscribing to the token expiry observable.
+   * Checks expiry for stub logins only. Node renews SSO sessions on protected requests.
    * When the token expiry event is triggered, it runs the timeout initialization logic outside of Angular's zone.
    * This helps in avoiding unnecessary change detection cycles.
    *
@@ -228,7 +229,7 @@ export class AppComponent implements OnInit, OnDestroy {
    * @returns {void}
    */
   private setupTokenExpiry(): void {
-    if (!isPlatformBrowser(this.platformId)) {
+    if (!isPlatformBrowser(this.platformId) || this.globalStore.ssoEnabled()) {
       return;
     }
     this.sessionService

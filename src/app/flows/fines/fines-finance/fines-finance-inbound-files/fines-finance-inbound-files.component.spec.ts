@@ -77,7 +77,10 @@ describe('FinesFinanceInboundFilesComponent', () => {
           provide: ActivatedRoute,
           useValue: { snapshot: { data: { businessUnits: FINES_FINANCE_BUSINESS_UNIT_REF_DATA_MOCK } } },
         },
-        { provide: GlobalStore, useValue: { userState, resetBannerError: vi.fn(), setBannerError: vi.fn() } },
+        {
+          provide: GlobalStore,
+          useValue: { userState, bannerError: vi.fn(), resetBannerError: vi.fn(), setBannerError: vi.fn() },
+        },
         { provide: AppInsightsService, useValue: { logException: vi.fn() } },
       ],
     }).compileComponents();
@@ -862,10 +865,12 @@ describe('FinesFinanceInboundFilesComponent', () => {
           status,
           statusText: 'Download failed',
         });
-      fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('.govuk-error-summary').textContent).toContain(
-        'The file could not be downloaded. Try again.',
-      );
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.govuk-error-summary')?.textContent).toContain(
+          'The file could not be downloaded. Try again.',
+        );
+      });
       expect(component.tableData()).toBe(rows);
       expect(fixture.nativeElement.querySelector('tbody').textContent).toContain('allpay_1001.xml');
       expect(createObjectURL).toHaveBeenCalledTimes(2);

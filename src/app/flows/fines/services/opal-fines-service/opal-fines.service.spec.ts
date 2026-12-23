@@ -3358,12 +3358,16 @@ describe('APR removal with standard global HTTP error handling', () => {
   let service: OpalFines;
   let http: HttpTestingController;
   let router: { navigate: ReturnType<typeof vi.fn> };
-  let globalStore: { setBannerError: ReturnType<typeof vi.fn>; resetBannerError: ReturnType<typeof vi.fn> };
+  let globalStore: {
+    bannerError: ReturnType<typeof vi.fn>;
+    setBannerError: ReturnType<typeof vi.fn>;
+    resetBannerError: ReturnType<typeof vi.fn>;
+  };
   const url = '/opal-fines-service/defendant-accounts/141/alternate-payment-references/11';
 
   beforeEach(() => {
     router = { navigate: vi.fn().mockResolvedValue(true) };
-    globalStore = { setBannerError: vi.fn(), resetBannerError: vi.fn() };
+    globalStore = { bannerError: vi.fn(), setBannerError: vi.fn(), resetBannerError: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([httpErrorInterceptor, httpRetryInterceptor])),
