@@ -596,6 +596,37 @@ export class AccountDetailsEnforcementActions {
       .type(reason, { delay: 0 });
   }
 
+  /** Asserts that the Collection order form displays the Welsh reserve terms field. */
+  public assertWelshReserveTermsVisible(): void {
+    this.common.assertElementContainsNormalizedText(
+      ENF_ACTION_ADD.welshReserveTermsLabel,
+      'Reserve terms (if applicable) - Welsh version',
+      AccountDetailsEnforcementActions.DEFAULT_TIMEOUT,
+    );
+    cy.get(ENF_ACTION_ADD.welshReserveTermsInput).should('be.visible');
+  }
+
+  /**
+   * Enters the English and Welsh reserve terms on the Collection order form.
+   * @param english - English reserve terms.
+   * @param welsh - Welsh reserve terms.
+   */
+  public enterReserveTerms(english: string, welsh: string): void {
+    cy.get(ENF_ACTION_ADD.reserveTermsInput).should('be.visible').type(english);
+    cy.get(ENF_ACTION_ADD.welshReserveTermsInput).should('be.visible').type(welsh);
+  }
+
+  /**
+   * Opens the saved enforcement details and checks the Welsh response label and value.
+   * @param welsh - Expected Welsh reserve terms.
+   */
+  public assertSavedWelshReserveTerms(welsh: string): void {
+    this.assertEnforcementTabVisible();
+    cy.get(ENF.lastEnforcementActionCard).contains(ENF.detailsLink, 'Details').click();
+    this.assertContainsNormalizedText(ENF.detailsWelshReserveTerms, 'Reserve terms (if applicable) - Welsh version');
+    this.assertContainsNormalizedText(ENF.detailsWelshReserveTermsValue, welsh);
+  }
+
   /**
    * Chooses the collection type on the add enforcement action details form.
    *

@@ -10,5 +10,5 @@ export interface IFinesAccEnfActionAddResultParam {
   hint?: string;
   options?: string[] | IGovUkSelectOptions[] | Record<string, string>;
   apidata?: string;
-  languageDependent?: boolean | string;
+  language_dependent?: boolean | string;
 }
