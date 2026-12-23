@@ -1,4 +1,5 @@
 import { FINES_ACC_APR_ROUTING_TITLES } from '../fines-acc-apr-manage/constants/fines-acc-apr-routing-titles.constant';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   ActivatedRoute,
@@ -8,12 +9,19 @@ import {
   RouterStateSnapshot,
   UrlTree,
 } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { Title } from '@angular/platform-browser';
 import { TitleResolver } from '@hmcts/opal-frontend-common/resolvers/title';
+import { OPAL_USER_STATE_MOCK } from '@hmcts/opal-frontend-common/services/opal-user-service/mocks';
+import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { release1cBankingInterfacesFeatureFlagGuard, routing } from './fines-acc.routes';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
-import { RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG } from '../../constants/release-feature-flags.constant';
+import {
+  RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
+  RELEASE_1C_WRITE_OFF_FEATURE_FLAG,
+} from '../../constants/release-feature-flags.constant';
 import {
   BUSINESS_UNIT_ID_RESOLVER,
   businessUnitRoutePermissionsGuard,
@@ -51,6 +59,11 @@ import { FinesAccAprAddChangeComponent } from '../fines-acc-apr-add-change/fines
 import { finesAccAprAddChangeModeGuard } from './guards/fines-acc-apr-add-change-mode.guard';
 import { finesAccAprAddChangeTitleResolver } from './resolvers/fines-acc-apr/fines-acc-apr-add-change-title.resolver';
 import { finesAccAprResolver } from './resolvers/fines-acc-apr/fines-acc-apr.resolver';
+import { FINES_ACCOUNT_STATE } from '../constants/fines-acc-state.constant';
+import { FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK } from '../fines-acc-defendant-details/mocks/fines-acc-defendant-details-header.mock';
+
+@Component({ template: '' })
+class TestNavigationDestinationComponent {}
 
 describe('fines acc routes', () => {
   const defendantRoute = routing.find((route) => route.path === `${FINES_ACC_DEFENDANT_ROUTING_PATHS.root}/:accountId`);
@@ -67,6 +80,115 @@ describe('fines acc routes', () => {
   const majorCreditorRoute = routing.find(
     (route) => route.path === `${FINES_ACC_MAJOR_CREDITOR_ROUTING_PATHS.root}/:accountId`,
   );
+
+  describe('Write Off Denied', () => {
+    const deniedUrl = '/fines/account/defendant/77/write-off/denied';
+    const detailsUrl = '/fines/account/defendant/77/details';
+    const deniedRoutes = defendantJourneyGroup?.children?.filter((route) => route.path === 'write-off/denied') ?? [];
+    const writeOffPermissionId = 29;
+    const heading = {
+      ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK,
+      defendant_account_id: '77',
+      allow_writeoffs: true,
+      version: '"6"',
+      payment_state_summary: { ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK.payment_state_summary, account_balance: -10 },
+    };
+
+    function setupRouter(flagEnabled: boolean, accountId: number | null): void {
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([
+            {
+              path: 'fines/account/defendant/:accountId',
+              children: [
+                { path: 'details', component: TestNavigationDestinationComponent },
+                { path: '', children: deniedRoutes },
+              ],
+            },
+            { path: 'access-denied', component: TestNavigationDestinationComponent },
+          ]),
+          { provide: LaunchDarklyService, useValue: {} },
+          { provide: OpalFines, useValue: { getDefendantAccountHeadingData: vi.fn().mockReturnValue(of(heading)) } },
+        ],
+      });
+      const globalStore = TestBed.inject(GlobalStore);
+      globalStore.setFeatureFlags({ [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: flagEnabled });
+      globalStore.setUserState({
+        ...OPAL_USER_STATE_MOCK,
+        business_unit_users: [
+          {
+            business_unit_id: Number(heading.business_unit_summary.business_unit_id) + 1,
+            business_unit_user_id: '1',
+            permissions: [{ permission_id: writeOffPermissionId, permission_name: 'Write Off' }],
+          },
+        ],
+      });
+      TestBed.inject(FinesAccountStore).setAccountState({
+        ...FINES_ACCOUNT_STATE,
+        account_id: accountId,
+        account_number: 'TEST-77',
+        party_name: 'Example defendant',
+        base_version: heading.version,
+      });
+    }
+
+    it('registers one lazy destination that inherits account access and rechecks Write Off denial', () => {
+      expect(deniedRoutes).toHaveLength(1);
+      expect(deniedRoutes[0]?.loadComponent).toBeTypeOf('function');
+      expect(deniedRoutes[0]?.title).toBe('OPAL - You cannot write off this account');
+      expect(deniedRoutes[0]?.resolve?.['writeOffEligibility']).toBeTypeOf('function');
+      expect(deniedRoutes[0]?.data?.['routePermissionId']).toBeUndefined();
+      expect(defendantRoute?.data?.['routePermissionId']).toEqual([FINES_PERMISSIONS['search-and-view-accounts']]);
+    });
+
+    it('opens the denial for matching account state with the flag enabled and returns to its Impositions tab', async () => {
+      setupRouter(true, 77);
+      const harness = await RouterTestingHarness.create(deniedUrl);
+      const router = TestBed.inject(Router);
+
+      expect(router.url).toBe(deniedUrl);
+      expect(harness.routeNativeElement?.tagName).toBe('APP-FINES-ACC-WRITE-OFF-DENIED');
+      expect(harness.routeNativeElement?.textContent).toContain('TEST-77 - Example defendant');
+      expect(TestBed.inject(Title).getTitle()).toBe('OPAL - You cannot write off this account');
+
+      const returnLink = harness.routeNativeElement?.querySelector('a');
+      expect(returnLink?.textContent).toBe('Go back');
+      expect(returnLink?.getAttribute('href')).toBe(`${detailsUrl}#impositions`);
+      returnLink?.click();
+      await harness.fixture.whenStable();
+
+      expect(router.url).toBe(`${detailsUrl}#impositions`);
+    });
+
+    it('returns to Impositions without comparing the ETag of a different account', async () => {
+      setupRouter(true, 77);
+      vi.mocked(TestBed.inject(OpalFines).getDefendantAccountHeadingData).mockReturnValue(
+        of({ ...heading, defendant_account_id: '88', version: '"7"' }),
+      );
+
+      await RouterTestingHarness.create(deniedUrl);
+
+      expect(TestBed.inject(Router).url).toBe(`${detailsUrl}#impositions`);
+      expect(TestBed.inject(FinesAccountStore).hasVersionMismatch()).toBe(false);
+    });
+
+    it.each([
+      { flagEnabled: true, accountId: null, destination: detailsUrl },
+      { flagEnabled: true, accountId: 88, destination: detailsUrl },
+      { flagEnabled: false, accountId: 77, destination: '/access-denied' },
+      { flagEnabled: false, accountId: 88, destination: detailsUrl },
+    ])(
+      'redirects to $destination when the flag is $flagEnabled and the stored account is $accountId',
+      async ({ flagEnabled, accountId, destination }) => {
+        setupRouter(flagEnabled, accountId);
+        const harness = await RouterTestingHarness.create(deniedUrl);
+
+        expect(TestBed.inject(Router).url).toBe(destination);
+        expect(harness.routeNativeElement?.textContent).not.toContain('You cannot write off this account');
+        expect(TestBed.inject(OpalFines).getDefendantAccountHeadingData).not.toHaveBeenCalled();
+      },
+    );
+  });
 
   it('should keep primary navigation visible on defendant details browse routes', () => {
     const detailsRoute = defendantRoute?.children?.find(
