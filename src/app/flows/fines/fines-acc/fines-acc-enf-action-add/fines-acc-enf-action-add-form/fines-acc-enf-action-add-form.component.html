@@ -222,8 +222,10 @@
           ></div>
         </opal-lib-govuk-radio>
 
-        @if (form.get(formControlNames.addPaymentTerms)?.value === true) {
-          <ng-container *ngTemplateOutlet="paymentTermsFields"></ng-container>
+        @if (paymentTermsFieldsMounted) {
+          <div #paymentTermsSection [hidden]="!showPaymentTermsFields">
+            <ng-container *ngTemplateOutlet="paymentTermsFields"></ng-container>
+          </div>
         }
       </div>
     }
@@ -236,6 +238,12 @@
 </div>
 
 <ng-template #paymentTermsFields>
+  @let selectedPaymentTerm = form.get(formControlNames.paymentTerms)?.value;
+  @let showInstalments =
+    selectedPaymentTerm === paymentTermKeys.instalmentsOnly ||
+    selectedPaymentTerm === paymentTermKeys.lumpSumPlusInstalments;
+  @let payInFullId = paymentTermsConditionalIdPrefix + paymentTermKeys.payInFull;
+  @let instalmentsId = paymentTermsConditionalIdPrefix + 'instalments';
   <opal-lib-govuk-radio
     [fieldSetId]="inputName(formControlNames.paymentTerms)"
     legendText="Select payment terms"
@@ -249,13 +257,13 @@
         [inputId]="inputName(formControlNames.paymentTerms) + '-' + paymentTerm.key"
         [inputName]="inputName(formControlNames.paymentTerms)"
         [inputValue]="paymentTerm.key"
-        [ariaControls]="paymentTermsConditionalIdPrefix + paymentTerm.key"
+        [ariaControls]="paymentTerm.key === paymentTermKeys.payInFull ? payInFullId : instalmentsId"
         [control]="form.get(formControlNames.paymentTerms)"
       ></div>
 
-      @switch (paymentTerm.key) {
-        @case (paymentTermKeys.payInFull) {
-          <opal-lib-govuk-radios-conditional [conditionalId]="paymentTermsConditionalIdPrefix + paymentTerm.key">
+      @if (paymentTerm.key === paymentTermKeys.payInFull) {
+        <div [id]="payInFullId" [hidden]="selectedPaymentTerm !== paymentTermKeys.payInFull">
+          <div class="govuk-radios__conditional">
             <opal-lib-moj-date-picker
               labelText="Pay by date"
               labelClasses="govuk-label--s"
@@ -267,34 +275,54 @@
               [errors]="formControlErrorMessages[formControlNames.payByDate]"
               (dateChange)="setInputValue($event, formControlNames.payByDate)"
             ></opal-lib-moj-date-picker>
-          </opal-lib-govuk-radios-conditional>
-        }
-        @case (paymentTermKeys.instalmentsOnly) {
-          <opal-lib-govuk-radios-conditional [conditionalId]="paymentTermsConditionalIdPrefix + paymentTerm.key">
-            <ng-container *ngTemplateOutlet="instalmentFields; context: { selectedFrequency: paymentTerm.key }">
-            </ng-container>
-          </opal-lib-govuk-radios-conditional>
-        }
-        @case (paymentTermKeys.lumpSumPlusInstalments) {
-          <opal-lib-govuk-radios-conditional [conditionalId]="paymentTermsConditionalIdPrefix + paymentTerm.key">
-            <opal-lib-govuk-text-input-prefix-suffix
-              labelText="Lump sum"
-              labelClasses="govuk-label--s"
-              [inputId]="inputName(formControlNames.lumpSumAmount)"
-              [inputName]="inputName(formControlNames.lumpSumAmount)"
-              inputClasses="govuk-input--width-10"
-              prefixText="£"
-              [control]="form.get(formControlNames.lumpSumAmount)"
-              [errors]="formControlErrorMessages[formControlNames.lumpSumAmount]"
-              [forceTwoDecimalPoints]="true"
-            ></opal-lib-govuk-text-input-prefix-suffix>
-            <ng-container *ngTemplateOutlet="instalmentFields; context: { selectedFrequency: paymentTerm.key }">
-            </ng-container>
-          </opal-lib-govuk-radios-conditional>
-        }
+          </div>
+        </div>
       }
     }
   </opal-lib-govuk-radio>
+
+  <!-- Both instalment options share this panel. Angular controls visibility for the shared target. -->
+  <div [hidden]="!showInstalments">
+    <div class="govuk-radios__conditional">
+      <fieldset [id]="instalmentsId" class="govuk-fieldset">
+        <legend class="govuk-visually-hidden">
+          {{
+            selectedPaymentTerm === paymentTermKeys.instalmentsOnly
+              ? paymentTermLabels.instalmentsOnly
+              : paymentTermLabels.lumpSumPlusInstalments
+          }}
+        </legend>
+        @if (selectedPaymentTerm === paymentTermKeys.lumpSumPlusInstalments) {
+          <opal-lib-govuk-text-input-prefix-suffix
+            labelText="Lump sum"
+            labelClasses="govuk-label--s"
+            [inputId]="inputName(formControlNames.lumpSumAmount)"
+            [inputName]="inputName(formControlNames.lumpSumAmount)"
+            inputClasses="govuk-input--width-10"
+            prefixText="£"
+            [control]="form.get(formControlNames.lumpSumAmount)"
+            [errors]="formControlErrorMessages[formControlNames.lumpSumAmount]"
+            [forceTwoDecimalPoints]="true"
+          ></opal-lib-govuk-text-input-prefix-suffix>
+        }
+        @if (showInstalments) {
+          <ng-container *ngTemplateOutlet="instalmentFields; context: { paymentTermKey: selectedPaymentTerm }">
+          </ng-container>
+        }
+        <opal-lib-moj-date-picker
+          labelText="Start date"
+          labelClasses="govuk-label--s"
+          [inputId]="inputName(formControlNames.startDate)"
+          [inputName]="inputName(formControlNames.startDate)"
+          inputClasses="govuk-input--width-10"
+          hintText="For example, 31/01/2023"
+          [control]="form.get(formControlNames.startDate)!"
+          [errors]="formControlErrorMessages[formControlNames.startDate]"
+          (dateChange)="setInputValue($event, formControlNames.startDate)"
+        ></opal-lib-moj-date-picker>
+      </fieldset>
+    </div>
+  </div>
 
   <opal-lib-govuk-text-input
     labelText="Days in default"
@@ -318,12 +346,14 @@
     (dateChange)="setInputValue($event, formControlNames.dateDaysInDefaultImposed)"
   ></opal-lib-moj-date-picker>
 
-  <app-fines-mac-default-days
-    [date]="form.get(formControlNames.dateDaysInDefaultImposed)?.value"
-  ></app-fines-mac-default-days>
+  @if (showPaymentTermsFields) {
+    <app-fines-mac-default-days
+      [date]="form.get(formControlNames.dateDaysInDefaultImposed)?.value"
+    ></app-fines-mac-default-days>
+  }
 </ng-template>
 
-<ng-template #instalmentFields let-selectedFrequency="selectedFrequency">
+<ng-template #instalmentFields let-paymentTermKey="paymentTermKey">
   <opal-lib-govuk-text-input-prefix-suffix
     labelText="Instalment"
     labelClasses="govuk-label--s"
@@ -346,23 +376,11 @@
       <div
         opal-lib-govuk-radios-item
         [labelText]="frequency.value"
-        [inputId]="inputName(formControlNames.instalmentPeriod) + '-' + selectedFrequency + '-' + frequency.key"
-        [inputName]="inputName(formControlNames.instalmentPeriod)"
+        [inputId]="inputName(formControlNames.instalmentPeriod) + '-' + paymentTermKey + '-' + frequency.key"
+        [inputName]="inputName(formControlNames.instalmentPeriod) + '-' + paymentTermKey"
         [inputValue]="frequency.key"
         [control]="form.get(formControlNames.instalmentPeriod)"
       ></div>
     }
   </opal-lib-govuk-radio>
-
-  <opal-lib-moj-date-picker
-    labelText="Start date"
-    labelClasses="govuk-label--s"
-    [inputId]="inputName(formControlNames.startDate)"
-    [inputName]="inputName(formControlNames.startDate)"
-    inputClasses="govuk-input--width-10"
-    hintText="For example, 31/01/2023"
-    [control]="form.get(formControlNames.startDate)!"
-    [errors]="formControlErrorMessages[formControlNames.startDate]"
-    (dateChange)="setInputValue($event, formControlNames.startDate)"
-  ></opal-lib-moj-date-picker>
 </ng-template>
