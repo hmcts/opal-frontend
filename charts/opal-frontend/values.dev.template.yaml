@@ -9,6 +9,8 @@ nodejs:
         - managed-redis-connection-string
         - name: launch-darkly-client-id-dev
           alias: launch-darkly-client-id
+        - name: launch-darkly-sdk-key-dev
+          alias: launch-darkly-sdk-key
   environment:
     OPAL_FINES_SERVICE_API_URL: ${DEV_OPAL_FINES_SERVICE_URL}
     OPAL_USER_SERVICE_API_URL: https://opal-user-service.staging.platform.hmcts.net

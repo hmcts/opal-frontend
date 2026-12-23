@@ -10,7 +10,8 @@ RUN corepack yarn install --immutable
 
 FROM dependencies AS build
 
-COPY --chown=hmcts:hmcts angular.json tsconfig.json tsconfig.app.json tsconfig.server.json server.ts server-setup.ts ./
+COPY --chown=hmcts:hmcts angular.json tsconfig.json tsconfig.app.json tsconfig.server.json server.ts ./
+COPY --chown=hmcts:hmcts server/ ./server/
 COPY --chown=hmcts:hmcts src/ ./src/
 RUN corepack yarn build:ssr
 
