@@ -40,10 +40,22 @@ export const DOM_ELEMENTS = {
   changeExistingPaymentTermsYesRadio: '#fines-acc-enf-action-add_add_payment_terms-yes',
   changeExistingPaymentTermsNoRadio: '#fines-acc-enf-action-add_add_payment_terms-no',
 
+  paymentTermsSection: '#fines-acc-enf-action-add-payment-terms-section',
   selectPaymentTermsLegend: 'legend',
+  payByDateInput: '#fines-acc-enf-action-add_pay_by_date',
+  lumpSumInput: '#fines-acc-enf-action-add_lump_sum_amount',
+  instalmentAmountInput: '#fines-acc-enf-action-add_instalment_amount',
+  instalmentStartDateInput: '#fines-acc-enf-action-add_start_date',
+  paymentTermsOptionLabel: (paymentTerm: string) =>
+    `label[for="fines-acc-enf-action-add_payment_terms-${paymentTerm}"]`,
+  frequencyRadioId: (paymentTerm: string, frequency: string) =>
+    `fines-acc-enf-action-add_instalment_period-${paymentTerm}-${frequency}`,
   daysInDefaultLabel: 'label[for="fines-acc-enf-action-add_days_in_default"]',
   daysInDefaultInput: '#fines-acc-enf-action-add_days_in_default',
   dateDaysInDefaultImposedLabel: 'label',
+  dateDaysInDefaultImposedInput: '#fines-acc-enf-action-add_date_days_in_default_imposed',
+  daysInDefaultCalculator: 'app-fines-mac-default-days',
+  daysInDefaultCalculatorWeeks: '#weeks',
 
   addPaymentTermsFieldset: '#fines-acc-enf-action-add_add_payment_terms',
   addPaymentTermsError: '#fines-acc-enf-action-add_add_payment_terms-error-message',
