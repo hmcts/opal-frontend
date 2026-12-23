@@ -12,7 +12,10 @@ export const FinesSuspenseItemStore = signalStore(
     unsavedChanges: false,
   })),
   withMethods((store) => ({
-    /** Supplies the submitted business unit to the shared permission guard, independently of draft edits. */
+    /**
+     * Supplies the submitted business unit to the shared permission guard, independently of draft edits.
+     * @returns The submitted business-unit ID, or null when no search has been submitted.
+     */
     resolveBusinessUnitId(): number | null {
       return store.searchCriteria()?.businessUnitId ?? null;
     },
@@ -36,6 +39,9 @@ export const FinesSuspenseItemStore = signalStore(
     setUnsavedChanges(unsavedChanges: boolean): void {
       patchState(store, { unsavedChanges });
     },
+    /**
+     * Clears the retained business unit, submitted search, action and edit warning when the journey is left.
+     */
     resetStore(): void {
       patchState(store, {
         selectedBusinessUnitId: null,
