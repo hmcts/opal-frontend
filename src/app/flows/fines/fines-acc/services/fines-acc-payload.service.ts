@@ -111,7 +111,8 @@ export class FinesAccPayloadService {
   }
 
   /**
-   * Builds the complete payment group without clearing bank values when BACS is turned off.
+   * Includes bank details only for a BACS payment change. Enabling BACS requires all four values,
+   * even when the saved bank details have not changed. Turning BACS off preserves them by omission.
    * Sort codes are normalized when the release setting allows separators.
    *
    * @param initialState - The form state populated from the saved creditor details.
@@ -123,15 +124,16 @@ export class FinesAccPayloadService {
     formState: IFinesAccMinorCreditorAddAmendConvertState,
   ): IOpalFinesMinorCreditorPaymentUpdate | undefined {
     const allowSortCodeSeparators = this.release1A12Enabled;
-    if (!hasMinorCreditorPaymentChanged(initialState, formState, allowSortCodeSeparators)) {
+    if (
+      formState.facc_minor_creditor_pay_by_bacs !== true ||
+      !hasMinorCreditorPaymentChanged(initialState, formState, allowSortCodeSeparators)
+    ) {
       return undefined;
     }
 
-    const payByBacs = formState.facc_minor_creditor_pay_by_bacs === true;
     const sortCode = formState.facc_minor_creditor_bank_sort_code;
     const submittedSortCode = allowSortCodeSeparators ? normalizeSortCode(sortCode) : sortCode;
     return {
-      pay_by_bacs: payByBacs,
       account_name: formState.facc_minor_creditor_bank_account_name,
       sort_code: submittedSortCode,
       account_number: formState.facc_minor_creditor_bank_account_number,
@@ -522,8 +524,8 @@ export class FinesAccPayloadService {
   }
 
   /**
-   * Builds a PATCH with party and address details, adding the complete payment group only when
-   * payment settings change. The existing payment hold is preserved.
+   * Builds a PATCH with party and address details, an independent BACS flag when changed,
+   * and bank details when required. The existing payment hold is preserved.
    *
    * @param currentData - The current creditor-tab data from the API.
    * @param formState - The submitted minor creditor amend form state.
@@ -534,7 +536,10 @@ export class FinesAccPayloadService {
     formState: IFinesAccMinorCreditorAddAmendConvertState,
   ) {
     const isCompany = formState.facc_minor_creditor_creditor_type === 'company';
-    const payment = this.buildMinorCreditorPaymentUpdate(this.mapMinorCreditorAccountPayload(currentData), formState);
+    const initialState = this.mapMinorCreditorAccountPayload(currentData);
+    const payByBacs = formState.facc_minor_creditor_pay_by_bacs === true;
+    const payByBacsChanged = payByBacs !== (initialState.facc_minor_creditor_pay_by_bacs === true);
+    const payment = this.buildMinorCreditorPaymentUpdate(initialState, formState);
 
     return {
       party_details: {
@@ -569,6 +574,7 @@ export class FinesAccPayloadService {
         postcode: formState.facc_minor_creditor_post_code,
       },
       ...(payment && { payment }),
+      ...(payByBacsChanged && { pay_by_bacs: { pay_by_bacs: payByBacs } }),
     } satisfies IOpalFinesUpdateMinorCreditorAccountPayload;
   }
 

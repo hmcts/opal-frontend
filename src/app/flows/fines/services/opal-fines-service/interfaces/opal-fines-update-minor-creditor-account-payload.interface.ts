@@ -5,11 +5,11 @@ export interface IOpalFinesUpdateMinorCreditorAccountPayload {
   party_details?: IOpalFinesDefendantAccountPartyDetails | null;
   address?: IOpalFinesDefendantAccountAddress | null;
   payment?: IOpalFinesMinorCreditorPaymentUpdate | null;
+  pay_by_bacs?: { pay_by_bacs: boolean };
   payment_hold?: { hold_payment: boolean } | null;
 }
 
 export interface IOpalFinesMinorCreditorPaymentUpdate {
-  pay_by_bacs: boolean;
   account_name: string | null;
   sort_code: string | null;
   account_number: string | null;

@@ -3370,6 +3370,24 @@ describe('OpalFines', () => {
       req.flush(responseBody, responseOptions);
     });
 
+    it('should PATCH the BACS flag independently of bank details', () => {
+      const payload = { pay_by_bacs: { pay_by_bacs: false } };
+      const version = '"1"';
+      const businessUnitId = '77';
+
+      service.updateMinorCreditorAccount(accountId, payload, version, businessUnitId).subscribe((response) => {
+        expect(response).toEqual(responseBody);
+      });
+
+      const req = httpMock.expectOne(expectedUrl);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual(payload);
+      expect(req.request.headers.get('If-Match')).toBe(version);
+      expect(req.request.headers.get('Business-Unit-Id')).toBe(businessUnitId);
+
+      req.flush(responseBody, responseOptions);
+    });
+
     it('should send a PATCH request without optional headers when values are not provided', () => {
       const payload = OPAL_FINES_MINOR_CREDITOR_UPDATE_PAYLOAD_MOCK;
       const version = '';

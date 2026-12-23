@@ -422,7 +422,6 @@ describe('Minor Creditor Account Enquiry - Amend Minor Creditor Details', () => 
       cy.get(AMEND.submitButton).click();
 
       cy.wait('@patchMinorCreditorAccount').its('request.body.payment').should('deep.equal', {
-        pay_by_bacs: true,
         account_name: 'Amend Minor Co Ltd',
         sort_code: '024466',
         account_number: '12345678',
@@ -478,7 +477,6 @@ describe('Minor Creditor Account Enquiry - Amend Minor Creditor Details', () => 
         .should((body) => {
           expect(body).to.have.all.keys('party_details', 'address', 'payment');
           expect(body.payment).to.deep.equal({
-            pay_by_bacs: true,
             account_name: 'Amend Minor Co Ltd',
             sort_code: '112233',
             account_number: '12345678',
@@ -502,14 +500,8 @@ describe('Minor Creditor Account Enquiry - Amend Minor Creditor Details', () => 
       cy.wait('@patchMinorCreditorAccount')
         .its('request.body')
         .should((body) => {
-          expect(body).to.have.all.keys('party_details', 'address', 'payment');
-          expect(body.payment).to.deep.equal({
-            pay_by_bacs: false,
-            account_name: 'Amend Minor Co Ltd',
-            sort_code: '112233',
-            account_number: '12345678',
-            account_reference: 'MCREF123',
-          });
+          expect(body).to.have.all.keys('party_details', 'address', 'pay_by_bacs');
+          expect(body.pay_by_bacs).to.deep.equal({ pay_by_bacs: false });
         });
     },
   );

@@ -19,10 +19,10 @@ export const OPAL_FINES_MINOR_CREDITOR_UPDATE_PAYLOAD_MOCK: IOpalFinesUpdateMino
     postcode: 'RG1 1ET',
   },
   payment: {
-    account_name: null,
-    sort_code: null,
-    account_number: null,
+    account_name: 'Test Account',
+    sort_code: '112233',
+    account_number: '12345678',
     account_reference: 'REF',
-    pay_by_bacs: true,
   },
+  pay_by_bacs: { pay_by_bacs: true },
 };
