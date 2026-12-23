@@ -1,0 +1,9 @@
+<div class="govuk-grid-column-full">
+  <app-fines-acc-write-off-select-type-form
+    [caption]="caption()"
+    [initialType]="initialType"
+    (unsavedChanges)="stateUnsavedChanges = $event"
+    (formSubmit)="handleContinue($event.formData.writeOffType)"
+    (cancelRequested)="cancel()"
+  />
+</div>
