@@ -1,5 +1,9 @@
+import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
+import { PermissionsService } from '@hmcts/opal-frontend-common/services/permissions-service';
+import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
+import { TFinesSuspenseItemAction } from '../types/fines-suspense-item-action.type';
 import { FinesSuspenseItemResultsFoundComponent } from './fines-suspense-item-results-found/fines-suspense-item-results-found.component';
-import { IOpalFinesSuspenseItemSummary } from '@services/fines/opal-fines-service/interfaces/opal-fines-suspense-item-summary.interface';
+import { IFinesSuspenseItemResults } from '../interfaces/fines-suspense-item-results.interface';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnDestroy, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -25,6 +29,8 @@ import { navigateToSuspenseItemResults } from '../utils/fines-suspense-item-navi
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FinesSuspenseItemResultsComponent extends AbstractFormParentBaseComponent implements OnDestroy {
+  private readonly permissionsService = inject(PermissionsService);
+  private readonly globalStore = inject(GlobalStore);
   private readonly destroyRef = inject(DestroyRef);
   private readonly navigationRouter = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -34,14 +40,48 @@ export class FinesSuspenseItemResultsComponent extends AbstractFormParentBaseCom
   private readonly routeData = toSignal(this.route.data, { initialValue: this.route.snapshot.data });
 
   public readonly isSearching = signal(false);
-  public readonly summary = computed(() => this.routeData()['summary'] as IOpalFinesSuspenseItemSummary | null);
+  public readonly results = computed(() => this.routeData()['results'] as IFinesSuspenseItemResults | null);
   public readonly businessUnitName = computed(() => this.suspenseItemStore.selectedBusinessUnitName() ?? '');
   public readonly initialReference = computed(() => this.routeParameters().get('suspenseItemId') ?? '');
+  public readonly canManageSuspenseItem = computed(() => {
+    const result = this.results();
+    const roles = this.globalStore.userState().business_unit_users ?? [];
+    // The shared permission service allows empty roles; management actions must fail closed.
+    return (
+      result !== null &&
+      roles.length > 0 &&
+      this.permissionsService.hasBusinessUnitPermissionAccess(
+        FINES_PERMISSIONS['manage-suspense-items'],
+        result.summary.business_unit_details.business_unit_id,
+        roles,
+      )
+    );
+  });
   public override stateUnsavedChanges = false;
 
   /**
-   * Searches within the stored business unit and restores the leave warning if navigation fails or is cancelled.
-   * Results navigation runs asynchronously.
+   * Captures an authorised action before opening rejection journey for either balance.
+   * Draft reference edits remain subject to the existing route-leaving warning.
+   * @param action - The management action selected for the displayed item.
+   */
+  public handleActionSelected(action: TFinesSuspenseItemAction): void {
+    if (!this.canManageSuspenseItem() || this.isSearching()) {
+      return;
+    }
+    this.suspenseItemStore.setSelectedAction(action);
+    void this.navigationRouter.navigate([
+      '/',
+      FINES_ROUTING_PATHS.root,
+      FINES_SUSPENSE_ITEM_ROUTING_PATHS.root,
+      ...FINES_SUSPENSE_ITEM_ROUTING_PATHS.children.actionReject
+        .replace(':suspenseItemId', this.initialReference())
+        .split('/'),
+    ]);
+  }
+
+  /**
+   * Searches within the stored business unit. If navigation fails or is cancelled, restores the previous
+   * criteria and leave warning. Results navigation runs asynchronously.
    * @param form - Validated values emitted by the results search form.
    */
   public handleFormSubmit(form: IAbstractFormBaseForm<IFinesSuspenseItemResultsSearchFormState>): void {
@@ -51,11 +91,15 @@ export class FinesSuspenseItemResultsComponent extends AbstractFormParentBaseCom
       return;
     }
 
+    // If the new request fails or navigation is cancelled, the current item stays on screen.
+    // Keep its criteria so its action links and the rejection guard still use the same reference.
+    const previousCriteria = this.suspenseItemStore.searchCriteria()!;
     const reference = form.formData.fsir_suspense_reference_number;
-    this.suspenseItemStore.setSearchCriteria({ ...this.suspenseItemStore.searchCriteria()!, reference });
+    this.suspenseItemStore.setSearchCriteria({ ...previousCriteria, reference });
     this.isSearching.set(true);
     void navigateToSuspenseItemResults(this.navigationRouter, reference, () => {
       if (!this.destroyRef.destroyed) {
+        this.suspenseItemStore.setSearchCriteria(previousCriteria);
         this.handleUnsavedChanges(true);
       }
     }).finally(() => {

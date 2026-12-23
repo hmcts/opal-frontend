@@ -1,4 +1,5 @@
 export interface IOpalFinesPaths {
+  suspenseItems: string;
   suspenseAccounts: string;
   businessUnitRefData: string;
   businessUnitOutstandingAutoPaymentCount: string;

@@ -1,3 +1,4 @@
+import { FINES_SUSPENSE_ITEM_HISTORY_MOCK } from '../../fines-suspense-item/mocks/fines-suspense-item-history.mock';
 import { OPAL_FINES_SUSPENSE_ITEM_SUMMARY_MOCK } from './mocks/opal-fines-suspense-item-summary.mock';
 import { OPAL_FINES_SUSPENSE_ITEM_SUMMARY_EMPTY_MOCK } from './mocks/opal-fines-suspense-item-summary-empty.mock';
 import { OPAL_FINES_SOURCE_MAPPINGS_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-source-mappings.mock';
@@ -144,6 +145,44 @@ describe('OpalFines', () => {
 
   afterEach(() => {
     httpMock.verify();
+  });
+
+  it('requests current suspense History using the internal ID and business-unit header without caching', () => {
+    for (let requestNumber = 0; requestNumber < 2; requestNumber++) {
+      const received = vi.fn();
+      service.getSuspenseItemHistory(77, 19765001).subscribe(received);
+      const request = httpMock.expectOne('/opal-fines-service/suspense-items/19765001/history');
+      expect(request.request.method).toBe('GET');
+      expect(request.request.headers.get('Business-Unit-Id')).toBe('77');
+      request.flush(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
+      expect(received).toHaveBeenCalledExactlyOnceWith(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
+    }
+  });
+
+  it('retries a transient suspense History failure through the existing interceptor', async () => {
+    vi.useFakeTimers();
+    try {
+      const received = vi.fn();
+      service.getSuspenseItemHistory(77, 19765001).subscribe(received);
+      const url = '/opal-fines-service/suspense-items/19765001/history';
+      httpMock.expectOne(url).flush({}, { status: 503, statusText: 'Service Unavailable' });
+      await vi.runAllTimersAsync();
+      const retry = httpMock.expectOne(url);
+      expect(retry.request.headers.get('Business-Unit-Id')).toBe('77');
+      retry.flush(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
+      expect(received).toHaveBeenCalledExactlyOnceWith(FINES_SUSPENSE_ITEM_HISTORY_MOCK);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('propagates a non-retryable suspense History failure', () => {
+    const failed = vi.fn();
+    service.getSuspenseItemHistory(77, 19765001).subscribe({ error: failed });
+    const url = '/opal-fines-service/suspense-items/19765001/history';
+    httpMock.expectOne(url).flush({}, { status: 404, statusText: 'Not Found' });
+    expect(failed).toHaveBeenCalledOnce();
+    httpMock.expectNone(url);
   });
 
   it('requests a suspense summary with its BU and encoded reference, preserving the response', () => {
