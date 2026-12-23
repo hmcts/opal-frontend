@@ -1863,6 +1863,20 @@ describe('OpalFines', () => {
     req.flush(expectedResponse);
   });
 
+  it('accepts the explicit current-account flag and preserves the heading version', () => {
+    const accountId = 77;
+    const onHeading = vi.fn((header) => {
+      expect(header.allow_writeoffs).toBe(true);
+      expect(header.version).toBe('"7"');
+    });
+
+    service.getDefendantAccountHeadingData(accountId).subscribe(onHeading);
+    const request = httpMock.expectOne(`${OPAL_FINES_PATHS.defendantAccounts}/${accountId}/header-summary`);
+    request.flush({ ...FINES_ACC_DEFENDANT_DETAILS_HEADER_MOCK, allow_writeoffs: true }, { headers: { ETag: '"7"' } });
+
+    expect(onHeading).toHaveBeenCalledOnce();
+  });
+
   it.each([77, '9007199254740993'])('should getDefendantAccountAtAGlance data for account %s', (account_id) => {
     const expectedResponse = {
       ...OPAL_FINES_ACCOUNT_DEFENDANT_AT_A_GLANCE_MOCK,

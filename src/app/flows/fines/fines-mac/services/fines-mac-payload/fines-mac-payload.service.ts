@@ -37,6 +37,7 @@ import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service';
 import {
   RELEASE_1A_1_2_FEATURE_FLAG,
+  RELEASE_1A_1_3_FEATURE_FLAG,
   RELEASE_1C_BANKING_INTERFACES_FEATURE_FLAG,
 } from '../../../constants/release-feature-flags.constant';
 import { getFeatureFlagReleaseState } from '../../../utils/fines-section-permissions.utils';
@@ -53,6 +54,9 @@ export class FinesMacPayloadService {
 
   private get isR1A12Enabled(): boolean {
     return getFeatureFlagReleaseState(this.globalStore.featureFlags())[RELEASE_1A_1_2_FEATURE_FLAG] === true;
+  }
+  private get isR1A13Enabled(): boolean {
+    return getFeatureFlagReleaseState(this.globalStore.featureFlags())[RELEASE_1A_1_3_FEATURE_FLAG] === true;
   }
 
   private normalizeTelephoneNumbers(defendant: IFinesMacPayloadAccountDefendantComplete): void {
@@ -139,6 +143,7 @@ export class FinesMacPayloadService {
       fixedPenaltyDetails,
       accountType,
       this.isR1A12Enabled,
+      this.isR1A13Enabled,
     );
 
     // Return our payload object
