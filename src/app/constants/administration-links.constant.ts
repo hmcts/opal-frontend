@@ -1,8 +1,9 @@
-import { IDashboardPageConfigurationLink } from '@hmcts/opal-frontend-common/pages/dashboard-page/interfaces';
+import { IDashboardLink } from '@app/pages/dashboard/interfaces/dashboard-link.interface';
 import { FINES_ROUTING_PATHS } from '@app/flows/fines/routing/constants/fines-routing-paths.constant';
 import { FINES_DASHBOARD_ROUTING_PATHS } from '@app/flows/fines/constants/fines-dashboard-routing-paths.constant';
 import { FINES_PERMISSIONS } from 'src/app/constants/fines-permissions.constant';
-export const ADMINISTRATION_LINKS: IDashboardPageConfigurationLink[] = [
+import { RELEASE_1D_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG } from '@app/flows/fines/constants/release-feature-flags.constant';
+export const ADMINISTRATION_LINKS: IDashboardLink[] = [
   {
     id: 'testAdministrationLink',
     text: 'Test Administration Link',
@@ -28,6 +29,7 @@ export const ADMINISTRATION_LINKS: IDashboardPageConfigurationLink[] = [
     ],
     fragment: null,
     permissionIds: [FINES_PERMISSIONS['auto-enforcement']],
+    featureFlag: RELEASE_1D_AUTO_ENFORCEMENT_CONFIG_FEATURE_FLAG,
     newTab: false,
     style: null,
   },
