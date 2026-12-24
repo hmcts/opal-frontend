@@ -2,11 +2,13 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   EventEmitter,
   Input,
   OnDestroy,
   OnInit,
   Output,
+  ViewChild,
   inject,
 } from '@angular/core';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
@@ -21,7 +23,6 @@ import { GovukErrorSummaryComponent } from '@hmcts/opal-frontend-common/componen
 import { GovukHeadingWithCaptionComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-heading-with-caption';
 import {
   GovukRadioComponent,
-  GovukRadiosConditionalComponent,
   GovukRadiosItemComponent,
 } from '@hmcts/opal-frontend-common/components/govuk/govuk-radio';
 import { GovukTextInputComponent } from '@hmcts/opal-frontend-common/components/govuk/govuk-text-input';
@@ -71,7 +72,6 @@ const SINGLE_ASCII_CHARACTERS_PATTERN_VALIDATOR = patternValidator(SINGLE_ASCII_
     GovukErrorSummaryComponent,
     GovukHeadingWithCaptionComponent,
     GovukRadioComponent,
-    GovukRadiosConditionalComponent,
     GovukRadiosItemComponent,
     GovukTextInputComponent,
     GovukTextInputPrefixSuffixComponent,
@@ -91,10 +91,13 @@ export class FinesAccEnfActionAddFormComponent extends AbstractFormBaseComponent
   private readonly addService = inject(FinesAccEnfActionAddService);
   private readonly dateService = inject(DateService);
 
+  @ViewChild('paymentTermsSection') private readonly paymentTermsSection?: ElementRef<HTMLElement>;
+
   protected override fieldErrors: IAbstractFormBaseFieldErrors = {};
   protected override formSubmit = new EventEmitter<IAbstractFormBaseForm<IFinesAccEnfActionAddFormState>>();
   public override formControlErrorMessages: IAbstractFormControlErrorMessage = {};
-  public readonly paymentTerms = Object.entries(FINES_PAYMENT_TERMS_OPTIONS).map(([key, value]) => ({ key, value }));
+  public readonly paymentTermLabels = FINES_PAYMENT_TERMS_OPTIONS;
+  public readonly paymentTerms = Object.entries(this.paymentTermLabels).map(([key, value]) => ({ key, value }));
   public readonly frequencyOptions = Object.entries(FINES_PAYMENT_TERMS_FREQUENCY_OPTIONS).map(([key, value]) => ({
     key,
     value,
@@ -104,6 +107,7 @@ export class FinesAccEnfActionAddFormComponent extends AbstractFormBaseComponent
   public readonly paymentTermKeys = FINES_ACC_ENF_ACTION_ADD_PAYMENT_TERM_KEYS;
   public readonly paymentTermsConditionalIdPrefix = FINES_ACC_ENF_ACTION_ADD_PAYMENT_TERMS_CONDITIONAL_ID_PREFIX;
   public showPaymentTermsFields = false;
+  public paymentTermsFieldsMounted = false;
 
   @Input({ required: true }) public accountNumber!: string;
   @Input({ required: true }) public actionTitle!: string;
@@ -172,6 +176,8 @@ export class FinesAccEnfActionAddFormComponent extends AbstractFormBaseComponent
         const paymentTermsControl = this.form.get(CONTROL_NAMES.paymentTerms)!;
         this.showPaymentTermsFields = value === true;
         if (this.showPaymentTermsFields) {
+          // Keep the date pickers mounted after the first Yes to avoid registering their listeners again.
+          this.paymentTermsFieldsMounted = true;
           paymentTermsControl.setValidators(Validators.required);
         } else {
           paymentTermsControl.clearValidators();
@@ -306,6 +312,11 @@ export class FinesAccEnfActionAddFormComponent extends AbstractFormBaseComponent
     FINES_ACC_ENF_ACTION_ADD_CLEAR_PAYMENT_TERMS_CONTROL_NAMES.forEach((controlName) =>
       this.form.get(controlName)?.setValue(null),
     );
+
+    // MoJ updates the toggle label on calendar selection, but does not reset it when the input is cleared.
+    this.paymentTermsSection?.nativeElement
+      .querySelectorAll('.moj-datepicker__toggle .govuk-visually-hidden')
+      .forEach((label) => (label.textContent = 'Choose date'));
   }
 
   /**
