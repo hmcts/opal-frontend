@@ -1,7 +1,6 @@
 import { IOpalFinesUpdateMinorCreditorAccountPayload } from '../interfaces/opal-fines-update-minor-creditor-account-payload.interface';
 
 export const OPAL_FINES_MINOR_CREDITOR_UPDATE_PAYLOAD_MOCK: IOpalFinesUpdateMinorCreditorAccountPayload = {
-  creditor_account_id: '99000000000800',
   party_details: {
     party_id: '99000000000900',
     organisation_flag: true,
@@ -20,11 +19,10 @@ export const OPAL_FINES_MINOR_CREDITOR_UPDATE_PAYLOAD_MOCK: IOpalFinesUpdateMino
     postcode: 'RG1 1ET',
   },
   payment: {
-    account_name: null,
-    sort_code: null,
-    account_number: null,
+    account_name: 'Test Account',
+    sort_code: '112233',
+    account_number: '12345678',
     account_reference: 'REF',
-    pay_by_bacs: true,
-    hold_payment: false,
   },
+  pay_by_bacs: { pay_by_bacs: true },
 };

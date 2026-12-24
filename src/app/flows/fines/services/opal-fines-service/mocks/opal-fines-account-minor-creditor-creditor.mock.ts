@@ -2,6 +2,7 @@ import { IOpalFinesAccountMinorCreditorCreditor } from '../interfaces/opal-fines
 
 export const OPAL_FINES_ACCOUNT_MINOR_CREDITOR_CREDITOR_MOCK: IOpalFinesAccountMinorCreditorCreditor = {
   version: null,
+  repayment: false,
   creditor_account_id: 'ACC-123456',
   party_details: {
     party_id: 'PARTY-001',

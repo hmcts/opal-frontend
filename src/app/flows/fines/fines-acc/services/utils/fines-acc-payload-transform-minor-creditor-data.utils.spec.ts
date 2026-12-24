@@ -14,12 +14,18 @@ describe('transformMinorCreditorAccountPayload', () => {
     expect(result).toEqual(MOCK_FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_COMPANY_FORM.formData);
   });
 
-  it('should map individual minor creditor data without BACS details into amend form state', () => {
+  it('should retain saved bank values when mapping an individual account with BACS turned off', () => {
     const minorCreditorData = structuredClone(OPAL_FINES_ACCOUNT_MINOR_CREDITOR_CREDITOR_INDIVIDUAL_MOCK);
 
     const result = transformMinorCreditorAccountPayload(minorCreditorData);
 
-    expect(result).toEqual(MOCK_FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_INDIVIDUAL_FORM.formData);
+    expect(result).toEqual({
+      ...MOCK_FINES_ACC_MINOR_CREDITOR_ADD_AMEND_CONVERT_INDIVIDUAL_FORM.formData,
+      facc_minor_creditor_bank_account_name: minorCreditorData.payment.account_name,
+      facc_minor_creditor_bank_sort_code: '123456',
+      facc_minor_creditor_bank_account_number: minorCreditorData.payment.account_number,
+      facc_minor_creditor_bank_account_reference: minorCreditorData.payment.account_reference,
+    });
   });
 
   it('should map missing individual name details to null', () => {

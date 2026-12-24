@@ -65,7 +65,7 @@ import { IOpalFinesResultRefData } from './interfaces/opal-fines-result-ref-data
 import { FINES_ACC_MINOR_CREDITOR_DETAILS_HEADER_MOCK } from '../../fines-acc/fines-acc-minor-creditor-details/mocks/fines-acc-minor-creditor-details-header.mock';
 import { IOpalFinesEnforcersRefData } from './interfaces/opal-fines-enforcers-ref-data.interface';
 import { IOpalFinesEnforcer } from './interfaces/opal-fines-enforcer.interface';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { Router } from '@angular/router';
 import { httpErrorInterceptor } from '@hmcts/opal-frontend-common/interceptors/http-error';
 import { AppInsightsService } from '@hmcts/opal-frontend-common/services/app-insights-service';
@@ -75,6 +75,8 @@ import { IOpalFinesApr } from './interfaces/opal-fines-apr.interface';
 import { OPAL_FINES_ENFORCER_MOCK } from './mocks/opal-fines-enforcer.mock';
 import { OPAL_FINES_MINOR_CREDITOR_UPDATE_PAYLOAD_MOCK } from './mocks/opal-fines-minor-creditor-update-payload.mock';
 import { OPAL_FINES_ACCOUNT_MINOR_CREDITOR_CREDITOR_MOCK } from './mocks/opal-fines-account-minor-creditor-creditor.mock';
+import { IOpalFinesMinorCreditorAccountResponse } from './interfaces/opal-fines-minor-creditor-account-response.interface';
+import { IOpalFinesUpdateMinorCreditorAccountResponse } from './interfaces/opal-fines-update-minor-creditor-account-response.interface';
 import { OPAL_FINES_CENTRAL_FUND_RESPONSE_MOCK } from './mocks/opal-fines-central-funds-response.mock';
 import { OPAL_FINES_DEFENDANT_ACCOUNT_HISTORY_PARAMS_MOCK } from './mocks/opal-fines-defendant-account-history-params.mock';
 import { FINES_ACC_MAJOR_CREDITOR_DETAILS_HEADER_MOCK } from '../../fines-acc/fines-acc-major-creditor-details/mocks/fines-acc-major-creditor-details-header.mock';
@@ -3214,6 +3216,37 @@ describe('OpalFines', () => {
       expect(req.request.method).toBe('GET');
       req.flush(expectedResponse);
     });
+
+    it.each([
+      { pay_by_bacs: true, hold_payment: true },
+      {
+        pay_by_bacs: true,
+        hold_payment: true,
+        account_name: null,
+        sort_code: null,
+        account_number: null,
+        account_reference: null,
+      },
+    ])('should return the repayment flag when bank details are redacted (%j)', (payment) => {
+      const accountId = 99000000000800;
+      const { creditor_account_id, party_details, address } = OPAL_FINES_ACCOUNT_MINOR_CREDITOR_CREDITOR_MOCK;
+      const responseBody: IOpalFinesMinorCreditorAccountResponse = {
+        creditor_account_id,
+        party_details,
+        address,
+        repayment: true,
+        payment,
+      };
+      const version = '"2"';
+
+      service.getMinorCreditorAccount(accountId).subscribe((response) => {
+        expect(response).toEqual({ ...responseBody, version });
+      });
+
+      const req = httpMock.expectOne(`${OPAL_FINES_PATHS.minorCreditorAccounts}/${accountId}`);
+      expect(req.request.method).toBe('GET');
+      req.flush(responseBody, { headers: { ETag: version } });
+    });
   });
 
   describe('getMajorCreditorAccountHistoryAndNotesTabData', () => {
@@ -3339,15 +3372,19 @@ describe('OpalFines', () => {
   });
 
   describe('updateMinorCreditorAccount', () => {
-    it('should send a PATCH request with If-Match and Business-Unit-Id headers when provided', () => {
-      const accountId = 99000000000800;
-      const payload = OPAL_FINES_MINOR_CREDITOR_UPDATE_PAYLOAD_MOCK;
-      const version = 'v1';
+    const accountId = 99000000000800;
+    const expectedUrl = `${OPAL_FINES_PATHS.minorCreditorAccounts}/${accountId}`;
+    const responseBody = { creditor_account_id: accountId } satisfies IOpalFinesUpdateMinorCreditorAccountResponse;
+    const responseOptions = { headers: { ETag: '"2"' } };
+
+    it.each([true, false])('should PATCH only the hold flag %s with the account headers', (holdPayment) => {
+      const payload = { payment_hold: { hold_payment: holdPayment } };
+      const version = '"1"';
       const businessUnitId = '77';
-      const expectedUrl = `${OPAL_FINES_PATHS.minorCreditorAccounts}/${accountId}`;
 
       service.updateMinorCreditorAccount(accountId, payload, version, businessUnitId).subscribe((response) => {
-        expect(response).toEqual(payload);
+        expectTypeOf(response).toEqualTypeOf<IOpalFinesUpdateMinorCreditorAccountResponse>();
+        expect(response).toEqual(responseBody);
       });
 
       const req = httpMock.expectOne(expectedUrl);
@@ -3356,17 +3393,33 @@ describe('OpalFines', () => {
       expect(req.request.headers.get('If-Match')).toBe(version);
       expect(req.request.headers.get('Business-Unit-Id')).toBe(businessUnitId);
 
-      req.flush(payload);
+      req.flush(responseBody, responseOptions);
+    });
+
+    it('should PATCH the BACS flag independently of bank details', () => {
+      const payload = { pay_by_bacs: { pay_by_bacs: false } };
+      const version = '"1"';
+      const businessUnitId = '77';
+
+      service.updateMinorCreditorAccount(accountId, payload, version, businessUnitId).subscribe((response) => {
+        expect(response).toEqual(responseBody);
+      });
+
+      const req = httpMock.expectOne(expectedUrl);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual(payload);
+      expect(req.request.headers.get('If-Match')).toBe(version);
+      expect(req.request.headers.get('Business-Unit-Id')).toBe(businessUnitId);
+
+      req.flush(responseBody, responseOptions);
     });
 
     it('should send a PATCH request without optional headers when values are not provided', () => {
-      const accountId = 99000000000800;
       const payload = OPAL_FINES_MINOR_CREDITOR_UPDATE_PAYLOAD_MOCK;
       const version = '';
-      const expectedUrl = `${OPAL_FINES_PATHS.minorCreditorAccounts}/${accountId}`;
 
       service.updateMinorCreditorAccount(accountId, payload, version).subscribe((response) => {
-        expect(response).toEqual(payload);
+        expect(response).toEqual(responseBody);
       });
 
       const req = httpMock.expectOne(expectedUrl);
@@ -3375,7 +3428,7 @@ describe('OpalFines', () => {
       expect(req.request.headers.has('If-Match')).toBe(false);
       expect(req.request.headers.has('Business-Unit-Id')).toBe(false);
 
-      req.flush(payload);
+      req.flush(responseBody, responseOptions);
     });
   });
 });

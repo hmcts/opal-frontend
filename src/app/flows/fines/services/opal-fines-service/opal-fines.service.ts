@@ -71,9 +71,11 @@ import { IOpalFinesResultsParams } from './interfaces/opal-fines-results-params.
 import { IOpalFinesEnforcersRefData } from './interfaces/opal-fines-enforcers-ref-data.interface';
 import { IOpalFinesEnforcer } from './interfaces/opal-fines-enforcer.interface';
 import { IOpalFinesUpdateMinorCreditorAccountPayload } from './interfaces/opal-fines-update-minor-creditor-account-payload.interface';
+import { IOpalFinesUpdateMinorCreditorAccountResponse } from './interfaces/opal-fines-update-minor-creditor-account-response.interface';
 import { IOpalFinesAddEnforcementActionPayload } from './interfaces/opal-fines-add-enforcement-action-payload.interface';
 import { IOpalFinesRemoveEnforcementHoldPayload } from './interfaces/opal-fines-remove-enforcement-hold-payload.interface';
 import { IOpalFinesAccountMinorCreditorCreditor } from './interfaces/opal-fines-account-minor-creditor-creditor.interface';
+import { IOpalFinesMinorCreditorAccountResponse } from './interfaces/opal-fines-minor-creditor-account-response.interface';
 import { IOpalFinesDraftAccountPatchRequestPayload } from '@services/fines/opal-fines-service/interfaces/opal-fines-draft-account-patch-request-payload.interface';
 import { IOpalFinesDeleteDefendantAccountPartyPayload } from './interfaces/opal-fines-delete-defendant-account-party-payload.interface';
 import { IOpalFinesCentralFund } from './interfaces/opal-fines-account-central-fund.interface';
@@ -1697,18 +1699,20 @@ export class OpalFines {
   }
 
   /**
-   * Updates/Patches new data to a minor creditor account.
+   * Sends a partial update to a minor creditor account.
    *
    * @param accountId - The unique identifier of the minor creditor account to update.
-   * @param payload - The payload containing the updated account information.
-   * @returns An Observable that emits the updated minor creditor account.
+   * @param payload - The account groups to update, including an independent payment hold when applicable.
+   * @param version - The current account version sent in the If-Match header when supplied.
+   * @param businessUnitId - The account's business unit ID sent in the Business-Unit-Id header when supplied.
+   * @returns An Observable that emits the PATCH response body containing the creditor account ID.
    */
   public updateMinorCreditorAccount(
     accountId: number,
     payload: IOpalFinesUpdateMinorCreditorAccountPayload,
     version: string,
     businessUnitId?: string,
-  ): Observable<IOpalFinesUpdateMinorCreditorAccountPayload> {
+  ): Observable<IOpalFinesUpdateMinorCreditorAccountResponse> {
     const url = `${OPAL_FINES_PATHS.minorCreditorAccounts}/${accountId}`;
     const headers: Record<string, string> = {};
     if (version) {
@@ -1718,12 +1722,11 @@ export class OpalFines {
       headers['Business-Unit-Id'] = businessUnitId;
     }
 
-    return this.http.patch<IOpalFinesUpdateMinorCreditorAccountPayload>(url, payload, { headers });
+    return this.http.patch<IOpalFinesUpdateMinorCreditorAccountResponse>(url, payload, { headers });
   }
 
   /**
-   * Retrieves the minor creditor account details. Used for the creditor tab.
-   * If the account details for the specified tab are not already cached, it makes an HTTP request to fetch the data and caches it for future use.
+   * Retrieves and caches the minor creditor's Creditor tab data, including the account version from the ETag header.
    *
    * @param account_id - The ID of the minor creditor account.
    * @returns An Observable that emits the account details for the creditor tab.
@@ -1732,14 +1735,14 @@ export class OpalFines {
     if (!this.cache.minorCreditorAccountCreditorCache$) {
       const url = `${OPAL_FINES_PATHS.minorCreditorAccounts}/${account_id}`;
       this.cache.minorCreditorAccountCreditorCache$ = this.http
-        .get<IOpalFinesAccountMinorCreditorCreditor>(
+        .get<IOpalFinesMinorCreditorAccountResponse>(
           url,
           this.withRetrySafeReadOptions({ observe: 'response' as const }),
         )
         .pipe(
-          map((response: HttpResponse<IOpalFinesAccountMinorCreditorCreditor>) => {
+          map((response: HttpResponse<IOpalFinesMinorCreditorAccountResponse>) => {
             const version = this.extractEtagVersion(response.headers);
-            const payload = response.body as IOpalFinesAccountMinorCreditorCreditor;
+            const payload = response.body as IOpalFinesMinorCreditorAccountResponse;
             return {
               ...payload,
               version,

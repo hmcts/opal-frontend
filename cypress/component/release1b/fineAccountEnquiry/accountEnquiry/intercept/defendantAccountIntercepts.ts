@@ -9,6 +9,7 @@ import { IOpalFinesAccountDefendantDetailsPaymentTermsLatest } from '@services/f
 import { IOpalFinesAccountDefendantDetailsConsolidatedAccount } from 'src/app/flows/fines/services/opal-fines-service/interfaces/opal-fines-account-defendant-account-consolidated-account.interface';
 import { IOpalFinesAccountMinorCreditorAtAGlance } from 'src/app/flows/fines/services/opal-fines-service/interfaces/opal-fines-account-minor-creditor-at-a-glance.interface';
 import { IOpalFinesAccountMinorCreditorCreditor } from 'src/app/flows/fines/services/opal-fines-service/interfaces/opal-fines-account-minor-creditor-creditor.interface';
+import { IOpalFinesUpdateMinorCreditorAccountResponse } from '@services/fines/opal-fines-service/interfaces/opal-fines-update-minor-creditor-account-response.interface';
 import { IOpalFinesAccountMinorCreditorDetailsHistoryAndNotesTabRefData } from 'src/app/flows/fines/services/opal-fines-service/interfaces/opal-fines-account-minor-creditor-details-history-and-notes-tab-ref-data.interface';
 import { IOpalFinesAccountDefendantDetailsHeader } from 'src/app/flows/fines/fines-acc/fines-acc-defendant-details/interfaces/fines-acc-defendant-details-header.interface';
 import { IOpalFinesAccountMinorCreditorDetailsHeader } from 'src/app/flows/fines/fines-acc/fines-acc-minor-creditor-details/interfaces/fines-acc-minor-creditor-details-header.interface';
@@ -127,45 +128,6 @@ export function interceptMinorCreditorAtAGlance(
 }
 
 /**
- * Intercepts repeated GET requests to the minor creditor "at-a-glance" endpoint and
- * returns the next mocked response in sequence on each call.
- *
- * When the number of requests exceeds the number of supplied responses, the final
- * response is reused for subsequent calls.
- *
- * @param accountId - The unique identifier for the minor creditor account.
- * @param responses - Ordered mocked responses to return across calls.
- * @param respHeaderEtag - The value to set for the ETag response header.
- * @returns Cypress chainable object with the alias 'getMinorCreditorAtAGlance'.
- */
-export function interceptMinorCreditorAtAGlanceSequence(
-  accountId: number,
-  responses: IOpalFinesAccountMinorCreditorAtAGlance[],
-  respHeaderEtag: string,
-) {
-  let callCount = 0;
-
-  return cy
-    .intercept(
-      {
-        method: 'GET',
-        url: `**/minor-creditor-accounts/${accountId}/at-a-glance`,
-        middleware: true,
-      },
-      (req) => {
-        const response = responses[Math.min(callCount, responses.length - 1)];
-        callCount += 1;
-        req.reply({
-          statusCode: 200,
-          headers: { ETag: respHeaderEtag },
-          body: response,
-        });
-      },
-    )
-    .as('getMinorCreditorAtAGlance');
-}
-
-/**
  * Intercepts the GET request to the minor creditor creditor-tab endpoint and mocks the response.
  *
  * @param accountId - The unique identifier for the minor creditor account.
@@ -188,16 +150,18 @@ export function interceptMinorCreditorCreditor(
 }
 
 /**
- * Intercepts the PATCH request that updates a minor creditor account.
+ * Stubs a successful minor creditor PATCH with the account ID and a new ETag.
  *
  * @param accountId - The unique identifier for the minor creditor account.
  * @returns Cypress chainable object with the alias 'patchMinorCreditorAccount'.
  */
 export function interceptPatchMinorCreditorAccount(accountId: number) {
+  const body: IOpalFinesUpdateMinorCreditorAccountResponse = { creditor_account_id: accountId };
   return cy
     .intercept('PATCH', `/opal-fines-service/minor-creditor-accounts/${accountId}`, {
       statusCode: 200,
-      body: {},
+      headers: { ETag: '"2"' },
+      body,
     })
     .as('patchMinorCreditorAccount');
 }
