@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormGroupDirective } from '@angular/forms';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FinesRoleMappingUploadComponent } from './fines-role-mapping-upload.component';
@@ -46,6 +46,16 @@ describe('FinesRoleMappingUploadComponent', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('returns to Administration without uploading the selected file when cancelled', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValueOnce(true);
+    selectFile(validCsv);
+
+    host.querySelector<HTMLAnchorElement>('opal-lib-govuk-cancel-link a')!.click();
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(['/', 'fines', 'dashboard', 'administration']);
+    http.expectNone({ method: 'POST', url: uploadUrl });
+  });
 
   it('asks for a file when submitted with no selection', () => {
     submit();
