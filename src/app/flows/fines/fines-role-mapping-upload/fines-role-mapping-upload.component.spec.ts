@@ -1,7 +1,10 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FormGroupDirective } from '@angular/forms';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+import { throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FinesRoleMappingUploadComponent } from './fines-role-mapping-upload.component';
 
@@ -48,6 +51,31 @@ describe('FinesRoleMappingUploadComponent', () => {
     submit();
     expectError('Select a CSV file');
     http.expectNone(uploadUrl);
+  });
+
+  it('rejects a two-file drop without posting either file', () => {
+    selectFile(validCsv);
+    const files = [new File([validCsv], 'first.csv'), new File([validCsv], 'second.csv')];
+    const drop = new Event('drop', { bubbles: true, cancelable: true });
+    Object.defineProperty(drop, 'dataTransfer', { value: { files } });
+    host.querySelector('.moj-multi-file-upload__dropzone')!.dispatchEvent(drop);
+    fixture.detectChanges();
+
+    submit();
+
+    expectError('Select a single CSV file');
+    http.expectNone({ method: 'POST', url: uploadUrl });
+  });
+
+  it('blocks submission when the form contains multiple files without a picker error', () => {
+    const form = fixture.debugElement.query(By.directive(FormGroupDirective)).injector.get(FormGroupDirective).form;
+    form.setValue({ role_mapping_file: [new File([validCsv], 'first.csv'), new File([validCsv], 'second.csv')] });
+    fixture.detectChanges();
+
+    submit();
+
+    expectError('Select a single CSV file');
+    http.expectNone({ method: 'POST', url: uploadUrl });
   });
 
   it.each([
@@ -188,6 +216,33 @@ describe('FinesRoleMappingUploadComponent', () => {
     request.flush({ validUsers: [], invalidEmails: [] });
     expectError('The role mapping file could not be accepted. Check the contents and try again.');
     expect(host.querySelector('#role-mapping-invalid-emails')).toBeNull();
+  });
+
+  it.each([
+    {
+      status: 401,
+      statusText: 'Unauthorized',
+      message: 'Your session has expired. Sign in again to upload the file.',
+    },
+    { status: 403, statusText: 'Forbidden', message: 'You do not have permission to upload the file.' },
+    { status: 413, statusText: 'Payload Too Large', message: 'The selected file must be 1 MB or smaller' },
+  ])('shows specific guidance for HTTP $status', ({ status, statusText, message }) => {
+    selectFile(validCsv);
+    submit();
+    http.expectOne({ method: 'POST', url: uploadUrl }).flush(null, { status, statusText });
+
+    expectError(message);
+  });
+
+  it('shows the generic upload error for a failure without an HTTP response', () => {
+    vi.spyOn(TestBed.inject(HttpClient), 'post').mockReturnValueOnce(
+      throwError(() => new Error('Upload request failed before a response was received')),
+    );
+    selectFile(validCsv);
+    submit();
+
+    expectError('The file could not be uploaded. Try again.');
+    http.expectNone({ method: 'POST', url: uploadUrl });
   });
 
   it('retains the file for retry if the upload fails', async () => {
