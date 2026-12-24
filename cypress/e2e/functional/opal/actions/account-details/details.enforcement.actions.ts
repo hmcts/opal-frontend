@@ -573,6 +573,15 @@ export class AccountDetailsEnforcementActions {
   }
 
   /**
+   * Searches the enforcement action choices and checks that the code cannot be selected.
+   * @param resultCode - The excluded enforcement result code.
+   */
+  public assertEnforcementActionUnavailable(resultCode: string): void {
+    cy.get(ENF_ACT.actionDropdown).should('be.visible').clear().type(resultCode);
+    cy.get(ENF_ACT.actionDropdownNoResults).should('be.visible').and('have.attr', 'aria-disabled', 'true');
+  }
+
+  /**
    * Submits the add enforcement action form.
    */
   public submitAddEnforcementActionForm(): void {
