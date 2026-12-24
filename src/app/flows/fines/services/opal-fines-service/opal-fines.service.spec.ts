@@ -661,6 +661,32 @@ describe('OpalFines', () => {
     });
   });
 
+  describe('getInterfaceJobProcessedFileSummary', () => {
+    it('requests a fresh summary by job ID on every visit', () => {
+      for (let visit = 0; visit < 2; visit++) {
+        const received = vi.fn();
+        service.getInterfaceJobProcessedFileSummary('9007199254740993').subscribe(received);
+        const request = httpMock.expectOne(`${OPAL_FINES_PATHS.interfaceJobs}/9007199254740993/processed-file-summary`);
+        expect(request.request.method).toBe('GET');
+        request.flush({ file_name: 'synthetic.dat' });
+        expect(received).toHaveBeenCalledWith({ file_name: 'synthetic.dat' });
+      }
+    });
+    it('propagates not-found errors without a successful fallback', () => {
+      const error = vi.fn();
+      service.getInterfaceJobProcessedFileSummary('7').subscribe({
+        next: () => {
+          throw new Error('Unexpected summary');
+        },
+        error,
+      });
+      httpMock
+        .expectOne(`${OPAL_FINES_PATHS.interfaceJobs}/7/processed-file-summary`)
+        .flush({}, { status: 404, statusText: 'Not Found' });
+      expect(error).toHaveBeenCalledWith(expect.objectContaining({ status: 404 }));
+    });
+  });
+
   describe('allocateTills', () => {
     it.each([200, 202])('posts one batch and accepts a bodyless %i response', (status) => {
       const payload = {
@@ -1214,21 +1240,38 @@ describe('OpalFines', () => {
     secondReq.flush(OPAL_FINES_RESULTS_REF_DATA_MOCK);
   });
 
-  it('should cache results requests independently by params', () => {
-    const params = { enforcement: true, enforcement_override: false };
-    const expectedUrl = `${OPAL_FINES_PATHS.resultsRefData}?enforcement=true&enforcement_override=false`;
+  it.each([
+    {
+      lookup: 'all enforcement actions',
+      resultIds: [],
+    },
+    { lookup: 'permitted enforcement actions', resultIds: ['WOC', 'REW'] },
+  ])('should serialize the four filters and cache results separately for $lookup', ({ resultIds }) => {
+    const filteredParams = { active: true, enforcement: true, manual_enforcement_only: true, generates_hearing: false };
+    const resultsUrl = OPAL_FINES_PATHS.resultsRefData;
+    const filteredResponse: IOpalFinesResultsRefData = { count: 0, refData: [] };
 
-    service.getResults([], params).subscribe((response) => {
+    service.getResults(resultIds).subscribe((response) => {
       expect(response).toEqual(OPAL_FINES_RESULTS_REF_DATA_MOCK);
     });
+    const unfiltered = httpMock.expectOne((request) => request.url === resultsUrl && request.method === 'GET');
+    expect(unfiltered.request.params.has('generates_hearing')).toBe(false);
+    unfiltered.flush(OPAL_FINES_RESULTS_REF_DATA_MOCK);
 
-    httpMock.expectOne(expectedUrl).flush(OPAL_FINES_RESULTS_REF_DATA_MOCK);
-
-    service.getResults([], params).subscribe((response) => {
-      expect(response).toEqual(OPAL_FINES_RESULTS_REF_DATA_MOCK);
+    service.getResults(resultIds, filteredParams).subscribe((response) => {
+      expect(response).toEqual(filteredResponse);
     });
+    const filtered = httpMock.expectOne((request) => request.url === resultsUrl && request.method === 'GET');
+    expect(filtered.request.params.get('active')).toBe('true');
+    expect(filtered.request.params.get('enforcement')).toBe('true');
+    expect(filtered.request.params.get('manual_enforcement_only')).toBe('true');
+    expect(filtered.request.params.get('generates_hearing')).toBe('false');
+    expect(filtered.request.params.has('enforcement_override')).toBe(false);
+    expect(filtered.request.params.getAll('result_ids') ?? []).toEqual(resultIds);
+    filtered.flush(filteredResponse);
 
-    httpMock.expectNone(expectedUrl);
+    service.getResults(resultIds, filteredParams).subscribe((response) => expect(response).toEqual(filteredResponse));
+    httpMock.expectNone((request) => request.url === resultsUrl);
   });
 
   it('should send a GET request/{id} to results ref data API', () => {

@@ -1,3 +1,4 @@
+import { RELEASE_1B_1_1_FEATURE_FLAG } from '@app/flows/fines/constants/release-feature-flags.constant';
 import { DOM_ELEMENTS as ENF_ACTION_SELECT } from '../../../../shared/selectors/account-enquiry/account.enquiry.enforcement-action-select.locators';
 import { DOM_ELEMENTS as ENF_ACTION_ADD } from '../accountEnquiry/locators/account.enquiry.enforcement-action-add.locators';
 import { ACCOUNT_ENQUIRY_ENFORCEMENT_STATUS_ELEMENTS as ENF } from '../../../../shared/selectors/account-enquiry/account.enquiry.enforcement.locators';
@@ -46,7 +47,10 @@ import { UtilsService } from '@hmcts/opal-frontend-common/services/utils-service
 import { IOpalFinesAccountDefendantDetailsHeader } from '@app/flows/fines/fines-acc/fines-acc-defendant-details/interfaces/fines-acc-defendant-details-header.interface';
 import { IOpalFinesResultsRefData } from '@services/fines/opal-fines-service/interfaces/opal-fines-results-ref-data.interface';
 import { OPAL_FINES_NEXT_PERMITTED_ENFORCEMENT_ACTIONS_MOCK } from 'cypress/component/CommonIntercepts/referenceData/results/NextPermittedEnforcementActionsIntercept.mocks';
+import { ENFORCEMENT_RESULTS_FILTERING_MOCK } from './mocks/enforcement-results-filtering.mock';
 import { INACTIVE_ENFORCEMENT_ACTIONS_MOCK } from './mocks/inactive_enforcement_actions.mock';
+import { FINES_PAYMENT_TERMS_OPTIONS } from '@app/flows/fines/constants/fines-payment-terms-options.constant';
+import { FINES_PAYMENT_TERMS_FREQUENCY_OPTIONS } from '@app/flows/fines/constants/fines-payment-terms-frequency-options.constant';
 
 type EnforcementMock = typeof OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK;
 type EnforcementTabRouteData = {
@@ -223,6 +227,44 @@ function setupAddEnforcementActionDetailsRoute(
   });
 }
 
+function setupCollectionOrderDetails(): string {
+  const headerMock = structuredClone(createDefendantHeaderMockWithName('Robert', 'Thomson'));
+  headerMock.debtor_type = 'Defendant';
+  headerMock.account_status_reference.account_status_code = 'L';
+
+  const enforcementMock = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
+  enforcementMock.last_enforcement_action!.enforcement_action.result_id = 'COLLO';
+  enforcementMock.last_enforcement_action!.enforcement_action.result_title = 'Collection order';
+  enforcementMock.next_enforcement_action_data = 'COLLO';
+
+  const accountId = headerMock.defendant_account_party_id;
+
+  interceptAuthenticatedUser();
+  interceptUserState(USER_STATE_MOCK_PERMISSION_BU77);
+  interceptDefendantHeader(accountId, headerMock, '123');
+  interceptEnforcementStatus(accountId, enforcementMock, '123');
+  interceptEnforcers();
+
+  cy.intercept(
+    {
+      method: 'GET',
+      pathname: '/opal-fines-service/results/COLLO',
+    },
+    {
+      statusCode: 200,
+      body: FINES_ACC_ENF_ACTION_ADD_RESULT_MOCK,
+    },
+  ).as('getCollectionOrderResult');
+
+  setupAddEnforcementActionDetailsRoute(
+    accountId,
+    `/fines/account/defendant/${accountId}/enforcement/action/add?resultId=COLLO`,
+  );
+
+  cy.wait('@getCollectionOrderResult');
+  return accountId;
+}
+
 function reachAddAnotherEnforcementActionPrompt(
   accountId: string,
   headerMock: any,
@@ -288,24 +330,37 @@ const EMPLOYMENT_REQUIRED_ACTION = {
   result_title: 'Attachment of Earnings Order',
 };
 
+const PERMITTED_RESULTS_QUERY = {
+  active: 'true',
+  enforcement: 'true',
+  manual_enforcement_only: 'true',
+  generates_hearing: 'false',
+};
+
 const interceptEmploymentRequiredAction = () => {
-  cy.intercept('GET', `/opal-fines-service/results?result_ids=${EMPLOYMENT_REQUIRED_ACTION.result_id}&active=true`, {
-    statusCode: 200,
-    body: {
-      count: 1,
-      refData: [
-        {
-          result_id: EMPLOYMENT_REQUIRED_ACTION.result_id,
-          result_title: EMPLOYMENT_REQUIRED_ACTION.result_title,
-          result_title_cy: null,
-          active: true,
-          result_type: 'Result',
-          imposition_creditor: '',
-          imposition_allocation_order: null,
-        },
-      ],
+  cy.intercept(
+    {
+      method: 'GET',
+      pathname: '/opal-fines-service/results',
+      query: { result_ids: EMPLOYMENT_REQUIRED_ACTION.result_id, active: 'true' },
     },
-  }).as('getNextPermittedEnfActions');
+    {
+      statusCode: 200,
+      body: {
+        count: 1,
+        refData: [
+          {
+            ...EMPLOYMENT_REQUIRED_ACTION,
+            result_title_cy: null,
+            active: true,
+            result_type: 'Result',
+            imposition_creditor: '',
+            imposition_allocation_order: null,
+          },
+        ],
+      },
+    },
+  ).as('getNextPermittedEnfActions');
 
   cy.intercept(
     {
@@ -506,6 +561,8 @@ describe(
 
         // AC2ci
         cy.contains('Enforcement on hold (ENFHOLD)').should('be.visible');
+        cy.get(ENF_ACTION_SELECT.actionDropdown).should('not.exist');
+        cy.get('@getNextPermittedEnfActions.all').should('be.empty');
 
         // AC3
         cy.contains('Go back').click();
@@ -1215,40 +1272,7 @@ describe(
       'AC2d, AC2di. COLLO add enforcement action details screen displays payment terms section and days in default fields',
       { tags: ['@JIRA-STORY:PO-1782', '@JIRA-EPIC:PO-2630', '@R1B'] },
       () => {
-        let headerMock = structuredClone(createDefendantHeaderMockWithName('Robert', 'Thomson'));
-        headerMock.debtor_type = 'Defendant';
-        headerMock.account_status_reference.account_status_code = 'L';
-
-        let enforcementMock = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
-        enforcementMock.last_enforcement_action!.enforcement_action.result_id = 'COLLO';
-        enforcementMock.last_enforcement_action!.enforcement_action.result_title = 'Collection order';
-        enforcementMock.next_enforcement_action_data = 'COLLO';
-
-        const accountId = headerMock.defendant_account_party_id;
-
-        interceptAuthenticatedUser();
-        interceptUserState(USER_STATE_MOCK_PERMISSION_BU77);
-        interceptDefendantHeader(accountId, headerMock, '123');
-        interceptEnforcementStatus(accountId, enforcementMock, '123');
-        interceptEnforcers();
-
-        cy.intercept(
-          {
-            method: 'GET',
-            pathname: '/opal-fines-service/results/COLLO',
-          },
-          {
-            statusCode: 200,
-            body: FINES_ACC_ENF_ACTION_ADD_RESULT_MOCK,
-          },
-        ).as('getCollectionOrderResult');
-
-        setupAddEnforcementActionDetailsRoute(
-          accountId,
-          `/fines/account/defendant/${accountId}/enforcement/action/add?resultId=COLLO`,
-        );
-
-        cy.wait('@getCollectionOrderResult');
+        setupCollectionOrderDetails();
 
         cy.contains(
           ENF_ACTION_ADD.changeExistingPaymentTermsLegend,
@@ -1263,6 +1287,207 @@ describe(
           'be.visible',
         );
         cy.get(ENF_ACTION_ADD.daysInDefaultInput).should('exist');
+      },
+    );
+
+    const instalmentPaymentTerms = ['instalmentsOnly', 'lumpSumPlusInstalments'] as const;
+
+    instalmentPaymentTerms.forEach((paymentTerm, index) => {
+      it(
+        `AC1. shows the selected Collection Order frequency for ${FINES_PAYMENT_TERMS_OPTIONS[paymentTerm]}`,
+        { tags: ['@JIRA-DEFECT:PO-11814', '@JIRA-EPIC:PO-11478', '@R1B'] },
+        () => {
+          setupCollectionOrderDetails();
+          cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsYesRadio).check({ force: true });
+          cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel(paymentTerm)).click();
+
+          Object.keys(FINES_PAYMENT_TERMS_FREQUENCY_OPTIONS).forEach((frequency) => {
+            const radioId = ENF_ACTION_ADD.frequencyRadioId(paymentTerm, frequency);
+            const radioLabel = `label[for="${radioId}"]`;
+            cy.get(radioLabel).click();
+            cy.get(`#${radioId}`).should('be.checked').and('be.focused');
+            cy.get(radioLabel).should(($label) => {
+              const window = $label[0].ownerDocument.defaultView!;
+              expect(window.getComputedStyle($label[0], '::after').opacity, 'filled centre dot').to.equal('1');
+            });
+          });
+
+          cy.press(Cypress.Keyboard.Keys.UP);
+          cy.get(`#${ENF_ACTION_ADD.frequencyRadioId(paymentTerm, 'F')}`)
+            .should('be.checked')
+            .and('be.focused');
+
+          const otherPaymentTerm = instalmentPaymentTerms[1 - index];
+          cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel(otherPaymentTerm)).click();
+          const carriedFrequencyId = ENF_ACTION_ADD.frequencyRadioId(otherPaymentTerm, 'F');
+          cy.get(`label[for="${carriedFrequencyId}"]`).should('be.visible');
+          cy.get(`#${carriedFrequencyId}`).should('be.checked');
+        },
+      );
+    });
+
+    it(
+      'AC2, AC3, AC5. mounts only the active Collection Order fields and preserves the instalment values when switching',
+      { tags: ['@JIRA-DEFECT:PO-12668', '@JIRA-EPIC:PO-11478', '@R1B'] },
+      () => {
+        setupCollectionOrderDetails();
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsYesRadio).check({ force: true });
+        cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel('instalmentsOnly')).click();
+
+        cy.get(ENF_ACTION_ADD.lumpSumInput).should('not.exist');
+        cy.get(ENF_ACTION_ADD.payByDateInput).should('not.be.visible');
+        cy.get(`#${ENF_ACTION_ADD.frequencyRadioId('lumpSumPlusInstalments', 'W')}`).should('not.exist');
+        cy.get(ENF_ACTION_ADD.paymentTermsSection)
+          .find('[id]')
+          .should(($elements) => {
+            const ids = $elements.toArray().map((element) => element.id);
+            expect(ids, 'payment terms IDs').to.have.members([...new Set(ids)]);
+          });
+
+        cy.get(ENF_ACTION_ADD.instalmentAmountInput)
+          .closest('fieldset')
+          .as('instalmentGroup', { type: 'static' })
+          .children('legend')
+          .should(($legend) => expect($legend.text().trim()).to.equal('Instalments only'));
+        cy.get('@instalmentGroup')
+          .invoke('attr', 'id')
+          .then((groupId) => {
+            cy.get(ENF_ACTION_ADD.paymentTermsSection)
+              .find<HTMLInputElement>(`input[type="radio"][aria-controls="${groupId}"]`)
+              .should(($radios) => {
+                expect($radios.toArray().map((radio) => radio.value)).to.have.members([
+                  'instalmentsOnly',
+                  'lumpSumPlusInstalments',
+                ]);
+              });
+          });
+
+        cy.get(ENF_ACTION_ADD.instalmentAmountInput).type('10.00');
+        cy.get(ENF_ACTION_ADD.instalmentStartDateInput).as('originalStartDate', { type: 'static' });
+        cy.get(ENF_ACTION_ADD.payByDateInput).as('originalPayByDate', { type: 'static' });
+        cy.get(ENF_ACTION_ADD.instalmentStartDateInput).type('14/06/2030').blur();
+        cy.get(`label[for="${ENF_ACTION_ADD.frequencyRadioId('instalmentsOnly', 'W')}"]`).click();
+
+        cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel('lumpSumPlusInstalments')).click();
+        cy.get('@instalmentGroup')
+          .children('legend')
+          .should(($legend) => expect($legend.text().trim()).to.equal('Lump sum plus instalments'));
+        cy.get(ENF_ACTION_ADD.lumpSumInput).should('be.visible');
+        cy.get(ENF_ACTION_ADD.payByDateInput).should('not.be.visible');
+        cy.get(`#${ENF_ACTION_ADD.frequencyRadioId('instalmentsOnly', 'W')}`).should('not.exist');
+        cy.get(ENF_ACTION_ADD.paymentTermsSection)
+          .find('[id]')
+          .should(($elements) => {
+            const ids = $elements.toArray().map((element) => element.id);
+            expect(ids, 'payment terms IDs').to.have.members([...new Set(ids)]);
+          });
+
+        cy.get(ENF_ACTION_ADD.instalmentAmountInput).should('have.value', '10.00');
+        cy.get(ENF_ACTION_ADD.instalmentStartDateInput).should('have.value', '14/06/2030');
+        cy.get(`#${ENF_ACTION_ADD.frequencyRadioId('lumpSumPlusInstalments', 'W')}`).should('be.checked');
+
+        cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel('payInFull')).click();
+        cy.get(ENF_ACTION_ADD.payByDateInput).should('be.visible');
+        cy.get(ENF_ACTION_ADD.lumpSumInput).should('not.exist');
+        cy.get(ENF_ACTION_ADD.instalmentAmountInput).should('not.exist');
+        cy.get(ENF_ACTION_ADD.instalmentStartDateInput).should('not.be.visible');
+        cy.contains('legend', 'Frequency').should('not.exist');
+        cy.get('@originalPayByDate').should('be.visible');
+        cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel('instalmentsOnly')).click();
+        cy.get('@originalStartDate').should('be.visible').and('have.value', '14/06/2030');
+        cy.get('@originalPayByDate').should('not.be.visible');
+      },
+    );
+
+    it(
+      'AC2. clears the calendar announcement when Collection Order payment terms are cleared',
+      { tags: ['@JIRA-DEFECT:PO-12668', '@JIRA-EPIC:PO-11478', '@R1B'] },
+      () => {
+        setupCollectionOrderDetails();
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsNoRadio).check({ force: true });
+        cy.get(ENF_ACTION_ADD.payByDateInput).should('not.exist');
+        cy.get(ENF_ACTION_ADD.instalmentStartDateInput).should('not.exist');
+        cy.get(ENF_ACTION_ADD.dateDaysInDefaultImposedInput).should('not.exist');
+
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsYesRadio).check({ force: true });
+        cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel('payInFull')).click();
+        cy.get(ENF_ACTION_ADD.payByDateInput).closest('opal-lib-moj-date-picker').as('payByPicker', { type: 'static' });
+        cy.get('@payByPicker').find(ENF_ACTION_ADD.hearingDateToggle).click();
+        cy.get('@payByPicker').find('.moj-datepicker__calendar button[tabindex="0"]').click();
+        cy.get(ENF_ACTION_ADD.payByDateInput).should('not.have.value', '');
+        cy.get('@payByPicker').find(ENF_ACTION_ADD.hearingDateToggle).should('contain.text', 'Selected date is');
+
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsNoRadio).check({ force: true });
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsYesRadio).check({ force: true });
+        cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel('payInFull')).click();
+
+        cy.get(ENF_ACTION_ADD.payByDateInput).should('have.value', '');
+        cy.get('@payByPicker')
+          .find(ENF_ACTION_ADD.hearingDateToggle)
+          .should('be.visible')
+          .find('.govuk-visually-hidden')
+          .should('have.text', 'Choose date');
+      },
+    );
+
+    it(
+      'AC2. resets the days-in-default calculator when Collection Order payment terms are cleared',
+      { tags: ['@JIRA-DEFECT:PO-12668', '@JIRA-EPIC:PO-11478', '@R1B'] },
+      () => {
+        setupCollectionOrderDetails();
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsYesRadio).check({ force: true });
+        cy.get(ENF_ACTION_ADD.dateDaysInDefaultImposedInput).as('imposedDate', { type: 'static' });
+        cy.get('@imposedDate').type('14/06/2030').blur();
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator).find('summary').click();
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator).find(ENF_ACTION_ADD.daysInDefaultCalculatorWeeks).type('2');
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator).contains('14 days').should('be.visible');
+
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsNoRadio).check({ force: true });
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsYesRadio).check({ force: true });
+
+        cy.get('@imposedDate').should('be.visible').and('have.value', '');
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator)
+          .find(ENF_ACTION_ADD.daysInDefaultCalculatorWeeks)
+          .should('have.value', '');
+
+        cy.get('@imposedDate').type('15/06/2030').blur();
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator).find('summary').click();
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator).contains('Total time in days').should('not.exist');
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator).find(ENF_ACTION_ADD.daysInDefaultCalculatorWeeks).type('1');
+        cy.get(ENF_ACTION_ADD.daysInDefaultCalculator).contains('7 days').should('be.visible');
+      },
+    );
+
+    it(
+      'AC4. sends the selected weekly payment terms when adding a Collection Order',
+      { tags: ['@JIRA-DEFECT:PO-12668', '@JIRA-EPIC:PO-11478', '@R1B'] },
+      () => {
+        const accountId = setupCollectionOrderDetails();
+        cy.intercept(
+          { method: 'POST', pathname: `/opal-fines-service/defendant-accounts/${accountId}/enforcements` },
+          { statusCode: 200, body: {} },
+        ).as('saveCollectionOrder');
+
+        cy.get(ENF_ACTION_ADD.reasonInput).type('Collection order with revised terms');
+        cy.get(ENF_ACTION_ADD.changeExistingPaymentTermsYesRadio).check({ force: true });
+        cy.get(ENF_ACTION_ADD.paymentTermsOptionLabel('instalmentsOnly')).click();
+        cy.get(ENF_ACTION_ADD.instalmentAmountInput).type('10.00');
+        cy.get(`label[for="${ENF_ACTION_ADD.frequencyRadioId('instalmentsOnly', 'W')}"]`).click();
+        cy.get(ENF_ACTION_ADD.instalmentStartDateInput).type('14/06/2030').blur();
+        cy.get(ENF_ACTION_ADD.addEnforcementActionButton).click();
+
+        cy.wait('@saveCollectionOrder')
+          .its('request.body')
+          .should((body) => {
+            expect(body.result_id).to.equal('COLLO');
+            expect(body.payment_terms).to.deep.include({
+              effective_date: '2030-06-14',
+              instalment_amount: 10,
+              instalment_period: { instalment_period_code: 'W', instalment_period_display_name: 'Weekly' },
+              lump_sum_amount: null,
+            });
+            expect(body.payment_terms.payment_terms_type.payment_terms_type_code).to.equal('I');
+          });
       },
     );
 
@@ -2206,66 +2431,123 @@ describe(
   },
 );
 
-describe(
-  'Inactive enforcement actions',
-  { tags: ['@JIRA-LABEL:Add_and_Remove_Defendant_Enforcement_Actions', '@R1B'] },
-  () => {
-    it(
-      'excludes inactive PGPAY and NAWT when adding enforcement to an account without previous enforcement',
-      { tags: ['@JIRA-STORY:PO-9761', '@JIRA-EPIC:PO-2821', '@R1B'] },
-      () => {
-        const headerMock = structuredClone(createDefendantHeaderMockWithName('Robert', 'Thomson'));
-        const enforcementMock = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
-        enforcementMock.last_enforcement_action = null;
-        enforcementMock.next_enforcement_action_data = null;
-        const accountId = headerMock.defendant_account_party_id;
+describe('Enforcement action results filtering', () => {
+  const ticketTags = ['@JIRA-DEFECT:PO-12054', '@JIRA-EPIC:PO-11478', '@R1B'];
 
-        interceptAuthenticatedUser();
-        interceptUserState(USER_STATE_MOCK_PERMISSION_BU77);
-        interceptDefendantHeader(accountId, headerMock, '123');
-        interceptEnforcementStatus(accountId, enforcementMock, '123');
-        interceptCourtsByBU(77);
-        interceptEnforcers();
+  function openSelection(nextActions: string | null, hasPreviousAction = true): void {
+    const headerMock = createDefendantHeaderMockWithName('Robert', 'Thomson');
+    const enforcementMock = structuredClone(OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_ENFORCEMENT_TAB_REF_DATA_MOCK);
+    enforcementMock.next_enforcement_action_data = nextActions;
+    if (!hasPreviousAction) enforcementMock.last_enforcement_action = null;
+    const accountId = headerMock.defendant_account_party_id;
 
-        const results = [
-          ...OPAL_FINES_NEXT_PERMITTED_ENFORCEMENT_ACTIONS_MOCK.refData,
-          ...INACTIVE_ENFORCEMENT_ACTIONS_MOCK,
-        ];
-        cy.intercept('GET', '/opal-fines-service/results?*', (req) => {
-          const refData = req.query['active'] === 'true' ? results.filter((result) => result.active) : results;
-          req.reply({ count: refData.length, refData });
-        }).as('getActiveEnforcementActions');
-        cy.intercept('GET', '/opal-fines-service/results/WOC', {
-          ...FINES_ACC_ENF_ACTION_ADD_RESULT_MOCK,
-          result_id: 'WOC',
-          result_title: 'Warrant of Control',
-          active: true,
-          allow_payment_terms: false,
-        }).as('getWarrantOfControlResult');
+    interceptAuthenticatedUser();
+    interceptUserState(USER_STATE_MOCK_PERMISSION_BU77);
+    interceptDefendantHeader(accountId, headerMock, '123');
+    interceptEnforcementStatus(accountId, enforcementMock, '123');
+    cy.intercept({ method: 'GET', pathname: '/opal-fines-service/results' }, (req) => {
+      const params = new URL(req.url).searchParams;
+      const ids = params.getAll('result_ids');
+      const refData = ENFORCEMENT_RESULTS_FILTERING_MOCK.filter(
+        ({ result, enforcement, manualEnforcement, generatesHearing, override }) =>
+          (ids.length === 0 || ids.includes(result.result_id)) &&
+          (params.get('active') !== 'true' || result.active) &&
+          (params.get('enforcement') !== 'true' || enforcement) &&
+          (params.get('manual_enforcement_only') !== 'true' || manualEnforcement) &&
+          (params.get('generates_hearing') !== 'false' || !generatesHearing) &&
+          (params.get('enforcement_override') !== 'false' || !override),
+      ).map(({ result }) => result);
+      req.reply({ count: refData.length, refData });
+    }).as('getPermittedResults');
 
-        setupAccountEnquiryComponent({ ...COMPONENT_PROPERTIES, accountId });
-        cy.wait('@getDefendantHeaderSummary');
-        cy.wait('@getEnforcementStatus').its('response.statusCode').should('eq', 200);
-        cy.get(ENF.enforcementOverviewList).should('be.visible');
-        cy.get(ENF.addEnforcementActionLink).click();
-
-        cy.wait('@getActiveEnforcementActions').its('request.query').should('include', {
-          active: 'true',
-          enforcement: 'true',
-          enforcement_override: 'false',
-        });
-        cy.get(ENF_ACTION_SELECT.actionDropdown).click();
-        cy.get(ENF_ACTION_SELECT.actionDropdownOptions)
-          .should('contain.text', 'Warrant of Control (WOC)')
-          .and('contain.text', 'Warrant of Arrest (WOA)')
-          .and('not.contain.text', 'PGPAY')
-          .and('not.contain.text', 'NAWT');
-        cy.get(ENF_ACTION_SELECT.actionDropdownOptions).contains('Warrant of Control').click();
-        cy.get(ENF_ACTION_SELECT.continueButton).click();
-        cy.wait('@getWarrantOfControlResult');
-        cy.get(ENF_ACTION_SELECT.pageTitle).should('contain.text', 'Warrant of Control');
-        cy.get(ENF_ACTION_ADD.reasonInput).should('be.visible');
+    setupAccountEnquiryComponent({
+      ...COMPONENT_PROPERTIES,
+      accountId,
+      globalStoreFactory: () => {
+        const store = buildSeededGlobalStore(USER_STATE_MOCK_PERMISSION_BU77);
+        store.setFeatureFlags({ [RELEASE_1B_1_1_FEATURE_FLAG]: true });
+        return store;
       },
+    });
+    cy.get(ENF.addEnforcementActionLink).click();
+  }
+
+  function expectOptions(expected: string[]): void {
+    cy.get(ENF_ACTION_SELECT.actionDropdown).click();
+    cy.get(ENF_ACTION_SELECT.actionDropdownOptions).should(($options) => {
+      expect(Array.from($options, (option) => option.textContent?.trim())).to.deep.equal(expected);
+    });
+  }
+
+  it('AC2. lists all qualifying actions when the account permits All', { tags: ticketTags }, () => {
+    openSelection(' ALL ');
+
+    cy.wait('@getPermittedResults').its('request.query').should('deep.equal', PERMITTED_RESULTS_QUERY);
+    expectOptions([
+      'Warrant of Control (WOC)',
+      'Warrant of Arrest (WOA)',
+      'Collection order (COLLO)',
+      'Clamping Order (CLAMPO)',
+    ]);
+  });
+
+  it(
+    'AC3. excludes inactive and hearing-generating results for an account without previous enforcement',
+    { tags: ['@JIRA-STORY:PO-9761', '@JIRA-DEFECT:PO-12054', '@JIRA-EPIC:PO-2821', '@R1B'] },
+    () => {
+      interceptCourtsByBU(77);
+      interceptEnforcers();
+      cy.intercept('GET', '/opal-fines-service/results/WOC', {
+        ...FINES_ACC_ENF_ACTION_ADD_RESULT_MOCK,
+        result_id: 'WOC',
+        result_title: 'Warrant of Control',
+        active: true,
+        allow_payment_terms: false,
+      }).as('getWarrantOfControlResult');
+      openSelection(null, false);
+
+      cy.wait('@getPermittedResults').its('request.query').should('deep.equal', PERMITTED_RESULTS_QUERY);
+      expectOptions([
+        'Warrant of Control (WOC)',
+        'Warrant of Arrest (WOA)',
+        'Collection order (COLLO)',
+        'Clamping Order (CLAMPO)',
+      ]);
+      cy.get(ENF_ACTION_SELECT.actionDropdownOptions).contains('Warrant of Control').click();
+      cy.get(ENF_ACTION_SELECT.continueButton).click();
+      cy.wait('@getWarrantOfControlResult');
+      cy.get(ENF_ACTION_SELECT.pageTitle).should('contain.text', 'Warrant of Control');
+      cy.get(ENF_ACTION_ADD.reasonInput).should('be.visible');
+    },
+  );
+
+  it('AC1, AC5. applies all four filters to explicitly permitted IDs', { tags: ticketTags }, () => {
+    const ids = ['REW', 'WOC', 'PGPAY', 'TEST-AUTO', 'TEST-NON-ENF', 'CLAMPO'];
+    openSelection(ids.join(', '));
+
+    cy.wait('@getPermittedResults').then(({ request }) => {
+      const params = new URL(request.url).searchParams;
+      expect(params.getAll('result_ids')).to.deep.equal(ids);
+      params.delete('result_ids');
+      expect([...params.entries()]).to.have.deep.members(Object.entries(PERMITTED_RESULTS_QUERY));
+    });
+    expectOptions(['Warrant of Control (WOC)', 'Clamping Order (CLAMPO)']);
+  });
+
+  it('AC5. keeps the list empty without retrying when all permitted results are excluded', { tags: ticketTags }, () => {
+    cy.intercept({ method: 'GET', pathname: '/opal-fines-service/results/REW' }, { statusCode: 404 }).as(
+      'getExcludedResult',
     );
-  },
-);
+    openSelection('REW');
+    cy.wait('@getPermittedResults').its('response.body.refData').should('be.empty');
+
+    cy.get(ENF_ACTION_SELECT.actionDropdown).type('REW');
+    cy.get(ENF_ACTION_SELECT.actionDropdownNoResults).should('be.visible').and('have.attr', 'aria-disabled', 'true');
+    cy.get(ENF_ACTION_SELECT.continueButton).click();
+    cy.get(ENF_ACTION_SELECT.pageTitle).should('contain.text', 'Add enforcement action');
+    cy.get('@getExcludedResult.all').should('be.empty');
+    cy.contains(ENF_ACTION_SELECT.cancelLink, 'Cancel').click();
+    cy.get(ENF.enforcementOverviewList).should('be.visible');
+    cy.get('@getPermittedResults.all').should('have.length', 1);
+  });
+});
