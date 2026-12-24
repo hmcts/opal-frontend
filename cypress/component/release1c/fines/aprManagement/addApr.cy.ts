@@ -61,7 +61,7 @@ describe('Add Alternate Payment Reference', () => {
         account_id: 141,
         account_number: '141A',
         party_name: 'APR TEST ACCOUNT',
-        business_unit_id: '77',
+        business_unit_id: 77,
         base_version: '"7"',
       });
       fixture.componentInstance.globalStore.setAuthenticated(true);

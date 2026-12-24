@@ -292,7 +292,7 @@ describe(
           .its('firstCall.args.0')
           .should('deep.include', {
             report_id: REPORT_ID,
-            business_units: ['67'],
+            business_units: [67],
           });
       },
     );
