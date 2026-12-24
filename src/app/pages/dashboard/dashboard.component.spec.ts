@@ -13,8 +13,11 @@ import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
 import { createSpyObj } from '@app/testing/create-spy-obj.helper';
 import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
 import { FINES_ROUTING_PATHS } from '@app/flows/fines/routing/constants/fines-routing-paths.constant';
+import { IS_LEGACY_MODE_FEATURE_FLAG } from '@app/flows/fines/constants/environment-feature-flags.constant';
 import {
   RELEASE_1A_FEATURE_FLAG,
+  RELEASE_1A_1_2_FEATURE_FLAG,
+  RELEASE_1A_1_3_FEATURE_FLAG,
   RELEASE_1C_ADMINISTRATION_FEATURE_FLAG,
   RELEASE_1C_WRITE_OFF_FEATURE_FLAG,
   RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG,
@@ -34,6 +37,7 @@ describe('DashboardComponent', () => {
 
   const DEFAULT_RELEASE_FEATURE_FLAGS = {
     [RELEASE_1A_FEATURE_FLAG]: true,
+    [RELEASE_1A_1_3_FEATURE_FLAG]: true,
     [RELEASE_1C_WRITE_OFF_FEATURE_FLAG]: true,
     [RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG]: true,
     [RELEASE_1C_ADMINISTRATION_FEATURE_FLAG]: true,
@@ -121,6 +125,31 @@ describe('DashboardComponent', () => {
 
     expect(component).toBeTruthy();
   });
+
+  it.each([
+    { enabled: true, legacyMode: true, permissions: [35], visible: true },
+    { enabled: true, legacyMode: true, permissions: [17], visible: false },
+    { enabled: false, legacyMode: true, permissions: [35], visible: false },
+    { enabled: true, legacyMode: false, permissions: [35], visible: false },
+    { enabled: true, legacyMode: undefined, permissions: [35], visible: false },
+  ])(
+    'shows the role mapping upload link for release enabled=$enabled, legacy mode=$legacyMode and permissions=$permissions',
+    ({ enabled, legacyMode, permissions, visible }) => {
+      permissionsServiceMock.getUniquePermissions.mockReturnValue(permissions);
+      globalStoreMock.featureFlags.mockReturnValue({
+        ...DEFAULT_RELEASE_FEATURE_FLAGS,
+        [RELEASE_1A_1_2_FEATURE_FLAG]: !enabled,
+        [RELEASE_1A_1_3_FEATURE_FLAG]: enabled,
+        ...(legacyMode === undefined ? {} : { [IS_LEGACY_MODE_FEATURE_FLAG]: legacyMode }),
+      });
+      dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'administration' }));
+      setupComponent();
+
+      const element: HTMLElement = fixture.nativeElement;
+      const link = element.querySelector('a[href="/fines/upload-role-mapping-file"]');
+      expect(link?.textContent?.trim()).toBe(visible ? 'Upload role mapping file' : undefined);
+    },
+  );
 
   it('renders Manage Suspense Items under Suspense before the Cash section', () => {
     permissionsServiceMock.getUniquePermissions.mockReturnValue([
@@ -210,8 +239,12 @@ describe('DashboardComponent', () => {
     });
   });
 
-  it('should remove both Accounts sections when all release flags are missing', () => {
-    globalStoreMock.featureFlags.mockReturnValue({});
+  it.each([
+    { scenario: 'an empty flag object', flags: {} },
+    { scenario: 'null flags', flags: null },
+    { scenario: 'undefined flags', flags: undefined },
+  ])('should remove both Accounts sections for $scenario', ({ flags }) => {
+    globalStoreMock.featureFlags.mockReturnValue(flags);
     setupComponent();
 
     expect(component.resolvedConfig().groups).toEqual([]);
@@ -233,7 +266,11 @@ describe('DashboardComponent', () => {
     });
   });
 
-  it('should resolve the administration config when release-1c-administration is enabled', () => {
+  it('should resolve the full administration config in legacy mode when its release flags are enabled', () => {
+    globalStoreMock.featureFlags.mockReturnValue({
+      ...DEFAULT_RELEASE_FEATURE_FLAGS,
+      [IS_LEGACY_MODE_FEATURE_FLAG]: true,
+    });
     setupComponent();
     dashboardTypeParamMapSubject.next(convertToParamMap({ dashboardType: 'administration' }));
     fixture.detectChanges();

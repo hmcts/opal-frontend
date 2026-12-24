@@ -6,11 +6,10 @@ import { FINES_PRIMARY_NAVIGATION_SECTION_PERMISSIONS } from '../constants/fines
 import { type IDashboardPageConfiguration } from '@hmcts/opal-frontend-common/pages/dashboard-page/interfaces';
 import { FEATURE_FLAG_RELEASE_DASHBOARD_GROUPS } from '../constants/feature-flag-release-dashboard-groups.constant';
 import { FEATURE_FLAG_RELEASE_DASHBOARD_HIGHLIGHTS } from '../constants/feature-flag-release-dashboard-highlights.constant';
-import { FEATURE_FLAG_RELEASE_DASHBOARD_LINKS } from '../constants/feature-flag-release-dashboard-links.constant';
+import { FEATURE_FLAG_DASHBOARD_LINKS } from '../constants/feature-flag-dashboard-links.constant';
 import { FEATURE_FLAG_SECTION_AVAILABILITY } from '../constants/feature-flag-section-availability.constant';
 import { FEATURE_FLAG_SECTION_PERMISSION_EXCLUSIONS } from '../constants/feature-flag-section-permission-exclusions.constant';
 import { RELEASE_FEATURE_FLAGS } from '../constants/release-feature-flags.constant';
-import { type FeatureFlagReleaseName } from '../types/feature-flag-release-name.type';
 import { type FeatureFlagReleaseState } from '../types/feature-flag-release-state.type';
 
 const DASHBOARD_LANDING_PRIORITY: DashboardPageType[] = ['search', 'accounts', 'reports'];
@@ -18,20 +17,18 @@ const DASHBOARD_LANDING_PRIORITY: DashboardPageType[] = ['search', 'accounts', '
 type FeatureFlags = Record<string, unknown>;
 
 /**
- * Collects the values associated with release flags that are currently disabled.
+ * Collects the values associated with feature flags that are currently disabled.
  *
- * @typeParam T - The item type stored under each release flag key.
- * @param featureFlagValues - Values grouped by release flag name.
- * @param featureFlagReleaseState - The current enabled or disabled state of release feature flags.
- * @returns The values for all disabled release flags, flattened into a single list.
+ * @typeParam T - The item type stored under each flag key.
+ * @param featureFlagValues - Values grouped by flag name.
+ * @param featureFlags - The current feature flag values.
+ * @returns The values for all disabled flags, flattened into a single list.
  */
 const getDisabledFeatureFlagValues = <T>(
-  featureFlagValues: Partial<Record<FeatureFlagReleaseName, readonly T[]>>,
-  featureFlagReleaseState: FeatureFlagReleaseState,
+  featureFlagValues: Partial<Record<string, readonly T[]>>,
+  featureFlags: FeatureFlags,
 ): readonly T[] =>
-  (Object.keys(featureFlagValues) as FeatureFlagReleaseName[]).flatMap((featureFlagReleaseName) =>
-    featureFlagReleaseState[featureFlagReleaseName] ? [] : (featureFlagValues[featureFlagReleaseName] ?? []),
-  );
+  Object.entries(featureFlagValues).flatMap(([flag, values]) => (featureFlags[flag] === true ? [] : (values ?? [])));
 
 /**
  * Returns the unique permission IDs assigned to the logged-in user across their business units.
@@ -210,29 +207,23 @@ export const getDashboardLandingType = (
 };
 
 /**
- * Removes dashboard highlights, groups and links that belong to disabled release flags.
+ * Removes dashboard highlights, groups and links that belong to disabled feature flags.
  *
  * @param config - The dashboard page configuration to filter.
- * @param featureFlagReleaseState - The current enabled or disabled state of release feature flags.
+ * @param featureFlags - The current feature flag values.
  * @returns The original dashboard configuration, or a copy with disabled content removed.
  */
 export const filterDashboardConfigByFeatureFlags = (
   config: IDashboardPageConfiguration,
-  featureFlagReleaseState: FeatureFlagReleaseState = {},
+  featureFlags: FeatureFlags = {},
 ): IDashboardPageConfiguration => {
   const disabledDashboardHighlightIds = getDisabledFeatureFlagValues(
     FEATURE_FLAG_RELEASE_DASHBOARD_HIGHLIGHTS,
-    featureFlagReleaseState,
+    featureFlags,
   );
-  const disabledDashboardGroupIds = getDisabledFeatureFlagValues(
-    FEATURE_FLAG_RELEASE_DASHBOARD_GROUPS,
-    featureFlagReleaseState,
-  );
+  const disabledDashboardGroupIds = getDisabledFeatureFlagValues(FEATURE_FLAG_RELEASE_DASHBOARD_GROUPS, featureFlags);
 
-  const disabledDashboardLinkIds = getDisabledFeatureFlagValues(
-    FEATURE_FLAG_RELEASE_DASHBOARD_LINKS,
-    featureFlagReleaseState,
-  );
+  const disabledDashboardLinkIds = getDisabledFeatureFlagValues(FEATURE_FLAG_DASHBOARD_LINKS, featureFlags);
 
   const highlights = config.highlights.filter((highlight) => !disabledDashboardHighlightIds.includes(highlight.id));
   const groups = config.groups

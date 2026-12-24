@@ -16,6 +16,11 @@ import { authGuard } from '@hmcts/opal-frontend-common/guards/auth';
 import { canDeactivateGuard } from '@hmcts/opal-frontend-common/guards/can-deactivate';
 import { accountGuard } from '@hmcts/opal-frontend-common/guards/account';
 import { featureFlagRedirectGuard } from '@hmcts/opal-frontend-common/guards/feature-flag';
+import { routePermissionsGuard } from '@hmcts/opal-frontend-common/guards/route-permissions';
+import { provideHttpClient, withFetch, withInterceptors, withInterceptorsFromDi } from '@angular/common/http';
+import { contentDigestInterceptor } from '@hmcts/opal-frontend-common/interceptors/content-digest';
+import { FINES_PERMISSIONS } from '@app/constants/fines-permissions.constant';
+import { FINES_ROLE_MAPPING_UPLOAD_PATH } from '../fines-role-mapping-upload/constants/fines-role-mapping-upload-path.constant';
 import { TitleResolver } from '@hmcts/opal-frontend-common/resolvers/title';
 import { FINES_SA_ROUTING_TITLES } from '../fines-sa/routing/constants/fines-sa-routing-titles.constant';
 import { FINES_SA_ROUTING_PATHS } from '../fines-sa/routing/constants/fines-sa-routing-paths.constant';
@@ -31,8 +36,10 @@ import { finesSaMinorCreditorAccountsResolver } from '../fines-sa/routing/resolv
 import { dashboardLandingGuard } from './guards/dashboard-landing/dashboard-landing.guard';
 import { finesSectionPermissionsGuard } from './guards/fines-section-permissions/fines-section-permissions.guard';
 import { PRIMARY_NAV_HIDDEN_ROUTE_DATA } from '@app/constants/route-data.constant';
+import { IS_LEGACY_MODE_FEATURE_FLAG } from '../constants/environment-feature-flags.constant';
 import {
   RELEASE_1A_FEATURE_FLAG,
+  RELEASE_1A_1_3_FEATURE_FLAG,
   RELEASE_1B_FEATURE_FLAG,
   RELEASE_1C_WRITE_OFF_FEATURE_FLAG,
   RELEASE_1C_ENFORCEMENT_OPERATIONAL_REPORTING_FEATURE_FLAG,
@@ -234,6 +241,29 @@ export const finesRouting: Routes = [
         data: {
           sectionKey: FINES_DASHBOARD_ROUTING_PATHS.children.administration,
         },
+      },
+      {
+        path: FINES_ROLE_MAPPING_UPLOAD_PATH,
+        loadComponent: () =>
+          import('../fines-role-mapping-upload/fines-role-mapping-upload.component').then(
+            (c) => c.FinesRoleMappingUploadComponent,
+          ),
+        canActivate: [
+          authGuard,
+          featureFlagRedirectGuard(RELEASE_1A_1_3_FEATURE_FLAG),
+          featureFlagRedirectGuard(IS_LEGACY_MODE_FEATURE_FLAG),
+          routePermissionsGuard,
+        ],
+        data: {
+          ...PRIMARY_NAV_HIDDEN_ROUTE_DATA,
+          routePermissionId: [FINES_PERMISSIONS['role-mapping']],
+          title: 'Upload role mapping file',
+        },
+        resolve: { title: TitleResolver },
+        // Keep upload errors on the form and avoid automatically retrying a write to Blob Storage.
+        providers: [
+          provideHttpClient(withFetch(), withInterceptors([contentDigestInterceptor]), withInterceptorsFromDi()),
+        ],
       },
       {
         path: FINES_ROUTING_PATHS.children.finance.root,
