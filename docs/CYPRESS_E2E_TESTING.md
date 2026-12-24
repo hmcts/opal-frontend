@@ -58,10 +58,14 @@ functional runner removes stale PNGs from previous serial runs and inactive work
 archives the standard worker folders with the functional output. If post-run cleanup fails, the runner logs a
 warning and returns the functional suite’s exit code.
 
-Jenkins uses timings from the last successful default functional selection to divide features between four workers.
-The checked-in weights provide the initial fallback. Tag, release, directory and extended selections retain the
-default weights. When comparing stage times, record the selection, worker count and slowest worker, including the
-time to finish its reports.
+The regular Jenkins pipeline uses timings from the last successful default functional selection to divide features
+between four workers. Tag, release, directory and extended selections retain the regular pipeline's default weights.
+
+The nightly Smoke and Functional stages archive their own weights when Cypress generates a fresh, valid file.
+Each suite restores the latest valid file in the job's completed build history, including builds that failed in a
+different stage. A branch job can fall back to the last successful master nightly. The checked-in files provide the
+initial fallback for both pipelines. When comparing stage times, record the selection, worker count and slowest worker,
+including the time to finish its reports.
 
 ## Accessibility Coverage
 
