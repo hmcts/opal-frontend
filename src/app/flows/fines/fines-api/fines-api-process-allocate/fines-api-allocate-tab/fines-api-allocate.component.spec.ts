@@ -14,6 +14,7 @@ import { IFinesApiAllocateTillsTableWrapperTableData } from './fines-api-allocat
 const rows = (count = 2): IFinesApiAllocateTillsTableWrapperTableData[] =>
   Array.from({ length: count }, (_, index) => ({
     tillId: String(101 + index),
+    interfaceJobId: null,
     businessUnitId: 77 + index,
     'Till number': 7,
     Errors: index,

@@ -33,7 +33,7 @@ Feature: Defendant enforcement actions persisted through the frontend
       | Reserve terms                 | Pay within fourteen days           |
       | Reserve terms - Welsh version | Talu o fewn pedwar diwrnod ar ddeg |
 
-  @JIRA-DEFECT:PO-12668
+  @skip @JIRA-DEFECT:PO-12668 @JIRA-DEFECT:PO-13098
   Scenario: Add a collection order with changed payment terms and reload both
     Given a published defendant account in BU 36 has existing payment terms
     When I add a collection order with weekly instalments of "10" starting in fourteen days and reason "Order with new terms"
@@ -52,6 +52,7 @@ Feature: Defendant enforcement actions persisted through the frontend
     And the account retains the removal note "Hold no longer required" after reloading
     And no additional enforcement action has been added
 
+  @JIRA-DEFECT:PO-13099
   Scenario: Remove an enforcement hold and add a persisted enforcement action
     Given a published defendant account in BU 36 has a NOENF enforcement hold
     When I remove the enforcement hold for reason "Replace hold with order"

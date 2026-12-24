@@ -13,6 +13,7 @@ export const DOM_ELEMENTS = {
   actionDropdownLabel: '.govuk-fieldset__legend--m',
   actionDropdown: '[name="facc_enf_action-autocomplete"]',
   actionDropdownOptions: '#facc_enf_action-autocomplete__listbox .autocomplete__option',
+  actionDropdownNoResults: '#facc_enf_action-autocomplete__listbox .autocomplete__option--no-results',
   errorSummary: '.govuk-error-summary',
   errorSummaryTitle: '.govuk-error-summary__title',
   errorSummaryList: '.govuk-error-summary__list',

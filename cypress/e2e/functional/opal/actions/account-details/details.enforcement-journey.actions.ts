@@ -10,7 +10,7 @@ type EnforcementStatus = {
   last_enforcement_action: {
     enforcement_action: { result_id: string };
     reason: string;
-    result_responses: Array<{ parameter_name: string; response: string }>;
+    result_responses: Array<{ parameter_name: string; response: string }> | null;
   } | null;
 };
 type AccountHeader = {
@@ -42,6 +42,7 @@ export class EnforcementJourneyActions {
       cy.intercept('POST', `/opal-fines-service/defendant-accounts/${id}/enforcements`).as('liveEnforcementSave');
       cy.intercept('PATCH', `/opal-fines-service/defendant-accounts/${id}/remove-enf-hold`).as('liveHoldRemoval');
       cy.intercept('GET', `/opal-fines-service/defendant-accounts/${id}/header-summary`).as('liveEnforcementHeader');
+      cy.intercept('GET', `/opal-fines-service/defendant-accounts/${id}/enforcement-status`).as('liveEnforcementOpen');
       cy.visit(`/fines/account/defendant/${id}/details#enforcement`);
       cy.wait<unknown, AccountHeader>('@liveEnforcementHeader').then(({ response }) => {
         expect(response?.statusCode, 'real account header read').to.eq(200);
@@ -52,6 +53,7 @@ export class EnforcementJourneyActions {
           business_unit_name: 'LCIS (South + Mid Glamorgan)',
         });
       });
+      cy.wait('@liveEnforcementOpen').its('response.statusCode').should('eq', 200);
       cy.get(ENF.enforcementOverviewList).should('be.visible');
     });
   }
@@ -156,6 +158,9 @@ export class EnforcementJourneyActions {
           .be.true;
       }
       expect(action!.reason).to.eq(expected['reason']);
+      if (Object.keys(expected).some((parameter) => parameter !== 'reason')) {
+        expect(action!.result_responses, 'saved enforcement details returned after reload').to.be.an('array');
+      }
       Object.entries(expected)
         .filter(([parameter]) => parameter !== 'reason')
         .forEach(([parameter_name, response]) => {
@@ -235,12 +240,15 @@ export class EnforcementJourneyActions {
    */
   public assertReloadedRemovalNote(reason: string): void {
     cy.get<string>('@enforcementJourneyAccountId').then((id) => {
-      cy.get(HISTORY.tabName).click();
-      cy.intercept('GET', `/opal-fines-service/defendant-accounts/${id}/history*`).as('liveRemovalNoteRead');
+      // Reload outside history, then use the application's normal tab read in the fresh page.
+      cy.get(ENF.tabName).click();
       cy.reload();
+      cy.intercept('GET', `/opal-fines-service/defendant-accounts/${id}/history*`).as('liveRemovalNoteRead');
+      cy.get(HISTORY.tabName).click();
       cy.wait<unknown, AccountHistory>('@liveRemovalNoteRead').then(({ response }) => {
-        expect(response?.statusCode).to.eq(200);
-        const items = response!.body.historyItems;
+        expect(response?.statusCode, 'fresh history read through the reloaded History and notes tab').to.eq(200);
+        const body = response!.body;
+        const items = body.historyItems;
         expect(items, 'historyItems returned by the real account history API').to.be.an('array');
         expect(
           items.some((item) => item.type === 'Note' && item.details?.noteText === reason),

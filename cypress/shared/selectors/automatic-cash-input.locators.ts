@@ -36,6 +36,7 @@ export const AutomaticCashInputLocators = {
   ignoredFileCell: (interfaceJobId: number, columnIndex: number): string =>
     `#fines-api-ignored-${interfaceJobId}-cell-${columnIndex}`,
   ignoredFileNameLink: (interfaceJobId: number): string => `#fines-api-ignored-${interfaceJobId}-cell-0 a`,
+  summaryBreakdown: '#fines-api-summary-breakdown',
   processTabContent: '#fines-api-process-tab-content',
   processFilesEmptyHeading: '#fines-api-process-files-empty',
   processFilesEmptyDescription: '#fines-api-process-files-description-empty',
