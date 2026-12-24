@@ -70,7 +70,8 @@ functional-output/account_evidence
 functional-output
 smoke-output
 runner-results
-cypress/parallel/weights
+/cypress/parallel/weights/*
+!/cypress/parallel/weights/r1ab-legacy-demo-parallel-weights.json
 multi-reporter-config.json
 /openapi/opal-merged.yaml
 

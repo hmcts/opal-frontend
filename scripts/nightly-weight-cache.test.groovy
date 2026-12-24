@@ -79,6 +79,7 @@ script.binding = new Binding([
   sh: { command -> },
   stage: { name, Closure body -> body.call() },
   catchError: { Map args, Closure body -> body.call() },
+  withEnv: { List entries, Closure body -> body.call() },
 ])
 // The newest build has no weights. Each suite recovers from a different failed build.
 recordedBuilds['3'] = [(smokeArtifact): JsonOutput.toJson(weights(30)), (functionalArtifact): 'invalid JSON']
@@ -139,4 +140,55 @@ builder.runCommand = { String command ->
 }
 script.runFunctionalStage(true, 'FAILURE', builder, true, 'edge')
 assert archived == [(smokeArtifact): weights(30), (functionalArtifact): weights(900)]
+
+String demoFile = "${weightsDir}/r1ab-legacy-demo-parallel-weights.json"
+String demoArtifact = "${weightsDir}/pipeline/r1ab-legacy-demo-parallel-weights.json"
+copies.clear()
+script.binding.env.JOB_NAME = masterJob
+script.binding.params.Functional = false
+script.binding.params.LEGACY_DEMO_SUITE = 'R1A_AND_R1B'
+
+// A run with no cached demo weights uses the checked-in seed and leaves it available after a failure.
+String demoSeed = new File(demoFile).text
+putFile(demoFile, demoSeed)
+def seedBeforeRun = files[demoFile].clone()
+script.binding.currentBuild.previousCompletedBuild = build(5, 'FAILURE', null) +
+  [buildVariables: [NIGHTLY_R1AB_DEMO_WEIGHTS: 'true']]
+script.restoreNightlyWeights()
+assert copies*.filter == [demoArtifact]
+assert files[demoFile] == seedBeforeRun
+builder.runCommand = { String command ->
+  assert command == 'test:functional:r1ab:parallel'
+  assert files[demoFile] == seedBeforeRun
+  throw new IllegalStateException('simulated Legacy Demo failure')
+}
+try {
+  script.runR1aAndR1bLegacyDemoStage(true, 'FAILURE', builder, false, 'edge')
+  assert false: 'The Legacy Demo failure must propagate'
+} catch (IllegalStateException e) {
+  assert e.message == 'simulated Legacy Demo failure'
+}
+assert files[demoFile] == seedBeforeRun
+assert !archived.containsKey(demoArtifact)
+
+// The demo restores newer weights even when another stage failed and skips pre-parallel builds.
+copies.clear()
+def demoBuild = build(6, 'FAILURE', null) + [buildVariables: [NIGHTLY_R1AB_DEMO_WEIGHTS: 'true']]
+script.binding.currentBuild.previousCompletedBuild = build(7, 'SUCCESS', demoBuild)
+recordedBuilds['6'] = [(demoArtifact): JsonOutput.toJson(weights(700))]
+script.restoreNightlyWeights()
+assert getWeights(demoFile) == weights(700)
+assert copies*.selector == ['6']
+assert copies*.filter == [demoArtifact]
+
+// Both nightly entry points use the parallel runner and only publish demo timings.
+for (boolean zephyr in [false, true]) {
+  builder.runCommand = { String command ->
+    assert command == (zephyr ? 'zephyr:test:r1ab_legacy_demo:parallel' : 'test:functional:r1ab:parallel')
+    putFile(demoFile, JsonOutput.toJson(weights(800)))
+  }
+  script.runR1aAndR1bLegacyDemoStage(true, 'FAILURE', builder, zephyr, 'edge')
+}
+assert script.binding.env.NIGHTLY_R1AB_DEMO_WEIGHTS == 'true'
+assert archived == [(smokeArtifact): weights(30), (functionalArtifact): weights(900), (demoArtifact): weights(800)]
 println 'Nightly Cypress weight cache regression checks passed.'

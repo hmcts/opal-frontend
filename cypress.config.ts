@@ -308,7 +308,10 @@ async function setupNodeEvents(
   // Initialize the artifact at run start and flush it at run end.
   on('before:run', async () => {
     await beforeRunHandler(config);
-    await resetEvidenceForRun();
+    // The parallel demo runner clears evidence once before starting any of its workers.
+    if (process.env.OPAL_LEGACY_DEMO_PARALLEL !== 'true') {
+      await resetEvidenceForRun();
+    }
     await initializeAccountCapture();
   });
 
