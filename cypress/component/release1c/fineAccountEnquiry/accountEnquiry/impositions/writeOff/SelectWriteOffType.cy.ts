@@ -11,9 +11,11 @@ import { routing } from '@app/flows/fines/fines-acc/routing/fines-acc.routes';
 import { FinesAccountStore } from '@app/flows/fines/fines-acc/stores/fines-acc.store';
 import { LaunchDarklyService } from '@hmcts/opal-frontend-common/services/launch-darkly-service';
 import { GlobalStore } from '@hmcts/opal-frontend-common/stores/global';
+import { OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK } from '@services/fines/opal-fines-service/mocks/opal-fines-account-defendant-details-impositions.mock';
 import { mount } from 'cypress/angular';
 import {
   interceptDefendantHeader,
+  interceptImpositions,
   interceptWriteOffPost,
 } from 'cypress/component/release1b/fineAccountEnquiry/accountEnquiry/intercept/defendantAccountIntercepts';
 
@@ -54,6 +56,11 @@ class TestDestinationComponent {}
 function mountSelectTypePage(selectedType: TFinesAccWriteOffType | null = null): void {
   const { accountHeading } = FINES_ACC_WRITE_OFF_ENTRY_MOCK;
   interceptDefendantHeader(accountId, accountHeading, accountHeading.version);
+  interceptImpositions(
+    accountId,
+    OPAL_FINES_ACCOUNT_DEFENDANT_DETAILS_IMPOSITIONS_TAB_REF_DATA_MOCK,
+    accountHeading.version,
+  );
 
   mount(TestRouterOutletComponent, {
     providers: [
@@ -175,7 +182,7 @@ describe('Select Write Off Type', () => {
         .type('{enter}');
 
       cy.get('@router').its('url').should('equal', `${accountUrl}/write-off/select/impositions`);
-      cy.contains('main h1', /^Select impositions$/).should('be.visible');
+      cy.contains('main h1', 'Select impositions to write off against').should('be.visible');
       cy.injectAxe({ axeCorePath: 'node_modules/axe-core/axe.min.js' });
       checkWriteOffAccessibility();
 

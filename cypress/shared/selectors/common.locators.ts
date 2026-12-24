@@ -8,6 +8,8 @@ export const CommonLocators = {
   header: '[data-testid="page-header"], h1[class*="govuk-heading"], h1',
   /** Standard GOV.UK page heading used across MAC flows. */
   pageHeader: 'h1.govuk-heading-l',
+  /** GOV.UK form validation summary inside the page content. */
+  errorSummary: 'main .govuk-error-summary',
   /** Application-wide error alert rendered from the global error store. */
   globalErrorBanner: 'div[opal-lib-moj-alert][type="error"]',
   /** Heading within the application-wide error alert. */

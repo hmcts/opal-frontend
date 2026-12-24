@@ -1,0 +1,123 @@
+<div class="impositions-scroll" role="region" aria-label="Impositions table" tabindex="0">
+  <opal-lib-moj-sortable-table>
+    <ng-container head>
+      <th class="govuk-table__header" scope="col">
+        <div class="govuk-checkboxes govuk-checkboxes--small">
+          <div
+            opal-lib-govuk-checkboxes-item
+            opalLibMojMultiSelectHead
+            [control]="selectAllControl"
+            inputId="write-off-impositions-select-all"
+            inputName="write-off-impositions-select-all"
+            labelText=""
+            labelClasses="govuk-!-padding-0"
+            ariaLabel="Select all eligible impositions"
+            (toggleAll)="toggleAll.emit($event)"
+          ></div>
+        </div>
+      </th>
+      @for (column of columns; track column; let index = $index) {
+        <th
+          opal-lib-moj-sortable-table-header
+          [columnKey]="column"
+          [sortDirection]="sortStateSignal()[column]"
+          [dataIndex]="index + 1"
+          (sortChange)="onSortChange($event)"
+        >
+          {{ column }}
+        </th>
+      }
+    </ng-container>
+    <ng-container row>
+      @for (row of pageRows(); track row['Imposition ID']) {
+        @let id = row['Imposition ID'];
+        <tr
+          opal-lib-moj-sortable-table-row
+          [bodyRowClasses]="selectedIds().includes(id) ? 'govuk-table__row--selected' : ''"
+        >
+          <td opal-lib-moj-sortable-table-row-data [id]="checkboxId(id) + '-select-cell'">
+            <div class="govuk-checkboxes govuk-checkboxes--small">
+              <div
+                opal-lib-govuk-checkboxes-item
+                opalLibMojMultiSelectBody
+                [control]="rowControls.get(id)!"
+                [inputId]="checkboxId(id)"
+                [inputName]="checkboxId(id)"
+                labelText=""
+                labelClasses="govuk-!-padding-0"
+                [rowId]="id"
+                [ariaLabel]="'Select imposition ' + id"
+                (selectionChange)="rowSelectionChange.emit($event)"
+              ></div>
+            </div>
+          </td>
+          <td #paginationFocusTarget opal-lib-moj-sortable-table-row-data [id]="checkboxId(id) + '-id'">{{ id }}</td>
+          <td opal-lib-moj-sortable-table-row-data [id]="checkboxId(id) + '-imposition'">
+            @if (row.impositionCode) {
+              {{ row.impositionCode }}
+            } @else {
+              <ng-container *ngTemplateOutlet="notProvided" />
+            }
+          </td>
+          <td opal-lib-moj-sortable-table-row-data [id]="checkboxId(id) + '-creditor'">
+            @if (row.creditorLink; as link) {
+              <a
+                class="govuk-link govuk-link--no-visited-state"
+                [routerLink]="link"
+                [attr.aria-label]="
+                  row.creditorDisplay + ', ' + row.creditorKind + ' creditor details (opens in new tab)'
+                "
+                target="_blank"
+                rel="noopener noreferrer"
+                >{{ row.creditorDisplay }}</a
+              >
+            } @else {
+              {{ row.creditorDisplay }}
+            }
+          </td>
+          <td opal-lib-moj-sortable-table-row-data [id]="checkboxId(id) + '-imposed'">
+            <opal-lib-custom-accessible-monetary [value]="row.Imposed" format="remove-minus-symbol" />
+          </td>
+          <td opal-lib-moj-sortable-table-row-data [id]="checkboxId(id) + '-paid'">
+            <opal-lib-custom-accessible-monetary [value]="row['Paid/Written off']" />
+          </td>
+          <td opal-lib-moj-sortable-table-row-data [id]="checkboxId(id) + '-balance'">
+            <opal-lib-custom-accessible-monetary [value]="row.Balance" />
+          </td>
+          <td opal-lib-moj-sortable-table-row-data [id]="checkboxId(id) + '-date-imposed'">
+            @if (row['Date imposed']; as date) {
+              {{ date | dateFormat: 'yyyy-MM-dd' : 'dd MMM yyyy' }}
+            } @else {
+              <ng-container *ngTemplateOutlet="notProvided" />
+            }
+          </td>
+          <td opal-lib-moj-sortable-table-row-data [id]="checkboxId(id) + '-offence'">
+            @if (row.offenceTitle) {
+              {{ row.offenceTitle }}
+            } @else {
+              <ng-container *ngTemplateOutlet="notProvided" />
+            }
+          </td>
+        </tr>
+      }
+    </ng-container>
+    <ng-container status>
+      <output aria-atomic="true" class="govuk-visually-hidden">{{ pageChangeAnnouncement() }}</output>
+      <opal-lib-moj-sortable-table-status
+        [columnTitle]="sortedColumnTitleSignal()"
+        [sortDirection]="sortedColumnDirectionSignal()"
+      />
+    </ng-container>
+  </opal-lib-moj-sortable-table>
+</div>
+@if (totalRows() > itemsPerPageSignal()) {
+  <opal-lib-moj-pagination
+    [id]="'write-off-impositions-pagination'"
+    [currentPage]="currentPageSignal()"
+    [limit]="itemsPerPageSignal()"
+    [total]="totalRows()"
+    (changePage)="onPageChange($event)"
+  />
+}
+
+<ng-template #notProvided><app-fines-not-provided /></ng-template>

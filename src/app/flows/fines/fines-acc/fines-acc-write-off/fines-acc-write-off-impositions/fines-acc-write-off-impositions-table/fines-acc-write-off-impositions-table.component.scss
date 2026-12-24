@@ -1,0 +1,9 @@
+.impositions-scroll {
+  max-block-size: 55vh;
+  overflow: auto;
+
+  &:focus-visible {
+    outline: 3px solid #0b0c0c;
+    outline-offset: 2px;
+  }
+}

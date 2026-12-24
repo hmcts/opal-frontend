@@ -8,6 +8,7 @@
 
 import { When, Then } from '@badeball/cypress-cucumber-preprocessor';
 import { CommonActions } from '../../e2e/functional/opal/actions/common/common.actions';
+import { CommonLocators } from '../../shared/selectors/common.locators';
 import { log } from '../utils/log.helper';
 import { applyUniqPlaceholder } from '../utils/stringUtils';
 
@@ -170,6 +171,10 @@ Then('I see the following text on the page {string}', (text: string) => {
   const resolved = applyUniqPlaceholder(text);
   log('assert', 'Checking text on current page', { text: resolved });
   Common().assertTextOnPage(resolved);
+});
+
+Then('I should see the error summary containing text {string}', (expected: string) => {
+  Common().assertElementContainsNormalizedText(CommonLocators.errorSummary, expected);
 });
 
 /**

@@ -1,4 +1,3 @@
-import { OPAL_FINES_CREDITOR_ACCOUNT_TYPES } from '@services/fines/opal-fines-service/constants/opal-fines-creditor-account-types.constant';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -29,18 +28,15 @@ import {
 import { DateFormatPipe } from '@hmcts/opal-frontend-common/pipes/date-format';
 import { IOpalFinesAccountDefendantDetailsImposition } from '@services/fines/opal-fines-service/interfaces/opal-fines-account-defendant-details-imposition.interface';
 import { IOpalFinesAccountDefendantDetailsImpositionsTabRefData } from '@services/fines/opal-fines-service/interfaces/opal-fines-account-defendant-details-impositions-tab-ref-data.interface';
-import { FINES_ROUTING_PATHS } from '@routing/fines/constants/fines-routing-paths.constant';
 import { CustomAccessibleMonetaryComponent } from '@hmcts/opal-frontend-common/components/custom/custom-accessible-monetary';
 import { FINES_ACC_SUMMARY_TABS_CONTENT_STYLES } from '../../constants/fines-acc-summary-tabs-content-styles.constant';
 import { FinesNotProvidedComponent } from '../../../components/fines-not-provided/fines-not-provided.component';
-import { FINES_ACC_ROUTING_PATHS } from '../../routing/constants/fines-acc-routing-paths.constant';
 import { FINES_ACC_WRITE_OFF_ROUTING_PATHS } from '../../routing/constants/fines-acc-write-off-routing-paths.constant';
 import { FinesAccountStore } from '../../stores/fines-acc.store';
 import { TFinesAccWriteOffEntryDecision } from '../../fines-acc-write-off/types/fines-acc-write-off-entry-decision.type';
-import { FINES_ACC_MINOR_CREDITOR_ROUTING_PATHS } from '../../routing/constants/fines-acc-minor-creditor-routing-paths.constant';
-import { FINES_ACC_MAJOR_CREDITOR_ROUTING_PATHS } from '../../routing/constants/fines-acc-major-creditor-routing-paths.constant';
 import { IFinesAccSummaryTabsContentStyles } from '../interfaces/fines-acc-summary-tabs-content-styles.interface';
 import { IAccountEnquiryImpositionTabTableRow } from '../interfaces/account-enquiry-imposition-tab-table-row.interface';
+import { mapImpositionCreditor } from '../utils/fines-acc-imposition-creditor.utils';
 
 @Component({
   selector: 'app-fines-acc-defendant-details-impositions-tab',
@@ -115,34 +111,6 @@ export class FinesAccDefendantDetailsImpositionsTabComponent extends AbstractSor
   public override itemsPerPageSignal = signal(25);
 
   /**
-   * Gets the static route prefix for minor creditor details links.
-   */
-  private get minorCreditorDetailsRouterLinkPrefix(): string {
-    return `/${FINES_ROUTING_PATHS.root}/${FINES_ACC_ROUTING_PATHS.root}/${FINES_ACC_MINOR_CREDITOR_ROUTING_PATHS.root}`;
-  }
-
-  /**
-   * Gets the minor creditor details route segment.
-   */
-  private get minorCreditorDetailsRouterLinkSuffix(): string {
-    return FINES_ACC_MINOR_CREDITOR_ROUTING_PATHS.children.details;
-  }
-
-  /**
-   * Gets the static route prefix for major creditor details links.
-   */
-  private get majorCreditorDetailsRouterLinkPrefix(): string {
-    return `/${FINES_ROUTING_PATHS.root}/${FINES_ACC_ROUTING_PATHS.root}/${FINES_ACC_MAJOR_CREDITOR_ROUTING_PATHS.root}`;
-  }
-
-  /**
-   * Gets the major creditor details route segment.
-   */
-  private get majorCreditorDetailsRouterLinkSuffix(): string {
-    return FINES_ACC_MAJOR_CREDITOR_ROUTING_PATHS.children.details;
-  }
-
-  /**
    * Maps an imposition from the API response into the table row shape used by the sortable table.
    *
    * @param apiImposition - The API imposition data to display in the table.
@@ -153,38 +121,12 @@ export class FinesAccDefendantDetailsImpositionsTabComponent extends AbstractSor
   ): IAccountEnquiryImpositionTabTableRow {
     const roundedBalance = Number(apiImposition.balance.toFixed(2));
     const hasZeroBalance = roundedBalance === 0;
-    const creditorAccountId = apiImposition.creditor.creditor_account_id;
-    const creditor = apiImposition.creditor;
-    const accountType = creditor.creditor_account_type_reference.creditor_account_type;
-    // Major creditors supply their name directly; Central Fund supplies a company name.
-    let creditorName = creditor.major_creditor_name ?? creditor.company_name?.organisation_name;
-
-    if (creditor.minor_creditor_organisation_flag === true) {
-      // Minor creditor organisations use the company name.
-      creditorName = creditor.company_name?.organisation_name;
-    } else if (creditor.minor_creditor_organisation_flag === false) {
-      // Minor creditor individuals use their forenames, when supplied, and surname.
-      const individual = creditor.individual_name;
-      creditorName = individual ? [individual.forenames, individual.surname].filter(Boolean).join(' ') : undefined;
-    }
-
-    // Treat blank names as missing, then fall back to the account-type display name and creditor account ID.
-    const creditorDisplay =
-      creditorName?.trim() ||
-      creditor.creditor_account_type_reference.creditor_account_display_name ||
-      creditorAccountId.toString();
-    let creditorDetailsRouterLink: string | null = null;
-
-    if (accountType === OPAL_FINES_CREDITOR_ACCOUNT_TYPES.minor) {
-      creditorDetailsRouterLink = `${this.minorCreditorDetailsRouterLinkPrefix}/${creditorAccountId}/${this.minorCreditorDetailsRouterLinkSuffix}`;
-    } else if (accountType === OPAL_FINES_CREDITOR_ACCOUNT_TYPES.major) {
-      creditorDetailsRouterLink = `${this.majorCreditorDetailsRouterLinkPrefix}/${creditorAccountId}/${this.majorCreditorDetailsRouterLinkSuffix}`;
-    }
+    const creditor = mapImpositionCreditor(apiImposition);
 
     return {
       'Date added': apiImposition.date_added,
       Imposition: apiImposition.imposition.result_id,
-      Creditor: creditorDisplay,
+      Creditor: creditor.display,
       Imposed: apiImposition.imposed_amount,
       'Paid/Written off': apiImposition.paid_amount,
       Balance: roundedBalance,
@@ -192,8 +134,8 @@ export class FinesAccDefendantDetailsImpositionsTabComponent extends AbstractSor
       Offence: apiImposition.offence.offence_title,
       'Imposed by': apiImposition.imposed_by?.court_name ?? null,
       'Imposition ID': apiImposition.imposition_id,
-      'Creditor account id': creditorAccountId,
-      creditorDetailsRouterLink,
+      'Creditor account id': apiImposition.creditor.creditor_account_id,
+      creditorDetailsRouterLink: creditor.routerLink,
       hasZeroBalance,
       rowClasses: hasZeroBalance ? this.zeroBalanceRowClass : '',
     };
@@ -209,7 +151,7 @@ export class FinesAccDefendantDetailsImpositionsTabComponent extends AbstractSor
 
     const { root, selectType, denied } = FINES_ACC_WRITE_OFF_ROUTING_PATHS;
     if (decision === 'allowed') {
-      this.accountStore.setWriteOffType(null);
+      this.accountStore.clearWriteOff();
     }
     const destination = decision === 'allowed' ? selectType : denied;
     void this.router.navigate([`../${root}/${destination}`], { relativeTo: this.activatedRoute });

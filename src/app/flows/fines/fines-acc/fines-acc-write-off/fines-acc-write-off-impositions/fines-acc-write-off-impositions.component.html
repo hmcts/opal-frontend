@@ -1,0 +1,21 @@
+<div class="govuk-grid-column-full">
+  <a class="govuk-back-link" [routerLink]="backUrl">Back</a>
+  @if (impositions.rows.length) {
+    <app-fines-acc-write-off-impositions-form
+      [caption]="caption()"
+      [rows]="impositions.rows"
+      [initialIds]="initialIds"
+      (unsavedChanges)="stateUnsavedChanges = $event"
+      (formSubmit)="handleContinue($event.formData.selectedImpositionIds)"
+      (cancelRequested)="cancel()"
+    />
+  } @else {
+    <opal-lib-govuk-heading-with-caption
+      [captionText]="caption()"
+      headingText="Select impositions to write off against"
+      headingClasses="govuk-heading-l govuk-!-margin-bottom-6"
+    />
+    <p class="govuk-body">There are no impositions eligible for write-off.</p>
+    <opal-lib-govuk-cancel-link cancelLinkText="Cancel" (linkClickEvent)="cancel()" />
+  }
+</div>
