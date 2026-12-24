@@ -466,6 +466,38 @@ export class ManualAccountCreationFlow {
   }
 
   /**
+   * Completes the composite account journey with an explicitly seeded LJA.
+   * Supplying the LJA as a Court row bypasses the first-available-LJA fallback only for this journey.
+   * @param rows - Raw DataTable rows including headers.
+   * @param ljaName - Name of the scenario-created LJA.
+   * @param accountDetailsHeader - Optional Account details header to assert when returning.
+   */
+  completeManualAccountWithSeededLja(rows: string[][], ljaName: string, accountDetailsHeader?: string): void {
+    const [header, ...body] = rows;
+    if (!header) throw new Error('Table must include Section, Field, and Value columns');
+
+    const sectionIndex = header.findIndex((value) => value?.trim().toLowerCase() === 'section');
+    const fieldIndex = header.findIndex((value) => value?.trim().toLowerCase() === 'field');
+    const valueIndex = header.findIndex((value) => value?.trim().toLowerCase() === 'value');
+    if (sectionIndex < 0 || fieldIndex < 0 || valueIndex < 0) {
+      throw new Error('Table must include Section, Field, and Value columns');
+    }
+
+    const hasLjaRow = body.some(
+      (row) => /court/i.test(row[sectionIndex] ?? '') && /local justice area|sending area/i.test(row[fieldIndex] ?? ''),
+    );
+    if (hasLjaRow) {
+      throw new Error('Do not provide an LJA row when using the seeded LJA account flow');
+    }
+
+    const ljaRow = Array.from({ length: header.length }, () => '');
+    ljaRow[sectionIndex] = 'Court';
+    ljaRow[fieldIndex] = 'Sending area or Local Justice Area (LJA)';
+    ljaRow[valueIndex] = ljaName;
+    this.completeManualAccountWithDefaults([header, ljaRow, ...body], accountDetailsHeader);
+  }
+
+  /**
    * Completes the standard manual fine account fixture with a unique defendant name.
    * @param rows - Standard manual account fixture rows.
    */
