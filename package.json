@@ -198,7 +198,7 @@
     "@angular/compiler-cli": "21.2.26",
     "@bahmutov/cypress-esbuild-preprocessor": "^2.2.8",
     "@cypress/grep": "^6.0.0",
-    "@hmcts/opal-frontend-common-cypress": "0.0.7",
+    "@hmcts/opal-frontend-common-cypress": "0.0.8",
     "@openapitools/openapi-generator-cli": "^2.25.0",
     "@types/cookie-parser": "^1.4.6",
     "@types/express": "^5.0.0",
